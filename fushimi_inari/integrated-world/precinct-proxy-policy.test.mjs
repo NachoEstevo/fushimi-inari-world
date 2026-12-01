@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {omitUnverifiedPrecinctProxy} from './precinct-proxy-policy.mjs';
+import {createBuildingExclusion,omitUnverifiedPrecinctProxy} from './precinct-proxy-policy.mjs';
 test('only unresolved stair-front proxies are omitted from generic extrusion',()=>{
  const {buildings}=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url)));
  assert.deepEqual(buildings.filter(omitUnverifiedPrecinctProxy).map(b=>b.id).sort(),['way/305214366','way/305214610']);
@@ -31,4 +31,18 @@ test('mountain shrine context keeps source geometry and POIs available for model
   assert.equal(omitUnmodeledShrineProxy(building),true);assert.equal(JSON.stringify(building),before);
  }
  assert.ok(features.pois.some(p=>p.id==='way/626342326'),'named shrine remains a navigable landmark');
+});
+
+test('all model owners and only footprints strictly inside an active anchor radius suppress a proxy', () => {
+  const excludes = createBuildingExclusion([['altar'], undefined, new Set(['lantern'])], [
+    {osm: 'hall', target: [100, 0, 100], radius: 0},
+    {target: [0, 0, 0], radius: 10},
+    {target: [50, 0, 50]}
+  ]);
+  const far = [[100, 0, 100]];
+  for (const id of ['altar', 'lantern', 'hall']) assert.ok(excludes({id, points: far}));
+  assert.ok(excludes({id: 'edge inside', points: [...far, [3, 90, 5]]}));
+  for (const point of [[6.5, 0, 0], [5, 0, 5], far[0], [50, 0, 50]]) {
+    assert.equal(excludes({id: 'ordinary', points: [point]}), false);
+  }
 });
