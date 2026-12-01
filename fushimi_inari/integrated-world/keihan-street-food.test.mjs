@@ -53,7 +53,7 @@ test('tofu soft serve combines a supported cup and a piped spiral in the chosen 
   const pieces=capture('soft-serve',item,{}),cup=pieces[0],spiral=pieces.filter(p=>p.geometry.type==='TubeGeometry');
   assert.ok(Math.abs(bounds(cup).min.y)<1e-6);assert.equal(spiral.length,3);assert.ok(spiral.every(p=>p.color===color));
   const box=spiral.reduce((acc,p)=>acc.union(bounds(p)),new THREE.Box3());assert.ok(box.max.y-box.min.y>.10&&box.max.y<.22);
-  assert.equal(pieces.filter(p=>p.geometry.type==='CylinderGeometry'&&p.color===color).length,3,'spiral is filled rather than hollow');
+  assert.equal(pieces.filter(p=>['LatheGeometry','CylinderGeometry'].includes(p.geometry.type)&&p.color===color).length,3,'each spiral portion has a filled core');
   for(const piece of pieces)piece.geometry.dispose();
  }
 });
@@ -88,4 +88,47 @@ test('dango uses a smaller skewer and irregular broken grill marks',()=>{
   assert.notDeepEqual([...bands[0]].sort(),[...bands[1]].sort(),'the two char marks break in different places');
  }
  for(const piece of pieces)piece.geometry.dispose();
+});
+
+test('counter wafers face the street with convex pressed masks and a shaded edge on the stacked samples',()=>{
+ const rack=capture('senbei','fox-senbei',{pose:'rack',variant:2}),stack=capture('senbei','fox-senbei',{pose:'stack'});
+ const relief=rack.find(p=>p.color==='#d3a873'),normals=relief.geometry.attributes.normal,colors=relief.geometry.attributes.color;
+ assert.ok(bounds(relief).getSize(new THREE.Vector3()).y>.075);
+ assert.ok(Array.from({length:normals.count},(_,i)=>normals.getZ(i)).filter(x=>x<-.4).length>normals.count*.6);
+ assert.ok(Math.max(...colors.array)-Math.min(...colors.array)>.25,'pressed face carries its baked tint');
+ const rims=stack.find(p=>p.color==='#ad7849');assert.ok(rims&&Math.abs(bounds(rims).min.y)<1e-6);
+ assert.ok(bounds(rims).max.y>.010,'separate lower wafers rise to the top specimen');
+ for(const piece of [...rack,...stack])piece.geometry.dispose();
+});
+
+test('wafer cups use a narrow ribbed foot, flared collar and an inset lip under the cream',()=>{
+ const pieces=capture('soft-serve','matcha',{pose:'upright'}),cup=pieces[0].geometry;
+ assert.equal(cup.type,'LatheGeometry');assert.ok(cup.attributes.color);
+ const pos=cup.attributes.position,radiiAt=h=>Array.from({length:pos.count},(_,i)=>[pos.getY(i),Math.hypot(pos.getX(i),pos.getZ(i))]).filter(([y])=>Math.abs(y-h)<1e-5).map(([,r])=>r);
+ assert.ok(Math.min(...radiiAt(.094))>.04&&Math.max(...radiiAt(0))<.024);
+ assert.ok(Math.max(...radiiAt(.055))-Math.min(...radiiAt(.055))>.0008);
+ assert.ok(Math.max(...radiiAt(.094))-Math.min(...radiiAt(.094))>.003,'the mouth has a folded edge');
+ for(const piece of pieces)piece.geometry.dispose();
+});
+
+
+test('the first edible turn seats inside the wafer and closes the entire lip with outward-facing cream',()=>{
+ const pieces=capture('soft-serve','tofu',{}),shoulder=pieces.find(p=>p.stage===1&&p.geometry.type==='LatheGeometry');
+ assert.ok(shoulder);assert.ok(bounds(shoulder).min.y<.094&&bounds(shoulder).max.y>.1);
+ const mat=new THREE.MeshBasicMaterial({side:THREE.FrontSide}),mesh=new THREE.Mesh(shoulder.geometry,mat);
+ mesh.updateMatrixWorld();
+ const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
+ for(let i=0;i<36;i++){
+  const a=i*Math.PI/18,dx=Math.sin(a),dz=Math.cos(a);
+  // Sample all corners and midpoints of the matching 18-sided wafer lip.
+  const r=(i%2?.042*Math.cos(Math.PI/18):.042)-.00005;
+  ray.set(new THREE.Vector3(r*dx,.24,r*dz),down);
+  const top=ray.intersectObject(mesh,false)[0];
+  assert.ok(top&&top.point.y>=.094&&top.face.normal.y>.1,'no open annulus inside the rim');
+  ray.set(new THREE.Vector3(.065*dx,.0944,.065*dz),new THREE.Vector3(-dx,0,-dz));
+  const side=ray.intersectObject(mesh,false)[0];
+  assert.ok(side&&side.face.normal.x*dx+side.face.normal.z*dz>.9,'continuous outward-facing shoulder');
+ }
+ assert.equal(pieces.filter(p=>p.stage===0).length,1,'the empty wafer remains after the last bite');
+ for(const p of pieces)p.geometry.dispose();mat.dispose();
 });

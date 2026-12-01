@@ -80,6 +80,19 @@ test('tea ware has a solid inward-facing cup interior and a smoothly sampled gla
  assert.ok(runtime.stats.tea.batches<=6);assert.equal(runtime.stats.tea.textures,0);assert.equal(runtime.stats.tea.lights,0);runtime.dispose();
 });
 
+test('tea rises under the spout, cancels cleanly and empties after a sip',async()=>{
+ const f=fixture(),runtime=f.create();await runtime.ready;
+ const table=runtime.interactionRoots.find(o=>o.userData.zenMoment==='tea');
+ const stream=table.getObjectByName('Pour from the spout'),surface=table.userData.teaSurface;
+ f.camera.position.copy(table.position).add(new THREE.Vector3(0,1.4,1));
+ table.userData.interactable.directAction();runtime.setSeated(true);runtime.performTeaAction();advance(runtime,0,.7);
+ assert.ok(stream.visible&&surface.visible&&surface.position.y<.065);
+ runtime.setSeated(false);assert.equal(stream.visible,false);assert.equal(surface.visible,false);
+ table.userData.interactable.directAction();runtime.setSeated(true);runtime.performTeaAction();advance(runtime,1.1,1.7);
+ assert.equal(surface.visible,true);assert.equal(stream.visible,false);
+ runtime.performTeaAction();advance(runtime,3,2.2);assert.equal(surface.visible,false);runtime.dispose();
+});
+
 test('all polished tea geometry and glaze materials release once without owning borrowed scene resources',async()=>{
  const f=fixture(),runtime=f.create();await runtime.ready;const table=runtime.interactionRoots.find(o=>o.userData.zenMoment==='tea'),geometries=new Set(),materials=new Set();table.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});let geometryDisposals=0,materialDisposals=0;for(const g of geometries)g.addEventListener('dispose',()=>geometryDisposals++);for(const m of materials)m.addEventListener('dispose',()=>materialDisposals++);runtime.dispose();runtime.dispose();assert.equal(geometryDisposals,geometries.size);assert.equal(materialDisposals,materials.size);
 });

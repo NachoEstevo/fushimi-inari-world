@@ -1,30 +1,27 @@
 import * as THREE from 'three';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {appendMochi} from './heritage-goods.mjs';
+import {textureStreaming} from './texture-streaming.mjs?v=repair-20261025b';
+import {atlasRegion,sweetPacket,scoopHeight,wovenScoop,servingPlate,coffeeService,halfGofukumochi} from './takeya-counter-goods.mjs';
 
 const NAME='Takeya photographed keepsake counter';
 const SOURCE='https://fushimiinari-guide.com/takeya/';
-const PRODUCT_SOURCE='https://www.takeya-gofukumochi.com/shop';
+const PRODUCT_SOURCE='https://fushimiinari-guide.com/wp-content/uploads/P3600474_20190219.jpg';
 
 function woodGrain(){
  const w=128,h=256,data=new Uint8Array(w*h*4);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const grain=Math.sin(x*.9+Math.sin(y*.035)*1.7)*3+Math.sin(x*2.1+y*.08)*2;
-  const seam=x%32<1?22:0,i=(y*w+x)*4;
-  data[i]=244+grain-seam;data[i+1]=233+grain-seam;data[i+2]=211+grain-seam;data[i+3]=255;
+ // Factor both sinusoidal grain patterns by row/column, outside the pixel loop.
+ const columns=Array.from({length:w},(_,x)=>[Math.sin(x*.9)*3,Math.cos(x*.9)*3,Math.sin(x*2.1)*2,Math.cos(x*2.1)*2]);
+ for(let y=0;y<h;y++){
+  const ripple=Math.sin(y*.035)*1.7,c0=Math.cos(ripple),s0=Math.sin(ripple),c1=Math.cos(y*.08),s1=Math.sin(y*.08);
+  for(let x=0;x<w;x++){
+   const [a,b,c,d]=columns[x],grain=a*c0+b*s0+c*c1+d*s1-(x%32===0?22:0),i=(y*w+x)*4;
+   data[i]=244+grain;data[i+1]=233+grain;data[i+2]=211+grain;data[i+3]=255;
+  }
  }
  const map=new THREE.DataTexture(data,w,h);map.name='Takeya shared fine timber grain';map.colorSpace=THREE.SRGBColorSpace;
- map.wrapS=map.wrapT=THREE.RepeatWrapping;map.magFilter=THREE.LinearFilter;map.needsUpdate=true;return map;
+ map.wrapS=map.wrapT=THREE.RepeatWrapping;map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;return map;
 }
-function labels(){
- const canvas=globalThis.document?.createElement?.('canvas'),ctx=canvas?.getContext?.('2d');
- if(!ctx?.fillText)return null;
- canvas.width=384;canvas.height=128;ctx.fillStyle='#eee5d0';ctx.fillRect(0,0,384,128);
- ctx.fillStyle='#292b25';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='28px serif';
- ['五福餅','竹屋','鳥居'].forEach((text,i)=>ctx.fillText(text,64+i*128,64));
- const map=new THREE.CanvasTexture(canvas);map.name='Takeya shared package lettering';map.colorSpace=THREE.SRGBColorSpace;return map;
-}
-
 // Firsthand photographs show woven sweet baskets and packaged torii magnets.
 // Product arrangement and display dimensions are inferred inside the existing
 // mapped shop recess. The public path, its grade and its colliders stay owned
@@ -38,74 +35,111 @@ export function buildTakeyaKeepsakes(root,frontage,materials,interactables){
  const left=openingCenter-openingWidth/2,center=left+.79;
  const group=new THREE.Group();group.name=NAME;group.position.set(a[0]+ux*center+nx*.61,floor,a[2]+uz*center+nz*.61);
  const at=(s,d,y)=>[a[0]+ux*s+nx*d-group.position.x,y,a[2]+uz*s+nz*d-group.position.z];
- const parts=staticParts(group),grain=woodGrain(),lettering=labels();
- const wood=new THREE.MeshStandardMaterial({color:'#d8b98a',map:grain,roughness:.82});
- const basket=new THREE.MeshStandardMaterial({color:'#b5a06b',roughness:.94});
- const paper=new THREE.MeshStandardMaterial({name:'Takeya paper wrappers',color:'#ebe7d9',roughness:.94});
+ const parts=staticParts(group);
+ const sharedCedar=materials.architecturalSurfaceLibrary?.getMaps('timber')?.map;
+ const grain=sharedCedar??woodGrain();
+ const atlas=textureStreaming.load(new URL('../assets/textures/takeya-counter-v1.webp',import.meta.url).href);
+ atlas.name='Takeya woven bamboo, printed wrappers, powdered sweets and glazed plate';atlas.colorSpace=THREE.SRGBColorSpace;
+ const wood=new THREE.MeshStandardMaterial({name:'Takeya oiled counter boards',color:sharedCedar?'#ffe1bb':'#d8b98a',map:grain,roughness:.66});
+ const basket=new THREE.MeshStandardMaterial({name:'Takeya split bamboo weave',map:atlas,roughness:.9,side:THREE.DoubleSide});
+ const packets=new THREE.MeshStandardMaterial({name:'Takeya printed packets',map:atlas,roughness:.64,side:THREE.DoubleSide});
+ const powder=new THREE.MeshStandardMaterial({name:'Takeya powdered and cut mochi',map:atlas,roughness:.98});
+ const ceramic=new THREE.MeshStandardMaterial({name:'Takeya wheel-thrown saucers',map:atlas,roughness:.33});
+ const paper=new THREE.MeshStandardMaterial({name:'Takeya backing cards',color:'#e4dfd0',roughness:.97});
  const red=materials.vermilionMat??new THREE.MeshStandardMaterial({color:'#b84629',roughness:.7});
  const black=materials.blackNemakiMat??new THREE.MeshStandardMaterial({color:'#292e28',roughness:.65});
- const kinako=new THREE.MeshStandardMaterial({name:'Takeya kinako mochi',color:'#c5aa7d',roughness:.98});
- const matcha=new THREE.MeshStandardMaterial({name:'Takeya matcha mochi',color:'#9daa7c',roughness:.98});
- const printed=new THREE.MeshStandardMaterial({color:'#eee5d0',...(lettering?{map:lettering,color:'#ffffff'}:{}),roughness:.8});
- const box=(w,h,d,s,y,inset,material)=>parts.put(new THREE.BoxGeometry(w,h,d).rotateY(yaw).translate(...at(s,inset,y)),material);
- const top=.79;
- box(1.42,.72,.53,center,.36,.64,wood);box(1.51,.055,.62,center,top-.0275,.62,wood);
+ const box=(w,h,d,s,y,inset,material)=>{
+  const g=new THREE.BoxGeometry(w,h,d);
+  if(material===wood){
+   // The cedar image runs along V. Lay the grain lengthwise before the
+   // counter turns to face the path, including the narrow upright battens.
+   const {position:p,normal:n,uv}=g.attributes,vertical=h>w;
+   for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),py=p.getY(i);
+    const top=Math.abs(n.getY(i))>.5,end=Math.abs(n.getX(i))>.5;
+    const across=top?z:end?z:vertical?x:py;
+    const along=top?x:end||vertical?py:x;
+    uv.setXY(i,across/.68+inset,along/.68+s);
+   }
+  }
+  parts.put(g.rotateY(yaw).translate(...at(s,inset,y)),material,material!==wood);
+ };
+ const faceYaw=Math.atan2(-nx,-nz),right=handed>0?-1:1,top=.79;
+ const put=(g,s,d,y,m,turn=0)=>parts.put(g.rotateY(faceYaw+turn).translate(...at(s,d,y)),m,false);
+ // The old magnet display extended past the timber top by half a metre.
+ // Join the remaining recess to the original counter at its far end.
+ const width=openingWidth-.96,counter=left+.08+width/2;
+ const bodyHeight=top-.055;
+ box(width-.03,bodyHeight,.53,counter,bodyHeight/2,.64,wood);box(width,.055,.64,counter,top-.0275,.63,wood);
  for(let i=0;i<5;i++)box(.025,.65,.018,left+.15+i*.31,.365,.367,wood);
- const stamp=(s,d,y,w,h,slot)=>{
-  const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setX(i,(uv.getX(i)+slot)/3);
-  parts.put(g.rotateX(-Math.PI/2).rotateY(yaw).translate(...at(s,d,y)),printed,false);
- };
- const packets=[paper,kinako,matcha];
- // Quiet folded paper parcels stand on the two shallow back shelves.
- for(const h of [.94,1.64])for(let i=0;i<8;i++){
-  const s=left+.25+i*(openingWidth-.5)/7,w=i%3===0?.16:.20,height=i%3===0?.21:.16;
-  const shape=new THREE.Shape();shape.moveTo(-w*.48,0);shape.lineTo(w*.48,0);shape.lineTo(w*.46,height*.69);
-  shape.lineTo(w*.32,height*.85);shape.lineTo(0,height);shape.lineTo(-w*.32,height*.85);shape.lineTo(-w*.46,height*.69);shape.closePath();
-  const parcel=new THREE.ExtrudeGeometry(shape,{depth:.085,bevelEnabled:false,steps:1}).translate(0,0,-.0425);
-  parts.put(parcel.rotateY(yaw).translate(...at(s,.98,h+.0325)),packets[i%3]);
-  const fold=[at(s-w*.42,.934,h+.0325+height*.70),at(s,.927,h+.0325+height*.91),at(s+w*.42,.934,h+.0325+height*.70)];
-  parts.sheet((handed<0?[fold[0],fold[2],fold[1]]:fold).flat(),packets[i%3]);
-  const face=new THREE.PlaneGeometry(w*.70,height*.43),uv=face.attributes.uv,slot=i%4===1?1:0;
-  for(let j=0;j<uv.count;j++)uv.setX(j,(uv.getX(j)+slot)/3);
-  parts.put(face.rotateY(yaw+(handed>0?Math.PI:0)).translate(...at(s,.927,h+.0325+height*.40)),printed,false);
+ // Display stock on the existing back shelves. The print and pinched seals
+ // are part of each packet, including where it tilts against the shelf back.
+ for(const h of [.94,1.64]){
+  box(openingWidth-.22,.18,.016,openingCenter,h+.12,1.049,wood);
+  for(let i=0;i<8;i++){
+  const w=i%3===0?.118:.135,height=i%3===0?.15:.165,s=left+.25+i*(openingWidth-.5)/7;
+  const packet=sweetPacket(w,height,[0,1,3,2][i%4]).rotateX(-.14);
+  put(packet,s,1.029,h+.0325+height*.5*Math.cos(.14),packets);
+  }
  }
- const foldedWrap=(s,d,y)=>{
-  const p=(x,z,rise=0)=>at(s+x,d+z,y+rise),vertices=[];
-  const tri=(a,b,c)=>vertices.push(...a,...(handed>0?c:b),...(handed>0?b:c));
-  const corners=[p(-.030,-.030),p(.030,-.030),p(.030,.030),p(-.030,.030)];
-  const outer=[p(0,-.045,.010),p(.045,0,.010),p(0,.045,.010),p(-.045,0,.010)];
-  tri(corners[0],corners[1],corners[2]);tri(corners[0],corners[2],corners[3]);
-  for(let i=0;i<4;i++)tri(corners[i],outer[i],corners[(i+1)%4]);
-  parts.sheet(vertices,paper);
- };
  for(let tray=0;tray<3;tray++){
-  const s=left+.29+tray*.47;
-  // Separate rim and crossing strips leave a woven, shallow open basket.
-  parts.put(new THREE.TorusGeometry(.18,.009,4,24).rotateX(Math.PI/2).scale(1.15,1,.78).rotateY(yaw).translate(...at(s,.43,top+.035)),basket);
-  for(let i=-3;i<=3;i++){
-   const t=i*.045,span=2*Math.sqrt(Math.max(0,.18*.18-t*t));
-   box(span,.006,.009,s,top+.012,.43+t*.78,basket);
-   box(.009,.006,span*.78,s+t,top+.015,.43,basket);
+  const s=left+.29+tray*.47,d=.48;
+  put(wovenScoop(),s,d,top,basket);
+  for(const side of [-1,1]){
+   const edge=[];
+   for(let j=0;j<=5;j++){
+    const z=.128-.256*j/5,x=side*.18*(1-.12*(j/5)**2);
+    edge.push(new THREE.Vector3(x,scoopHeight(.18,z),z));
+   }
+   const cane=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge),8,.006,5,false);
+   put(atlasRegion(cane,4,.89,1),s,d,top,basket);
   }
   for(let i=0;i<5;i++){
-   const u=s+(i%3-1)*.085,d=.42+Math.floor(i/3)*.075;
-   foldedWrap(u,d,top+.020);
-   appendMochi(parts,{position:at(u,d,top+.020),yaw,width:.077,height:.043,depth:.071,material:packets[tray]});
+   const x=(i%3-1)*.088+(i>2?.026:0),z=.044-Math.floor(i/3)*.073+(i%2)*.009;
+   const tilt=Math.atan((.128-z)*1.74),turn=Math.sin(i*7+tray*3)*.14;
+   const packet=sweetPacket(.091,.103,tray).rotateX(-Math.PI/2+tilt);
+   put(packet,s+right*x,d-z,top+scoopHeight(x,z)+.003+(i>2?.004:0),packets,turn);
   }
-  stamp(s,.58,top+.018,.20,.085,0);
+ }
+ // Serving reference P3600474: two pieces expose a low layer of bean paste
+ // under a dusting of kinako. The matcha sample alongside is shown whole.
+ const trayCenter=left+.38;
+ box(.445,.009,.235,trayCenter,top+.0045,.79,black);
+ for(const side of [-1,1]){
+  box(.445,.009,.005,trayCenter,top+.011,.79+side*.115,red);
+  box(.005,.009,.232,trayCenter+side*.22,top+.011,.79,red);
+ }
+ const service=coffeeService();
+ for(const g of service.porcelain)put(g,left+.255,.79,top+.009,ceramic,-.36);
+ put(service.coffee,left+.255,.79,top+.009,ceramic);
+ for(let plate=0;plate<2;plate++){
+  const s=left+.48+plate*.52,d=.79,seat=top+(plate===0?.009:0);
+  put(servingPlate(),s,d,seat,ceramic);
+  const liner=atlasRegion(new THREE.PlaneGeometry(.115,.11),7,.50,1).rotateX(-Math.PI/2);
+  put(liner,s,d,seat+.011,powder,.13);
+  if(plate===1){
+   appendMochi(parts,{position:at(s,d,seat+.012),yaw:faceYaw,width:.077,height:.033,depth:.073,
+    material:powder,uvRect:[.378,.013,.497,.488]});
+   continue;
+  }
+  for(const side of [-1,1]){
+   const {body,section}=halfGofukumochi();
+   const turn=side===1?2.28:-.68;
+   for(const g of [body,section])put(g,s+right*side*.015,d-side*.005,seat+.012,powder,turn);
+  }
  }
  // Six small red magnets on pale backing cards, within a black display tray.
  const display=openingCenter+.28;
- box(.70,.025,.39,display,top+.035,.71,black);
+ const trayTop=top+.025,cardTop=trayTop+.006;
+ box(.70,.025,.39,display,top+.0125,.71,black);
  for(let row=0;row<2;row++)for(let col=0;col<3;col++){
   const s=display+(col-1)*.205,d=.62+row*.17;
-  box(.175,.006,.145,s,top+.052,d,paper);
-  for(const side of [-1,1])box(.014,.009,.079,s+side*.038,top+.060,d,red);
-  box(.125,.012,.018,s,top+.062,d-.035,red);
-  box(.101,.010,.011,s,top+.062,d+.010,red);
+  box(.175,.006,.145,s,trayTop+.003,d,paper);
+  for(const side of [-1,1])box(.014,.009,.079,s+side*.038,cardTop+.0045,d,red);
+  box(.125,.012,.018,s,cardTop+.006,d-.035,red);
+  box(.101,.010,.011,s,cardTop+.005,d+.010,red);
  }
- stamp(display,.93,top+.016,.46,.105,2);
+
  const stats=parts.flush();
  group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});
  const shop=root.getObjectByName('Takeya mapped timber and open frontage R89');
@@ -113,10 +147,10 @@ export function buildTakeyaKeepsakes(root,frontage,materials,interactables){
   if(!o.isMesh||Array.isArray(o.material))return;
   const m=o.material;if([0x554331,0x36352c].includes(m.color?.getHex())&&!m.map){m.map=grain;m.needsUpdate=true;reused.add(m);}
  });
- const record={built:true,batches:stats.batches,triangles:stats.triangles,mochi:15,foldedWraps:15,shelfParcels:16,toriiMagnets:6,baskets:3,
-  sourceFeature:'way/301527736',source:SOURCE,productSource:PRODUCT_SOURCE,extraLights:0,extraColliders:0,textures:1+Number(!!lettering),retexturedMaterials:reused.size,
-  limits:'Mochi and kinako/matcha varieties follow the shop description; display, folded wraps and parcel arrangement are inferred. No prices or indoor route asserted.'};
+ const record={built:true,batches:stats.batches,triangles:stats.triangles,mochi:2,cutHalves:2,coffeeServices:1,basketPackets:15,servingPlates:2,shelfParcels:16,toriiMagnets:6,baskets:3,
+  sourceFeature:'way/301527736',source:SOURCE,productSource:PRODUCT_SOURCE,extraLights:0,extraColliders:0,textures:2,retexturedMaterials:reused.size,
+  limits:'Bamboo scoops and packet colours follow the photographed shop display. The kinako cut, cup and tray follow two serving photographs. Counter arrangement, matcha serving and dimensions are inferred.'};
  group.userData={...record,interactable:{language:'en',title:'Takeya · keepsakes',proximity:true,reach:2.5,cooldownMs:1200,
-  prompt:'Browse the keepsakes',directAction:()=>'Soft mochi in folded paper and tiny torii magnets. A memory of the mountain.'}};
+  prompt:'Browse the keepsakes',directAction:()=>'Kinako coats the rice cake. Inside, a thin layer of sweet red bean.'}};
  root.add(group);interactables.push(group);return group.userData;
 }

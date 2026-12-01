@@ -36,6 +36,23 @@ test('shared source geometry calculates its bounds once across repeated placemen
  assert.deepEqual(result.meshes.map(mesh=>mesh.position.x),Array.from({length:100},(_,i)=>i*130));
 });
 
+test('merging shared props never rescans the bounds of temporary transformed copies',()=>{
+ const root=new THREE.Group(),geometry=new THREE.BoxGeometry(1,2,.5),mat=material();
+ geometry.computeBoundingBox();geometry.computeBoundingSphere();
+ const clone=geometry.clone.bind(geometry);let copies=0;
+ geometry.clone=()=>{
+  const copy=clone();copies++;
+  copy.computeBoundingBox=copy.computeBoundingSphere=()=>assert.fail('temporary bounds are unused by merge');
+  return copy;
+ };
+ for(const x of [4,9]){const mesh=new THREE.Mesh(geometry,mat);mesh.position.x=x;root.add(mesh);}
+ const result=batchStaticScene(root);
+ assert.equal(copies,2);assert.equal(result.mergedBatches,1);
+ assert.ok(geometry.boundingBox&&geometry.boundingSphere);
+ const bounds=result.residencyEntries[0].bounds;
+ assert.ok(bounds.containsPoint(new THREE.Vector3(3.5,1,.25))&&bounds.containsPoint(new THREE.Vector3(9.5,-1,-.25)));
+});
+
 test('static render leaves stop composing matrices while retained animation stays automatic',()=>{
  const root=new THREE.Group(),mat=material(),animated=box(root,mat,[2,0,0]);
  box(root,mat,[3,0,0]);box(root,mat,[4,0,0]);

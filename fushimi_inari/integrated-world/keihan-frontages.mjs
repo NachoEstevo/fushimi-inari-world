@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {applyMetricUVs} from './keihan-context-materials.mjs';
+import {stockFoodCase,stockGiftBoxes,paintKyozuanMenu,menuPrintU} from './keihan-case-stock.mjs';
 
 export const keihanFrontageIds=['way/305213552','way/305213538','way/305213554','way/305213533','way/305213560'];
 const definitions=[
@@ -38,6 +39,7 @@ function labelTexture(){
   ctx.fillStyle=i===2?'#393d2c':'#fff5d8';ctx.font='bold 43px serif';ctx.fillText(title,x+256,102,480);
   ctx.font='23px sans-serif';ctx.fillText(subtitle,x+256,184,480);
  }
+ paintKyozuanMenu(ctx);
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
 
@@ -84,7 +86,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
   stone:new THREE.MeshStandardMaterial({color:'#8b8e86',roughness:.95}),
   glass:new THREE.MeshStandardMaterial({color:'#b1cec7',roughness:.35,metalness:.08,transparent:true,opacity:.44,depthWrite:false}),
   red:new THREE.MeshStandardMaterial({color:'#bd4834',roughness:.86}),
-  food:new THREE.MeshStandardMaterial({color:'#ca9c53',roughness:.95}),
+  food:new THREE.MeshStandardMaterial({color:'#fffefe',roughness:.89,vertexColors:true}),
   cloth:new THREE.MeshStandardMaterial({color:'#ffffff',map:clothTexture(),roughness:1,vertexColors:true}),
   lamp:new THREE.MeshStandardMaterial({color:'#fff0ca',emissive:'#ffc16b',emissiveIntensity:1.2,roughness:.6}),
   labels:new THREE.MeshStandardMaterial({color:'#ffffff',map:labelTexture(),roughness:.88})
@@ -102,7 +104,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
    applyMetricUVs(geom);const uv=geom.attributes.uv;
    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*1.5,uv.getY(i)*1.5);
   }
-  if(m.vertexColors){const c=new THREE.Color(tint??'#ffffff'),colors=new Float32Array(geom.attributes.position.count*3);for(let i=0;i<colors.length;i+=3){colors[i]=c.r;colors[i+1]=c.g;colors[i+2]=c.b;}geom.setAttribute('color',new THREE.BufferAttribute(colors,3));}
+  if(m.vertexColors&&!geom.attributes.color){const c=new THREE.Color(tint??(m===palette.food?'#ca9c53':'#ffffff')),colors=new Float32Array(geom.attributes.position.count*3);for(let i=0;i<colors.length;i+=3){colors[i]=c.r;colors[i+1]=c.g;colors[i+2]=c.b;}geom.setAttribute('color',new THREE.BufferAttribute(colors,3));}
   if(!batches.has(m))batches.set(m,[]);batches.get(m).push(geom);
  };
  const box=(w,h,d,x,y,z,mat,yaw=0,tint)=>{if(w<=0||h<=0||d<=0)return;const g=new THREE.BoxGeometry(w,h,d);g.rotateY(yaw);g.translate(x,y,z);put(g,mat,tint);};
@@ -203,7 +205,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
   fb(w-.24,.12,.10,w/2,2.64,-.035,palette.timber);
   if(kind!=='grill'){
    const sign=new THREE.PlaneGeometry(kind==='senbei'?2.25:1.25,kind==='senbei'?.66:.75),uv=sign.attributes.uv;
-   for(let i=0;i<uv.count;i++)uv.setX(i,(uv.getX(i)+storeIndex)/4);
+   for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)+storeIndex)/4,.195+uv.getY(i)*.805);
    const sw=kind==='senbei'?2.25:1.25,sh=kind==='senbei'?.66:.75;
    fb(sw+.18,sh+.16,.08,w/2,3.54,-.022,palette.timber);
    for(const yy of [3.54-sh/2-.025,3.54+sh/2+.025])fb(sw+.14,.045,.09,w/2,yy,.015,palette.food);
@@ -218,11 +220,20 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
    for(const y of [1.58,2.05]){
     fb(bw-.12,.045,.32,u,y,-1.12,palette.timber);
     for(const du of [-bw*.35,bw*.35])fb(.035,.18,.25,u+du,y-.10,-1.15,palette.stone);
-    for(let i=0;i<5;i++){
-     const x=u-bw*.32+i*bw*.16,ph=.21+(i%3)*.035;
-     fb(.14,ph,.13,x,y+.023+ph/2,-1.10,kind==='senbei'?palette.food:palette.plaster);
-     fb(.10,.055,.008,x,y+.11,-1.031,i%2?palette.red:palette.dark);
-     fb(.15,.018,.14,x,y+.032+ph,-1.10,palette.timber);
+    for(let i=0;i<3;i++){
+     const x=u+(i-1)*bw*.24;
+     if(kind==='senbei'){
+      // Flat wrapping stock and presentation boxes in the dark workshop.
+      const h=i===1?.115:.085;
+      fb(.24,h,.16,x,y+.023+h/2,-1.11,palette.food,i===1?'#ae513d':'#c99d67');
+      fb(.25,.018,.166,x,y+.024+h,-1.11,palette.food,'#d4ae83');
+      fb(.049,h+.023,.169,x+.052,y+.027+h/2,-1.11,palette.food,'#ece2d1');
+     }else{
+      // Nested takeaway cups and a rim on the top cup, not plaster stock.
+      const h=.12+i*.021,stack=new THREE.CylinderGeometry(.059,.041,h,10);
+      shaped(stack,x,y+.023+h/2,-1.11,palette.food,'#ebdfcd');
+      for(let j=0;j<3;j++)shaped(new THREE.CylinderGeometry(.060-j*.002,.060-j*.002,.005,10,1,true),x,y+.023+h-j*.016,-1.11,palette.food,'#d6bea2');
+     }
     }
    }
   }
@@ -235,7 +246,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
    for(const du of [-.11,.11]){fb(.035,.15,.045,u+du,1.18,-.85,palette.dark);fb(.075,.035,.065,u+du,1.245,-.83,palette.red);}
    fb(.42,.025,.20,u,.985,-.85,palette.dark);
   }
-  for(const [u,bw]of caseData){
+  for(const [slot,[u,bw]]of caseData.entries()){
    fb(bw,.68,.68,u,.34,-.43,kind==='senbei'?palette.timber:palette.plaster);blocker(bw,.68,u,-.43,0,1.25,'keihan_store_display_case');
    fb(bw,.065,.74,u,.73,-.43,palette.dark);fb(bw,.06,.62,u,1.20,-.42,palette.plaster);
    if(kind==='senbei'){
@@ -248,25 +259,8 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
     }
    }else fb(bw-.09,.40,.035,u,.98,-.085,palette.glass);
    for(const du of [-bw/2+.025,bw/2-.025])fb(.05,.47,.63,u+du,.98,-.42,palette.timber);
-   for(let row=0;row<2;row++)for(let col=0;col<5;col++){
-    const x=u-bw*.39+col*bw*.195,y=.81+row*.20;
-    if(kind==='senbei'){
-     const cracker=new THREE.CylinderGeometry(.071,.071,.025,10);cracker.rotateX(Math.PI/2);shaped(cracker,x,y,-.20-row*.16,palette.food);
-     // The shop identifies fox and bell senbei; simplified silhouettes are
-     // original geometry, not copies of packaging or claims of current stock.
-     if(col%2===0){
-      for(const dx of [-.044,.044]){const ear=new THREE.ConeGeometry(.029,.065,3);ear.rotateZ(dx<0?.22:-.22);shaped(ear,x+dx,y+.058,-.20-row*.16,palette.food);}
-     }else fb(.045,.025,.025,x,y-.068,-.20-row*.16,palette.food);
-     for(const dx of [-.023,.023])fb(.017,.026,.008,x+dx,y-.006,-.182-row*.16,palette.timber);
-     fb(.17,.025,.11,x,y-.063,-.20-row*.16,palette.red);
-    }else{
-     const bowl=new THREE.CylinderGeometry(.065,.048,.055,8);shaped(bowl,x,y,-.21-row*.16,palette.plaster);
-     shaped(new THREE.SphereGeometry(.052,8,4),x,y+.046,-.21-row*.16,palette.plaster,col%2?'#6b814b':'#f2e8cd');
-    }
-   }
-   if(kind==='senbei')for(let col=0;col<4;col++){
-    const x=u-bw*.33+col*bw*.22;fb(.21,.20,.15,x,1.33,-.40,palette.red);fb(.15,.045,.018,x,1.35,-.316,palette.plaster);
-   }
+   stockFoodCase(kind,u,bw,slot,{fb,shaped,palette});
+   if(kind==='senbei')stockGiftBoxes(slot,u,bw,{fb,shaped,palette});
   }
   if(kind==='senbei'){
    // The photograph shows a shallow tiled eave, not a new main-roof shape.
@@ -287,16 +281,16 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
    // exact arrangement is inferred, rather than a claim about today's menu.
    for(let i=0;i<2;i++){
     const u=i?.94:w-.83,board=new THREE.PlaneGeometry(1.15,.42),uv=board.attributes.uv;
-    for(let j=0;j<uv.count;j++)uv.setX(j,(uv.getX(j)+2+i)/4);
+    for(let j=0;j<uv.count;j++)uv.setXY(j,(uv.getX(j)+2+i)/4,.195+uv.getY(j)*.805);
     board.rotateY(Math.PI);shaped(board,u,3.54,.035,palette.labels);
     fb(1.21,.48,.035,u,3.54,-.022,palette.timber);
    }
-   // Long illustrated menu strip is interpreted with simple product motifs,
-   // no copied prices or advertisements. Eight panels share existing batches.
+   // The photographed strip is printed and set behind dark mullions.
+   fb(w-.28,.37,.045,w/2,2.43,-.018,palette.dark);
    for(let i=0;i<8;i++){
-    const u=.29+i*(w-.58)/7;fb((w-.35)/8,.34,.04,u,2.43,-.015,palette.plaster);
-    shaped(new THREE.ConeGeometry(.06,.14,8),u,2.40,.02,palette.food);
-    shaped(new THREE.SphereGeometry(.06,8,4),u,2.49,.02,palette.plaster,i%2?'#6b814b':'#f2e8cd');
+    const panelW=(w-.30)/8,board=new THREE.PlaneGeometry(panelW-.024,.307),uv=board.attributes.uv;
+    for(let j=0;j<uv.count;j++)uv.setXY(j,menuPrintU(i,uv.getX(j)),.005+uv.getY(j)*.168);
+    board.rotateY(Math.PI);shaped(board,.15+(i+.5)*panelW,2.43,.008,palette.labels);
    }
    for(const center of [1.00,w-1.0]){
     fb(1.44,.95,.06,center,4.64,-.015,palette.dark);
@@ -349,7 +343,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
   return null;
  };
  group.userData={built:true,builtIds:stores.map(s=>s.id),storefronts:publicStores,lightPositions,openServiceBays:4,surfaceHeight,collidersAdded:pending.length,materialBatches:group.children.length,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),sources:['https://www.youtube.com/watch?v=K0UC5GkHbaU&t=35s','https://inari-kyoto.com/hogyokudo','https://inari-kyoto.com/kyozuan','Street View October 2024 panorama jdt_0bBLBQcMoedhCMDVJA','Street View November 2020 panorama 6ki716lGb157sL6O6f-Gqw'],provenance:'Named OSM footprints 305213552/305213538 and merchant-association photos. North-side counter appearance from October 2024 Street View; parcel 305213554 is photo-inferred. Anonymous rows 305213533/305213560 interpret observed November 2020 facade classes. No additional business-name claims.',inferred:'Six-metre envelopes retain the existing default two-storey massing. Counter dimensions, upper elevations outside the crop and exact product positions are inferred. Public-road fronts remain clear. Four open anonymous service bays are interpretive additions requested for the expanded experience, not observed operating-status claims. No claim of current inventory or surveyed dimensions. Cloth seams, sloped canopies and piped soft-serve/product forms use the user video as typological reference; its edited sequence does not establish these exact parcel details.'};
- group.userData.productDetails={source:'https://inari-kyoto.com/kyozuan',categories:['tofu-soft-serve','matcha-tofu-soft-serve'],boards:2,inferred:'Original product-category typography, colors and board placement; not a current menu or stock claim.'};
+ group.userData.productDetails={source:'https://inari-kyoto.com/kyozuan',categories:['tofu-soft-serve','matcha-tofu-soft-serve'],boards:2,caseProducts:['soy-milk doughnuts','soy-milk pudding'],menuSource:'https://kyouzuan-hushimiinariten.take-eats.jp/',inferred:'Original product-category typography, colors and board placement; not a current menu or stock claim.'};
  group.userData.hogyokudoDetails={source:'https://inari-kyoto.com/hogyokudo',photo:'https://inari-kyoto.com/wp/wp-content/uploads/2021/12/hogyokudo_main.jpg',features:['paired angled glazed timber cases','rigid ribbed lower eave beneath tiled ledge','recessed timber surround and panel','fox and bell senbei silhouettes'],inferred:'Case and canopy dimensions, framing, workshop depth and product placement are approximate; no current stock claim.'};
  root.add(group);colliders.push(...pending);return {group,...group.userData};
 }

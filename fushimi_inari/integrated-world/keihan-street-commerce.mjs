@@ -118,15 +118,26 @@ export function installKeihanStreetCommerce(assembly){
    for(const u of [s.width*.32,s.width*.67])for(let row=0;row<3;row++)
     appendStreetFood(b,'grill','dango',{position:[u-.115,1.141,.28+row*.12],pose:'horizontal'});
   }else for(let j=0;j<2;j++){
-   const u=s.width*(j?.72:.28),frontShelf=s.kind==='senbei',trayY=onCounter+.0175;
-   box(.61,.035,frontShelf?.22:.35,u,onCounter,frontShelf?-.16:-.44,'metal');
-   for(let col=0;col<4;col++){
-    const x=u-.21+col*.14;
-    if(frontShelf)appendStreetFood(b,'senbei','fox-senbei',{position:[x,trayY,.23],pose:'flat'});
-    else appendStreetFood(b,'soft-serve',col%2?'matcha':'tofu',{position:[x,trayY,.44]});
+   const isWafer=s.kind==='senbei',edgeOffset=isWafer?.90:j?.83:.94;
+   const u=j?s.width-edgeOffset:edgeOffset,trayY=onCounter+.0175;
+   box(.64,.035,.31,u,onCounter,-.30,'metal');
+   if(isWafer){
+    // The shop makes two sizes of pressed mask. Show their sloping brow in
+    // profile as well as a small face-up stack like the association photograph.
+    for(const [du,scale] of [[-.21,1],[.21,.82]]){
+     appendStreetFood(b,'senbei','fox-senbei',{position:[u+du,trayY,.246],pose:'rack',scale,variant:j*3+du*4});
+     const support=new THREE.BoxGeometry(.045,.075*scale,.009);
+     support.rotateX(.56);support.translate(u+du,trayY+.039*scale,.246+.028*scale);
+     b.put(support,'metal');
+    }
+    appendStreetFood(b,'senbei','fox-senbei',{position:[u,trayY,.21],pose:'stack',variant:j+1});
+   }else{
+    // Two legible servings per tray. The old blank upright block hid the cup
+    // lip from pavement height. The storefront's own signs identify the shop.
+    for(const [du,item] of [[-.12,j?'matcha':'tofu'],[.12,j?'tofu':'matcha']]){
+     appendStreetFood(b,'soft-serve',item,{position:[u+du,trayY,.30]});
+    }
    }
-   box(.56,.025,.015,u,onCounter+.08,frontShelf?-.25:-.58,'color','#b79a65');
-   box(.12,.13,.025,u,onCounter+.1,-.19,'white');
   }
   // Cooking equipment and the grill menu belong only to the food counter,
   // not the named senbei or tofu/soft-serve merchants.
