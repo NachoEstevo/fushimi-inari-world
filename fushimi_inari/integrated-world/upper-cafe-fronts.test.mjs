@@ -33,7 +33,7 @@ test('real mapped upper cafes receive priority within the existing route and cel
  const cells=new Map();for(const record of result.stats.records){const b=record.bounds,key=`${Math.floor((b[0]+b[2])/2/256)},${Math.floor((b[1]+b[3])/2/256)}`;cells.set(key,(cells.get(key)??0)+1);}
  for(const count of cells.values())assert.ok(count<=8);
  result.dispose();
- const excluded=make({excludesBuilding:b=>ids.includes(b.id)||['way/626313745','way/301527778','way/301527776'].includes(b.id)});
+ const excluded=make({excludesBuilding:b=>ids.includes(b.id)||['way/626313745','way/301527778','way/301527776','way/301527780','way/301554311','way/301554317'].includes(b.id)});
  for(const id of ids)assert.equal(excluded.detailedIds.has(id),false);
  assert.equal(excluded.stats.records.some(record=>record.upperCafe),false);excluded.dispose();
  const distant=make({segments:[],maxDistance:24});for(const id of ids)assert.equal(distant.detailedIds.has(id),false);assert.equal(distant.group.children.length,0);distant.dispose();
@@ -75,7 +75,7 @@ test('Tsujitei has narrow cloth panels with per-panel UVs and observed vertical 
   const backFacing=(-dz*(cx-edge[0])+dx*(cz-edge[2]))<0;
   assert.equal(v[0].uv[0],backFacing?1:0);assert.equal(v[1].uv[0],backFacing?0:1);
   const result=createMappedBuildingFinishes({buildings:[cafe,shrine],segments:[{a:cafe.points[0],b:cafe.points[1]}],ground:()=>200});
-  assert.deepEqual(texts,['辻','亭','●','16','い','せ','や','い','せ','や']);assert.ok(result.stats.textureBytes>0);result.dispose();
+  assert.deepEqual(texts.slice(0,10),['辻','亭','●','16','い','せ','や','い','せ','や']);assert.ok(result.stats.textureBytes>0);result.dispose();
  }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old;}
 });
 

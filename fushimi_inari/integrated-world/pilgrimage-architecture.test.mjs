@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {heightAt} from '../geography/geo-core.mjs';
 import {appendIseya,iseyaId,iseyaShopLane} from './iseya-frontage.mjs';
 import {createMappedBuildingFinishes} from './mapped-building-finishes.mjs';
-import {clearIseyaTerrace} from './pilgrimage-terraces.mjs';
+import {clearIseyaTerrace,clearIllustrativeSummitWayside} from './pilgrimage-terraces.mjs';
 import {refineMitsurugiStoneAndWell} from './mitsurugi-stone-and-well.mjs';
 import {replaceSummitMarker} from './ichinomine-elevation-sign.mjs';
 import {refineGozendani} from './gozendani-prayer-hall.mjs';
@@ -109,4 +109,21 @@ test('summit notice sits on the granite pedestal and the reversible replacement 
   const r=replaceSummitMarker(canopy,canvas);assert.ok(r);assert.equal(cap.parent,null);assert.equal(post.parent,null);
   assert.equal(base.children.length,1);assert.ok(text.includes('標高233m'));assert.equal(replaceSummitMarker(canopy,canvas),null);
   r.dispose();assert.equal(cap.parent,compound);assert.equal(post.parent,compound);assert.equal(base.children.length,0);
+});
+
+test('the copied summit-ascent terrace leaves no pick, candle or solid on the stairs',()=>{
+ const root=new THREE.Group(),old=new THREE.Group(),pick=box(.42,1.65,.22,0,1.675,-.25);
+ const slab=box(4.6,.55,3.2,0,.275,0),flame=new THREE.Object3D(),live=new THREE.Object3D();
+ pick.userData.interactable={title:'Kami-no-sha Approach Otsuka (一ノ峰参道お塚)'};
+ old.add(slab,pick,flame);old.position.set(1091.616,218,39.439);root.add(old,live);
+ const legacy={interactables:[live,pick],flickeringCandleMeshes:[live,flame]};
+ const solid={type:'box',args:[1091.616,39.439,2.2,1.6,0,218,220.8,'wayside_otsuka']};
+ const others={...solid,args:[...solid.args]};others.args[0]+=5;
+ const colliders=[others];
+ assert.equal(clearIllustrativeSummitWayside(root,legacy,colliders),null);
+ colliders.push(solid);
+ assert.ok(clearIllustrativeSummitWayside(root,legacy,colliders));
+ assert.deepEqual(colliders,[others]);assert.deepEqual(root.children,[live]);
+ assert.deepEqual(legacy.interactables,[live]);assert.deepEqual(legacy.flickeringCandleMeshes,[live]);
+ assert.equal(clearIllustrativeSummitWayside(root,legacy,colliders),null);
 });

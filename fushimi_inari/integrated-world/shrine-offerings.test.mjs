@@ -50,7 +50,8 @@ test('inherited otsuka retain placement and identity, with rounded crowns and bo
   assert.equal(stele.userData.interactable.title,'retained');
   assert.notEqual(stele.material.map,original.map,'specific legacy deity must not repeat');
   const p=stele.geometry.attributes.position;
-  assert.ok(p.count<=150);assert.ok(stele.geometry.index.count/3<=180);
+  assert.deepEqual(stele.geometry.parameters,{width:size[0],height:size[1],depth:size[2]});
+  assert.ok(p.count<=50);assert.ok(stele.geometry.index.count/3<=70);
   const atCentre=[],atEdge=[];
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
@@ -79,11 +80,11 @@ test('all zones lazily share one stone atlas while headless use cannot poison br
  const previous=globalThis.document;delete globalThis.document;
  try{
   const headless=make('summit');assert.equal(headless.material.map,null);
-  let canvases=0;const text=[];
-  globalThis.document={createElement:()=>{canvases++;return {getContext:()=>({fillRect(){},fillText(s){text.push(s);}})};}};
+  let canvases=0;const text=Array.from({length:8},()=>[]);
+  globalThis.document={createElement:()=>{canvases++;return {getContext:()=>({fillRect(){},fillText(s,x,y){if(this.fillStyle==='#474a43')text[Math.floor(x/64)+Math.floor(y/256)*4].push(s);}})};}};
   const a=make('summit'),b=make('ninomine'),c=make('mitsurugi');
   assert.ok(a.material.map);assert.equal(a.material,b.material);assert.equal(a.material,c.material);
-  assert.notEqual(a.material,headless.material);assert.equal(canvases,1);assert.deepEqual(text,['奉','納']);
+  assert.notEqual(a.material,headless.material);assert.equal(canvases,1);assert.deepEqual(text.map(chars=>chars.join('')),['奉納','稲荷大神','大神','','末広大神','青木大神','白菊大神','']);
   assert.equal(a.material.map.image.width,256);assert.equal(a.material.map.image.height,512);
   assert.equal(a.material.normalMap,null);assert.equal(a.material.roughnessMap,null);
   assert.ok(original.map&&original.normalMap&&original.roughnessMap,'borrowed source maps remain intact');
@@ -91,4 +92,48 @@ test('all zones lazily share one stone atlas while headless use cannot poison br
   const d=new THREE.Mesh(new THREE.BoxGeometry(.54,1.24,.26),other);group.add(d);refineShrineOfferings(group);
   assert.notEqual(d.material,a.material);assert.equal(d.material.map,a.material.map);assert.equal(canvases,1);
  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});
+
+test('site-specific inscriptions only appear on principal stones at the authored altar',()=>{
+  for(const [zone,tile] of [['summit',4],['ninomine',5],['sannomine',6],['mitsurugi',7]]){
+    const group=new THREE.Group();group.userData.zone=zone;
+    const summit=zone==='summit';
+    const size=summit?[1.15,2.65,.45]:[.92,2.15,.45];
+    const stone=new THREE.Mesh(new THREE.BoxGeometry(...size));
+    stone.position.set(0,summit?4.26:4.01,-6.25);
+    const displaced=stone.clone();displaced.position.z+=1;
+    const interaction={title:zone};stone.userData.interactable=interaction;
+    group.add(stone,displaced);refineShrineOfferings(group);
+    assert.equal(stone.geometry.type,'BufferGeometry');assert.equal(stone.userData.interactable,interaction);
+    assert.equal(displaced.geometry.type,'BoxGeometry');
+    const uv=stone.geometry.getAttribute('uv');
+    for(let i=0;i<uv.count;i++){
+      assert.equal(Math.floor(uv.getX(i)*4),tile%4);
+      assert.equal(Math.floor((1-uv.getY(i))*2),Math.floor(tile/4));
+    }
+  }
+});
+
+test('small stones and votive offerings sit on the stonework that actually extends under each row',()=>{
+  const group=new THREE.Group();group.userData.zone='ninomine';
+  const compound=new THREE.Group();group.add(compound);
+  function box(w,h,d,x,y,z){
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d));mesh.position.set(x,y,z);compound.add(mesh);return mesh;
+  }
+  box(9.2,1.02,8.2,0,.51,-3.85);
+  for(let i=0;i<3;i++)box(6.6-i*1.2,.68,3.6-i,0,1.36+i*.68,-5.6-i*.35);
+  const buried=box(.54,1.24,.26,1.2,2,-6.1);
+  const elevated=box(.54,1.24,.26,3.4,3.55,-6.1);
+  const farEdge=box(.54,1.24,.26,3.2,3.55,-7.99);
+  const offering=box(.36,.42,.06,3.40,2,-5.88);
+  const fox=new THREE.Mesh(new THREE.ConeGeometry(.16,.52,6));fox.position.set(3.4,2.3,-5.8);
+  const bib=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.15,8));bib.position.set(3.4,2.23,-5.8);
+  compound.add(fox,bib);
+  refineShrineOfferings(group);
+  for(const [mesh,h,top] of [[buried,.62,3.06],[elevated,.62,1.02],[farEdge,.62,1.02],[offering,.21,1.02],[fox,.26,1.02]]){
+    assert.ok(Math.abs(mesh.position.y-h-top)<.009);
+  }
+  assert.ok(Math.abs(fox.position.y-bib.position.y-.07)<1e-6);
+  const heights=compound.children.map(o=>o.position.y);
+  refineShrineOfferings(group);assert.deepEqual(compound.children.map(o=>o.position.y),heights);
 });

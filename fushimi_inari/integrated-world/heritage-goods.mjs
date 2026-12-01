@@ -8,11 +8,15 @@ const point=(position,yaw,x,y,z)=>{
  return [position[0]+c*x+s*z,position[1]+y,position[2]-s*x+c*z];
 };
 
-export function appendMochi(parts,{position,yaw=0,width=.10,height=.055,depth=.09,material}){
+export function appendMochi(parts,{position,yaw=0,width=.10,height=.055,depth=.09,material,uvRect}){
  const geometry=new THREE.SphereGeometry(1,10,7),p=geometry.attributes.position;
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),flattened=Math.max(0,(y+1)/2-.075)/.925;
   p.setXYZ(i,x*width*.5*(1+.025*z),flattened*height,z*depth*.5*(1+.025*x));
+ }
+ if(uvRect){
+  const [left,bottom,right,top]=uvRect,uv=geometry.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,left+(right-left)*uv.getX(i),bottom+(top-bottom)*uv.getY(i));
  }
  geometry.computeVertexNormals();parts.put(place(geometry,position,yaw),material,false);
 }

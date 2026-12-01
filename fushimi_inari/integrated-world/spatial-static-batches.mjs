@@ -6,24 +6,23 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export function batchStaticScene(root,retained=new Set(),cellSize=128,residencyRetained=new Set()){
  root.updateMatrixWorld(true);
  const buckets=new Map(),meshes=[],sectors=new Map(),residencyEntries=[];
- const effectivelyVisible=object=>{for(let o=object;o;o=o.parent){if(!o.visible)return false;if(o===root)break;}return true;};
+ const center=new THREE.Vector3(),worldBox=new THREE.Box3(),toRoot=new THREE.Matrix4();
  function sectorFor(object){
   if(!object.geometry.boundingSphere)object.geometry.computeBoundingSphere();
-  const center=object.geometry.boundingSphere.center.clone().applyMatrix4(object.matrixWorld);
+  center.copy(object.geometry.boundingSphere.center).applyMatrix4(object.matrixWorld);
   const cell=[Math.floor(center.x/cellSize),Math.floor(center.z/cellSize)],key=cell.join(',');
   if(!sectors.has(key))sectors.set(key,{bounds:new THREE.Box3(),retained:[]});
   const sector=sectors.get(key);
   if(!object.geometry.boundingBox)object.geometry.computeBoundingBox();
-  sector.bounds.union(object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld));
+  sector.bounds.union(worldBox.copy(object.geometry.boundingBox).applyMatrix4(object.matrixWorld));
   return {cell,sector};
  }
- root.traverse(object=>{
-  if(!object.isMesh||object.isInstancedMesh||!effectivelyVisible(object))return;
+ root.traverseVisible(object=>{
+  if(!object.isMesh||object.isInstancedMesh)return;
   if(retained.has(object)){if(residencyRetained.has(object))sectorFor(object).sector.retained.push(object);return;}
   if(Array.isArray(object.material))return;
   // Repeated props share geometry; scanning every vertex again for every
   // placement makes preparation scale with instances instead of unique assets.
-  if(!object.geometry.boundingSphere)object.geometry.computeBoundingSphere();
   const {cell}=sectorFor(object);
   const key=cell.join(',')+':'+object.material.uuid+Object.keys(object.geometry.attributes).sort().join(',')+Boolean(object.geometry.index)+`:${object.castShadow}:${object.receiveShadow}`;
   if(!buckets.has(key))buckets.set(key,{cell,objects:[]});buckets.get(key).objects.push(object);
@@ -33,7 +32,14 @@ export function batchStaticScene(root,retained=new Set(),cellSize=128,residencyR
  for(const {cell,objects}of buckets.values()){
   sourceMeshes+=objects.length;
   if(objects.length<2){meshes.push(objects[0]);residencyEntries.push({object:objects[0],cell});continue;}
-  const geometries=objects.map(o=>o.geometry.clone().applyMatrix4(inverseRoot.clone().multiply(o.matrixWorld)));
+  const geometries=objects.map(object=>{
+   const copy=object.geometry.clone();
+   // Three recomputes both bounds during applyMatrix4 if they exist. The
+   // merge reads attributes and indices only; sectorFor kept the world bounds.
+   copy.boundingBox=null;
+   copy.boundingSphere=null;
+   return copy.applyMatrix4(toRoot.multiplyMatrices(inverseRoot,object.matrixWorld));
+  });
   const merged=mergeGeometries(geometries,false);geometries.forEach(g=>g.dispose());
   if(!merged){meshes.push(...objects);residencyEntries.push(...objects.map(object=>({object,cell})));continue;}
   const mesh=new THREE.Mesh(merged,objects[0].material);

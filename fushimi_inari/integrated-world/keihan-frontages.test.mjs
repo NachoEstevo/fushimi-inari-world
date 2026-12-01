@@ -156,3 +156,47 @@ test('Hogyokudo wooden recess is on the photographed right-hand side',()=>{
  assert.equal(hit(.20)?.object.material.color.getHexString(),'70503a','the right-hand half has the wooden panel');
  assert.equal(hit(.80)?.object.material.color.getHexString(),'272e2b','the left-hand recess remains dark');
 });
+
+test('the two showcases keep their actual products inside the glass, with baked colour and a pierced doughnut',async()=>{
+ const {stockFoodCase}=await import('./keihan-case-stock.mjs');
+ const stock=(kind,slot)=>{
+  const solids=[],placed=[],palette={food:new THREE.MeshStandardMaterial({vertexColors:true})};
+  stockFoodCase(kind,.90,1.35,slot,{palette,fb:(...args)=>solids.push(args),
+   shaped:(g,x,y,v,m)=>{assert.equal(m,palette.food);assert.ok(v<=-.30&&y>=.79&&y<1.16);placed.push(g);}});
+  return {solids,placed};
+ };
+ const senbei=stock('senbei',0),soy=stock('soft-serve',0);
+ assert.ok(senbei.placed.some(g=>g.type==='LatheGeometry'&&g.attributes.color),'bell-shaped fortune wafer');
+ const fox=senbei.placed.find(g=>g.type==='BufferGeometry'&&g.attributes.color);
+ assert.ok(fox);fox.computeBoundingBox();assert.ok(fox.boundingBox.max.y>.125);
+ const mesh=new THREE.Mesh(fox,new THREE.MeshBasicMaterial());
+ assert.ok(new THREE.Raycaster(new THREE.Vector3(0,.06,-.2),new THREE.Vector3(0,0,1)).intersectObject(mesh).length,'wafer faces through the glass');
+ const ring=soy.placed.find(g=>g.type==='TorusGeometry');
+ assert.ok(ring?.attributes.color);assert.ok(new Set(ring.attributes.color.array).size>20);
+ const shape=new THREE.Mesh(ring,new THREE.MeshBasicMaterial({side:THREE.DoubleSide})),normal=new THREE.Vector3(0,0,1).applyAxisAngle(new THREE.Vector3(1,0,0),-.55);
+ assert.equal(new THREE.Raycaster(normal.clone(),normal.negate()).intersectObject(shape).length,0,'the central hole is open');
+ assert.ok(soy.placed.some(g=>g.type==='CylinderGeometry'&&g.parameters.radiusTop>.05),'lidded soy pudding');
+});
+
+test('Hogyokudo carries closed gift packs and open cases on opposite counters with their own print',async()=>{
+ const {menuPrintU,stockGiftBoxes}=await import('./keihan-case-stock.mjs');
+ const palette={labels:{},food:{}},sides=[[],[]];
+ for(const [index,side] of sides.entries()){
+  stockGiftBoxes(index,.90,1.35,{palette,fb(){},shaped:(g,x,y,v,mat)=>{
+   assert.ok(y>=1.23&&v<-.35&&v>-.68);
+   if(mat===palette.labels){
+    const uv=g.attributes.uv;
+    for(let j=0;j<uv.count;j++)assert.ok(uv.getX(j)>menuPrintU(7,1)&&uv.getY(j)<.18);
+   }
+   side.push(g);
+  }});
+ }
+ assert.equal(sides[1].filter(g=>g.type==='TubeGeometry').length,3);
+ const wares=sides[0].filter(g=>g.type==='BufferGeometry'&&g.hasAttribute('color'));
+ assert.equal(wares.length,4);
+ assert.equal(sides[0].filter(g=>g.type==='LatheGeometry').length,2);
+ for(const g of wares){
+  const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial());
+  assert.ok(new THREE.Raycaster(new THREE.Vector3(0,.20,.05),new THREE.Vector3(0,-1,0)).intersectObject(mesh).length);
+ }
+});

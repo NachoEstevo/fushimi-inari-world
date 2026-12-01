@@ -293,7 +293,7 @@ try {
   const contextRoutes=[assembly.spatial.main,assembly.spatial.returning,...assembly.spatial.twins.map(path=>Array.from({length:81},(_,i)=>path.at(i/80).point)),assembly.keihanStation?.routePoints,assembly.keihanApproach?.routePoints,assembly.inariStationRoute?.routePoints].filter(route=>route?.length>1);
   const contextSegments=contextRoutes.flatMap(route=>route.slice(1).map((b,i)=>({a:route[i],b})));
   await startupCheckpoint('createMappedBuildingFinishes');
-  const contextFinishes=createMappedBuildingFinishes({buildings:features.buildings,segments:contextSegments,ground,excludesBuilding:assembly.excludesBuilding,omitBuilding:omitContext,surfaceLibrary:assembly.architecturalSurfaces});
+  const contextFinishes=createMappedBuildingFinishes({buildings:features.buildings,segments:contextSegments,ground,walkHeight:assembly.walkHeight,excludesBuilding:assembly.excludesBuilding,omitBuilding:omitContext,surfaceLibrary:assembly.architecturalSurfaces});
   buildingGroup.add(contextFinishes.group);
   inferredHeightCount=contextFinishes.stats.records.filter(record=>record.heightSource!=='height').length;
   telemetry.report('mappedBuildingFinishes',contextFinishes.stats);

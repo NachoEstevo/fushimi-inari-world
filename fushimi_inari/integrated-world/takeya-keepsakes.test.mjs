@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import {buildKumatakaTakeyaFrontage} from './kumataka-takeya-frontage.mjs';
 import {buildTakeyaKeepsakes} from './takeya-keepsakes.mjs';
+import {halfGofukumochi,coffeeService} from './takeya-counter-goods.mjs';
+import {textureTierURL} from './texture-streaming.mjs?v=repair-20261025b';
 
 const features=JSON.parse(fs.readFileSync(new URL('../geography/features.json',import.meta.url)));
 function fixture(){
@@ -14,8 +16,8 @@ function fixture(){
 }
 test('photo-inspired products occupy the registered shop recess and leave paths and colliders intact',()=>{
  const f=fixture(),before=JSON.stringify(f.colliders),r=buildTakeyaKeepsakes(f.root,f.frontage,f.materials,f.interactables);
- assert.equal(r.built,true);assert.equal(r.toriiMagnets,6);assert.equal(r.mochi,15);assert.equal(r.shelfParcels,16);assert.equal(r.baskets,3);
- assert.equal(r.extraLights,0);assert.equal(r.extraColliders,0);assert.ok(r.batches<=8);assert.ok(r.triangles<6000);
+ assert.equal(r.built,true);assert.equal(r.toriiMagnets,6);assert.equal(r.mochi,2);assert.equal(r.coffeeServices,1);assert.equal(r.cutHalves,2);assert.equal(r.basketPackets,15);assert.equal(r.servingPlates,2);assert.equal(r.shelfParcels,16);assert.equal(r.baskets,3);
+ assert.equal(r.extraLights,0);assert.equal(r.extraColliders,0);assert.ok(r.batches<=8);assert.ok(r.triangles<3866);
  assert.equal(JSON.stringify(f.colliders),before);assert.equal(f.interactables.length,1);
  const group=f.interactables[0];group.updateWorldMatrix(true,true);
  const {a,b,length,inward:[nx,nz],openingCenter,openingWidth}=f.frontage.frontage;
@@ -32,51 +34,79 @@ test('photo-inspired products occupy the registered shop recess and leave paths 
  assert.equal(buildTakeyaKeepsakes(f.root,f.frontage,f.materials,f.interactables),r);assert.equal(f.interactables.length,1);
  assert.ok(group.userData.interactable.directAction().length<100);
 });
-test('shelf stock has camera-facing printed labels and remains inside the bounded recess',()=>{
- const previous=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
- try{const f=fixture();buildTakeyaKeepsakes(f.root,f.frontage,f.materials,f.interactables);const labels=[];f.interactables[0].traverse(o=>{if(o.isMesh&&o.material.map?.name==='Takeya shared package lettering')labels.push(o);});
-  assert.equal(labels.length,1);const uv=labels[0].geometry.attributes.uv;assert.ok(uv.count>=20*6,'shelf packages and display cards share one atlas');
- }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+test('both tiers fetch the same small atlas and the four counter surfaces share its texture',()=>{
+ const f=fixture();buildTakeyaKeepsakes(f.root,f.frontage,f.materials,f.interactables);
+ const group=f.interactables[0],materials=group.children.map(o=>o.material);
+ const names=['Takeya printed packets','Takeya split bamboo weave','Takeya powdered and cut mochi','Takeya wheel-thrown saucers'];
+ const maps=names.map(name=>materials.find(m=>m.name===name)?.map);
+ assert.ok(maps[0]);assert.ok(maps.every(m=>m===maps[0]));
+ const wanted=new URL('../assets/textures/takeya-counter-v1.webp',import.meta.url).href;
+ const balanced=textureTierURL(wanted,'balanced');assert.equal(balanced,textureTierURL(wanted,'high'));
+ const payload=fs.readFileSync(new URL(balanced));
+ assert.equal(payload.subarray(8,12).toString(),'WEBP');assert.ok(payload.length<28*1024);
 });
 
-test('the sweets have rounded bodies on folded paper, inside the existing baskets',()=>{
- const f=fixture(),record=buildTakeyaKeepsakes(f.root,f.frontage,f.materials,f.interactables),group=f.interactables[0];
- assert.equal(record.foldedWraps,15);const body=[];
- group.traverse(mesh=>{if(mesh.isMesh&&['Takeya kinako mochi','Takeya matcha mochi'].includes(mesh.material.name))body.push(mesh);});
- assert.equal(body.length,2);
- for(const mesh of body){
-  const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal;
-  const onTray=[];for(let i=0;i<p.count;i++)if(p.getY(i)>.80&&p.getY(i)<.89)onTray.push(i);
-  assert.ok(onTray.length>200,'several rounded sweets are present on each tray');
-  assert.ok(new Set(onTray.map(i=>Math.round(n.getY(i)*100))).size>8,'sweets are not flat printed cuboids');
-  assert.ok(Math.min(...onTray.map(i=>p.getY(i)))>=.808,'their bottoms rest just above the woven base');
+test('the counter borrows the architectural cedar and runs its grain along the top boards',()=>{
+ const root=new THREE.Group(),targets=[],map=new THREE.Texture();
+ const frontage={floor:0,frontage:{a:[0,0,0],b:[6,0,0],length:6,inward:[0,1],openingCenter:3,openingWidth:3}};
+ const library={getMaps:kind=>{assert.equal(kind,'timber');return {map};}};
+ buildTakeyaKeepsakes(root,frontage,{architecturalSurfaceLibrary:library},targets);
+ const wood=targets[0].children.find(o=>o.material.name==='Takeya oiled counter boards');
+ assert.equal(wood.material.map,map);
+ const {position,normal,uv}=wood.geometry.attributes;
+ const top=[];
+ for(let i=0;i<position.count;i++){
+  if(normal.getY(i)>.99&&Math.abs(position.getY(i)-.79)<1e-5)top.push(i);
+ }
+ assert.equal(top.length,6);
+ const left=top.reduce((a,b)=>position.getX(a)<position.getX(b)?a:b);
+ const right=top.find(i=>position.getX(i)>position.getX(left)+1&&Math.abs(position.getZ(i)-position.getZ(left))<1e-5);
+ assert.ok(Math.abs(uv.getX(right)-uv.getX(left))<1e-5);
+ assert.ok(uv.getY(right)>uv.getY(left)+1);
+});
+
+test('scoop lips rise toward the shop, shelf prints face the path and basket packets face up',()=>{
+ for(const direction of [-1,1]){
+  const root=new THREE.Group(),targets=[],frontage={floor:0,frontage:{a:[0,0,0],b:[6,0,0],length:6,inward:[0,direction],openingCenter:3,openingWidth:3}};
+  buildTakeyaKeepsakes(root,frontage,{},targets);const group=targets[0];group.updateWorldMatrix(true,true);
+  const packets=group.children.find(o=>o.material.name==='Takeya printed packets');
+  const p=packets.geometry.attributes.position,n=packets.geometry.attributes.normal,uv=packets.geometry.attributes.uv;
+  const basketSlots=new Set(),shelfSlots=new Set();
+  for(let i=0;i<p.count;i++){
+   if(p.getY(i)<.94){
+    assert.ok(n.getY(i)>.5,'printing on the laid packets is visible from above');basketSlots.add(Math.floor(uv.getX(i)*4));
+   }else{
+    assert.ok(direction*n.getZ(i)<-.5,'shelf packet faces the public opening');shelfSlots.add(Math.floor(uv.getX(i)*4));
+   }
+  }
+  assert.deepEqual([...basketSlots].sort(),[0,1,2]);assert.deepEqual([...shelfSlots].sort(),[0,1,2,3]);
+  const scoop=group.children.find(o=>o.material.name==='Takeya split bamboo weave').geometry.attributes.position;
+  let front=0,rear=0;
+  for(let i=0;i<scoop.count;i++){
+   const d=(scoop.getZ(i)+group.position.z)*direction;
+   if(d<.37)front=Math.max(front,scoop.getY(i));
+   if(d>.59)rear=Math.max(rear,scoop.getY(i));
+  }
+  assert.ok(front>.79&&rear>front+.04,'scoops open toward the visitor');
  }
 });
 
-test('wrappers face upward and package labels and folds face visitors on either frontage orientation',()=>{
- const previous=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
- try{for(const direction of [-1,1]){
-  const root=new THREE.Group(),targets=[],frontage={floor:0,frontage:{a:[0,0,0],b:[6,0,0],length:6,inward:[0,direction],openingCenter:3,openingWidth:3}};
-  buildTakeyaKeepsakes(root,frontage,{},targets);const group=targets[0];group.updateWorldMatrix(true,true);
-  let wraps=0,folds=0,labels=0;
-  group.traverse(mesh=>{if(!mesh.isMesh)return;const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal;
-   for(let i=0;i<p.count;i+=3){
-    const points=[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(p,i+j).applyMatrix4(mesh.matrixWorld));
-    const ys=points.map(p=>p.y),depth=points.map(p=>p.z*direction),span=Math.max(...ys)-Math.min(...ys);
-    const normal=new THREE.Vector3().fromBufferAttribute(n,i).transformDirection(mesh.matrixWorld);
-    if(mesh.material.name==='Takeya paper wrappers'&&Math.min(...ys)>.809&&Math.max(...ys)<.821&&span>.009&&span<.011){
-     wraps++;assert.ok(normal.y>0,'folded paper is visible from above');
-    }
-    if(['Takeya paper wrappers','Takeya kinako mochi','Takeya matcha mochi'].includes(mesh.material.name)&&Math.min(...ys)>1.08&&Math.max(...ys)<1.17&&Math.min(...depth)>.925&&Math.max(...depth)<.9355&&span>.025){
-     folds++;assert.ok(normal.z*(-direction)>.5,'package fold faces outward');
-    }
-    if(mesh.material.map?.name==='Takeya shared package lettering'&&Math.abs(normal.y)<.1){
-     labels++;assert.ok(normal.z*(-direction)>.99,'package label faces the visitor');
-    }
-   }
-  });
-  assert.ok(wraps>0&&folds>0&&labels>0);
- }}finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+test('the exposed bean face meets the edge of the cut dough and faces out of the half',()=>{
+ const {body,section}=halfGofukumochi(),bp=body.attributes.position,sp=section.attributes.position,normal=section.attributes.normal;
+ const border=new Set();
+ for(let i=0;i<bp.count;i++)if(Math.abs(bp.getZ(i))<1e-6)border.add([bp.getX(i),bp.getY(i)].map(x=>Math.round(x*1e5)).join());
+ for(let i=1;i<sp.count;i++){
+  assert.ok(border.has([sp.getX(i),sp.getY(i)].map(x=>Math.round(x*1e5)).join()));
+  assert.ok(normal.getZ(i)<-.99);assert.equal(sp.getZ(i),0);
+ }
+});
+test('the photographed coffee cup has an open ceramic lip, inset crema and a separate curved handle',()=>{
+ const {porcelain:[,cup,handle],coffee}=coffeeService();
+ cup.computeBoundingBox();coffee.computeBoundingBox();handle.computeBoundingBox();
+ assert.ok(cup.boundingBox.max.y-coffee.boundingBox.max.y>.006);
+ assert.ok(coffee.boundingBox.max.x<cup.boundingBox.max.x-.003);
+ assert.ok(handle.boundingBox.max.x>cup.boundingBox.max.x+.020);
+ const normal=coffee.attributes.normal;assert.ok(normal.getY(0)>.99);
 });
 test('missing frontage adds no invented store or interaction',()=>{
  const root=new THREE.Group(),targets=[];assert.equal(buildTakeyaKeepsakes(root,null,{},targets).built,false);

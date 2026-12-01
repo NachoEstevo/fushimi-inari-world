@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {teaCup} from './tea-ware.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {videoOpenBays} from './keihan-urasando.mjs?v=video-shops-3';
 
@@ -51,7 +52,7 @@ function atlas(){
 function batch(group,materials){
  const parts=new Map();
  const put=(g,key='color',color='#ffffff')=>{const p=g.index?g.toNonIndexed():g;if(p!==g)g.dispose();
-  if(key==='color'){const c=new THREE.Color(color),values=new Float32Array(p.attributes.position.count*3);for(let i=0;i<values.length;i+=3){values[i]=c.r;values[i+1]=c.g;values[i+2]=c.b;}p.setAttribute('color',new THREE.BufferAttribute(values,3));}
+  if(key==='color'&&!p.hasAttribute('color')){const c=new THREE.Color(color),values=new Float32Array(p.attributes.position.count*3);for(let i=0;i<values.length;i+=3){values[i]=c.r;values[i+1]=c.g;values[i+2]=c.b;}p.setAttribute('color',new THREE.BufferAttribute(values,3));}
   if(!parts.has(key))parts.set(key,[]);parts.get(key).push(p);
  };
  return {put,box(w,h,d,x,y,z,color,key='color'){const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);put(g,key,color);},
@@ -76,8 +77,7 @@ function rack(b,w){
  }
  for(let i=0;i<2;i++){
   const x=(i-.5)*w*.18;
-  b.shape(new THREE.CylinderGeometry(.047,.037,.105,8,1,true),x,.335,.23,'#eee7d6');
-  const lip=new THREE.CylinderGeometry(.049,.049,.012,8,1,true);b.shape(lip,x,.389,.23,'#f6f0e4');
+  b.shape(teaCup(.049,.105,i?'#4a7163':'#375b75',12),x,.254,.23);
  }
  // Six dimensional masks; ears and nose project from the illustrated face.
  for(let row=0;row<2;row++)for(let i=0;i<3;i++){
@@ -102,7 +102,7 @@ function rack(b,w){
  }
  for(let row=0;row<2;row++)for(let i=0;i<5;i++)for(let layer=0;layer<3;layer++){
   const x=(i-2)*w*.18,y=.285+row*.33+layer*.045;b.box(w*.15,.038,.24,x,y,.39,['#a94b49','#e3ceb0','#304f62','#88a28a','#bd974b'][(i+layer)%5]);
-  b.box(w*.15,.010,.012,x,y+.008,.263,'#eee4c9');
+  b.shape(new THREE.PlaneGeometry(w*.15,.010).rotateY(Math.PI),x,y+.008,.269,'#eee4c9');
  }
 }
 
@@ -125,10 +125,17 @@ function foodTable(b,w){
 }
 
 function iceDisplay(b){
- b.shape(new THREE.CylinderGeometry(.21,.23,.08,12),-.40,.04,.43,'#484b43');
+ b.shape(new THREE.CylinderGeometry(.21,.23,.08,10),-.40,.04,.43,'#484b43');
  b.shape(new THREE.CylinderGeometry(.17,.11,.43,10),-.40,.295,.43,'#d2a346');
- for(let i=0;i<5;i++){const ring=new THREE.TorusGeometry(.15-i*.024,.055,5,10);ring.rotateX(Math.PI/2);b.shape(ring,-.40,.55+i*.09,.43,'#f7f1df');}
- b.shape(new THREE.ConeGeometry(.065,.17,8),-.40,1.0,.43,'#f7f1df');
+ // One continuous piped silhouette, seated in the lip of the cone.
+ const cream=new THREE.CylinderGeometry(.002,.163,.48,14,12,true),p=cream.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const t=(p.getY(i)+.24)/.48,angle=Math.atan2(p.getZ(i),p.getX(i));
+  const fold=.94+.12*Math.cos(angle-t*Math.PI*7);
+  const radius=.162*(1-t*t)*Math.pow(Math.max(0,1-t),.48)*fold;
+  p.setXYZ(i,Math.cos(angle)*radius-.032*t**4,p.getY(i),Math.sin(angle)*radius+.015*t**4);
+ }
+ cream.computeVertexNormals();b.shape(cream,-.40,.75,.43,'#f7f1df');
  b.box(.025,1.94,.025,.40,.97,.58,'#5b6259');b.box(.46,.025,.025,.18,1.94,.58,'#5b6259');
  b.print(.40,.62,.19,1.58,.56,3);
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {spatialMeshes} from './spatial-mesh.mjs';
 import {createArchitecturalSurfaceLibrary} from './architectural-surface-library.mjs';
+import {appendTrailShop,isTrailShop,trailShopFront} from './trail-shop-frontages.mjs';
 import {appendIseya,iseyaId} from './iseya-frontage.mjs';
 import {appendUpperCafeFront,isReferencedUpperCafe,upperCafeInferredHeight,upperCafeFront} from './upper-cafe-fronts.mjs';
 
@@ -39,9 +40,20 @@ function selectBuildings(options){
   for(const s of near)for(let i=0;i<ring.length;i++)distance=Math.min(distance,edgeDistance(ring[i],ring[(i+1)%ring.length],s.a,s.b));
   if(distance>maxDistance)continue;
   const key=Math.floor(center[0]/256)+','+Math.floor(center[2]/256);
-  if(!cells.has(key))cells.set(key,[]);cells.get(key).push({building,ring,bounds,distance});
+  let approach;
+  const front=trailShopFront(building);
+  if(front){
+   const x=(front.a[0]+front.b[0])/2,z=(front.a[1]+front.b[1])/2;
+   let nearest=Infinity;
+   for(const {a,b} of near){
+    const dx=b[0]-a[0],dz=b[2]-a[2],t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1),0,1);
+    const px=a[0]+t*dx,pz=a[2]+t*dz,d=Math.hypot(x-px,z-pz);
+    if(d<nearest&&d<4){nearest=d;approach=[px,pz];}
+   }
+  }
+  if(!cells.has(key))cells.set(key,[]);cells.get(key).push({building,ring,bounds,distance,approach});
  }
- const referenced=b=>isReferencedUpperCafe(b)||b.id===iseyaId;
+ const referenced=b=>isReferencedUpperCafe(b)||b.id===iseyaId||isTrailShop(b);
  const rank=(a,b)=>Number(referenced(b.building))-Number(referenced(a.building))||a.distance-b.distance||a.building.id.localeCompare(b.building.id);
  const queues=[...cells.values()].map(list=>list.sort(rank).slice(0,maxPerCell));
  queues.sort((a,b)=>rank(a[0],b[0]));
@@ -56,23 +68,26 @@ function selectBuildings(options){
 
 // The caller omits returned IDs from its cheap distant extrusion pass. Public
 // collision/surfaces stay untouched; only sourced cafe fronts open.
-export function createMappedBuildingFinishes({buildings,segments,ground,excludesBuilding=()=>false,omitBuilding=()=>false,maxDistance=24,maxBuildings=64,maxPerCell=8,focusPoints,focusRadius=80,surfaceLibrary}){
+export function createMappedBuildingFinishes({buildings,segments,ground,walkHeight=ground,excludesBuilding=()=>false,omitBuilding=()=>false,maxDistance=24,maxBuildings=64,maxPerCell=8,focusPoints,focusRadius=80,surfaceLibrary}){
  const started=performance.now(),selected=selectBuildings({buildings,segments,maxDistance,maxBuildings,maxPerCell,focusPoints,focusRadius,excludesBuilding,omitBuilding});
  const group=new THREE.Group();group.name='Bounded mapped building facade finishes';
  const surfaces=surfaceLibrary??createArchitecturalSurfaceLibrary(),ownsSurfaces=!surfaceLibrary;
  const detailedIds=new Set(),records=[],buckets=new Map(),materials=new Map(),maps=new Set(),geometries=[];
  const bucket=kind=>{if(!buckets.has(kind))buckets.set(kind,{vertices:[],uv:[]});return buckets.get(kind);};
- const append=(kind,p,uv)=>{
-  const isSign=kind==='iseya-sign',batch=bucket(isSign?'cloth':kind);
+ const append=(kind,p,uv,tint)=>{
+  const isSign=kind==='iseya-sign',batch=bucket(isSign||kind==='shop-print'?'cloth':kind);
+  if(tint&&!batch.colors)batch.colors=new Array(batch.vertices.length).fill(255);
+  if(batch.colors)batch.colors.push(...(tint??[255,255,255]));
   batch.vertices.push(...p);
-  if(isSign||kind==='cloth')batch.uv.push((uv[0]+Number(isSign))*.5,uv[1]);
+  if(kind==='cloth')batch.uv.push(uv[0]*.245,uv[1]);
+  else if(isSign)batch.uv.push((uv[0]+1)*.5,uv[1]);
   else batch.uv.push(...uv);
  };
- for(const {building,ring,bounds,distance}of selected){
+ for(const {building,ring,bounds,distance,approach}of selected){
   const tags=building.tags??{},heightValue=Number.parseFloat(tags.height),levels=Number.parseFloat(tags['building:levels']);
-  const iseya=building.id===iseyaId&&appendIseya({building,buildings,ring,ground,append});
-  if(iseya){
-   detailedIds.add(building.id);records.push({id:building.id,distance,height:iseya.height,heightSource:Number.isFinite(heightValue)?'height':Number.isFinite(levels)?'levels':'inferred',base:iseya.base,roof:iseya.roof,bounds,material:'timber',windowFaces:iseya.windowFaces,inferredFacade:true,opaqueOnly:true,upperCafe:iseya});continue;
+  const shop=building.id===iseyaId?appendIseya({building,buildings,ring,ground,append}):appendTrailShop({building,ring,ground,append,approachHeight:approach&&walkHeight(...approach)});
+  if(shop){
+   detailedIds.add(building.id);records.push({id:building.id,distance,height:shop.height,heightSource:Number.isFinite(heightValue)?'height':Number.isFinite(levels)?'levels':'inferred',base:shop.base,roof:shop.roof,bounds,material:shop.material??'timber',windowFaces:shop.windowFaces,inferredFacade:true,opaqueOnly:true,upperCafe:shop});continue;
   }
   const height=Number.isFinite(heightValue)?heightValue:Number.isFinite(levels)?levels*3:upperCafeInferredHeight(building)??6;
   const terrain=ring.map(p=>ground(p[0],p[2]));if(!terrain.every(Number.isFinite))continue;
@@ -99,10 +114,11 @@ export function createMappedBuildingFinishes({buildings,segments,ground,excludes
   for(const tri of THREE.ShapeUtils.triangulateShape(ring.map(p=>new THREE.Vector2(p[0],p[2])),[]))for(const j of tri)append('roof',[ring[j][0],roof,ring[j][2]],[ring[j][0]/3,ring[j][2]/3]);
   detailedIds.add(building.id);records.push({id:building.id,distance,height,heightSource:Number.isFinite(heightValue)?'height':Number.isFinite(levels)?'levels':'inferred',base,roof,bounds,material:kind,windowFaces,inferredFacade:!!upperCafe,opaqueOnly:true,...(upperCafe?{upperCafe}:{})});
  }
- for(const [kind,{vertices,uv}]of buckets){
+ for(const [kind,{vertices,uv,colors}]of buckets){
   const textures=surfaces.getMaps(kind);for(const t of Object.values(textures))maps.add(t);
   const material=surfaces.get(kind);materials.set(kind,material);
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();
+  if(colors)geometry.setAttribute('color',new THREE.Uint8BufferAttribute(colors,3,true));
   const chunks=spatialMeshes(geometry,material,256);geometry.dispose();for(const mesh of chunks.children){mesh.receiveShadow=false;geometries.push(mesh.geometry);}group.add(chunks);
  }
  const stats={buildings:detailedIds.size,records,maxBuildings,maxPerCell,maxDistance,materials:materials.size,textures:maps.size,textureBytes:[...maps].reduce((n,t)=>n+(t.image.data?.byteLength??t.image.width*t.image.height*4),0),batches:geometries.length,triangles:geometries.reduce((n,g)=>n+g.attributes.position.count/3,0),extraLights:0,perFrameWork:false,buildMs:performance.now()-started,provenance:'OSM footprint and existing extrusion heights; photographed upper cafes have inferred architectural details; all other context remains opaque; no added collisions'};

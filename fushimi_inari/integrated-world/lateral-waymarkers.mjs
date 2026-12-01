@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {pathWidth} from '../geography/geo-core.mjs';
+import {staticParts} from './mountain-landmarks-geometry.mjs';
 
 const NAME='Mapped lateral route landmarks';
 export const lateralConnections=Object.freeze([
@@ -11,7 +12,9 @@ export const lateralConnections=Object.freeze([
 const landmarks=[
  {id:'node/11789242337',path:'way/1269260660',radius:.29,kind:'stele'},
  {id:'node/11780081678',path:'way/1268326291',radius:.29,kind:'stele'},
- {id:'node/9673171295',path:'way/1052553392',radius:.85,kind:'map'}
+ {id:'node/9673171295',path:'way/1052553392',radius:.85,kind:'map'},
+ {id:'node/11803952618',path:'way/1372826373',radius:.23,kind:'distance',atlas:0},
+ {id:'node/11803953649',path:'way/1372826374',radius:.23,kind:'distance',atlas:1}
 ];
 // Location, material and inscription: OSM node/11789242337. The official
 // shrine describes the Gozendani–Kiyotaki connection at /en/map/spot_16/.
@@ -21,6 +24,7 @@ export function buildLateralWaymarkers(root,features,surfaces,materials,collider
  const group=new THREE.Group();group.name=NAME;
  const result={markers:[],connections:lateralConnections.map(c=>({...c,pathIds:[...c.pathIds]})),provenance:'OSM position/material/inscription; inferred dimensions and face orientation'};
  group.userData=result;root.add(group);
+ let distanceInk;
  for(const spec of landmarks){
  const marker=features.pois.find(p=>p.id===spec.id);
  const route=features.paths.find(p=>p.id===spec.path);
@@ -28,18 +32,32 @@ export function buildLateralWaymarkers(root,features,surfaces,materials,collider
  if(!marker||!route||!stone)continue;
  const [x,,z]=marker.point;
  let closest=null,clearance=Infinity;
- for(const path of features.paths){
+ for(const path of [route,...features.paths.filter(p=>p!==route)]){
+  const half=pathWidth(path.tags)/2+spec.radius;
   for(let i=1;i<path.points.length;i++){
-   const a=path.points[i-1],b=path.points[i],dx=b[0]-a[0],dz=b[2]-a[2];
+   const a=path.points[i-1],b=path.points[i];
+   // Point-to-AABB lower bound rejects distant segments without a projection.
+   // Visit the owner first to bound clearance with an actual nearby segment.
+   const margin=clearance+half;
+   if((path!==route||closest)&&(x<Math.min(a[0],b[0])-margin||x>Math.max(a[0],b[0])+margin||
+      z<Math.min(a[2],b[2])-margin||z>Math.max(a[2],b[2])+margin))continue;
+   const dx=b[0]-a[0],dz=b[2]-a[2];
    const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1)));
    const q=[a[0]+t*dx,a[2]+t*dz],distance=Math.hypot(x-q[0],z-q[1]);
-   clearance=Math.min(clearance,distance-pathWidth(path.tags)/2-spec.radius);
+   clearance=Math.min(clearance,distance-half);
    if(path===route&&(!closest||distance<closest.distance))closest={point:q,distance};
   }
  }
  if(!closest||clearance<.6)continue;
  const y=surfaces.height(x,z),height=1.42;
  const yaw=Math.atan2(closest.point[0]-x,closest.point[1]-z);
+ if(spec.kind==='distance'){
+  if(!marker.tags.inscription||marker.tags.material!=='stone')continue;
+  distanceInk??=distanceStoneInk(landmarks.filter(s=>s.kind==='distance').map(s=>features.pois.find(p=>p.id===s.id)));
+  const detail=appendDistanceStone(group,marker,surfaces,stone,yaw,colliders,distanceInk,spec.atlas);
+  if(detail)result.markers.push({...detail,pathId:route.id,clearance,kind:'distance'});
+  continue;
+ }
  if(spec.kind==='map'){
   addJunctionMap(group,marker,features,surfaces,stone,yaw,colliders);
   result.markers.push({id:marker.id,pathId:route.id,point:[x,y,z],clearance,kind:'map',content:'Original schematic of existing OSM paths; not a reproduction of the installed map',dimensionsInferred:true});
@@ -68,6 +86,98 @@ export function buildLateralWaymarkers(root,features,surfaces,materials,collider
  result.markers.push({id:marker.id,pathId:route.id,point:[x,y,z],inscription:marker.tags.name,clearance,dimensionsInferred:true});
  }
  return result;
+}
+
+// Chō distance markers on the summit ascent. The survey supplies the exact
+// location, stone and inscription. The dressing, crown and dimensions are
+// interpretations of Kyoto's cut-stone waymarkers.
+function appendDistanceStone(group,marker,surfaces,stone,yaw,colliders,ink,index){
+ const [x,,z]=marker.point,ground=surfaces.terrainHeight??surfaces.height;
+ const cs=Math.cos(yaw),sn=Math.sin(yaw);
+ const corners=[[-.18,-.145],[.18,-.145],[.18,.145],[-.18,.145]];
+ const heights=corners.map(([u,v])=>ground(x+u*cs+v*sn,z-u*sn+v*cs));
+ if(!heights.every(Number.isFinite))return null;
+ const y=Math.max(...heights),foot=Math.min(...heights)-y-.035;
+ const owner=new THREE.Group();owner.position.set(x,y,z);owner.rotation.y=yaw;group.add(owner);
+ const parts=staticParts(owner);
+ const baseTop=.10,height=index===0?1.25:1.15;
+ // Eight-sided sections give the face a broad flat for carving, with arrises
+ // catching the light. Basal courses disappear into the grade on the high side.
+ const rings=[
+  [.177,.141,.029,foot],[.177,.141,.029,.064],[.154,.123,.025,baseTop],
+  [.128,.108,.014,baseTop],[.123,.105,.016,height-.20],
+  [.115,.103,.024,height-.12],[.068,.065,.021,height-.027],[.034,.035,.012,height]
+ ];
+ const vertices=[],sections=rings.map(([u,v,c,h])=>[
+  [-u+c,h,-v],[u-c,h,-v],[u,h,-v+c],[u,h,v-c],
+  [u-c,h,v],[-u+c,h,v],[-u,h,v-c],[-u,h,-v+c]
+ ]);
+ for(let k=1;k<sections.length;k++){
+  const below=sections[k-1],above=sections[k];
+  for(let i=0;i<8;i++){
+   const j=(i+1)%8;
+   vertices.push(...below[i],...above[i],...below[j],...below[j],...above[i],...above[j]);
+  }
+ }
+ const cap=sections.at(-1);
+ for(let i=1;i<cap.length-1;i++)vertices.push(...cap[0],...cap[i+1],...cap[i]);
+ parts.sheet(vertices,stone);
+ if(ink){
+  const inscription=new THREE.PlaneGeometry(.211,.82),uv=inscription.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setX(i,(index+uv.getX(i))/2);
+  // The shaft narrows by 3 mm toward the shoulder. Follow its face so the
+  // inscription stays at the surface even when seen nearly edge-on.
+  const slope=.003/(height-.20-baseTop);
+  const mid=height/2+.011;
+  inscription.rotateX(-Math.atan(slope)).translate(0,mid,.1088-slope*(mid-baseTop));
+  parts.put(inscription,ink,false);
+ }
+ const stats=parts.flush(),base={halfWidth:rings[0][0],halfDepth:rings[0][1],yaw};
+ colliders.push({type:'box',args:[x,z,base.halfWidth,base.halfDepth,yaw,y+foot,y+height,marker.id+'_stone_waymarker']});
+ return {id:marker.id,point:[x,y,z],inscription:marker.tags.inscription,triangles:stats.triangles,
+  base,dimensionsInferred:true};
+}
+
+// Only admitted, built stones own a footprint. Compare the same oriented
+// plinth as its physical solid with the actual post cylinder. The inferred
+// station is rejected before its timber, foundations or donor ink are emitted.
+export function distanceStoneGateExclusion(markers){
+ const stones=markers.filter(m=>m.kind==='distance').map(({id,point,base})=>({
+  id,x:point[0],z:point[2],hw:base.halfWidth,hd:base.halfDepth,
+  limit:Math.hypot(base.halfWidth,base.halfDepth),cs:Math.cos(base.yaw),sn:Math.sin(base.yaw)
+ }));
+ return ({posts})=>{
+  for(const s of stones)for(const p of posts){
+   const dx=p.x-s.x,dz=p.z-s.z,limit=s.limit+p.radius;
+   if(Math.abs(dx)>limit||Math.abs(dz)>limit)continue;
+   const du=Math.max(0,Math.abs(dx*s.cs-dz*s.sn)-s.hw);
+   const dv=Math.max(0,Math.abs(dx*s.sn+dz*s.cs)-s.hd);
+   if(du*du+dv*dv<=p.radius*p.radius)return s.id+'-distance-stone';
+  }
+  return null;
+ };
+}
+
+function distanceStoneInk(markers){
+ if(typeof document==='undefined')return null;
+ const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
+ const ctx=canvas.getContext('2d');if(!ctx)return null;
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='33px serif';
+ for(const [index,marker] of markers.entries()){
+  if(!marker)continue;
+  const lines=marker.tags.inscription?.replace(/\s/gu,'').match(/[^丁]+丁/gu);
+  if(!lines)continue;
+  for(const [column,line] of lines.entries()){
+   const x=index*128+86-column*45;
+   [...line].forEach((letter,i)=>{
+    const y=22+i*35;
+    ctx.fillStyle='#b4b0a3';ctx.fillText(letter,x+1,y+1);
+    ctx.fillStyle='#4d4b43';ctx.fillText(letter,x,y);
+   });
+  }
+ }
+ const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+ return new THREE.MeshStandardMaterial({map,alphaTest:.35,roughness:1});
 }
 
 const MAP_DESTINATIONS=[

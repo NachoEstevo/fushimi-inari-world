@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {paintTrailShopSigns} from './trail-shop-signs.mjs';
 import {paintIseyaSign} from './iseya-frontage.mjs';
 
 // These repeatable surfaces contain material variation, never cast shadows.
@@ -51,9 +52,10 @@ function surfaceMaps(kind,loadTexture,assets){
  if(kind==='cloth'&&typeof document!=='undefined'){
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
   const ctx=canvas.getContext?.('2d');
-  if(ctx){ctx.drawImage(fallbackImage(color),0,0);ctx.fillStyle='#e8ddc8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 49px serif';ctx.fillText('辻',128,98);ctx.fillText('亭',128,157);
+  if(ctx){ctx.save();ctx.scale(.49,1);ctx.drawImage(fallbackImage(color),0,0);ctx.fillStyle='#e8ddc8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 49px serif';ctx.fillText('辻',128,98);ctx.fillText('亭',128,157);ctx.restore();
    ctx.save();ctx.translate(256,0);ctx.scale(2,2);paintIseyaSign(ctx);ctx.restore();
-   map.dispose();map=new THREE.CanvasTexture(canvas);map.name='Tsujitei and Iseya observed shop cloth and sign';map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;map.anisotropy=4;
+   paintTrailShopSigns(ctx);
+   map.dispose();map=new THREE.CanvasTexture(canvas);map.name='Mountain shop cloth and observed signs';map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;map.anisotropy=4;
   }
  }
  const relief=dataTexture(packed,`Architectural ${kind} height / roughness`,THREE.NoColorSpace);
@@ -75,7 +77,7 @@ export function createArchitecturalSurfaceLibrary({loadTexture,assets={}}={}){
  function get(kind){
   if(!materials.has(kind)){
    const textures=getMaps(kind);
-   materials.set(kind,new THREE.MeshStandardMaterial({name:`Mapped context ${kind}`,...textures,bumpScale:kind==='roof'?.0004:.002,color:kind==='glazing'?'#626e62':'#ffffff',roughness:kind==='glazing'?.27:1,metalness:0,envMapIntensity:.3,side:THREE.DoubleSide}));
+   materials.set(kind,new THREE.MeshStandardMaterial({name:`Mapped context ${kind}`,vertexColors:kind==='timber'||kind==='mineral',...textures,bumpScale:kind==='roof'?.0004:.002,color:kind==='glazing'?'#626e62':'#ffffff',roughness:kind==='glazing'?.27:1,metalness:0,envMapIntensity:.3,side:THREE.DoubleSide}));
   }
   if(disposed)throw new Error('Architectural surface library is disposed');
   return materials.get(kind);
