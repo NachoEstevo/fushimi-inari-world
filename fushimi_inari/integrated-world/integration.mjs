@@ -96,6 +96,11 @@ import {buildNearPrecinctMineralCourts} from './near-precinct-mineral-courts.mjs
 import {buildTamayamaStairBorders} from './tamayama-stair-borders.mjs?v=77';
 import {buildGondenSurroundings} from './gonden-surroundings.mjs?v=76';
 import {clearEntranceStatues} from './entrance-statue-clearance.mjs?v=57';
+import {buildTeichoan} from './teichoan.mjs';
+import {buildTamayamaAuxiliaries} from './tamayama-auxiliaries.mjs';
+import {buildInariLampHut} from './inari-lamp-hut.mjs';
+import {buildDenboikeWorshipCourts} from './denboike-worship-courts.mjs';
+import {createBuildingExclusion} from './precinct-proxy-policy.mjs';
 import {buildNorthCourtBuildings,northCourtBuildingIds} from './north-court-buildings.mjs?v=49b';
 import {buildNorthCourtPlanting} from './north-court-planting.mjs?v=51';
 import {buildEntranceSidePlanting} from './entrance-side-planting.mjs?v=52';
@@ -594,6 +599,12 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('buildShinkosuiWellR96');
   const shinkosuiWellR96=buildShinkosuiWellR96(root,features,surfaces,legacy.materials,colliders,{terrainPositions:renderedTerrainPositions});
   telemetry.report('shinkosuiWellR96',shinkosuiWellR96);
+  await checkpoint('buildTeichoan');
+  const teichoan=buildTeichoan(root,features,surfaces,legacy.materials,colliders);
+  telemetry.report('teichoan',teichoan);
+  await checkpoint('buildTamayamaAuxiliaries');
+  const tamayamaAuxiliaries=buildTamayamaAuxiliaries(root,features,surfaces,legacy.materials,colliders);
+  telemetry.report('tamayamaAuxiliaries',tamayamaAuxiliaries);
   await checkpoint('buildMappedChojaR95');
   const mappedChojaR95=buildMappedChojaR95(root,features,legacy.materials,colliders,{terrainPositions:renderedTerrainPositions});
   telemetry.report('mappedChojaR95',mappedChojaR95);
@@ -934,6 +945,12 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     const hit=publicFloorHit(x,z,previous);
     return hit?Math.max(base,hit.point.y+.025):base;
   }
+  await checkpoint('buildInariLampHut');
+  const inariLampHut=buildInariLampHut(root,features,legacy.materials,walkHeight,colliders);
+  telemetry.report('inariLampHut',inariLampHut);
+  await checkpoint('buildDenboikeWorshipCourts');
+  const denboikeCourts=buildDenboikeWorshipCourts(root,features,legacy.materials,walkHeight,colliders);
+  telemetry.report('denboikeWorshipCourts',denboikeCourts.stats);
   await checkpoint('buildOkushaNorthBoundaryR103');
   const okushaNorthBoundary=buildOkushaNorthBoundaryR103(root,features,legacy.materials,colliders,{terrainPositions:renderedTerrainPositions,walkHeight});
   telemetry.report('okushaNorthBoundaryR103',okushaNorthBoundary?(({group,...report})=>report)(okushaNorthBoundary):null);
@@ -1022,6 +1039,22 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   inventory.anchors=spatial.anchors.length;
   await checkpoint('registeredZenShelters');
   const zenShelters=registeredZenShelters({features,colliders,mitsurugi:mappedRoofCanopies,okusha:okushaMappedSheltersR102,yotsutsuji:yotsutsujiContextR95});
+  const buildingOwners = [
+    kandakaraShrine, yakurikiTrail, mitsurugiCafe, mappedRoofCanopies,
+    keihanUrasando, keihanStreetContext, keihanStation, keihanFrontages,
+    inariStationFrontage, inariStation, inariStationRoute, okushaMappedSheltersR102,
+    kumatakaRegistrationR97, restBoundaryR96, shinkosuiWellR96, mappedChojaR95,
+    okumiyaStairLanternsR95, mikoshiko, shinsenjo, southShinmesha, takeyaFrontage,
+    mitsutsujiFrontages, nosatsushoPavilion, precinctNorthContext, nearPrecinctShrineRow,
+    entranceNeighborhood, tamayamaAuxiliaries, denboikeCourts, inariLampHut, teichoan
+  ];
+  const excludesBuilding = createBuildingExclusion([
+    ...buildingOwners.map(owner => owner?.builtIds),
+    northCourtBuildingIds, azumamaroContextIds, azumamaroHouseIds,
+    ['way/301527739', 'way/301527730', 'way/105449708'],
+    stationPlacement.placed ? [mappedStationId] : [], omatsuAltar ? [omatsuAltar.osm] : [],
+    teaHouses.map(shop => shop.id)
+  ], anchors);
   return {root,architecturalSurfaces,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanApproach,keihanFrontages,keihanStreetContext,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(keihanStation?.surfaceHeight(x,z)??keihanApproach?.surfaceHeight(x,z)??keihanFrontages?.surfaceHeight?.(x,z)??keihanUrasando?.surfaceHeight?.(x,z)??inariStation?.surfaceHeight(x,z)??inariStationRoute?.surfaceHeight(x,z)??inariStationFrontage?.surfaceHeight?.(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
-    excludesBuilding:b=>b.id===omatsuAltar?.osm||kandakaraShrine.builtIds.includes(b.id)||yakurikiTrail.builtIds.includes(b.id)||mitsurugiCafe.builtIds.includes(b.id)||mappedRoofCanopies.builtIds.includes(b.id)||(keihanUrasando?.builtIds??[]).includes(b.id)||(keihanStreetContext?.builtIds??[]).includes(b.id)||(keihanStation?.builtIds??[]).includes(b.id)||(keihanFrontages?.builtIds??[]).includes(b.id)||(inariStationFrontage?.builtIds??[]).includes(b.id)||(inariStation?.builtIds??[]).includes(b.id)||(inariStationRoute?.builtIds??[]).includes(b.id)||(okushaMappedSheltersR102?.builtIds??[]).includes(b.id)||(kumatakaRegistrationR97?.builtIds??[]).includes(b.id)||(restBoundaryR96?.builtIds??[]).includes(b.id)||(shinkosuiWellR96.builtIds??[]).includes(b.id)||(mappedChojaR95.builtIds??[]).includes(b.id)||(okumiyaStairLanternsR95.builtIds??[]).includes(b.id)||(mikoshiko.builtIds??[]).includes(b.id)||(shinsenjo.builtIds??[]).includes(b.id)||(southShinmesha.builtIds??[]).includes(b.id)||takeyaFrontage.builtIds.includes(b.id)||mitsutsujiFrontages.builtIds.includes(b.id)||nosatsushoPavilion.builtIds.includes(b.id)||precinctNorthContext.builtIds.includes(b.id)||nearPrecinctShrineRow.builtIds.includes(b.id)||entranceNeighborhood.builtIds.includes(b.id)||(stationPlacement.placed&&b.id===mappedStationId)||northCourtBuildingIds.includes(b.id)||azumamaroContextIds.includes(b.id)||azumamaroHouseIds.includes(b.id)||['way/301527739','way/301527730'].includes(b.id)||b.id==='way/105449708'||teaHouses.some(s=>s.id===b.id)||anchors.some(a=>a.osm===b.id||a.radius&&b.points.some(p=>Math.hypot(p[0]-a.target[0],p[2]-a.target[2])<a.radius*.65))};
+    excludesBuilding};
 }

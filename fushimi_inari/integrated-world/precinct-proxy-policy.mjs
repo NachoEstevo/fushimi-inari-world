@@ -18,3 +18,32 @@ export function omitUnmodeledShrineProxy(building){
  const tags=building.tags??{},sacred=tags.building==='shrine'||tags.religion==='shinto'||tags.amenity==='place_of_worship';
  return sacred&&!Number.isFinite(Number.parseFloat(tags.height))&&!Number.isFinite(Number.parseFloat(tags['building:levels']));
 }
+
+// The textured footprints, plain footprints and distant panorama all ask which
+// buildings already have a model. Assemble their shared ownership once.
+export function createBuildingExclusion(idGroups, anchors) {
+  const owned = new Set();
+  for (const group of idGroups) {
+    if (group) for (const id of group) owned.add(id);
+  }
+  const zones = [];
+  for (const anchor of anchors) {
+    if (anchor.osm) owned.add(anchor.osm);
+    if (anchor.radius > 0) {
+      const radius = anchor.radius * .65;
+      zones.push({x: anchor.target[0], z: anchor.target[2], radius, squared: radius * radius});
+    }
+  }
+  return building => {
+    if (owned.has(building.id)) return true;
+    for (const point of building.points) {
+      for (const zone of zones) {
+        const dx = point[0] - zone.x;
+        if (Math.abs(dx) >= zone.radius) continue;
+        const dz = point[2] - zone.z;
+        if (dx * dx + dz * dz < zone.squared) return true;
+      }
+    }
+    return false;
+  };
+}

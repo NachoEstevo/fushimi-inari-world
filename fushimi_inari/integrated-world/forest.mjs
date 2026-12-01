@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {routeSpec} from './route-spec.mjs';
+import {locateDenboikeGrove} from './denboike-grove.mjs';
 import {evergreenCanopy} from './evergreen-canopy.mjs?v=10';
 import {outlookOpening} from './panorama-policy.mjs?v=33';
 import {refineBamboo} from './bamboo-details.mjs';
@@ -53,6 +54,7 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders)
     buckets.get(key).push(tree);
   }
   yield;
+  const denboike=locateDenboikeGrove(buckets,features,pathDistance);
   const crownMat=legacy.foliage[1].material.clone();crownMat.color.set('#879e70');crownMat.roughness=.9;
   const understoryMaterial=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.95});
   const understoryNear=understoryGeometry(),understoryFar=understoryGeometry('far');
@@ -75,9 +77,14 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders)
         const clusters=3+Math.floor(random()*3),spread=1+random()*1.2;
         for(let layer=0;layer<clusters;layer++){
           const angle=yaw+layer*2.4+(random()-.5)*.8;
-          const bx=x+Math.sin(angle)*spread,by=y+(6.8+random()*2.8)*scale,bz=z+Math.cos(angle)*spread;
-          put(2,bx,by,bz,(1.8+random())*scale,(1.1+random()*1.1)*scale,(1.7+random())*scale,angle);
-          const start=new THREE.Vector3(x,y+5.8*scale,z),delta=new THREE.Vector3(bx,by,bz).sub(start);
+          // Reposition two existing sprays on the photographed trees. Keep the
+          // same draws, instance slots, upper canopy, trunk, collider and LODs.
+          const low=tree.denboike&&layer<2, height=low?tree.denboike.height:1;
+          const targetX=low?(tree.denboike.x-x)*.36:0,targetZ=low?(tree.denboike.z-z)*.36:0;
+          const bx=x+Math.sin(angle)*spread+targetX,by=y+(6.8+random()*2.8)*scale*height,bz=z+Math.cos(angle)*spread+targetZ;
+          const width=low?1.26:1;
+          put(2,bx,by,bz,(1.8+random())*scale*width,(1.1+random()*1.1)*scale,(1.7+random())*scale*width,angle);
+          const start=new THREE.Vector3(x,y+5.8*scale*height,z),delta=new THREE.Vector3(bx,by,bz).sub(start);
           dummy.position.copy(start);dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.clone().normalize());
           dummy.scale.set(scale,delta.length(),scale);dummy.updateMatrix();matrices[4].push(dummy.matrix.clone());
         }
@@ -145,5 +152,5 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders)
     total+=trees.length;
     yield;
   }
-  return {trees:total,broadleaf,understory,bamboo,seed:routeSpec.forest.seed,provenance:routeSpec.forest.provenance};
+  return {trees:total,broadleaf,understory,bamboo,denboike,seed:routeSpec.forest.seed,provenance:routeSpec.forest.provenance};
 }
