@@ -1,3 +1,4 @@
+import {officeApproach} from './gonden-office-terrace.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
 import {rotateXZ} from './spatial.mjs';
 import {entryWallRuns,entryGardenTiers} from './entrance-layout.mjs';
@@ -50,8 +51,13 @@ export function makeNorthCourtGrade(romon,features){
   if(!crossingPoints.length)return (x,z,existing)=>existing;
   const south=Math.max(...crossingPoints.map(p=>p[2]));
   const steps=(features.paths??[]).filter(p=>p.tags?.highway==='steps');
-  const apron=northApron(features);
+  const apron=northApron(features),office=officeApproach(features);
   return (x,z,existing)=>{
+    if(office&&x>44.2&&x<79.6){
+      // Meet the stair landing, with a slight rise toward the portal.
+      const level=romon.target[1]+2.285+Math.max(0,-33.35-z)*.002;
+      return existing+(level-existing)*office(x,z);
+    }
     let weight=smooth(xmin-1.5,xmin,x)*(1-smooth(xmax,xmax+1.5,x))*(1-smooth(south,south+2,z));
     const extension=apron?.(x,z)??0;
     if(!weight&&!extension)return existing;
@@ -195,16 +201,66 @@ export function makeHondenGravel(features){
   };
 }
 
+// Lower landing only, directly between Mitsurugiya and the small canopy.
+// Keep expensive distance tests out of the rest of the terrain build.
+const isMitsurugiLanding=(x,z)=>x>1192&&x<1204&&z> -181&&z< -171;
+const isArakiCourt=(x,z)=>x>282&&x<318&&z> -291&&z< -253;
+const isUpperCourt=(x,z)=>x>88&&x<132&&z> -35&&z<5;
+export const hasDistantGravel=(x,z)=>isMitsurugiLanding(x,z)||isArakiCourt(x,z)||isUpperCourt(x,z);
+
+// Mineral ground wraps the base of the horse pavilion and the two shrine
+// courts, stopping at the green banks flanking the staircase. See the
+// photographs at nabesan.cloudfree.jp/sk18fushimiinari.html (1481–1483).
+function upperCourtFinish(x,z){
+  const rectangle=(l,r,b,t)=>smooth(l,l+1.45,x)*(1-smooth(r-1.45,r,x))*
+    smooth(b,b+1.36,z)*(1-smooth(t-1.36,t,z));
+  const horse=rectangle(89.6,103.14,-26.32,-5.6);
+  const foot=rectangle(92.53,104.5,-26.51,-10.37);
+  const gate=rectangle(96.95,103.88,-32.92,-23.74);
+  const lantern=rectangle(90.18,96.82,-33.25,-26.1);
+  const edge=rectangle(91.94,94.377,-28.463,-20.394);
+  const shrine=rectangle(113.21,130.1,-31.7,-7.65);
+  const turn=rectangle(114.49,123.92,-13.83,2.3);
+  const mouth=rectangle(116.72,131.62,-5.43,1.52);
+  return .974*Math.max(horse,foot,gate,lantern,edge,shrine,turn,mouth);
+}
+
+// Araki-jinja's guide map and the views back through the gates show the
+// stone path crossing a mineral forecourt between the two lines of shrines.
+export function arakiGravel(features){
+  const path=features.paths?.find(p=>p.id==='way/105449681');
+  if(path?.points?.length!==2||!features.buildings?.some(b=>b.id==='way/626313826'))return null;
+  const [[x,,z],[u,,v]]=path.points;
+  if(Math.hypot(x-287.411,z+286.314,u-300.21,v+271.642)>.065)return null;
+  const length=Math.hypot(u-x,v-z),c=(u-x)/length,s=(v-z)/length;
+  return (a,b)=>{
+    const t=(a-x)*c+(b-z)*s,side=(b-z)*c-(a-x)*s;
+    const across=smooth(-5.94,-4.68,side)*(1-smooth(5.44,6.79,side));
+    return .947*across*smooth(-.65,1.34,t)*(1-smooth(31.35,34.37,t));
+  };
+}
+
 // A mineral shoulder under the eaves is a finish only. The public walk
 // domain continues to use makeEntranceGroundMask and the original paths.
 export function makeEntranceGroundFinish(romon,features){
-  const mask=makeEntranceGroundMask(romon,features),apron=northApron(features);
-  const lane=azumamaroLane(features),honden=makeHondenGravel(features);
+  const mask=makeEntranceGroundMask(romon,features),apron=northApron(features),approach=officeApproach(features);
+  const lane=azumamaroLane(features),honden=makeHondenGravel(features),araki=arakiGravel(features);
   const court=lane&&features.buildings?.some(p=>p.id==='way/305214840');
-  if(!apron&&!lane&&!honden)return mask;
+  const cafe=features.buildings?.find(f=>f.id==='way/626313723'&&f.points?.length===11);
+  const basin=cafe&&features.buildings.find(f=>f.id==='way/1270763274'&&f.points?.length===5);
+  const upper=features.buildings?.some(b=>b.id==='way/305214599')&&features.buildings.some(b=>b.id==='way/301527733');
+  if(!apron&&!lane&&!honden&&!cafe&&!araki&&!upper)return mask;
   const office=apron&&features.buildings.some(p=>p.id==='way/1263632487')&&features.buildings.some(p=>p.id==='way/305214361');
   return (x,z)=>{
-    const base=Math.max(mask(x,z),honden?.(x,z)??0);
+    if(upper&&isUpperCourt(x,z))return upperCourtFinish(x,z);
+    if(araki&&isArakiCourt(x,z))return araki(x,z);
+    if(cafe&&isMitsurugiLanding(x,z)){
+      const d=segmentDistance(x,z,cafe.points[1],cafe.points[2]);
+      const f=basin?segmentDistance(x,z,basin.points[0],basin.points[2]):Infinity;
+      return .89*(1-smooth(.77,1.86,Math.min(d,f)));
+    }
+    const apronWeight=approach&&x>44.2&&x<66.4&&z> -53 ? approach(x,z)*(1-smooth(63.2,66.4,x)) : 0;
+    const base=Math.max(mask(x,z),honden?.(x,z)??0,apronWeight);
     if(lane&&x>11&&x<30&&z>18&&z<90){
       const d=segmentDistance(x,z,...lane.points);
       const paving=1-smooth(2.57,4.13,d);
@@ -227,7 +283,7 @@ export function blendEntranceGround(geometry,material,gravel,romon,features){
   const mask=makeEntranceGroundFinish(romon,features),p=geometry.attributes.position,weights=new Float32Array(p.count),cache=new Map();
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i);
-    if(Math.abs(x-romon.target[0])>100||Math.abs(z-romon.target[2])>100)continue;
+    if((Math.abs(x-romon.target[0])>100||Math.abs(z-romon.target[2])>100)&&!hasDistantGravel(x,z))continue;
     const key=`${x},${z}`;
     if(!cache.has(key))cache.set(key,mask(x,z));
     weights[i]=cache.get(key);

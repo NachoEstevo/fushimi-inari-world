@@ -1,0 +1,143 @@
+/* The Senbon Torii image is a single in-world shot, shared at all sizes.
+   Keep the right-hand fox and both paths in frame in portrait. */
+.welcome-open header,.welcome-open #hud-actions,.welcome-open #navigation,.welcome-open footer,
+.welcome-open #train-arrival,.welcome-open #crosshair,.welcome-open #interaction {visibility:hidden}
+#welcome {
+  --edge-x:clamp(28px,6.5vw,128px);
+  --edge-y:clamp(24px,5.2vh,66px);
+  position:fixed;inset:0;z-index:100;
+  margin:0;border:0;max-width:none;max-height:none;width:100%;height:100%;
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;align-items:center;gap:26px;
+  box-sizing:border-box;overflow:auto;isolation:isolate;
+  padding:max(var(--edge-y),env(safe-area-inset-top)) max(var(--edge-x),env(safe-area-inset-right))
+    max(var(--edge-y),env(safe-area-inset-bottom)) max(var(--edge-x),env(safe-area-inset-left));
+  background:#172526;color:#fffaf0;
+  transition:opacity .58s ease-out}
+#welcome::backdrop {background:transparent}
+#welcome.leaving {opacity:0;pointer-events:none}
+.welcome-landscape {
+  z-index:-1;position:fixed;inset:0;
+  background-color:#172526;
+  background-size:cover;background-repeat:no-repeat;background-position:50% 40%}
+#welcome:not(.skipping) .welcome-landscape {
+  background-image:
+    linear-gradient(90deg,#0a1415e8,#0c1718ab 26%,#0b161836 52%,transparent 78%),
+    linear-gradient(0deg,#0f1619bd,transparent 23%,transparent 78%,#141a232e),
+    url("../assets/illustrations/senbon-sunset.webp")}
+.welcome-top,.welcome-bottom {
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  text-shadow:0 1px 8px #0709159c}
+.welcome-place {
+  display:flex;align-items:center;gap:15px;margin:0;
+  font-size:12px;letter-spacing:.21em;text-transform:uppercase;font-weight:600}
+.welcome-place svg {width:36px;height:36px;fill:#ff7856}
+.welcome-sound {
+  position:relative;display:flex;align-items:center;justify-content:center;margin:0;
+  color:inherit;border:1px solid #fff8de61;cursor:pointer;background:#132124a3;
+  width:120px;min-height:43px;border-radius:24px;font-size:13px;font-weight:550}
+.welcome-sound svg {width:19px;height:19px;margin-right:9px}
+.welcome-sound span {margin-left:.29em}
+.welcome-sound input {position:absolute;inset:0;margin:0;width:100%;height:100%;cursor:pointer;opacity:0}
+#welcome-audio:not(:checked)~.sound-on,#welcome-audio:not(:checked)~svg .sound-on,
+#welcome-audio:checked~.sound-off,#welcome-audio:checked~svg .sound-off {display:none}
+.welcome-sound:hover {background:#152022ef}
+.welcome-copy {width:max-content;max-width:100%;padding-bottom:1vw;text-shadow:0 2px 20px #080d144a}
+.welcome-kanji {
+  display:flex;gap:18px;align-items:center;margin:0;
+  font:500 clamp(17px,1.6vw,25px)/1.3 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.21em}
+@media (min-aspect-ratio:2/1) {
+  .welcome-landscape {background-position:50% 27%}
+}
+.welcome-kanji::before {content:"";height:2px;width:44px;background:#ff7856}
+#welcome-title:focus {outline:none}
+#welcome-title {
+  margin:16px 0 22px;font:400 clamp(57px,6.32vw,138px)/1 Georgia,"Times New Roman",serif;
+  letter-spacing:-.054em;margin-left:-.03em;text-wrap:balance}
+#welcome-lede {margin:0;max-width:21em;font-size:clamp(17px,1.35vw,22px);line-height:1.55;text-wrap:balance}
+.welcome-action {display:flex;align-items:center;margin-top:clamp(25px,4.8vh,52px);min-height:58px}
+.welcome-journey {width:100%;max-width:380px}
+#loading {position:static;display:block;background:none;color:inherit;font-size:14px;line-height:1.45;padding:0;margin:0 0 13px;text-align:left}
+.welcome-bar {height:3px;border-radius:2px;background:#fff8e74d;overflow:hidden}
+.welcome-bar span {
+  display:block;height:100%;background:#ff7856;
+  transform-origin:left center;transform:scaleX(var(--stage,.025));transition:transform .5s ease-out}
+#welcome.ready .welcome-journey,#welcome.error .welcome-bar {display:none}
+#welcome.error .welcome-journey {overflow-wrap:anywhere}
+#welcome-enter {
+  display:inline-flex;align-items:center;justify-content:space-between;gap:34px;
+  font-size:18px;font-weight:600;letter-spacing:-.02em;min-height:56px;padding:12px 27px 12px 30px;
+  border:0;border-radius:30px;background:#fff8e9;color:#182725;box-shadow:0 3px 15px #02141929}
+#welcome-enter svg {width:29px;height:20px;transition:transform .18s ease}
+#welcome-enter:hover {background:#fff}
+#welcome-enter:hover svg {transform:translateX(4px)}
+#welcome :is(button,a):focus-visible,.welcome-sound:has(input:focus-visible) {outline:2px solid #ff8867;outline-offset:4px}
+.welcome-keys {list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:12px 24px}
+.welcome-keys li {display:flex;align-items:center;gap:8px;font-size:13px}
+.welcome-keys kbd {
+  padding:4px 7px;line-height:1.2;color:inherit;font:600 12px system-ui;
+  border:1px solid #fff8eb52;border-radius:5px;background:#11201f47}
+.welcome-touch {display:none;font-size:13px;margin:0}
+.welcome-credit {margin:0;font-size:13px}
+.welcome-credit a {font-weight:600;text-underline-offset:4px;text-decoration-color:#ffffff78}
+
+@media (pointer:coarse) {
+  .welcome-keys {display:none}
+  .welcome-touch {display:block}
+}
+@media (max-width:1000px) {
+  #welcome {--edge-x:5vw}
+  #welcome-title {font-size:clamp(47px,6.4vw,66px)}
+  #welcome-lede {font-size:16px;max-width:19em}
+  .welcome-copy {max-width:55vw}
+  .welcome-keys {gap:8px 14px}
+}
+@media (max-width:680px) and (min-height:480px),(max-aspect-ratio:1/1) {
+  #welcome {--edge-x:7vw;--edge-y:clamp(18px,4svh,44px);gap:3vh}
+  #welcome:not(.skipping) .welcome-landscape {
+    --art-height:min(75dvh,108vw);
+    background-position:72% top;background-size:cover,auto var(--art-height);
+    background-image:
+      linear-gradient(to bottom,#08121c7a,transparent calc(var(--art-height)*.34),transparent calc(var(--art-height)*.59),#0f191ad9 calc(var(--art-height)*.84),#0f1b1b var(--art-height)),
+      url("../assets/illustrations/senbon-sunset.webp")}
+  .welcome-copy {width:auto;max-width:100%;align-self:end;padding-bottom:1vh}
+  .welcome-place {font-size:10px;gap:10px}
+  .welcome-place svg {width:29px}
+  .welcome-sound {min-height:42px;font-size:12px;width:108px}
+  #welcome-title {font-size:clamp(44px,13vw,86px);margin:12px 0 16px}
+  .welcome-kanji {font-size:16px;gap:14px}
+  #welcome-lede {font-size:clamp(15px,2.5vw,18px);max-width:21em}
+  .welcome-action {margin-top:24px;min-height:54px}
+  #welcome-enter {min-height:52px;font-size:17px}
+  .welcome-bottom {flex-wrap:wrap;gap:8px 18px}
+  .welcome-keys {gap:6px 10px}
+  .welcome-keys li,.welcome-keys kbd,.welcome-credit,.welcome-touch {font-size:12px}
+  .welcome-credit {color:#ced4cc}
+}
+@media (max-height:600px) {
+  #welcome {--edge-y:15px;gap:16px}
+  #welcome-title {margin:8px 0 12px;font-size:clamp(38px,8vw,9vh)}
+  #welcome-lede {font-size:15px}
+  .welcome-place {gap:9px;font-size:10px}
+  .welcome-place svg {width:28px}
+  .welcome-kanji {font-size:15px}
+  .welcome-action {margin-top:16px;min-height:44px}
+  #welcome-enter {font-size:16px;min-height:44px;padding:10px 22px}
+  .welcome-bottom {gap:8px;flex-wrap:wrap}
+  .welcome-keys {gap:10px}
+  .welcome-credit,.welcome-touch,.welcome-keys li {font-size:12px}
+}
+@media (max-height:400px) {
+  #welcome {--edge-y:10px;gap:6px}
+  .welcome-copy {padding-bottom:0}
+  #welcome-title {font-size:clamp(33px,6.85vw,48px)}
+  #welcome-lede {font-size:14px;line-height:1.36}
+  .welcome-kanji {font-size:14px}
+  .welcome-action {margin-top:12px}
+  .welcome-credit,.welcome-touch,.welcome-keys li {font-size:11px}
+  .welcome-keys li:nth-child(3) {display:none}
+  #loading {margin-bottom:6px}
+}
+@media(prefers-reduced-motion:reduce) {
+  #welcome,.welcome-bar span,#welcome-enter,#welcome-enter svg {transition:none}
+  #welcome-enter:hover svg {transform:none}
+}

@@ -1,4 +1,5 @@
 import {plantingMesh} from './omotesando-planting.mjs';
+import {shrineCornerFence} from './inari-street-corner.mjs';
 
 // The 00:35–00:57 approach and 12:37–13:15 reverse walk show the long
 // south rock bed, clipped shrubs and low bowed bamboo rail. The north hedge
@@ -53,6 +54,19 @@ export function buildAvenueBeds(group,ways,ground,colliders){
  for(let i=0;i<23;i++){
   const x=-121.18+i*.776,z=d[1]+(e[1]-d[1])*(x-d[0])/(e[0]-d[0])-.69;
   planting.shrub(x,ground(x,z)-.025,z,.613,1.84+.106*Math.sin(1.1*i),.466,green[(i+2)%4],25);
+ }
+ // The gravel bed behind the granite name pillar and the shrubs ending
+ // beside the white service rail share the existing clipped-leaf batch.
+ if(shrineCornerFence(ways)){
+  for(let i=0;i<12;i++){
+   const x=-148.95+i%3*1.184,z=21.23+Math.floor(i/3)*1.246;
+   if(i%3===0&&Math.abs(z-23.139)<1.35)continue;
+   planting.shrub(x,ground(x,z)+.51,z,.81,.483+.129*Math.sin(i*2),.834,green[i%4],14);
+  }
+  for(let i=0;i<8;i++){
+   const x=-152.37+i*.857,z=27.19+.133*Math.sin(i*4);
+   planting.shrub(x,ground(x,z)-.059,z,.704,1.539+Math.sin(i*4)*.211,.886,green[i%4],18);
+  }
  }
  group.add(planting.finish());
 }

@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import {directionArt,bars,platformGallery} from './keihan-platform-gallery.mjs';
+import {platformEdgePaint} from './keihan-boarding.mjs';
+import {canopy,canopyX,postLines,postX} from './keihan-platform-canopy.mjs';
 import {stationSightlines} from './keihan-station-sightlines.mjs';
 import {wallX,wallYaw,posterZ,gateHeader} from './keihan-station-platform.mjs';
 
@@ -19,26 +22,39 @@ export function addStationFittings(parts,map,station){
   for(let i=0;i<a.length;i+=3)paint.toArray(a,i);
   g.setAttribute('color',new THREE.BufferAttribute(a,3));
  }
- function box(w,h,d,x,Y,z,tint,yaw=0){
-  const g=new THREE.BoxGeometry(w,h,d);if(yaw)g.rotateY(yaw);
+ function box(w,h,d,x,Y,z,tint,yaw=0,slope=0){
+  const g=new THREE.BoxGeometry(w,h,d);
+  if(slope){
+   const p=g.attributes.position;
+   for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+slope*p.getZ(i));
+   g.computeVertexNormals();
+  }
+  if(yaw)g.rotateY(yaw);
   color(parts.put(g.translate(x,y+Y,z),enamel),tint);
+ }
+ // No hidden caps for round collars embedded in a wall or column.
+ function sleeve(x,Z,lo,hi,r,tint,n=10){
+  const g=new THREE.CylinderGeometry(r,r,hi-lo,n,1,true);
+  color(parts.put(g.translate(x,y+(lo+hi)*.5,Z),enamel),tint);
  }
  function beam(a,b,r,tint,n=8){
   a[1]+=y;b[1]+=y;
   color(parts.beam(a,b,r,enamel,r,n),tint);
  }
- function panel([u,v,W,H],w,h,x,Y,z,yaw=0,flip=false,ceiling=false){
+ function panel([u,v,W,H],w,h,x,Y,z,yaw=0,flip=false,ceiling=false,corners=null){
   const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;
   for(let i=0;i<uv.count;i++){
    const px=uv.getX(i),py=uv.getY(i);
    const a=W<0?1-py:flip?1-px:px,b=W<0?1-px:1-py;
    uv.setXY(i,(u+1.5+a*(Math.abs(W)-3))/1536,1-(v+1.5+b*(H-3))/768);
   }
-  if(ceiling)g.rotateX(Math.PI/2);else g.rotateY(yaw);
+  if(ceiling)g.rotateX(ceiling==='floor'?-Math.PI/2:Math.PI/2);
+  if(yaw)g.rotateY(yaw);
+  if(corners)corners.forEach(([X,Z],i)=>g.attributes.position.setXYZ(i,X,0,Z));
   g.translate(x,y+Y,z);parts.put(g,graphics,false);
  }
- const f={box,beam,panel,parts,passengerPrint};
- stationWall(f);platformRoof(f);stationSightlines(f,spec);fareGateFaces(f,spec);approach(f,spec);
+ const f={box,beam,sleeve,panel,parts,passengerPrint};
+ stationWall(f);platformRoof(f);platformGallery(f);platformEdgePaint(panel,spec);stationSightlines(f,spec);fareGateFaces(f,spec);approach(f,spec);
  return {enamel,graphics};
 }
 
@@ -93,20 +109,23 @@ function stationWall({box,beam,panel}){
 
 }
 
-function platformRoof({box,beam,panel}){
- // Continuous closure from the straight roof to the oblique masonry wall.
- box(.80,.088,25.4,wallX(-188.6)-.317,3.222,-188.6,dark,wallYaw+Math.PI/2);
+function platformRoof({box,beam,sleeve,panel}){
+ const {width,yaw,z:center}=canopy,wall=wallX(center);
  for(let i=0;i<16;i++){
-  const z=-200.121+i*3.125;
-  panel([1180,576,270,192],6.7,3.125,-302.4,3.171,z,0,false,true);
+  const z=center+(i-7.5)*3.125*Math.cos(yaw);
+  panel([1180,576,126,192],width-.025,3.125,canopyX(z),3.171,z,yaw,false,true);
  }
- for(const x of [-305.48,-304.23,-303.14,-301.66,-300.52]){
-  box(.084,.087,49.98,x,3.123,-176.69,dark);
-  box(.123,.014,49.98,x,3.082,-176.69,steel);
+ // Steel angles, service lines and their shadowing lips under the roof.
+ for(const offset of [8.69,7.62,6.66,5.69,4.12,2.62,1.47]){
+  box(.084,.087,49.98,wall-offset,3.123,center,dark,yaw);
+  box(.123,.014,49.98,wall-offset,3.082,center,steel,yaw);
  }
- for(const x of [-305.777,-299.015])box(.092,.24,49.98,x,3.205,-176.69,steel);
+ for(const offset of [8.981,-.112])box(.092,.24,49.98,wall-offset,3.205,center,steel,yaw);
+ for(const offset of [7.16,7.224,7.288,7.36])box(.029,.028,49.98,wall-offset,3.018,center,offset===7.36?steel:iron,yaw);
  for(let z=-200;z<=-154;z+=3.2){
-  box(6.58,.018,.186,-302.401,3.047,z,'#465259');
+  box(width-.06,.018,.186,canopyX(z),3.047,z,'#465259',yaw);
+  const x=wallX(z)-8.186;
+  box(.267,.065,1.918,x,3.012,z,steel,yaw);
   for(const side of [-1,1]){
    box(.357,.077,.052,-302.4,3.004,z+side*.65,iron);
    box(.045,.019,.065,-302.4+side*.122,2.974,z,steel);
@@ -117,9 +136,28 @@ function platformRoof({box,beam,panel}){
   beam([x,2.874,z],[x-.66,3.06,z],.033,dark,6);
   box(.18,.15,.24,x-.64,3.088,z,steel);
  }
- // Show the destination on both sides of the suspended sign.
- panel([0,0,1152,192],3.45,3.45/6,-302.5,2.70,-175.959);
-
+ for(const [i,z] of postLines.entries()){
+  const x=postX(z),next=postLines[i+1];
+  sleeve(x,z,0,.067,.18,steel,12);
+  box(.506,.135,.444,x,3.062,z,iron,yaw);
+  if(!next)continue;
+  const mid=(z+next)/2,length=(next-z)/Math.cos(yaw),px=postX(mid);
+  box(.119,.105,length,px,2.966,mid,red,yaw);
+  if(length<4)continue;
+  // The white fox transoms face both the boarding lane and the exit aisle.
+  const w=length-.304;
+  box(.093,.516,w,px,2.69,mid,dark,yaw);
+  for(const side of [-1,1]){
+   const face=yaw+side*Math.PI/2,offset=side*.052,board=2.36;
+   panel([0,576,816,192],board,.508,px+offset,2.69,mid,face);
+   for(const end of [-1,1]){
+    const Z=mid+end*(board+w)*.25*Math.cos(yaw);
+    panel(bars,(w-board)*.5+.001,.508,postX(Z)+offset,2.69,Z,face);
+   }
+  }
+  box(.14,.046,w,px,2.412,mid,red,yaw);
+ }
+ panel(directionArt(0),3.45,3.45/6,-302.5,2.70,-175.959);
 }
 
 function fareGateFaces({box,panel},spec){
@@ -145,7 +183,7 @@ function fareGateFaces({box,panel},spec){
  box(1.81,.712,2.36,-304.72,-.366,-151.012,'#908e87');
 }
 
-function approach({box,beam,panel,parts,passengerPrint},spec){
+function approach({box,beam,sleeve,panel,parts,passengerPrint},spec){
  const {rampHead:a,rampFoot:b}=spec.gate;
  const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),rise=b[1]-a[1];
  const nx=dz/length,nz=-dx/length,yaw=Math.atan2(dx,dz);
@@ -155,11 +193,15 @@ function approach({box,beam,panel,parts,passengerPrint},spec){
  // Follow the sloped floor with the stone retaining courses and rails.
  for(const s of [-1,1]){
   const u=1.41*s;
+  const [x,y,z]=point(u,.5,0);
+  box(.24,.52,length,x,y+.205,z,pale,yaw,rise/length);
+  box(.256,.052,length,x,y+.466,z,'#8b8880',yaw,rise/length);
   for(let i=0;i<18;i++){
-   const t=(i+.5)/18,[x,y,z]=point(u,t,0);
-   box(.24,.52,length/18-.004,x,y+.205,z,pale,yaw);
-   box(.256,.052,length/18-.002,x,y+.466,z,'#8b8880',yaw);
-   box(.041,.521,.043,x,y+.702,z,dark,yaw);
+   const [a,b,c]=point(u,(i+.5)/18,0);
+   box(.041,.521,.043,a,b+.702,c,dark,yaw);
+   if(i===0)continue;
+   const [p,q,r]=point(u,i/18,0);
+   box(.245,.488,.009,p,q+.19,r,'#8c8d88',yaw);
   }
   beam(point(u,0,.944),point(u,1,.944),.037,dark);
   beam(point(u,0,.545),point(u,1,.545),.02,steel);
@@ -183,15 +225,15 @@ function approach({box,beam,panel,parts,passengerPrint},spec){
   const depth=Math.min(1.301,-132.32-z);
   box(5.366,.035,depth,-302.56,top-.056,z+depth/2,'#275657');
   box(5.375,.08,.083,-302.55,top-.094,z,red);
-  beam([-300.48,deck-.15,z],[-300.48,t*rise+.045,z],.101,red);
+  sleeve(-300.48,z,deck-.15,t*rise+.045,.101,red,8);
   beam([-300.48,t*rise,z],[-300.48,t*rise+.07,z],.114,steel);
  }
  for(const x of [-304.9,-303.23,-301.9,-300.48])box(.087,.082,19.9,x,top-.092,-142.22,red);
  for(let i=0;i<6;i++){
   const z=-149.995+i*2.7;
   for(const x of [-304.062,-301.071]){
-   beam([x,top-.122,z],[x,top-.075,z],.092,dark);
-   beam([x,top-.132,z],[x,top-.12,z],.064,'#fff1c2');
+   beam([x,top-.122,z],[x,top-.075,z],.092,dark,6);
+   beam([x,top-.132,z],[x,top-.12,z],.064,'#fff1c2',6);
   }
  }
  // The base is visible between the column feet and the retaining wall.

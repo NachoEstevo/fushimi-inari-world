@@ -159,7 +159,16 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
       supports.push(new THREE.Matrix4().compose(new THREE.Vector3(foot.x,(foot.bottom+foot.top)/2,foot.z),rotation,new THREE.Vector3(.144*entry.thickness*scale.x,foot.top-foot.bottom,.144*entry.thickness*scale.z)));
     }}
     if(!supports.length)continue;
-    const mesh=new THREE.InstancedMesh(supportGeometry,legacy.materials.entryStoneMat,supports.length);mesh.name='Mountain torii mineral foundations';supports.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);supportCount+=supports.length;
+    const mesh=new THREE.InstancedMesh(supportGeometry,legacy.materials.entryStoneMat,supports.length);
+    mesh.name='Mountain torii mineral foundations';
+    // Moss and damp granite darken the feet, most noticeably on exposed
+    // downhill caissons. Keep the original collision and sleeve diameters.
+    const tint=new THREE.Color();
+    supports.forEach((m,i)=>{
+      const e=m.elements,shade=.39+.065*Math.sin(e[12]*7+e[14]*11)-Math.min(.13,e[5]*.18);
+      mesh.setMatrixAt(i,m);mesh.setColorAt(i,tint.setRGB(shade*1.05,shade*1.025,shade*.88));
+    });
+    mesh.castShadow=mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);supportCount+=supports.length;
   }
   for(const chunk of chunks.values())for(const thickness of [1,1.22,1.45]){
     const entries=chunk.filter(e=>e.thickness===thickness);

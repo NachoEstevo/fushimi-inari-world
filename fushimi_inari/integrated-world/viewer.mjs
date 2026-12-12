@@ -61,6 +61,8 @@ import {protectOrbit} from './orbit-clearance.mjs';
 import {installSky} from './sky.mjs?v=ambience-4';
 import {installFlashlight} from './flashlight.mjs?v=welcome-hud-1';
 import {installVisitors} from './visitors.mjs?v=immersion-20261025c';
+import {landmarkView} from './landmark-views.mjs';
+import {indexStaticCells} from './static-vertex-index.mjs';
 import {spatialMeshesAsync} from './spatial-mesh.mjs';
 import {createSunShadowSchedule} from './sun-shadow-schedule.mjs';
 import {renderStats} from './render-stats.mjs?v=usability-9';
@@ -78,7 +80,9 @@ import {installWalking} from './walking.mjs?v=immersion-20261025c';
 import {createAudio} from './audio.mjs?v=audio-small-1';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {heightAt,buildGraph,nearestNode,shortestRoute,routeMetrics,resample,pathWidth,isRestricted,distance} from '../geography/geo-core.mjs';
+import {installRoutePreview} from './route-preview.mjs';
+import {drawRouteProfile} from './route-profile.mjs';
+import {heightAt,buildGraph,nearestNode,shortestRoute,routeMetrics,resample,pathWidth} from '../geography/geo-core.mjs';
 
 const $=id=>document.getElementById(id);
 // Inspection tools remain explicit, separate from the visitor experience.
@@ -93,8 +97,8 @@ const startupSteps=[];
 const startupYieldAudit=query.get('loadAudit')==='1'?startStartupYieldAudit():null;
 const startupStep=query.get('loadAudit')==='1'?(message,ms=performance.now())=>{startupSteps.push({message,ms});}:undefined;
 const startupCheckpoint=createStartupCheckpoint({onStep:startupStep});
-function loadingStage(message){
-  $('loading').textContent=message;
+function loadingStage(message,phase){
+  welcome.progress(message,phase);
   loadingStages.push({message,ms:Math.round(performance.now())});
   telemetry.report('loadingStages',loadingStages);
 }
@@ -164,8 +168,8 @@ try {
   const sun=new THREE.DirectionalLight(0xffebcd,2.3);sun.position.set(-800,1400,-600);scene.add(sun);
   await startupCheckpoint('createAudio');
   const audio=createAudio();
-  loadingStage('Building nearby streets and walking surfaces…');
-  assembly=await integrate(scene,renderer,terrain,features,{cullPathMargins:query.get('pipelineAudit')!=='1'||query.get('marginCull')!=='0',freezeStaticInstances:query.get('shadowAudit')==='1'&&query.has('shadowFreeze')?query.get('shadowFreeze')==='1':undefined,forestSubcellSize:query.get('shadowAudit')==='1'?({'legacy':0,'64':64,'48':48,'32':32}[query.get('shadowCells')]??64):undefined,progress:loadingStage,startupStep,bell:audio.bell,water:audio.water,map:()=>document.body.classList.remove('panels-hidden'),buildingAdded:async group=>{
+  loadingStage('Building nearby streets and walking surfaces…',1);
+  assembly=await integrate(scene,renderer,terrain,features,{cullPathMargins:query.get('pipelineAudit')!=='1'||query.get('marginCull')!=='0',freezeStaticInstances:query.get('shadowAudit')==='1'&&query.has('shadowFreeze')?query.get('shadowFreeze')==='1':undefined,forestSubcellSize:query.get('shadowAudit')==='1'?({'legacy':0,'64':64,'48':48,'32':32}[query.get('shadowCells')]??64):undefined,progress:loadingStage,startupStep,bell:audio.bell,water:audio.water,map:()=>journal?.openGuide(),buildingAdded:async group=>{
     compilationLights.invalidate();
     appearance.applyTo(group);
     group.traverse(object=>{for(const material of [object.material].flat())if(material?.userData?.precinctLeafReceiver)leafLight?.attach(material);});
@@ -182,7 +186,7 @@ try {
     detailChunks.update(camera,performance.now()/1000,quality.detailScale,true);
     sun.shadow.needsUpdate=true;
   }});
-  loadingStage('Preparing the forest floor…');await yieldStartupTask();
+  loadingStage('Preparing the forest floor…',2);await yieldStartupTask();
   // Deferred groups join the world after their detached shader preparation.
   for(const type of ['childadded','childremoved'])assembly.root.addEventListener(type,compilationLights.invalidate);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
@@ -221,12 +225,12 @@ try {
     groundUV[i/3*2]=pos[i]/1.5;groundUV[i/3*2+1]=pos[i+2]/1.5;
   }
   terrainGeo.setAttribute('uv',new THREE.Float32BufferAttribute(groundUV,2));
-  loadingStage('Finishing the forest floor…');await yieldStartupTask();
+  loadingStage('Finishing the forest floor…',3);await yieldStartupTask();
   const groundCover=makePrecinctGroundCover(features,{surfaceAreas:assembly.entranceSurfaces});
-  const {cover,precinctGrass}=await terrainGroundCoverAsync(pos,{ground,pathDistance:assembly.pathDistance,cover:groundCover,checkpoint:startupCheckpoint});
+  const {cover,precinctGrass}=await terrainGroundCoverAsync(pos,{ground,cacheHeights:true,pathDistance:assembly.pathDistance,cover:groundCover,checkpoint:startupCheckpoint});
   terrainGeo.setAttribute('groundCover',new THREE.Float32BufferAttribute(cover,1));
   terrainGeo.setAttribute('precinctGrass',new THREE.Float32BufferAttribute(precinctGrass,1));
-  loadingStage('Preparing nearby streets…');await yieldStartupTask();
+  loadingStage('Preparing nearby streets…',4);await yieldStartupTask();
   const terrainMaterial=new THREE.MeshStandardNodeMaterial({map:soil,normalMap:soilNormal,normalScale:new THREE.Vector2(.35,.35),roughness:1});
   // Reuse the terrain's streamed earth maps, with matching world-space UVs.
   const pondBank=scene.getObjectByName('Shin-ike bounded inward natural bank collar R97');
@@ -334,6 +338,9 @@ try {
     for(const child of chunks.children)child.receiveShadow=false;
     buildingGroup.add(chunks);mesh.geometry.dispose();
   }
+  await startupCheckpoint('indexStaticCells');
+  const packedCells=await indexStaticCells([landscape,pathGroup,buildingGroup],startupCheckpoint);
+  telemetry.report('staticCellIndices',packedCells);
   buildingGroup.updateWorldMatrix(true,true);
   const mappedBuildingEntries=[];buildingGroup.traverse(object=>{if(object.isMesh)mappedBuildingEntries.push({object,bounds:new THREE.Box3().setFromObject(object)});});
   telemetry.report('mappedProxyPolicy',{omittedShrineProxies,includeMappedProxies,provenance:'Unmodeled religious extrusions omitted; source footprints and POIs retained'});
@@ -396,19 +403,12 @@ try {
     $('position').textContent='Horizontal and vertical scale 1:1';
   }
   overview();
-  function profile(points){
-    const canvas=$('profile'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-    ctx.clearRect(0,0,w,h);canvas.style.display='block';
-    const total=routeMetrics(points).length,lo=Math.min(...points.map(p=>p[1])),hi=Math.max(...points.map(p=>p[1]));
-    let along=0;ctx.strokeStyle='#b8382b';ctx.lineWidth=2;ctx.beginPath();
-    points.forEach((p,i)=>{if(i)along+=distance(points[i-1],p);const x=12+along/Math.max(total,1)*(w-24),y=h-28-(p[1]-lo)/Math.max(hi-lo,1)*(h-55);if(!i)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();
-    ctx.fillStyle='#593a33';ctx.font='20px system-ui';ctx.fillText(`${Math.round(lo)}–${Math.round(hi)} m`,12,20);
-  }
+  function profile(points){drawRouteProfile($('profile'),points);}
   function clearRoute(){
     routeRequest++;
     const resumeWalking=walking&&!allowDebugCamera;
     walking=false;controls.enabled=allowDebugCamera;activeRoute=[];routeProgress=0;travelled=0;marker.visible=false;
-    $('walk').disabled=true;$('stop').disabled=true;$('profile').style.display='none';$('route-stops').textContent='';$('route-gaps').textContent='';
+    $('walk').disabled=true;$('stop').disabled=true;$('profile').style.display='none';$('route-preview').hidden=true;$('route-stops').textContent='';$('route-gaps').textContent='';
     if(routeLine){scene.remove(routeLine);routeLine.geometry.dispose();routeLine.material.dispose();routeLine=null;}
     // A route replan releases the guided camera back to public walking.
     if(resumeWalking)walker.start();
@@ -450,10 +450,10 @@ try {
     }
     const mountainRoute=resample(route,terrain,2);
     activeRoute=(completeKeihan||viewsOnly)?joinKeihanSummitLoop(stationRoutes.keihan_omotesando,mountainRoute,assembly.walkHeight):mountainRoute;
-    if(!activeRoute){$('route-info').textContent='The station approach and summit loop could not be joined at Rōmon.';drawMap();return;}
+    if(!activeRoute){activeRoute=[];$('route-info').textContent='The station approach and summit loop could not be joined at Rōmon.';drawMap();return;}
     if(activeRoute.length<2){$('route-info').textContent='Start and destination share the same network point.';drawMap();return;}
     const stats=routeMetrics(activeRoute),gaps=snapped.map(s=>Math.round(s.distance));
-    $('route-info').textContent=`${(stats.length/1000).toFixed(2)} km · ↑ ${Math.round(stats.ascent)} m · ↓ ${Math.round(stats.descent)} m. Elevation estimated from DEM.`;
+    $('route-info').textContent=`${(stats.length/1000).toFixed(2)} km · ↑ ${Math.round(stats.ascent)} m · ↓ ${Math.round(stats.descent)} m`;
     $('route-stops').textContent=[...((completeKeihan||viewsOnly)?stationRoutes.keihan_omotesando.stops.slice(0,-1):[]),...chosen.map(displayName)].join(' → ');
     $('route-gaps').textContent=`Maximum landmark-to-path distance: ${Math.max(...gaps)} m. Routes reach mapped trail nodes, without invented links to buildings.`;
     return showRoute();
@@ -507,42 +507,7 @@ try {
   $('paths').onchange=e=>{pathGroup.visible=e.target.checked;drawMap();};
   $('landmarks').onchange=e=>{landmarkGroup.visible=e.target.checked;drawMap();};
   for(const id of ['start','destination','via'])$(id).onchange=()=>{$('itinerary').value='custom';clearRoute();$('route-info').textContent='Selection changed. Plan the new route.';drawMap();};
-  const map=$('map'),ctx=map.getContext('2d'),pad=15;
-  const scale=Math.min((map.width-2*pad)/width,(map.height-2*pad)/depth);
-  const mx=x=>pad+(x-terrain.xmin)*scale,mz=z=>pad+(z-terrain.zmin)*scale;
-  const relief=document.createElement('canvas');relief.width=terrain.cols;relief.height=terrain.rows;
-  const rc=relief.getContext('2d'),im=rc.createImageData(terrain.cols,terrain.rows);
-  terrain.heights.forEach((h,i)=>{
-    const c=i%terrain.cols,r=Math.floor(i/terrain.cols);
-    const slope=(terrain.heights[r*terrain.cols+Math.max(0,c-1)]-terrain.heights[r*terrain.cols+Math.min(terrain.cols-1,c+1)])*.6;
-    const v=35+h*.2+slope;im.data.set([v*.82,v*1.12,v*.94,255],i*4);
-  });rc.putImageData(im,0,0);
-  function drawMap(){
-    ctx.clearRect(0,0,map.width,map.height);ctx.drawImage(relief,pad,pad,width*scale,depth*scale);
-    if($('paths').checked)for(const p of features.paths){
-      ctx.strokeStyle=isRestricted(p.tags)?'#98756e':['footway','path','steps','pedestrian','track'].includes(p.tags.highway)?'#d6b78088':'#a4b1a43a';
-      ctx.lineWidth=1;ctx.beginPath();p.points.forEach((q,i)=>i?ctx.lineTo(mx(q[0]),mz(q[2])):ctx.moveTo(mx(q[0]),mz(q[2])));ctx.stroke();
-    }
-    for(const p of features.water.filter(w=>w.tags.natural==='water')){
-      ctx.fillStyle='#568c99';ctx.beginPath();p.points.forEach((q,i)=>i?ctx.lineTo(mx(q[0]),mz(q[2])):ctx.moveTo(mx(q[0]),mz(q[2])));ctx.fill();
-    }
-    if(activeRoute.length){ctx.strokeStyle='#ff8c5f';ctx.lineWidth=3;ctx.beginPath();activeRoute.forEach((q,i)=>i?ctx.lineTo(mx(q[0]),mz(q[2])):ctx.moveTo(mx(q[0]),mz(q[2])));ctx.stroke();}
-    if($('landmarks').checked)for(const p of landmarks){
-      ctx.fillStyle='#e1c69f';ctx.beginPath();ctx.arc(mx(p.point[0]),mz(p.point[2]),2.5,0,Math.PI*2);ctx.fill();
-    }
-    for(const id of [$('start').value,$('destination').value,$('via').value].filter(Boolean)){
-      const p=landmarks.find(p=>p.id===id);ctx.fillStyle='#fff5d8';ctx.font='18px system-ui';
-      ctx.fillText(displayName(p),Math.min(map.width-140,mx(p.point[0])+8),mz(p.point[2])-8);
-    }
-    if(marker.visible){ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(mx(marker.position.x),mz(marker.position.z),5,0,Math.PI*2);ctx.fill();}
-    ctx.strokeStyle='#d8e2d3';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(pad,map.height-12);ctx.lineTo(pad+500*scale,map.height-12);ctx.stroke();
-    ctx.fillStyle='#ccd8c9';ctx.font='16px system-ui';ctx.fillText('500 m',pad,map.height-20);
-  }
-  map.onclick=e=>{
-    const rect=map.getBoundingClientRect(),x=(e.clientX-rect.left)*map.width/rect.width,z=(e.clientY-rect.top)*map.height/rect.height;
-    let best=null,d=18;for(const p of landmarks){const gap=Math.hypot(mx(p.point[0])-x,mz(p.point[2])-z);if(gap<d){d=gap;best=p;}}
-    if(best&&!sectorPreparation?.busy){interruptArrival();if(allowDebugCamera)walker.stop();$('itinerary').value='custom';$('destination').value=best.id;trace();if(allowDebugCamera){controls.target.set(best.point[0],best.point[1],best.point[2]);camera.position.set(best.point[0]-120,best.point[1]+160,best.point[2]+160);}}
-  };
+  const drawMap=installRoutePreview({assembly,features,getRoute:()=>activeRoute});
   const raycaster=new THREE.Raycaster();
   renderer.domElement.addEventListener('dblclick',e=>{
     raycaster.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
@@ -615,7 +580,7 @@ try {
     interruptArrival();
     walker.stop();walking=false;controls.enabled=allowDebugCamera;
     const a=assembly.spatial.byId[$('place').value],near=a.checkpoint??nearestNode(graph,a.target,80)?.node.point??a.target;
-    if(!allowDebugCamera){if(sectorPreparation){requestCheckpoint({id:a.id,label:a.label,point:near,target:a.lookAt??a.target});return;}walker.teleport(near,a.lookAt??a.target);return;}
+    if(!allowDebugCamera){if(sectorPreparation){requestCheckpoint({id:a.id,label:a.label,point:near,target:a.lookAt??a.target,aimHeight:a.aimHeight});return;}walker.teleport(near,a.lookAt??a.target,a.aimHeight);return;}
     controls.target.set(a.target[0],a.target[1]+3,a.target[2]);
     if(a.id==='romon'){
       camera.position.set(near[0]-35,ground(near[0]-35,near[2]+14)+8,near[2]+14);
@@ -636,13 +601,15 @@ try {
   await startupCheckpoint();
   const hud=installExplorationHUD({camera,features,assembly,getRoute:()=>activeRoute,teleport:id=>{
     if(!allowFastTravel)return;
-    const anchor=assembly.spatial.byId[id],node=nearestNode(graph,anchor.target,80)?.node;
+    const anchor=assembly.spatial.byId[id],view=landmarkView(id,assembly.walkHeight);
+    if(view){requestCheckpoint({id,label:anchor.label,...view});return;}
+    const node=nearestNode(graph,anchor.target,80)?.node;
     if(!node)return;
     const main=['mitsurugi','gozendani'].includes(id)?assembly.spatial.returning:assembly.spatial.main;
     let closest=0;for(let i=1;i<main.length;i++)if(Math.hypot(main[i][0]-node.point[0],main[i][2]-node.point[2])<Math.hypot(main[closest][0]-node.point[0],main[closest][2]-node.point[2]))closest=i;
     const point=anchor.checkpoint??(id==='azumamaro_entry'?[16.91,assembly.surfaces.height(16.91,15.9),15.9]:id==='mitsurugi'?main[closest]:id==='yotsu'?[800.70,164.2,-217.96]:id==='chaya_s'?[799.4,164.11,-212.8]:id==='chaya_n'?[809.642,171.7,-245.871]:node.point);
     const target=anchor.lookAt??(['kojingamine','west_view'].includes(id)?[anchor.target[0]-1000,60,anchor.target[2]+650]:id==='yotsu'?[735.70,169.2,-194.96]:['summit','ninomine','chaya_n','chaya_s','temizuya','reception','azumamaro_entry'].includes(id)?anchor.target:main[Math.min(closest+6,main.length-1)]);
-    requestCheckpoint({id,label:anchor.label,point,target});
+    requestCheckpoint({id,label:anchor.label,point,target,aimHeight:anchor.aimHeight});
   }});
   const startGuided=$('walk').onclick;$('walk').onclick=()=>{if(!allowFastTravel||sectorPreparation?.busy)return;interruptArrival();walker.stop();startGuided();};
   const toggleWalking=$('freewalk').onclick;$('freewalk').onclick=()=>{
@@ -655,8 +622,9 @@ try {
     extraRoutes:[assembly.spatial.returning,...assembly.spatial.twins.map(path=>Array.from({length:81},(_,i)=>path.at(i/80).point))],
     extraEmitters:[...(assembly.keihanFrontages.lightPositions??[]),...(assembly.keihanFrontages.alleyEmitters??[]),
       ...(assembly.keihanStreetContext.merchantEmitters??[]),...(assembly.keihanUrasando.merchantEmitters??[]),
+      ...(assembly.keihanCrossing?.emitters??[]),
       ...(assembly.inariStationFrontage?.merchantEmitters??[]),...(assembly.inariStation?.merchantEmitters??[]),
-      ...(assembly.inventory.reception?.merchantEmitters??[]),...assembly.romonLamps.standing],
+      ...(assembly.inventory.reception?.merchantEmitters??[]),...assembly.romonLamps.standing,...(assembly.okumiyaStandards?.lights??[])],
     hangingEmitters:[...assembly.senbonEmitters,...assembly.teaHouses.emitters,...assembly.romonLamps.hanging,...assembly.gehaidenLamps,...assembly.naihaidenLamps,...assembly.hondenLamps],
     lanternMaterial:assembly.legacy.materials.lanternGlowMat,existingLights:assembly.legacy.lanternPointLights
   });
@@ -672,6 +640,7 @@ try {
     assembly.inariStationFrontage?.setMode?.(mode);
     assembly.inventory.reception?.setMode?.(mode);
     assembly.keihanStation?.setMode(mode);
+    assembly.keihanCrossing?.setMode?.(mode);
     assembly.teaHouses.setMode(mode);
     for(const water of waterControllers)water.setMode(mode);
   };$('light').onchange();
@@ -721,7 +690,7 @@ try {
   const sunShaftReport=()=>({...sunShafts.stats,volumePass:quality.shaftVolumeStats,coverage:shaftCoverage});
   healthCamera=camera;healthShafts=()=>JSON.stringify(sunShaftReport());
   const dissolve=createSceneDissolve(renderer.domElement,camera,()=>!shaftReducedMotion?.matches&&
-    !arrivalUI?.reducedMotion&&!showcase?.active&&!shadowRouteAudit?.active&&!qualityPending&&!sectorPreparation?.busy);
+    !arrivalUI?.reducedMotion&&!showcase?.active&&!shadowRouteAudit?.active&&!qualityPending&&!sectorPreparation?.busy,quality.sweep);
   const applyTimeOfDay=$('light').onchange;
   function relight(){
     const mode=$('light').value;
@@ -729,7 +698,7 @@ try {
     leafLight.setMode(mode);sunShafts.setMode(mode);sunShafts.update(camera);
     document.body.dataset.precinctLeafLight=JSON.stringify(leafLight.stats);
   }
-  $('light').onchange=()=>dissolve.enqueue(relight);
+  $('light').onchange=()=>dissolve.enqueue(relight,$('light').value);
   await startupCheckpoint();
   const photo=installPhotoMode({renderer,scene,camera,walker,controls,allowDebugCamera,includeImage:true,isCameraOwned:()=>!!zen?.active||!!arrival?.active,getCaptureContext:()=>({mode:zen?.returning.cameraOwned||arrival?.active?'train':walker.mode,fov:camera.fov,weather:zen?.journey.snapshot().weather??'clear',light:$('light').value}),onCaptured:async details=>{journal?.recordPhoto(details);return await zen?.recordPhoto(details)??'';},render:()=>{sunShadows.invalidate();sunShadows.update(performance.now(),camera.position,sunOffset);quality.render();},overlays:()=>[routeLine,marker,landmarkGroup]});
   await startupCheckpoint('installCandleFlameInstances');
@@ -845,7 +814,7 @@ try {
     async prepare(destination,stage,isCurrent){
       await walkingPrewarm?.awaitIdle();
       const position=new THREE.Vector3(destination.point[0],destination.point[1]+1.7,destination.point[2]);
-      const targetCamera=camera.clone();targetCamera.position.copy(position);targetCamera.lookAt(destination.target[0],position.y,destination.target[2]);targetCamera.updateMatrixWorld(true);
+      const targetCamera=camera.clone();targetCamera.position.copy(position);targetCamera.lookAt(destination.target[0],destination.aimHeight?destination.target[1]:position.y,destination.target[2]);targetCamera.updateMatrixWorld(true);
       if(!isCurrent())return;
       const textures=await stage('nearby textures',()=>textureStreaming.prepareAt(position));
       destination.textureFailures=textures.failed;telemetry.report('checkpointTextures',textures);
@@ -871,7 +840,7 @@ try {
     commit(destination){
       if(destination.guidedRoute)return destination.guidedRoute===activeRoute;
       interruptArrival();
-      if(!walker.teleport(destination.point,destination.target)){$('position').textContent='No clear access found at this checkpoint.';return false;}
+      if(!walker.teleport(destination.point,destination.target,destination.aimHeight)){$('position').textContent='No clear access found at this checkpoint.';return false;}
       if(sectorPause)sectorPause.committed=true;
       walking=false;marker.visible=false;$('stop').disabled=true;$('place').value=destination.id;
       $('position').textContent=`${destination.label} · Ready to walk${destination.textureFailures?' · Some textures unavailable':''}`;
@@ -884,7 +853,7 @@ try {
   function changeLook(){
     appearance.setLook(lookSelect.value);sky.setLook(lookSelect.value);sunShafts.setLook(lookSelect.value);
   }
-  lookSelect.onchange=()=>dissolve.enqueue(changeLook);
+  lookSelect.onchange=()=>dissolve.enqueue(changeLook,lookSelect.value);
   // Stable matrix-buffer capacities share r180 shaders across static cells.
   const instanceCapacity=instanceBufferNames?.enabled?padStaticInstanceMatrices([...assembly.staticBatches.meshes,...assembly.instancePrewarmEntries.map(entry=>entry.object),...assembly.forestChunks.map(entry=>entry.object),...assembly.staticBoundaryRoots],{onEligible:object=>staticShaderOwners.add(object)}):null;
   telemetry.report('instanceCapacity',instanceCapacity);
@@ -970,7 +939,7 @@ try {
   zen=installZenExperience({scene,camera,cameraElement:renderer.domElement,walker,controls,assembly,shop:summitShop,visitors,streetCommerce,audio,audit:query.has('audit')||query.get('gpuAudit')==='1',
     getTimeOfDay:()=>$('light').value,getQuality:()=>quality.mode,
     getBlocked:()=>photo.active||menu.active||journal.active||!!arrival?.active||renderPreparation.busy||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open'),
-    openJournal:()=>journal.open(),onTimeOfDay:mode=>{$('light').value=mode;$('light').onchange();},
+    openJournal:()=>journal.open(),onTimeOfDay:mode=>{$('light').value=mode;$('light').dispatchEvent(new Event('change',{bubbles:true}));},
     onPhoto:prompt=>{zen.selectPhotoPrompt(prompt);photo.open();},
     onIntention:applyZenIntention});
   for(const group of zen.food.detailGroups)detailChunks.add(group,{radius:80,margin:20});
@@ -1000,10 +969,15 @@ try {
         anchor={id,label:'Review · '+site.label,checkpoint:site.point,target:site.target,lookAt:site.target};
       }else{
         const target=owner.getWorldPosition(new THREE.Vector3());
-        const seatProp=['cat','map','postcard'].includes(owner.userData.zenMoment);
-        const teaApproach=owner.userData.zenMoment==='tea'?summitShop.stats.front.outward:null;
-        const x=target.x+(teaApproach?teaApproach[0]*2:seatProp?0:-1.5),z=target.z+(teaApproach?teaApproach[1]*2:seatProp?-1.5:1.0),y=assembly.walkHeight(x,z);
-        anchor={id,label:`Review · ${owner.userData.interactable?.title??owner.name}`,target:[target.x,target.y+.8,target.z],checkpoint:[x,y,z],lookAt:[target.x,target.y+.8,target.z]};
+        const moment=owner.userData.zenMoment;
+        const teaApproach=moment==='tea'?summitShop.stats.front.outward:null;
+        // The map and postcard occupy a bank facing the opposite way from Mugi.
+        let dx=-1.5,dz=1,rise=.8;
+        if(moment==='cat'){dx=0;dz=-1.15;rise=.23;}
+        else if(moment==='map'||moment==='postcard'){dx=0;dz=.98;rise=.04;}
+        else if(teaApproach){dx=teaApproach[0]*2;dz=teaApproach[1]*2;}
+        const x=target.x+dx,z=target.z+dz,y=assembly.walkHeight(x,z),lookAt=[target.x,target.y+rise,target.z];
+        anchor={id,label:`Review · ${owner.userData.interactable?.title??owner.name}`,target:lookAt,checkpoint:[x,y,z],lookAt,aimHeight:rise!==.8};
       }
       registerReview(anchor);
     }
@@ -1015,12 +989,13 @@ try {
       onPick:result=>{document.body.dataset.surfacePick=JSON.stringify(result);}});
     addEventListener('pagehide',event=>{if(!event.persisted)inspector.dispose();});
   }
-  loadingStage('Preparing small encounters and weather…');
+  loadingStage('Preparing small encounters and weather…',5);
   await zen.prepare(compileZen);
   if(renderBuildAudit)visitors.ready.then(()=>document.body.dataset.visitorsReadyAt=String(performance.now()),()=>document.body.dataset.visitorsReadyAt='failed');
   const wildlife=createForestWildlife(assembly);
   telemetry.report('forestWildlife',{count:wildlife.count});
   installSeasons(assembly,canopy,dissolve.enqueue);
+  menu.attachScene();
   appearance.prepareFoliage();
   appearance.setTimeOfDay($('light').value);
   const shinikeWater=assembly.root.getObjectByName('Shin-ike flat olive-gray water R97');
@@ -1038,14 +1013,14 @@ try {
   }
   addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
   telemetry.report('inventory',assembly.inventory);
-  loadingStage('Preparing materials for the arrival…');
+  loadingStage('Preparing materials for the arrival…',6);
   await textureStreaming.prepare(scene,new THREE.Vector3().fromArray(assembly.keihanStation?.spec.arrival.interiorPose.position??[-355,32,-100]));
   const prepareNearby=()=>{
     detailChunks.update(camera,performance.now()/1000,quality.detailScale,true);
     sunShadows.invalidate();sunShadows.update(performance.now(),camera.position,sunOffset);sky.update();
     canopy.update(camera);panorama.update(camera,$('buildings').checked);
   };
-  loadingStage('Preparing pond reflections…');
+  loadingStage('Preparing pond reflections…',7);
   try{
     const prepared=await prepareShinikeForWalking({probe:pondReflections,water:shinikeWater,camera,scene,quality,detailChunks,textureStreaming,
       waitForTextures:false,restoreView:prepareNearby,settle:()=>settleRenderer(renderer),getLights:compilationLights.getLights,getAppearanceKey:pondAppearanceKey});
@@ -1054,13 +1029,13 @@ try {
     telemetry.report('pondGlazing',pondGlazing.stats);
     telemetry.report('pondPreparation',prepared);
   }catch(error){pondGlazing.dispose();telemetry.report('pondPreparation',{prepared:false,error:String(error.message??error)});console.warn('Pond preparation unavailable',error);}
-  loadingStage('Preparing train and platform…');
+  loadingStage('Preparing train and platform…',8);
   const arrivalPrepared=await prepareTrainArrival({station:assembly.keihanStation??assembly.inariStation,camera,
     prepareView:prepareNearby,prepareAppearance:()=>appearance.prepare(),
     compile:()=>{appearance.update(0);return quality.compileAsync(scene,camera);},
     render:()=>quality.render(),settle:()=>settleRenderer(renderer)});
   if(!arrivalPrepared){await assembly.deferredBuildings.ensure();prepareNearby();await quality.compileAsync(scene,camera);}
-  loadingStage('Preparing nearby walking details…');
+  loadingStage('Preparing nearby walking details…',9);
   // Include the service's 40 m look-ahead around the starting platform, so an
   // immediate walk or turn does not begin by exhausting cold nearby owners.
   const initialWalkingPosition=arrivalPrepared?new THREE.Vector3().fromArray((assembly.keihanStation??assembly.inariStation).spec.arrival.platformPose.position):camera.position;
@@ -1094,11 +1069,11 @@ try {
     arrivalUI=installTrainArrivalUI({experience:arrival,focusTarget:renderer.domElement,isBlocked:()=>!!zen?.active||photo.active||menu.active||journal.active||(sectorPreparation.busy||qualityPending>0),
       labels:isKeihan?{stationName:'Fushimi-Inari',line:'Keihan Main Line · Platform 2',journey:'Gion-shijo → Fushimi-Inari · Southbound',reference:'Keihan station plan and mapped platform; train and dimensions interpreted from references.',exitHint:'Turn right along the platform to the exit · WASD to walk · click the scene, then move the mouse to look · Esc releases the cursor'}:{}});
     // The train waits behind the welcome sheet so its sound and motion start together.
-    startTrainArrivalAfterWelcome({welcome,experience:arrival,reducedMotion:()=>arrivalUI.reducedMotion,onGesture:()=>{audio.setEnabled(true);menu.syncSound();}});
+    startTrainArrivalAfterWelcome({welcome,experience:arrival,reducedMotion:()=>arrivalUI.reducedMotion,onGesture:()=>{audio.setEnabled(welcome.withSound);menu.syncSound();}});
     document.body.dataset.startLocation=isKeihan?'Keihan Fushimi-Inari train arrival · Platform 2':'JR Inari fallback · Platform 2';
   }else{
     document.body.dataset.startLocation=startAtOmotesando()?'Omotesando fallback: station unavailable':'Romon fallback: crossing unavailable';
-    welcome.ready().then(({gesture})=>{if(gesture){audio.setEnabled(true);menu.syncSound();}});
+    welcome.ready().then(({gesture})=>{if(gesture){audio.setEnabled(welcome.withSound);menu.syncSound();}});
   }
 
 
@@ -1170,7 +1145,7 @@ try {
   let horizonAuditAt=0;
   document.addEventListener('visibilitychange',recordRender.reset);
   lastTime=performance.now();
-  let mapTimer=0,aheadPrefetchAt=0,aheadCheckpoint=null;const aheadPrefetchPosition=camera.position.clone();
+  let aheadPrefetchAt=0,aheadCheckpoint=null;const aheadPrefetchPosition=camera.position.clone();
   const prewarmFrameBudget=query.get('prewarmHeadroom')==='1'?createPrewarmFrameBudget():null;
   const peopleFrameState={blocked:false};
   function animate(time){
@@ -1207,7 +1182,6 @@ try {
       camera.lookAt(look[0],look[1]+1.7,look[2]);marker.position.set(x,y+5,z);
       if(arrived){controls.target.set(look[0],look[1]+1.7,look[2]);controls.enabled=allowDebugCamera;if(!allowDebugCamera)walker.start();}
       $('position').textContent=motion.blocked?'Train crossing · Please wait':arrived?`Arrived · ${y.toFixed(1)} m ASL`:`${y.toFixed(1)} m ASL · ${$('speed').value} m/s · eye height 1.70 m`;
-      if(time-mapTimer>250){drawMap();mapTimer=time;}
     }else if(!photo.active&&!menu.active&&!journal.active&&!(sectorPreparation.busy||qualityPending>0)&&!walker.update(dt)&&allowDebugCamera){
       controls.update();
       const guard=protectOrbit(camera,controls,assembly.surfaces.terrainHeight);
@@ -1221,8 +1195,9 @@ try {
 
     for(const water of waterControllers)water.update(time/1000);
     fareGates?.update(camera.position.toArray(),time/1000,document.hidden||zen.active||menu.active||photo.active||journal.active);
+    peopleFrameState.light=$('light').value;
     peopleFrameState.blocked=document.hidden||menu.active||photo.active||journal.active||zen.food.active||zen.vending.active||!!arrival?.active||renderPreparation.busy||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open');
-    sunShafts.setReducedMotion(arrivalUI?.reducedMotion??shaftReducedMotion?.matches??false);sunShafts.update(camera,time/1000);sky.update();flashlight.update();visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
+    sunShafts.setReducedMotion(arrivalUI?.reducedMotion??shaftReducedMotion?.matches??false);sunShafts.update(camera,time/1000);sky.update();flashlight.update();visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000,peopleFrameState.blocked,$('light').value);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
     cloudShade.update(time/1000,$('light').value);
     if(!showcase?.active&&!arrival?.active&&!renderPreparation.busy&&!(sectorPreparation.busy||qualityPending>0)&&!document.body.classList.contains('welcome-open'))assembly.deferredBuildings.update(camera.position);
     if(!arrival?.active&&!document.body.classList.contains('welcome-open'))textureStreaming.update(camera.position,dt);
@@ -1274,8 +1249,10 @@ try {
     if(movementFrameAudit?.active)movementFrameAudit.afterRender(time,submitMs,Math.max(0,performance.now()-updateStart-submitMs),callbackEntryMs);
 
   }
-  requestAnimationFrame(animate);
+  // Start the continuous loop only when the visitor enters. Reset the clock
+  // so time spent looking at the cover cannot advance the train or physics.
+  welcome.entered.then(()=>{lastTime=performance.now();requestAnimationFrame(animate);});
   addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();walkingPrewarm.setRadius(Math.min(prewarmViewRadius(camera)+24,300));quality.resize();});
 }catch(error){
-  console.error(error);$('loading').textContent=`Could not load geographic data: ${error.message}. Open this page from the local server.`;
+  console.error(error);welcome.fail(`Could not start the walk. ${error.message} Reload the page to try again.`);
 }

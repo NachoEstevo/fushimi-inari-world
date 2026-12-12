@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {merchantPrintTexture} from './keihan-merchant-print.mjs';
+import {merchantPrintTexture,merchantLitPrint} from './keihan-merchant-print.mjs';
 import {mioDisplays,mioReturn} from './inari-mio.mjs';
 import {inariStationRouteLayout} from './inari-station-route.mjs';
 
@@ -20,8 +20,7 @@ export function buildInariStationFrontage(root,features,surfaces,materials={},co
  if(length<11.9||length>12.1)return {built:false,builtIds:[],reason:'registered frontage envelope changed'};
  const group=new THREE.Group();group.name=name;
  const tile=new THREE.MeshStandardMaterial({color:'#938278',roughness:.96}),whiteTile=new THREE.MeshStandardMaterial({color:'#c6c6bc',roughness:.95}),charcoal=new THREE.MeshStandardMaterial({color:'#373947',roughness:.85}),white=new THREE.MeshStandardMaterial({color:'#e0e3d9',roughness:.73}),glass=new THREE.MeshStandardMaterial({color:'#526868',roughness:.37,metalness:.18}),dark=new THREE.MeshStandardMaterial({color:'#363e3b',roughness:.97}),printed=new THREE.MeshStandardMaterial({map:merchantPrintTexture(root),vertexColors:true,roughness:.8,side:THREE.DoubleSide});
- const luminous=printed.clone();
- luminous.emissiveMap=printed.map;luminous.emissive.set('#fffaef');
+ const luminous=merchantLitPrint(root);
  const setMode=mode=>{luminous.emissiveIntensity=mode==='night'?.46:.12;};
  setMode('day');
  const size=32,data=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=(y*size+x)*4,value=(x+Math.floor(y/4)%2*4)%8===0||y%4===0?143:217+(Math.floor(x/8)*13+Math.floor(y/4)*7)%31;data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;}

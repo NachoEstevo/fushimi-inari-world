@@ -14,6 +14,14 @@ import {makePathSurfaces} from './path-surfaces.mjs';
 import {buildPathMargins} from './path-margins.mjs';
 import {extendForest} from './forest.mjs';
 
+test('forest floor includes the outer mountain roadbeds on both sides of the DEM',()=>{
+  for(const z of [-630,360]){
+    const g=terrainTriangles({cols:2,rows:2,xmin:1450,zmin:z,step:10},()=>true,(x,z)=>x+z);
+    const floor=forestFloor(g,()=>-99);
+    assert.equal(floor(1452,z+7),1452+z+7);
+  }
+});
+
 test('forest floor lands on the emitted planes on coarse tiles, stitched fans and the roadbed',()=>{
   const terrain={cols:5,rows:4,xmin:170,zmin:-10,step:10};
   const height=(x,z)=>63+Math.sin(.29*x+.17*z)+Math.cos(x*.43-z*.39);

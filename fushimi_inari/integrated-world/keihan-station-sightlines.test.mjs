@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
+import {boardingTileCorners} from './keihan-boarding.mjs';
 import {buildKeihanStation} from './keihan-station.mjs';
 import {buildKeihanStationDetailPolish} from './keihan-station-detail-polish.mjs';
 import {posterZ,wallX,wallYaw,platformRows,platformSeats} from './keihan-station-platform.mjs';
@@ -12,6 +13,22 @@ const detail=buildKeihanStationDetailPolish({keihanStation:station});
 const {spec,group}=station;
 group.updateMatrixWorld(true);
 
+test('boarding guide has continuous mitres all the way to the ramp grooves',()=>{
+ const tiles=boardingTileCorners(spec.gate);
+ const signedArea=([x,z],[X,Z],[a,b])=>(X-x)*(b-z)-(a-x)*(Z-z);
+ for(const [i,[a,b,c,d]]of tiles.entries()){
+  assert.ok(signedArea(a,b,c)>.04&&signedArea(b,d,c)>.04,'both front faces visible');
+  if(i)assert.deepEqual([a,c],[tiles[i-1][1],tiles[i-1][3]]);
+ }
+ const {rampHead:h,rampFoot:f}=spec.gate;
+ const dx=f[0]-h[0],dz=f[2]-h[2],length=Math.hypot(dx,dz);
+ for(const [k,u]of [[1,.84],[3,.72]]){
+  const [x,z]=tiles.at(-1)[k];
+  assert.ok(Math.abs((x-h[0])*dx+(z-h[2])*dz)<1e-8);
+  assert.ok(Math.abs(((x-h[0])*dz-(z-h[2])*dx)/length/2.5+.5-u)<1e-8);
+ }
+});
+
 function seenFrom(origin,destination){
  const eye=new THREE.Vector3(...origin),direction=destination.clone().sub(eye).normalize();
  return new THREE.Raycaster(eye,direction,0,24).intersectObject(group,true).find(h=>!h.object.material.transparent);
@@ -20,6 +37,7 @@ function seenFrom(origin,destination){
 test('all edges of the exit and east entrance prints remain legible through the full detail layer',()=>{
  const front=spec.arrival.platformPose.position;
  for(const [name,origin]of [
+  ['2  淀屋橋・中之島方面  Osaka',[-302.2,spec.platformFloor+1.62,-165]],
   ['出口  Exit  →',front],
   ['SENBONINARI  千本いなり',[-301.48,spec.platformFloor+.84,-125.8]],
   ['KEIHAN  京阪電車  伏見稲荷駅',[-301.48,spec.platformFloor+.84,-125.8]],

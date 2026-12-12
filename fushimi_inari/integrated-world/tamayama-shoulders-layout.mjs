@@ -18,7 +18,7 @@ export function tamayamaShoulderPlan(network,obstacles=[]){
     for(const side of [-1,1])strips.push([...inner(side),...outer(side).reverse()]);
   }
   if(!strips.length)return [];
-  const envelope=bounds(strips.flat()),cuts=obstacles.filter(p=>overlaps(envelope,bounds(p)));
+  const envelope=bounds(strips.flat()),cuts=[...obstacles,...(network.tamayamaLanding??[])].filter(p=>overlaps(envelope,bounds(p)));
   for(const [i,s] of network.segments.entries()){
     const edge=ribbon(s,i,s.width/2+(s.kind==='stone' ? .13 : 0)),cut=[...edge(1),...edge(-1).reverse()];
     if(overlaps(envelope,bounds(cut)))cuts.push(cut);

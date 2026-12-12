@@ -6,11 +6,13 @@ import {trailShopFront} from './trail-shop-frontages.mjs';
 // the shop edge, well before the next run of vermilion gates. The axial
 // and reverse views of Hyotei in Kyoto1966's walk show the same opening
 // opposite Omatsu: https://kyoto1966.blog.fc2.com/blog-entry-388.html
+// At Kyoya the lane is clear between the steps and the next torii,
+// also visible on the climb at https://www.youtube.com/watch?v=T3HaFfKOruE&t=36s
 export function trailShopLaneExclusion(features){
  const lanes=[];
  for(const building of features.buildings){
   const front=trailShopFront(building);
-  if(!front||!['ganriki','suginoya','hyotei'].includes(front.kind))continue;
+  if(!front||!['ganriki','suginoya','hyotei','kyoya'].includes(front.kind))continue;
   const path=features.paths.find(p=>p.id===front.route);
   if(!path)continue;
   const {a,b,kind}=front,dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz);
@@ -27,7 +29,9 @@ export function trailShopLaneExclusion(features){
    const dx=x-lane.a[0],dz=z-lane.a[1],along=dx*lane.ux+dz*lane.uz,out=dz*lane.ux-dx*lane.uz;
    if(along<0||along>lane.width||out<0||out>6)continue;
    const sx=x-lane.x,sz=z-lane.z,t=(sx*lane.vx+sz*lane.vz)/lane.length2;
-   if(t<0||t>1||(sx-t*lane.vx)**2+(sz-t*lane.vz)**2>.65**2)continue;
+   // Kyoya's path begins and ends a little inside its two roof corners.
+   // Use its direction across the full frontage, retaining the next gate.
+   if((lane.kind!=='kyoya'&&(t<0||t>1))||(sx-t*lane.vx)**2+(sz-t*lane.vz)**2>.65**2)continue;
    return 'photographed '+lane.kind+' shop lane';
   }
   return null;

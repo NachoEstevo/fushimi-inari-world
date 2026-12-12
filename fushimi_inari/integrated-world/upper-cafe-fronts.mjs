@@ -4,7 +4,6 @@
 const SHOPS=new Map([
  ['way/626313740',{shrine:'way/626313736',kind:'tsujitei'}],
  ['way/626313752',{shrine:'way/626313751',kind:'okamoto'}],
- ['way/301527778',{shrine:'node/3494102016',kind:'kyoya',route:'way/1372838159',corner:[595.055,-314.389],source:'https://livingkyo.com/wp-content/uploads/2019/07/200_45.png'}],
  ['way/301527776',{shrine:'way/626342335',kind:'santokutei',route:'way/649037626',corner:[715.544,-290.043],source:'https://livingkyo.com/wp-content/uploads/2019/07/200_50.png'}],
 ]);
 export const isReferencedUpperCafe=building=>SHOPS.has(building.id);
@@ -18,8 +17,8 @@ export function upperCafeFront({building,buildings,ring}){
  if(!spec||(!spec.route&&!shrine)||ring.length<3)return null;
  const center=ring.reduce((p,q)=>[p[0]+q[0]/ring.length,p[1]+q[2]/ring.length],[0,0]);
  if(spec.route){
-  // Both 2019 storefronts lie along the north-facing long edge, opposite
-  // their shrine. Select the geographic edge, allowing reversed ring order.
+  // Santokutei occupies the north-facing long edge opposite its shrine.
+  // Select the geographic edge, allowing reversed ring order.
   const i=ring.findIndex(p=>Math.hypot(p[0]-spec.corner[0],p[2]-spec.corner[1])<.15);
   if(i<0||ring.length!==4)return null;
   const edge=[i,(i+3)%4].find(e=>{const a=ring[e],b=ring[(e+1)%4];return Math.abs(b[0]-a[0])>9&&Math.abs(b[2]-a[2])<2;});
@@ -80,7 +79,7 @@ export function appendUpperCafeFront({building,buildings,ring,base,roof,append,f
  if(spec.route){
   // The old walls extended more than a storey below the mountain shops.
   // These details are measured from the public edge, on the uphill datum.
-  const bays=spec.kind==='kyoya'?4:5,bay=width/bays;
+  const bays=5,bay=width/bays;
   for(let i=0;i<bays;i++){
    const lo=margin+i*bay,hi=lo+bay;
    rect('timber',lo,.08,hi,.66,-.06);
@@ -88,14 +87,7 @@ export function appendUpperCafeFront({building,buildings,ring,base,roof,append,f
    rect('timber',lo,.10,lo+.07,2.38,-.015);
    rect('timber',lo,.6,hi,.69,-.014);
    side(lo,.08,2.38,-.05,.07);
-   if(spec.kind==='kyoya'&&i<3){
-    // Golden reed blinds hang in front of the closed lower windows.
-    rect('brick',lo+.07,.43,hi-.05,2.33,.11);
-    for(let j=0;j<19;j++)rect('timber',lo+.07,.43+j*.10,hi-.05,.44+j*.10,.115);
-    for(const t of [.18,.78])rect('timber',lo+t*bay,.43,lo+t*bay+.012,2.33,.119);
-   }else if(spec.kind==='santokutei'){
-    rect('roof',lo+.04,1.97,hi-.04,2.47,.15);
-   }
+   rect('roof',lo+.04,1.97,hi-.04,2.47,.15);
   }
   for(let i=0;i<=bays*2;i++){const u=margin+i*width/(2*bays);side(u,2.58,2.66,.01,eaveDepth);}
   rect('timber',margin,2.30,length-margin,2.40,.06);
@@ -137,5 +129,5 @@ export function appendUpperCafeFront({building,buildings,ring,base,roof,append,f
    for(let u=pier+(row%2?.30:0);u<length-margin;u+=.60)rect('roof',u,y,Math.min(u+.018,length-margin),Math.min(y+.29,2.45),.025);
   }
  }
- return {id:building.id,shrine:spec.shrine,edge,kind:spec.kind,setback,facadeWidth:width,...(spec.route?{route:spec.route,windowFaces:spec.kind==='kyoya'?1:5}:{}),source:spec.source??'https://livingkyo.com/2699/'};
+ return {id:building.id,shrine:spec.shrine,edge,kind:spec.kind,setback,facadeWidth:width,...(spec.route?{route:spec.route,windowFaces:5}:{}),source:spec.source??'https://livingkyo.com/2699/'};
 }

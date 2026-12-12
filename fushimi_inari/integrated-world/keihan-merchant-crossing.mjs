@@ -5,7 +5,7 @@ import {merchantDisplay} from './keihan-merchant-display.mjs';
 // All positions stay on their own side of the railway and inherited street.
 const steel='#727678',zinc='#adb2b3',pearl='#dedfd8',sash='#333935',rust='#b4302b';
 
-function ribbon(d,x,y,w,h,n,blind=false){
+export function ribbon(d,x,y,w,h,n,blind=false){
  d.block(x,y,.108,w+.103,h+.114,.119,sash,'paper','post');
  d.block(x,y-h/2-.066,.15,w+.209,.085,.237,steel,'paper','rail');
  const step=w/n;
@@ -16,7 +16,7 @@ function ribbon(d,x,y,w,h,n,blind=false){
  }
 }
 
-function serviceRun(d,x,y){
+export function serviceRun(d,x,y){
  d.block(x,y/2,.146,.088,y,.11,steel,'paper','post');
  for(let i=1;i<y;i+=1.65)d.block(x,i,.202,.135,.058,.061,'#474242');
  d.block(x-.553,2.755,.158,.838,.562,.231,'#aaa79a','paper');
@@ -26,9 +26,9 @@ function serviceRun(d,x,y){
 
 // Japan Post, node 11771313438. The north wall faces the numbered
 // crossing. The red box and green blade appear at 00:14 in pzqrZKD0eR8.
-function postalEntrance(d,w){
- d.panel(0,4.465,.067,w-.01,8.94,'shutter','#919ba6');
- d.block(0,7.633,.092,w,2.31,.098,'#c1c3c8','paper','post');
+function postalEntrance(d,w,h){
+ d.panel(0,h/2-.04,.067,w-.01,h-.08,'shutter','#919ba6');
+ d.block(0,(h+6.48)/2,.092,w,h-6.48,.098,'#c1c3c8','paper','post');
  d.block(0,1.302,.125,w-.82,2.525,.081,sash,'paper','post');
  for(const x of [-2.633,-.793,.793,2.633]){
   d.panel(x,1.302,.171,Math.abs(x)>1?1.991:1.49,2.267,'glass','#ced8de');
@@ -37,7 +37,7 @@ function postalEntrance(d,w){
  }
  for(const x of [-.11,.11])d.block(x,1.042,.211,.036,.531,.077,zinc);
  for(const side of [-1,1]){
-  d.block(side*(w/2-.102),4.44,.126,.181,8.94,.162,steel,'paper','post');
+  d.block(side*(w/2-.102),h/2-.04,.126,.181,h-.08,.162,steel,'paper','post');
   d.block(side*3.864,1.323,.141,.299,2.609,.182,zinc,'paper','post');
  }
  d.block(0,2.946,.249,w-.712,.722,.434,steel,'paper','post');
@@ -46,6 +46,8 @@ function postalEntrance(d,w){
  d.block(-2.799,2.968,.564,.816,.489,.185,'#416240','paper');
  for(const y of [2.902,3.026])d.panel(-2.799,y,.661,.549,.033,'paper',pearl);
  ribbon(d,0,4.801,w-1.418,1.774,5);
+ d.block(0,6.044,.147,2.221,.446,.175,sash,'board');
+ d.panel(0,6.044,.241,2.168,.391,'kanoko');
  d.block(0,6.431,.123,w,.108,.225,steel,'paper','rail');
  d.block(-3.279,.481,.204,.202,.901,.219,rust,'paper','post');
  d.block(-3.279,1.238,.229,.775,.747,.332,rust,'paper');
@@ -57,14 +59,14 @@ function postalEntrance(d,w){
 
 // No second public entrance on the rail side. The metal cladding, limited
 // openings and pipework are inferred from the street and the older return.
-function postalReturn(d,w){
+function postalReturn(d,w,h){
  const length=w/2;
- d.panel(0,4.443,.067,w,8.9,'shutter','#a9b2b9');
+ d.panel(0,h/2-.04,.067,w,h-.08,'shutter','#a9b2b9');
  d.block(0,.213,.084,w,.567,.112,'#767877','tile','post');
- d.block(0,7.796,.101,w,2.278,.107,'#c2c7c7','paper','post');
- for(const y of [3.031,6.609,8.796])d.block(0,y,.106,w+.066,.107,.232,steel,'paper','rail');
+ d.block(0,(h+6.65)/2,.101,w,h-6.65,.107,'#c2c7c7','paper','post');
+ for(const y of [3.031,6.609,h-.204])d.block(0,y,.106,w+.066,.107,.232,steel,'paper','rail');
  for(const x of [-length+.08,-4.79,3.722,length-.084]){
-  d.block(x,4.492,.112,.152,8.943,.139,'#929999','paper','post');
+  d.block(x,h/2-.04,.112,.152,h-.08,.139,'#929999','paper','post');
  }
  for(const x of [-7.03,-.196,6.693])ribbon(d,x,4.823,x< -5?2.329:4.042,1.488,x< -5?2:4,true);
  for(const x of [-7.11,-5.9,.421,1.572,5.604,6.81])ribbon(d,x,1.791,.784,.842,1,true);
@@ -155,7 +157,83 @@ function railSide(d,record,edge,w){
  }else serviceRun(d,w/2-.264,height-.516);
 }
 
+// Five-storey Palace Inari. The warm balcony fronts and ends come from the
+// west view. The east galleries and the extent of the penthouse are inferred.
+function apartments(d,w,h,east){
+ const cream='#ead3ae',ochre='#c9aa87',span=w-.81,bays=east?6:2,pitch=span/bays;
+ d.panel(0,h/2,.067,w,h,'paper','#e5ded0');
+ for(let i=0;i<5;i++){
+  const y=i*h/5;
+  d.panel(0,y+1.42,.081,span,2.406,'paper','#4c4642');
+  for(let j=0;j<bays;j++){
+   const x=(j+.5)*pitch-span/2;
+   d.panel(x,y+1.42,.091,pitch-.38,1.677,(j+i)%3?'glass':'blinds',i===0?'#929093':'#c8bdaf');
+   d.panel(x,y+1.47,.103,.091,1.747,'paper',sash);
+   d.block(x-pitch/2+.034,y+1.54,.121,.164,2.22,.111,pearl,'paper','post');
+  }
+  d.block(0,y+.563,.127,span+.064,.851,.164,i%2?ochre:cream,'paper','rail');
+  d.block(0,y+1.101,.154,span+.073,.042,.053,pearl,'paper','rail');
+  d.block(0,y+.109,.143,w,.191,.183,cream,'paper','rail');
+ }
+ d.block(0,h-.168,.153,w,.237,.158,ochre,'paper','rail');
+ for(const x of [-span*.5,0,span*.5])d.block(x,h/2,.148,.265,h-.074,.179,cream,'paper','post');
+ if(east)return;
+ const t=h+.066;
+ d.block(0,(t+17.53)/2,-4.325,4.127,17.53-t,4.133,pearl,'paper','post');
+ d.quad([2.064,t,-6.391],[-2.064,t,-6.391],[-2.064,17.53,-6.391],[2.064,17.53,-6.391],pearl);
+ d.block(0,17.517,-4.325,4.261,.166,4.266,steel,'paper');
+ d.quad([-2.131,17.6,-2.192],[2.131,17.6,-2.192],[2.131,17.6,-6.458],[-2.131,17.6,-6.458],steel);
+ d.panel(.573,16.016,-2.252,1.591,.768,'blinds','#bcb8ab');
+}
+
+// Workshop on the same block. Restrained cladding and high service windows.
+// Its mapped occupant is historical and the wall is left unlettered.
+function workshop(d,w,h,edge){
+ const n=edge===0?3:edge===7?2:1,pitch=(w-.66)/n;
+ d.panel(0,h/2,.067,w,h,'shutter','#a0a9a8');
+ d.block(0,.256,.101,w,.528,.157,steel,'tile','post');
+ for(let i=0;i<3;i++){
+  const y=i*h/3;
+  for(let j=0;j<n;j++){
+   const x=(j-(n-1)*.5)*pitch;
+   if(!i&&edge===7&&j===0){
+    d.block(x,1.496,.122,pitch-.441,2.927,.134,sash,'paper','post');
+    d.panel(x,1.452,.194,pitch-.614,2.882,'shutter','#969087');
+   }else ribbon(d,x,y+2.022,pitch-.932,i?.985:.69,3,(j+i)%2===0);
+  }
+  d.block(0,y+3.272,.142,w,.18,.194,pearl,'paper','rail');
+ }
+ d.block(0,h-.134,.162,w,.199,.254,'#505960','paper','rail');
+ for(let i=0;i<=n;i++)d.block((i-n/2)*pitch,h/2,.122,.116,h-.17,.128,steel,'paper','post');
+ if(n>1)serviceRun(d,w*.5-.211,h-.309);
+}
+
+// Soleil Inari behind the stalls. The opposite, short elevation has
+// only a narrow punched window above the split stone and plaster wall.
+function soleil(d,w,end){
+ const tile='#544e4b';
+ for(const [y,h,map,color]of [[1.491,3.021,'tile','#b09b81'],[4.504,3.006,'paper','#ded8c4']]){
+  d.panel(0,y,.067,w,h,map,color);
+  if(end)ribbon(d,w*.268,y+.216,.711,1.19,1,true);
+  else for(let j=0;j<4;j++)ribbon(d,(j-1.5)*w*.239,y+.127,2.447,1.298,2,j%2===0);
+ }
+ for(const y of [.124,3.041])d.block(0,y,.107,w,.176,.204,steel,'board','rail');
+ d.block(w*.456,2.954,.139,.107,5.84,.114,tile,'board','post');
+ if(!end)return;
+ // The 6 m wall height remains the datum for the existing northern band.
+ // Use the PLATEAU upper estimate for the ridge over that shell.
+ const x=w/2+.375,z=.377,k=-19.835,y=6.163;
+ const a=[-x,y,z],b=[x,y,z],c=[x,y,k],e=[-x,y,k],p=[0,8.5,-4.63],q=[0,8.5,-14.824];
+ d.triangle(a,b,p,tile);d.triangle(c,e,q,tile);
+ d.quad(b,c,q,p,tile,'board');d.quad(e,a,p,q,tile,'board');
+ for(const [u,v]of [[a,b],[b,c],[c,e],[e,a]]){
+  d.quad([u[0],5.943,u[2]],[v[0],5.943,v[2]],v,u,tile,'board');
+ }
+ d.quad([-x,5.943,z],[-x,5.943,k],[x,5.943,k],[x,5.943,z],'#514337','board');
+}
+
 const sideFaces={
+ 'way/768795455':[[1,2],-294.271,-86.929],
  'way/162036111':[[0,3],-322.222,-98.329],
  'way/792897574':[[0],-331.70,-169.907],
  'way/792897575':[[2],-344.463,-178.323],
@@ -167,24 +245,43 @@ const sideFaces={
 export function crossingFacade(record,edge,mid,n,w){
  const {id,points,height,floor}=record;
  if(record.finishOnly)return null;
+ if(record.railSide){
+  const apartment=record.railSide==='palace';
+  if(!(apartment?[0,2,35]:[0,3,7]).includes(edge))return null;
+  const d=merchantDisplay(mid,n,floor);
+  if(apartment&&edge===2){
+   d.panel(0,height/2,.067,w,height,'paper','#e7d7c2');
+   for(let i=0;i<5;i++){
+    const y=(i+.44)*height/5;
+    d.panel(-.395,y,.075,1.503,1.178,'blinds','#c0bcb7');
+    d.block(0,y-.736,.083,w,.091,.052,'#a08b77','board','rail');
+   }
+   d.block(.548,height*.5,.079,.117,height,.061,steel,'paper','post');
+  }else if(apartment)apartments(d,w,height,edge===0);
+  else workshop(d,w,height,edge);
+  return d.finish();
+ }
  const wall=sideFaces[id];
  if(wall){
   const [edges,x,z]=wall;
-  if(!edges.includes(edge)||Math.hypot(points[0][0]-x,points[0][2]-z)>.026||w<4.8||w>15)return null;
+  const rear=id==='way/768795455';
+  if(!edges.includes(edge)||Math.hypot(points[0][0]-x,points[0][2]-z)>.026||w<4.8||w>(rear?20:15))return null;
+  if(rear&&(height!==6||points.length!==4||Math.hypot(points[2][0]+307.27,points[2][2]+67.493)>.026))return null;
   if((mid[0]-record.center[0])*n[0]+(mid[1]-record.center[1])*n[1]<0)n=n.map(q=>-q);
   const d=merchantDisplay(mid,n,floor);
-  if(id==='way/162036111')communityHall(d,w,edge===0);
+  if(rear)soleil(d,w,edge===1);
+  else if(id==='way/162036111')communityHall(d,w,edge===0);
   else railSide(d,record,edge,w);
   return d.finish();
  }
- if(height!==9)return null;
  const post=id==='way/295577531',clinic=id==='way/296201566';
+ if(height!==9&&!(post&&height===9.7))return null;
  if(!post&&!clinic)return null;
  const [x,z]=post?[-329.438,-129.353]:[-345.475,-159.476];
  if(points.length!==(post?4:5)||Math.hypot(points[0][0]-x,points[0][2]-z)>.025)return null;
  const d=merchantDisplay(mid,n,floor);
- if(post&&edge===0)postalEntrance(d,w);
- else if(post&&edge===1)postalReturn(d,w);
+ if(post&&edge===0)postalEntrance(d,w,height);
+ else if(post&&edge===1)postalReturn(d,w,height);
  else if(clinic&&edge===3)takeuchi(d,w);
  else if(clinic&&(edge===1||edge===2))clinicReturn(d,w,edge===2);
  else return null;

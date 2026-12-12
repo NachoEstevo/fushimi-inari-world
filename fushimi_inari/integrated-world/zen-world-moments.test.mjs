@@ -6,6 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createZenWorldMoments} from './zen-world-moments.mjs';
 import {createPaperMomentState} from './zen-paper-moments.mjs';
 import {createAkiConversation,planZenStorySites} from './zen-story-people.mjs';
+import {SpatialCollisionWorld} from './collision.mjs';
 import {createProximityInteractions} from './proximity-interaction.mjs';
 import {createZenJourney} from './zen-journey-state.mjs';
 
@@ -262,4 +263,27 @@ test('paper pressure writes only advancing stamp progress, with no idle map or c
  const f=fixture(),doc=documentFixture(),runtime=f.create({document:doc});await runtime.ready;const dialog=doc.getElementById('zen-paper'),button=dialog.querySelector('[data-paper-action]'),paper=dialog.querySelector('[data-paper-object]'),writes=[],original=paper.style.setProperty;paper.style.setProperty=(key,value)=>{writes.push([key,value]);original(key,value);};
  const open=kind=>{const owner=runtime.interactionRoots.find(o=>o.userData.zenMoment===kind);f.camera.position.copy(owner.position).add(new THREE.Vector3(0,1.1,1));owner.userData.interactable.directAction();};
  open('map');runtime.update(.1,.1,{mode:'walk'});runtime.update(.1,.2,{mode:'walk'});assert.equal(writes.length,0);dialog.dispatch('cancel');open('postcard');button.click({detail:0});runtime.update(.1,.3,{mode:'walk'});assert.equal(writes.length,1);runtime.update(0,.3,{mode:'walk'});assert.equal(writes.length,1);runtime.update(.1,.4,{mode:'walk'});assert.equal(writes.length,2);runtime.update(.1,1,{mode:'walk'});const completed=writes.length;runtime.update(.1,2,{mode:'walk'});runtime.update(.1,3,{mode:'walk'});assert.equal(writes.length,completed);assert.equal(f.actions.filter(e=>e.type==='postcard').length,1);runtime.dispose();
+});
+
+test('paper and cat prompts follow the open side of each seat and the selected paper',async()=>{
+ const f=fixture(),runtime=f.create({document:documentFixture()});await runtime.ready;
+ const {camera}=f,obstacles=new SpatialCollisionWorld();
+ const world=createProximityInteractions({targets:runtime.interactionRoots,camera,obstacles});
+ for(const z of [-184.9,-186.86,-191.04,-193])obstacles.addBox(-300.75,z,.675,.33,0,30,31.15,'keihan-platform-seats');
+ for(const aspect of [16/9,9/16]){
+  camera.aspect=aspect;camera.updateProjectionMatrix();
+  for(const kind of ['cat','map','postcard']){
+   const p=runtime.interactionRoots.find(o=>o.userData.zenMoment===kind).position;
+   const at=side=>{
+    const cat=kind==='cat';
+    camera.position.set(cat?p.x:-301,31.7,p.z+(cat?-1.15:.98)*side);
+    camera.lookAt(p.x,p.y+(cat?.23:.04),p.z);
+    runtime.update(0,1,{mode:'walk'});
+    return world.find()?.userData.zenMoment;
+   };
+   assert.equal(at(1),kind);
+   assert.equal(at(-1),undefined,'the full-height backrest should not offer the hidden object');
+  }
+ }
+ runtime.dispose();
 });

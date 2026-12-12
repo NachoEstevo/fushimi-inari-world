@@ -5,13 +5,13 @@ import {installWalking} from './walking.mjs';
 import {createWalkSettings} from './walk-settings.mjs';
 import {createGamepadInput} from './gamepad-input.mjs';
 function fixture({sample=true,colliders=[],isWalkable,isPublicWalkSupport,resolveMove,allowDebugCamera=false,interactables=[],gamepad}={}){
- const saved={document:globalThis.document,location:globalThis.location,addEventListener:globalThis.addEventListener},els=new Map(),events={};
- globalThis.document={createElement(){return {append(){},setAttribute(){},hidden:false};},querySelector(){return null;},body:{append(){},dataset:{},classList:{add(){},remove(){},contains(){return false;}}},getElementById(id){if(!els.has(id))els.set(id,{hidden:false,textContent:''});return els.get(id);}};
+ const saved={document:globalThis.document,location:globalThis.location,addEventListener:globalThis.addEventListener},els=new Map(),events={},created=[];
+ globalThis.document={createElement(){const node={append(){},setAttribute(){},hidden:false};created.push(node);return node;},querySelector(){return null;},body:{append(){},dataset:{},classList:{add(){},remove(){},contains(){return false;}}},getElementById(id){if(!els.has(id))els.set(id,{hidden:false,textContent:''});return els.get(id);}};
  globalThis.location={search:''};globalThis.addEventListener=(name,fn)=>{const prior=events[name];events[name]=event=>{prior?.(event);fn(event);};};
  const camera=new THREE.PerspectiveCamera();camera.position.set(20,30,40);const controls={enabled:true,target:new THREE.Vector3()};
  const assembly={legacy:{interactables},colliders,isWalkable,isPublicWalkSupport,spatial:{main:[],returning:[]},surfaces:{segments:[],sample:()=>sample?{segment:{id:'way/105449722',kind:'stone'}}:null,height:()=>33.664626},walkHeight:()=>33.664626};
  const walker=installWalking({camera,controls,renderer:{domElement:{addEventListener(){}}},ground:()=>33.664626,assembly,audio:{step(){}},onStart(){},resolveMove,allowDebugCamera,gamepad,settings:createWalkSettings({storage:null,initial:{headBob:false}})});
- return {camera,controls,walker,events,els,restore(){for(const [k,v]of Object.entries(saved)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}};
+ return {camera,controls,walker,events,els,created,restore(){for(const [k,v]of Object.entries(saved)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}};
 }
 test('E triggers a nearby action directly once and leaves the interaction menu hidden',()=>{
  const person=new THREE.Group();person.position.set(20,33.664626,38);let calls=0;
@@ -90,5 +90,38 @@ test('checkpoint arrivals use the public floor at the requested point without sc
  try{
   assert.equal(f.walker.teleport([795.5,33,-216],[700,33,-216]),true);
   assert.equal(f.camera.position.x,795.5);assert.equal(f.camera.position.z,-216);assert.equal(samples,1);
+ }finally{f.restore();}
+});
+
+test('landmark framing aims above the horizon only for authored on-foot review views',()=>{
+ const f=fixture();
+ try{
+  const point=[-157.407,33.664626,10.342],target=[-148,38,10.342];
+  assert.ok(f.walker.teleport(point,target,true));
+  const direction=()=>f.camera.getWorldDirection(new THREE.Vector3());
+  const ideal=new THREE.Vector3(...target).sub(f.camera.position).normalize();
+  assert.ok(direction().distanceTo(ideal)<1e-6);
+  assert.ok(f.walker.teleport(point,target));
+  assert.ok(Math.abs(direction().y)<1e-6);
+ }finally{f.restore();}
+});
+
+test('returning the camera to walking or entering another checkpoint clears the previous interaction notice',()=>{
+ const door=new THREE.Group();
+ door.position.set(20,33.664626,38);
+ let takesCamera=false;
+ door.userData.interactable={proximity:true,cooldownMs:0,prompt:'Board',directAction(){
+  if(!takesCamera)return 'The bell rings gently.';
+  f.walker.stop();f.walker.pause(true);return 'Boarding the return train.';
+ }};
+ const f=fixture({interactables:[door]});
+ try{
+  const feedback=f.created.find(node=>node.id==='interaction-feedback');
+  f.walker.start();f.walker.interact();assert.equal(feedback.hidden,false);
+  assert.ok(f.walker.teleport([20,33.664626,40],[20,33.664626,38]));
+  f.walker.update(.01);assert.equal(feedback.hidden,true);
+  takesCamera=true;f.walker.interact();assert.equal(f.walker.paused,true);
+  f.walker.pause(false);f.walker.start();f.walker.update(.01);
+  assert.equal(feedback.hidden,true,'cancelled boarding must not announce boarding again');
  }finally{f.restore();}
 });

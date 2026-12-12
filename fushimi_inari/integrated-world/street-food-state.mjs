@@ -1,7 +1,8 @@
 export const STREET_FOOD_MENUS=Object.freeze({
  senbei:Object.freeze([{id:'fox-senbei',name:'Fox senbei'}]),
  'soft-serve':Object.freeze([{id:'tofu',name:'Tofu soft serve'},{id:'matcha',name:'Matcha soft serve'}]),
- grill:Object.freeze([{id:'dango',name:'Grilled dango'}])
+ grill:Object.freeze([{id:'dango',name:'Grilled dango'}]),
+ yatai:Object.freeze([{id:'beef-skewer',name:'Grilled beef skewer'}])
 });
 export function createStreetFoodOrder(kind){
  const duration=1.1,menu=STREET_FOOD_MENUS[kind]??[];let phase='ready',item=null,elapsed=0,collected=0;

@@ -56,7 +56,8 @@ for(const rel of ['geography/terrain.json','geography/features.json','geography/
 // precinct-shared PNGs are image URIs inside the shrine GLBs, so they still ship.
 await copy('assets/textures',p=>/\.(webp|json)$/.test(p)||/^assets\/textures\/precinct-shared\/[a-f0-9]{64}\.png$/.test(p));
 await copy('assets/audio',p=>/\.(mp3|ogg|json|md)$/.test(p)&&!p.endsWith('/kyoto-main-hall-lg.ogg')); // research candidate, never played
-await copy('assets/illustrations/sketches',p=>p.endsWith('.webp'));
+await copy('assets/illustrations',p=>p==='assets/illustrations/senbon-sunset.webp'||
+  p.startsWith('assets/illustrations/sketches/')&&p.endsWith('.webp'));
 await copy('assets/models/visitors',p=>/\.(glb|md)$/.test(p));
 await copy('assets/models/cat',p=>/\.(glb|glb\.gz|md)$/.test(p));
 await copyOne('assets/social-preview.png');

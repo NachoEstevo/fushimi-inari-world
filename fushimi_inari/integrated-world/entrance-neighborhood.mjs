@@ -4,12 +4,13 @@ import {entranceNeighborhoodLayout} from './entrance-neighborhood-layout.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
 import {clipConvex,subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
 import {approachBuilding} from './omotesando-fronts.mjs';
-import {merchantPrintTexture} from './keihan-merchant-print.mjs';
+import {merchantPrintTexture,merchantLitPrint} from './keihan-merchant-print.mjs';
+import {shrineStreetCorner} from './inari-street-corner.mjs';
 import {limePlaster} from './omotesando-finishes.mjs';
 
 // Permanent map-backed context for the otherwise empty entrance surroundings.
 // This is restrained footprint massing, not a verified facade reconstruction.
-export function buildEntranceNeighborhood(root,features,ground,materials,colliders,surfaces=null){
+export function buildEntranceNeighborhood(root,features,ground,materials,colliders,surfaces=null,barriers=null,interactables=[]){
  const layout=entranceNeighborhoodLayout(features),group=new THREE.Group();group.name='Mapped entrance neighborhood context';
  const plaster=new THREE.MeshStandardMaterial({color:'#b9b5a8',roughness:.97,map:limePlaster()});
  const avenue=new THREE.MeshStandardMaterial({map:merchantPrintTexture(root),vertexColors:true,side:THREE.DoubleSide,roughness:.88});
@@ -31,7 +32,11 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
   const gishikiden=spec.id==='way/223276575',upperRailZone=gishikiden?spec.height*.103125:0;
   const heights=spec.points.map(p=>ground(p[0],p[2])),sorted=[...heights].sort((a,b)=>a-b),floor=spec.publicFacadeEdge!==null?(ground(spec.points[spec.publicFacadeEdge][0],spec.points[spec.publicFacadeEdge][2])+ground(spec.points[(spec.publicFacadeEdge+1)%spec.points.length][0],spec.points[(spec.publicFacadeEdge+1)%spec.points.length][2]))/2:sorted[Math.floor((sorted.length-1)/2)],overallTop=floor+spec.height,top=overallTop-upperRailZone;
   const study=approachBuilding(spec,floor);
-  if(study){for(const geometry of study.parts)part(geometry,avenue);facadeDetails.push(study.evidence);}
+  if(study){
+   for(const geometry of study.parts)part(geometry,avenue);
+   for(const geometry of study.litParts??[])part(geometry,merchantLitPrint(root));
+   facadeDetails.push(study.evidence);
+  }
   // Wall bottoms follow local terrain; a shared roof plane never introduces
   // an artificial multi-metre stone podium on the sloping neighborhood.
   for(let i=0;i<spec.points.length;i++){
@@ -241,7 +246,12 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
   }
   builtIds.push(spec.id);
  }
+ const corner=shrineStreetCorner(group,features,ground,colliders,barriers,interactables,stone);
+ if(corner){
+  for(const geometry of corner.parts)part(geometry,avenue);
+  for(const geometry of corner.litParts)part(geometry,merchantLitPrint(root));
+ }
  for(const [material,parts]of batches){const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}
- group.userData={sourceIds:builtIds,roofDetails,facadeDetails,heights:layout.records.map(r=>({id:r.id,height:r.height,source:r.heightSource})),skippedLegacyShopOverlap:layout.skippedLegacyShopOverlap,provenance:'Exact OSM wall/roof footprints; tag heights/storeys where available, otherwise estimated4.5m; neutral caps are not verified roof forms/facades'};
+ group.userData={sourceIds:builtIds,roofDetails,facadeDetails,heights:layout.records.map(r=>({id:r.id,height:r.height,source:r.heightSource})),skippedLegacyShopOverlap:layout.skippedLegacyShopOverlap,provenance:'Exact OSM wall/roof footprints; selected PLATEAU 2025 JR heights and photo studies, otherwise tag heights/storeys or estimated 4.5 m. Roof details and secondary faces inferred.'};
  root.add(group);return {group,builtIds,skippedLegacyShopOverlap:layout.skippedLegacyShopOverlap};
 }

@@ -5,21 +5,23 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {heightAt} from '../geography/geo-core.mjs';
 import {makePathSurfaces} from './path-surfaces.mjs';
+import {buildKeihanEastParking} from './keihan-east-parking.mjs';
 import {buildKeihanFrontages} from './keihan-frontages.mjs';
 import {installKeihanStreetCommerce} from './keihan-street-commerce.mjs';
 import {installKeihanStreetLife} from './keihan-street-life.mjs';
 import {installStreetFoodService} from './street-food-service.mjs';
 
-async function shop(){
+async function shop(kind='senbei',item=0){
  const source=name=>readFileSync(new URL('../'+name,import.meta.url));
  const terrain=JSON.parse(source('geography/terrain.json')),features=JSON.parse(source('geography/features.json'));
  const scene=new THREE.Scene(),root=new THREE.Group(),camera=new THREE.PerspectiveCamera();
  scene.add(root);
  const colliders=[],surfaces=makePathSurfaces(features,(x,z)=>heightAt(terrain,x,z));
  const frontages=buildKeihanFrontages(root,features,surfaces,{},colliders);
- const assembly={root,surfaces,colliders,legacy:{interactables:[]},keihanFrontages:frontages,
+ const market=kind==='yatai'?buildKeihanEastParking(root,features,surfaces,{},colliders):null;
+ const assembly={keihanStreetContext:market,root,surfaces,colliders,legacy:{interactables:[]},keihanFrontages:frontages,
   walkHeight:(x,z)=>frontages.surfaceHeight(x,z)??surfaces.height(x,z)};
- const commerce=installKeihanStreetCommerce(assembly),site=commerce.sites.find(s=>s.kind==='senbei');
+ const commerce=installKeihanStreetCommerce(assembly),site=commerce.sites.find(s=>s.kind===kind);
  const street=installKeihanStreetLife(assembly,{loadAsset:async name=>{
   const b=source('assets/models/visitors/'+name+'.glb');
   return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
@@ -33,9 +35,9 @@ async function shop(){
   scene.updateMatrixWorld(true);
  }
  advance(0);await street.ready;advance(.05);
- const vendor=street.people.find(p=>p.state.kind==='senbei');
- const serving=root.getObjectByName('Street food service · '+site.id).children[0];
- return {camera,site,street,vendor,food,serving,frontages,advance,dispose(){food.dispose();street.dispose();commerce.dispose();}};
+ const vendor=street.people.find(p=>p.state.kind===kind);
+ const serving=root.getObjectByName('Street food service · '+site.id).children[item];
+ return {camera,site,street,vendor,food,serving,frontages,commerce,market,assembly,advance,dispose(){food.dispose();street.dispose();commerce.dispose();}};
 }
 
 // Read the posed hand surfaces from the production GLB, including the cuff.
@@ -145,5 +147,91 @@ test('three walkers face the displays in their respective storefronts before mov
   assert.ok(samples[Math.floor(samples.length/2)]<.06,'median gaze within 3.5 degrees of the display');
   assert.ok(!p.looking);
  }
+ dispose();
+});
+
+for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-skewer']]){
+ test(kind+': grip the holder, clear the worktop and land on the actual counter at several rates',async()=>{
+  const {site,vendor,food,serving,market,frontages,advance,dispose}=await shop(kind);
+  const hands=handVertices(vendor.model),point=new THREE.Vector3(),snack=new THREE.Vector3();
+  const staff=vendor.root.matrixWorld.clone().invert(),origin=new THREE.Vector3(...site.counterPosition);
+  const height=origin.y-vendor.root.position.y,cold=kind==='soft-serve',dango=kind==='grill';
+  const edge=cold?.39:dango?.25:.29,gripHeight=cold?.057:dango?.0224:.045;
+  const stock=new THREE.Vector3(...site.stockPosition).applyMatrix4(staff);
+  const lip=new THREE.Box3().setFromCenterAndSize(stock.clone().add(new THREE.Vector3(0,.10,.09)),new THREE.Vector3(.206,.22,.014));
+  const base=new THREE.Box3().setFromCenterAndSize(stock.clone().add(new THREE.Vector3(0,-.02,.035)),new THREE.Vector3(.206,.04,.122));
+  const replies=new Set();
+  for(const dt of [.05,.037,1/60]){
+   assert.ok(food.order(site.id,item));
+   let held=0;
+   for(let t=dt;t<2.38;t+=dt){
+    advance(dt);
+    serving.getWorldPosition(snack).applyMatrix4(staff);
+    let gap=Infinity;
+    for(const [mesh,vertices]of hands){
+     mesh.skeleton.update();
+     for(const [index,bone]of vertices){
+      mesh.getVertexPosition(index,point).applyMatrix4(mesh.matrixWorld).applyMatrix4(staff);
+      assert.ok(point.z<edge||point.y>=height||cold&&point.x<.5169,'arm clears the worktop');
+      assert.ok(!base.containsPoint(point)&&!lip.containsPoint(point),'hand clears the packet holder');
+      if(bone!=='FistL'||!serving.visible)continue;
+      point.sub(snack);
+      const r=Math.hypot(point.x,point.z),holder=cold?.03:dango?.014:.017;
+      gap=Math.min(gap,Math.hypot(Math.max(0,r-holder),Math.max(0,-point.y,point.y-gripHeight)));
+      if(point.y>(cold?.10:dango?.049:.069))assert.ok(r>(cold?.042:dango?.022:.024),'fingers clear the edible portion');
+     }
+    }
+    if(serving.visible&&t<1.075){assert.ok(gap<.008,'hand stays against the holder');held++;}
+   }
+   assert.ok(held>13);
+   assert.equal(vendor.serving,null);
+   assert.ok(serving.getWorldPosition(point).distanceTo(origin)<.0001);
+   const ray=new THREE.Raycaster(origin.clone().add(new THREE.Vector3(0,.015,0)),new THREE.Vector3(0,-1,0),0,.03);
+   assert.ok(ray.intersectObject((market??frontages).group).some(h=>Math.abs(h.point.y-origin.y)<.0001));
+   const response=food.interact(site.id);replies.add(response.message);
+   assert.equal(response.event.itemId,item);
+   assert.ok(food.collect(response.event));
+   assert.equal(food.stats.held.bites,3);
+   assert.equal(vendor.interaction.progress(),0);
+   assert.equal(serving.visible,false);
+  }
+  assert.equal(replies.size,3);
+  assert.ok(!replies.has('Enjoy your walk.'));
+  dispose();
+ });
+}
+
+test('the yatai cook skims the griddle beside the skewers and releases the tool on cull',async()=>{
+ const {vendor,advance,street,food,site,camera,dispose}=await shop('yatai');
+ const {tool}=vendor.cook,hands=handVertices(vendor.model),point=new THREE.Vector3();
+ assert.equal(street.people.length,17);
+ assert.equal(street.stats.assetRequests,3);
+ assert.equal(new Set(street.people.map(p=>p.index)).size,17);
+ assert.equal(street.stats.attendants,4);
+ assert.equal(food.stats.boundVendors,4);
+ const local=new THREE.Matrix4(),rotate=new THREE.Matrix4().makeRotationX(-.56);
+ const grip=new THREE.Box3(new THREE.Vector3(-.015,-.0135,-.0765),new THREE.Vector3(.015,.0135,.0765));
+ const center=new THREE.Vector3(0,.092,-.213);
+ let nearest=Infinity,high=0;
+ for(let frame=0;frame<165;frame++){
+  if(frame===115)assert.ok(food.order(site.id,'beef-skewer'));
+  if(frame===140)food.interact(site.id);
+  advance(.05);local.copy(tool.matrixWorld).invert();
+  let distance=Infinity;
+  for(const [mesh,vertices]of hands){
+   mesh.skeleton.update();
+   for(const [index,bone]of vertices){
+    if(bone!=='FistR')continue;
+    mesh.getVertexPosition(index,point).applyMatrix4(mesh.matrixWorld).applyMatrix4(local).sub(center).applyMatrix4(rotate);
+    distance=Math.min(distance,grip.distanceToPoint(point));
+   }
+  }
+  assert.ok(distance<.003,'right palm stays against the wood while serving with the other hand');
+  const {x,y,z}=tool.position;
+  assert.ok(x>.25&&x<.36&&z>.16&&z<.46&&y>=.065,'blade stays over the clear strip of steel');
+  nearest=Math.min(nearest,y-.065);high=Math.max(high,y-.065);
+ }
+ assert.ok(nearest<.004&&high>.04);
+ camera.position.x+=90;advance(.05);assert.equal(tool.visible,false);
  dispose();
 });

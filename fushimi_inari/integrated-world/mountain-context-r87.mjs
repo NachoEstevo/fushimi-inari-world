@@ -11,7 +11,7 @@ export function refineMountainContextR87(ainomine){
   const group=new THREE.Group();group.name='Ainomine roof underside and nameboard · R87';
   group.userData={mountainContextRevision:87,
     reference:'https://inari.jp/en/wp-content/uploads/2016/09/ainomine.jpg',
-    provenance:'Photo-supported timber roof edge and central vertical nameboard. Thickness, joinery spacing and dimensions estimated; inscription unresolved.'};
+    provenance:'Photo-supported timber roof edge and central vertical nameboard. Thickness, joinery spacing and dimensions estimated. The Ainomine worship front supplies the 荷田社 lettering.'};
   const wood=new THREE.MeshStandardMaterial({color:'#51473a',roughness:.93,side:THREE.DoubleSide});
   const dark=new THREE.MeshStandardMaterial({color:'#292b24',roughness:.98});
   const parts=staticParts(group);

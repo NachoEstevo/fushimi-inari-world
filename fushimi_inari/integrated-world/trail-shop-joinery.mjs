@@ -11,6 +11,8 @@ export const shopFinish={
  shutter:{kind:'mineral',tint:[158,152,116]},brass:{kind:'mineral',tint:[184,148,72]},
  grey:{kind:'mineral',tint:[61,60,53]},shade:{kind:'mineral',tint:[24,26,22]},
  sky:{kind:'mineral',tint:[108,139,147]},pine:{kind:'mineral',tint:[45,65,48]},
+ terracotta:{kind:'mineral',tint:[168,67,42]},leaf:{kind:'mineral',tint:[51,105,38]},
+ vermilion:{kind:'mineral',tint:[224,32,19]},paper:{kind:'mineral',tint:[255,239,174]},
 };
 
 // Directly emit the four mountain storefronts into their existing opaque

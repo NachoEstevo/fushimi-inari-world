@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {forestFloor,segmentDistance} from './forest-floor.mjs';
-import {forestLeafMaterial,woodlandCrownGeometry} from './forest-leaves.mjs';
+import {hillsideLeaves} from './forest-hillsides.mjs';
 import {precinctPanels,timberWalls} from './precinct-timber-panels.mjs';
 import {ochayaRoof} from './ochaya-roof.mjs';
 import {omokaruCobbleLayoutR96,okushaCobbles} from './okusha-cobbles.mjs';
@@ -53,38 +53,9 @@ function northBank(group,materials,ground,nearRoute){
  return bank.triangles;
 }
 
-function slopeLeaves(group,face,ground,nearRoute){
- const clusters=[],plants=[],pose=new THREE.Object3D();
- function crown(x,y,z,w,h,angle){
-  pose.position.set(x,y,z);pose.scale.set(w,h,w*.81);pose.rotation.y=angle;
-  pose.updateMatrix();clusters.push(pose.matrix.clone());
- }
- function plant(x,z,height){
-  const tree=height>3.7,r=tree ? .23 : .52*height;
-  // The broadest layer projects 53% of tree height, offset by at most
-  // 36 cm from the trunk. Include the lower layer and its wider lean.
-  const reach=tree ? Math.max(.53*height+.36,.41*height+.68) : .8*height;
-  if(nearRoute(x,z,reach+.14))return;
-  const levels=[[0,0],[r,0],[-r,0],[0,r],[0,-r]].map(([u,v])=>ground(x+u,z+v));
-  if(!levels.every(Number.isFinite))return;
-  const base=Math.min(...levels)-.11,y=levels[0],a=x+z*.61;
-  if(tree){
-   const limb=[x+.25*Math.sin(a),y+.75*height,z+.36*Math.cos(a)];
-   const ring=(j,u,v,h,r)=>[u+r*Math.cos(j*Math.PI/3),h,v+r*Math.sin(j*Math.PI/3)];
-   for(let i=0;i<6;i++){
-    const low=j=>ring(j,x,z,base,.17),high=j=>ring(j,limb[0],limb[2],limb[1],.084);
-    face([low(i),low(i+1),high(i+1),high(i)],0x5b4936);
-   }
-   crown(...limb,height*.53,height*.42,a);
-   crown(x+.68*Math.sin(a),y+.49*height,z+.67*Math.cos(a),height*.41,height*.31,a+2);
-  }else{
-   crown(x,y+height*.20,z,height*.8,height*.76,a);
-  }
-  plants.push({x,z,y,height});
- }
- // Low crowns behind the wood screens, higher lateral branches on the
- // eastern slope. The opening to the upper footway remains free.
- for(const p of [
+// Low crowns behind the wood screens, higher lateral branches on the
+// eastern slope. The opening to the upper footway remains free.
+const plantings=[
   [250.6,55.1,4.5],[249.48,52.3,6.5],[261.18,53.96,6.16],[266.61,55.28,6.88],
   [270.1,54.55,7.93],[274.66,56.34,5.75],[279.4,60.24,7.37],[281.18,67.08,6.88],
   [281.62,72.91,8.08],[281.43,78.95,6.67],[283.52,83.45,6.07],[267.08,86.28,5.3],
@@ -95,20 +66,7 @@ function slopeLeaves(group,face,ground,nearRoute){
   [280.35,81.64,2.37],[278.82,83.28,1.95],[283.42,85.51,2.72],
   [271.62,86.27,2.1],[269.48,85.23,2.68],[265.39,84.51,3.4],[261.31,85.06,2.8],
   [277.08,83.94,1.95],[254.14,98.49,3.4],[259.86,97.73,2.9]
- ])plant(...p);
- if(!clusters.length)return {plants,triangles:0};
- const geometry=woodlandCrownGeometry();
- const leaves=new THREE.InstancedMesh(geometry,forestLeafMaterial(),clusters.length);
- leaves.userData.nearForest=true;leaves.name='Okusha · lower woodland';
- for(const [i,matrix]of clusters.entries()){
-  leaves.setMatrixAt(i,matrix);
-  const shade=.89+.23*Math.sin(i*1.61),tone=.27*Math.cos(i*2.32);
-  leaves.setColorAt(i,new THREE.Color(shade*(1+tone),shade,shade*(1-tone)));
- }
- leaves.computeBoundingSphere();leaves.computeBoundingBox();
- leaves.castShadow=leaves.receiveShadow=true;group.add(leaves);
- return {plants,triangles:geometry.attributes.position.count/3*clusters.length};
-}
+];
 
 export function buildOkushaHillside(root,features,surfaces,materials,terrainPositions){
  if(!root.children.some(o=>o.userData.okushaNorthBoundaryR103)||root.children.some(o=>o.userData.okushaHillside))return null;
@@ -120,7 +78,7 @@ export function buildOkushaHillside(root,features,surfaces,materials,terrainPosi
  const nearRoute=(x,z,r)=>routes.some(s=>segmentDistance(x,z,s.a,s.b)<r+s.radius);
  const {face,finish}=precinctPanels();
  const bank=northBank(group,materials,ground,nearRoute);
- const {plants,triangles:foliage}=slopeLeaves(group,face,ground,nearRoute);
+ const {plants,triangles:foliage}=hillsideLeaves(group,face,ground,nearRoute,plantings,'Okusha · lower woodland');
  const builtIds=hillBuildings(features,face,ground,nearRoute);
  if(!builtIds.length&&!plants.length&&!bank)return null;
  const timber=builtIds.length||plants.some(p=>p.height>3.7);

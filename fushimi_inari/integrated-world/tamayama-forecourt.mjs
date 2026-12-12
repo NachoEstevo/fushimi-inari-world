@@ -40,6 +40,7 @@ function* buildTamayamaForecourtWork(root,features,network,materials,{terrainPos
     const w=s.width/2+(s.kind==='stone' ? .13 : 0);
     cuts.push([[s.a[0]+na[0]*w,s.a[2]+na[1]*w],[s.b[0]+nb[0]*w,s.b[2]+nb[1]*w],[s.b[0]-nb[0]*w,s.b[2]-nb[1]*w],[s.a[0]-na[0]*w,s.a[2]-na[1]*w]]);
   }
+  if(network.shinmeTurnCut)cuts.push(network.shinmeTurnCut,...(network.tamayamaLanding??[]));
   const plan=tamayamaForecourtPlan(matrix,cuts),continuation=terrainPositions?tamayamaContinuationCourtPlan(features,[...cuts,plan.envelope]):{polygons:[],area:0,sourceIds:[]},positions=[],uv=[],grid=.25;
   const polygons=[...plan.polygons,...continuation.polygons];
   if(terrainPositions){

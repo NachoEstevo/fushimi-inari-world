@@ -22,11 +22,13 @@ export async function buildUpperEnclosureR96Async(root,features,network,material
 }
 function* upperEnclosureWork(root,features,network,materials,colliders,options){
  const old=root.getObjectByName(NAME);if(old)return old.userData;
- const stone=materials.stoneMat??materials.entryStoneMat,red=materials.vermilionMat,cap=materials.copperRoofMat??materials.roofMat??stone;
+ const court=network.byakkoCourt;
+ const stone=(court&&materials.entryStoneMat)??materials.stoneMat??materials.entryStoneMat,red=materials.vermilionMat,cap=materials.copperRoofMat??materials.roofMat??stone;
  if(!stone||!red||!options.terrainPositions?.length)return {built:false,reason:'Existing stone/red materials and rendered terrain required'};
  const terrain=[];const p=options.terrainPositions;
- for(let i=0;i<p.length;i+=9){if(i%2304===0)yield;if(Math.max(p[i],p[i+3],p[i+6])>115&&Math.min(p[i],p[i+3],p[i+6])<131&&Math.max(p[i+2],p[i+5],p[i+8])> -33&&Math.min(p[i+2],p[i+5],p[i+8])< -20)for(let j=0;j<9;j++)terrain.push(p[i+j]);}
+ for(let i=0;i<p.length;i+=9){if(i%2304===0)yield;if(Math.max(p[i],p[i+3],p[i+6])>115&&Math.min(p[i],p[i+3],p[i+6])<131&&Math.max(p[i+2],p[i+5],p[i+8])> -33&&Math.min(p[i+2],p[i+5],p[i+8])< (court?.south??-20)+.4)for(let j=0;j<9;j++)terrain.push(p[i+j]);}
  const sample=makeShoulderTriangleHeight(terrain),runs=upperEnclosureR96Runs(features),cuts=[];
+ if(court&&runs.length)runs[1].b[1]=court.south;
  for(const s of network.segments??features.paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,width:pathWidth(p.tags??{})})))){
   const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],len=Math.hypot(dx,dz);if(!len)continue;const nx=-dz/len,nz=dx/len,w=s.width/2+.3;
   cuts.push([[s.a[0]+nx*w,s.a[2]+nz*w],[s.b[0]+nx*w,s.b[2]+nz*w],[s.b[0]-nx*w,s.b[2]-nz*w],[s.a[0]-nx*w,s.a[2]-nz*w]]);
@@ -34,7 +36,11 @@ function* upperEnclosureWork(root,features,network,materials,colliders,options){
  }
  const bounds=p=>{let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;for(const q of p){minX=Math.min(minX,q[0]);maxX=Math.max(maxX,q[0]);minZ=Math.min(minZ,q[1]);maxZ=Math.max(maxZ,q[1]);}return [minX,maxX,minZ,maxZ];};
  const indexedCuts=cuts.map(polygon=>({polygon,bounds:bounds(polygon)}));
- const roofs=features.buildings.map(b=>[Math.min(...b.points.map(q=>q[0]))-1.25,Math.max(...b.points.map(q=>q[0]))+1.25,Math.min(...b.points.map(q=>q[2]))-1.25,Math.max(...b.points.map(q=>q[2]))+1.25]);
+ // With the measured terrace in place we know the actual rear edge
+ // of the eaves. The mapped rotated roof plus the old 1.25 m buffer
+ // knocked out three pickets visible between the two pavilions.
+ const roofs=features.buildings.map(b=>[Math.min(...b.points.map(q=>q[0]))-1.25,court&&b.id==='way/301527733'&&network.okumiyaTail?
+   network.okumiyaTail.rear+1.58:Math.max(...b.points.map(q=>q[0]))+1.25,Math.min(...b.points.map(q=>q[2]))-1.25,Math.max(...b.points.map(q=>q[2]))+1.25]);
  const batches=new Map(),sections=[],skipped=[],pending=[];
  const add=(g,m)=>{if(!batches.has(m))batches.set(m,[]);batches.get(m).push(g);};
  const box=(s,m,w,h,d,y,u=0)=>add(new THREE.BoxGeometry(w,h,d).rotateY(s.yaw).translate(s.x+Math.cos(s.yaw)*u,y,s.z-Math.sin(s.yaw)*u),m);
@@ -47,15 +53,37 @@ function* upperEnclosureWork(root,features,network,materials,colliders,options){
    if(colliders.some(c=>{const a=c.args,r=Math.hypot((span+.012)/2,.22);if(c.type==='cylinder')return Math.hypot(x-a[0],z-a[1])<a[2]+r+.05;if(c.type!=='box')return false;const dx=x-a[0],dz=z-a[1],q=a[4]??0;return Math.abs(dx*Math.cos(q)-dz*Math.sin(q))<a[2]+r+.05&&Math.abs(dx*Math.sin(q)+dz*Math.cos(q))<a[3]+r+.05;})){skipped.push({run:run.id,index:i,reason:'Prior solid owner'});continue;}
    const support=footprint.map(p=>sample(...p));if(!support.every(Number.isFinite)){skipped.push({run:run.id,index:i,reason:'Missing rendered support'});continue;}
    const base=Math.max(...support),bottom=Math.min(...support)-.08,s={id:run.id,index:i,x,z,yaw,span,footprint,support,base,bottom};
+   if(court&&s.id==='rear-east'){
+    // The rear, seen through the gap between the two shrines, has
+    // square granite pickets with bevelled tops. Pitch the rails and
+    // coping to the actual gravel instead of stepping the top edge.
+    const level=u=>court.grade(court.east,Math.min(court.south,Math.max(court.north,z+u)))??base;
+    const left=level(-span/2),right=level(span/2);
+    const block=(w,d,y0,y1,y2,y3)=>{
+     const g=new THREE.BoxGeometry(w,1,d),a=g.attributes.position;
+     for(let j=0;j<a.count;j++)a.setY(j,a.getX(j)<0?a.getY(j)<0?y0:y1:a.getY(j)<0?y2:y3);
+     g.computeVertexNormals();add(g.rotateY(yaw).translate(x,0,z),stone);
+    };
+    block(span,.356,bottom,left+.133,bottom,right+.133);
+    for(const h of [.389,.965])block(span,.117,left+h,left+h+.118,right+h,right+h+.118);
+    for(const j of [-1,1]){
+     const u=j*span*.25,y=level(u);
+     box(s,stone,.167,1.243,.167,y+.722,u);
+     const cap=new THREE.CylinderGeometry(.062,.119,.054,4,1, false,Math.PI/4);
+     add(cap.translate(x,y+1.37,z+u),stone);
+    }
+    s.stone=true;
+   }else{
    box(s,stone,span,base+.22-bottom,.36,(base+.22+bottom)/2);
    for(const y of [.37,1.20])box(s,red,span,.09,.16,base+y);
    const slats=Math.ceil(span/.145);for(let j=0;j<slats;j++)box(s,red,.062,1.05,.105,base+.785,(j+.5)*span/slats-span/2);
    box(s,cap,span+.012,.10,.36,base+1.375);
-   sections.push(s);pending.push({type:'box',args:[x,z,(span+.012)/2,.22,yaw,bottom,base+1.425,'upper_enclosure_r96_'+run.id]});
+   }
+   sections.push(s);pending.push({type:'box',args:[x,z,(span+.012)/2,.22,yaw,bottom,s.stone?Math.max(base,court.grade(court.east,z))+1.487:base+1.425,'upper_enclosure_r96_'+run.id]});
   }
  }
  const group=new THREE.Group();group.name=NAME;let triangles=0;
  for(const [m,parts]of batches){const g=mergeGeometries(parts);parts.forEach(g=>g.dispose());g.computeBoundingSphere();const mesh=new THREE.Mesh(g,m);mesh.castShadow=mesh.receiveShadow=true;triangles+=(g.index?.count??g.attributes.position.count)/3;group.add(mesh);}
- group.userData={built:sections.length>0,runs,sections,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,source:'June 2012 front/side landing Street View: red slat wooded boundary behind and north of Byakkosha; 2021 IMG_6630_20210309 rear Okumiya photo rules out enclosing main shrine rear',limits:'Topology source-backed; mapped Byakkosha bounds anchor inferred offsets, endpoints, 1.425m height and slat spacing. Native source-camera registration pending. No south forecourt crossbar or main Okumiya perimeter.'};
+ group.userData={built:sections.length>0,runs,sections,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,source:court?'Front and side views jinjafan.jp/2601658/spots/426/ and 04_byakkosha_shrine.jpg: granite across the east return, lacquered timber at the north.':'June 2012 front/side landing Street View: red slat wooded boundary behind and north of Byakkosha; 2021 IMG_6630_20210309 rear Okumiya photo rules out enclosing main shrine rear',limits:'Topology source-backed; mapped Byakkosha bounds anchor inferred offsets, endpoints, 1.425m height and slat spacing. Native source-camera registration pending. No south forecourt crossbar or main Okumiya perimeter.'};
  if(group.userData.built){root.add(group);colliders.push(...pending);}return group.userData;
 }

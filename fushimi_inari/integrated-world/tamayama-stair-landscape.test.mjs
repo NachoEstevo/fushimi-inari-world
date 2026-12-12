@@ -41,7 +41,10 @@ test('source-backed lower branch layer fills bank without additional trunks or s
   assert.deepEqual(record.trees.map(t=>[t.point[0],t.point[2]]),tamayamaBankRoots);
   assert.equal(colliders.filter(c=>c.args.at(-1)==='tamayama_bank_tree').length,3);
   assert.equal(record.newColliders,64);assert.equal(record.drawBatches,6);
-  const foliage=root.children[0].children.find(o=>o.geometry.attributes.color);
+  const foliage=root.getObjectByName('Tamayama · leaf sprays');
+  const trunks=root.getObjectByName('Tamayama · cedar stems');
+  assert.ok(foliage&&!foliage.castShadow);
+  assert.ok(trunks?.castShadow&&trunks.geometry.attributes.color.count>3*14*7);
   const p=foliage.geometry.attributes.position,c=foliage.geometry.attributes.color;
   assert.equal(p.count,c.count);assert.equal(p.count,foliage.geometry.attributes.uv.count);
   // Low growth must stay south of the public flight and west of the court;

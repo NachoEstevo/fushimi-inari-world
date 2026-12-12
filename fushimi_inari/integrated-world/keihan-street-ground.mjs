@@ -1,15 +1,13 @@
 import * as THREE from 'three';
+import {railTraces,southCurveX} from './keihan-rail-traces.mjs';
+import {railYardLimits} from './keihan-rail-background.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
+import {canalBankX,inariCanal} from './keihan-canal.mjs';
 
 const sourceIds=['way/946510942','way/79699849','way/1057050892','way/297888106','way/79699850'],shoulder=2,fade=.5;
 // Existing paved ways omitted by the original road-only blend. Keep the alley
 // at the east gate and the canal-bank walk at the bridge, not their full traces.
 const pedestrianTraces=[{id:'way/777222941',from:0,to:5},{id:'way/118027062',from:0,to:3},{id:'way/790920573',from:3,to:10}];
-// South of the level crossing, the station rail mesh stops while mapped
-// Keihan tracks continue. OSM API map checked 2026-10-25, projected with the
-// geography origin (34.96714,135.77267); GSI aerial confirms rail/verge use.
-// Only the 64m crossing-to-residential-road tract receives mineral ballast.
-const railTraces=[{id:'way/30430501',points:[[-311.750,-128.329],[-312.406,-97.137],[-312.826,-63.775]]},{id:'way/335685468',points:[[-314.815,-130.322],[-315.234,-108.581],[-315.909,-80.996],[-316.028,-63.931]]}];
 const smooth=(a,b,value)=>{const t=Math.max(0,Math.min(1,(value-a)/(b-a)));return t*t*(3-2*t);};
 
 export function makeKeihanStreetGroundMask(features){
@@ -63,10 +61,79 @@ export function finishCrossingShoulders(geometry,features){
  if(Math.hypot(clinic[4][0]+345.648,clinic[4][2]+150.459,post[1][0]+320.525,
    post[1][2]+129.286,avenue[0]+328.216,avenue[2]+134.385)>.03)return;
  const band=(v,lo,hi)=>smooth(lo-.54,lo+.17,v)*(1-smooth(hi-.17,hi+.54,v));
+ // The same March 2026 walk at 03:34–04:09 shows mineral shoulders at
+ // the bridge head, the JR cabinets and the side of the striped awning.
+ const bridge=features.paths?.find(p=>p.id==='way/105449702')?.points;
+ const shopWall=features.buildings?.find(b=>b.id==='way/305213546')?.points;
+ const jr=bridge?.[1]&&shopWall?.[3]&&Math.hypot(bridge[0][0]+212.032,bridge[0][2]+86.206,
+  bridge[1][0]+230.669,bridge[1][2]+91.56,shopWall[3][0]+196.004,shopWall[3][2]+78.992)<.02;
+ const southStreet=features.paths?.find(p=>p.id==='way/944841272')?.points;
+ const counter=features.buildings?.find(b=>b.id==='way/305215308')?.points;
+ const hasStation=southStreet?.some(([x,,z])=>Math.hypot(x+157.1,z-55.4)<.12)
+  &&counter?.length===5&&Math.hypot(counter[0][0]+153.43,counter[0][2]-56.016)<.01;
+ const sweets=features.buildings?.find(b=>b.id==='way/305213542')?.points?.[0];
+ const yatai=sweets&&Math.hypot(sweets[0]+296.415,sweets[2]+111.965)<.02;
+ const canal=jr&&inariCanal(features,0,null).bridges.length>0;
+ const [eastYards,westYards]=railYardLimits(features.buildings);
  const west=clinic[4][0],east=post[1][0],junction=avenue[2];
  const approach=station?.[3]&&gate?.[1]&&Math.hypot(station[3][0]-gate[1][0],station[3][2]-gate[1][2])<.015;
  for(let i=0;i<p.count;i++){
-  const x=p.getX(i);if(x<west-1||x>east+5.4)continue;
+  const x=p.getX(i);if(x<west-1||x> -129)continue;
+  if(x> -190){
+   if(!hasStation||x< -166)continue;
+   const z=p.getZ(i);if(z<13||z>115)continue;
+   // Mineral paving in front of the station, former rail alignment,
+   // staff drive and shop entrances. Retain planting around the garden.
+   const row=band(x,-163.9+Math.max(0,z-62)*.109,-146.7)*band(z,31,91);
+   const rail=band(x,-165.4,-154.8)*band(z,21,69);
+   const drive=band(x,-157.6,-130)*band(z,28.9,40.1);
+   const court=band(x,-153.6,-135.9)*band(z,76.2,102.3);
+   // Stone setts around the west and north sides of the fenced monument.
+   const verge=band(x,-154.71,-149.76)*band(z,14.2,25.99);
+   const lantern=band(x,-150.43,-144.63)*band(z,14,18.09);
+   weight.setX(i,Math.max(weight.getX(i),row,rail,drive,court,verge,lantern));
+   continue;
+  }
+  if(x> -324&&x< -299){
+   const z=p.getZ(i);
+   if(z> -62&&z<26){
+    // Paved courts stop outside both fenced shoulders. Leave the ballast
+    // and the initial rail mask entirely under railway ownership.
+    let k=0;
+    if(eastYards&&z>=eastYards.first-.55&&z<=eastYards.last+.55){
+     k=band(z,eastYards.first,eastYards.last)*smooth(2.25,3.19,x-southCurveX[0](z))*smooth(-.62,.31,eastYards.xAt(z)-x);
+    }
+    if(westYards&&z>=westYards.first-.55&&z<=westYards.last+.55){
+     k=Math.max(k,band(z,westYards.first,westYards.last)*smooth(2.40,3.29,southCurveX[1](z)-x)*smooth(-.62,.31,x-westYards.xAt(z)));
+    }
+    if(k>0)weight.setX(i,Math.max(weight.getX(i),k));
+    continue;
+   }
+  }
+  // The photographed service strip between the sweets case and the
+  // neighbouring shop is paved. Leave its walking admission unchanged.
+  if(yatai&&x> -299.5&&x< -295){
+   const edge=band(x,-298.94,-295.76)*band(p.getZ(i),-112.79,-101.75);
+   weight.setX(i,Math.max(weight.getX(i),edge));
+  }
+  if(x>east+5.4){
+   if(!jr||x< -263)continue;
+   const z=p.getZ(i);
+   // Only the built-up western shoulder and the two outer bridgeheads.
+   // The orchard and rails on the other bank retain their original finish.
+   if(canal&&z> -486&&z<287){
+    const bank=canalBankX(-1,z);
+    const edge=band(x,bank-13.55,bank+.14)*band(z,-483,285);
+    const head=band(x,bank-15,bank+23)*Math.max(band(z,-344,-335),band(z,143,152));
+    weight.setX(i,Math.max(weight.getX(i),edge,head));
+   }
+   if(z< -101||z> -71)continue;
+   const landing=band(x,-247.2,-229.2)*band(z,-93,-76.34+(x+240)*.27);
+   const cabinets=band(x,-210.84,-196.12)*band(z,-93.25,-74.17);
+   const corner=band(x,-198.72,-191.63)*band(z,-96.7,-78.75);
+   weight.setX(i,Math.max(weight.getX(i),landing,cabinets,corner));
+   continue;
+  }
   const z=p.getZ(i);if(z< -179||z>post[2][2]+1)continue;
   const shop=band(x,west,avenue[0])*band(z,clinic[4][2],junction);
   const road=band(x,clinic[1][0],avenue[0]+3.32)*band(z,-178,junction);

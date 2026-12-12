@@ -31,23 +31,33 @@ function grainTexture(kind) {
       const radius = Math.hypot(dx, dy);
       const stud = 1 - THREE.MathUtils.smoothstep(radius, .14, .24);
       const seam = Math.min(x, y, size - x, size - y) < 2;
-      value = seam ? .10 : .22 + stud * .65;
+      const rim = Math.max(0,1-Math.abs(radius-.208)*14);
+      const scuff = (hash(x>>3,y>>3)-.5)*.061 + fine*.12;
+      const edge = 1 - THREE.MathUtils.smoothstep(Math.min(x,y,size-x,size-y),0,10);
+      value = seam ? .32 : .698 + stud*.30 + scuff*(1-.7*stud) - rim*.25 + (dx-dy)*rim*.4 - edge*.19;
     } else if (kind === 'weave') {
       // Filtered height only: no photographic fabric or high contrast albedo.
       const warp = Math.sin(x * Math.PI / 4), weft = Math.sin(y * Math.PI / 4);
       const over = (Math.floor(x / 8) + Math.floor(y / 8)) % 2;
       value = .5 + (over ? warp : weft) * .12 + (over ? weft : warp) * .025;
     } else if (kind === 'mineral') {
-      const aggregate = hash(x >> 2, y >> 2) - .5;
-      value = .77 + fine * .15 + aggregate * .12 + broad * .025;
+      const aggregate = hash((x >> 2) + 73, y >> 2) - .5;
+      const chips = hash((x >> 1) + 101, y >> 1);
+      const fleck = chips < .05 ? -.14 : chips > .956 ? .17 : 0;
+      value = .775 + fine * .365 + aggregate * .21 + broad * .06 + fleck;
     } else if (kind === 'metal') {
       value = .54 + (hash(0, y) - .5) * .13 + fine * .018;
     } else if (kind === 'wood') {
       const wave = Math.sin(x * Math.PI / 8 + Math.sin(y * Math.PI / 128) * .6);
       value = .65 + wave * .09 + fine * .035;
-    } else value = .66 + fine * .045 + broad * .012;
+    } else {
+      const run = hash(x >> 2, 17) - .5;
+      value = .66 + fine * .091 + broad * .016 + run * (.03 + .052 * y / size);
+    }
     const v = Math.round(THREE.MathUtils.clamp(value, 0, 1) * 255), i = (y * size + x) * 4;
-    data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255;
+    const sand = kind === 'mineral' ? Math.round(11 * fine + 6 * broad + 4) : 0;
+    data[i] = v; data[i + 1] = Math.min(255, v - (sand >> 2));
+    data[i + 2] = Math.min(255, v - sand); data[i + 3] = 255;
   }
   const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   texture.name = `Station study ${kind}`;
@@ -99,10 +109,10 @@ export function createStationMaterialStudy(station) {
       material.bumpMap = textures.metal; material.bumpScale = .00035;
     } else if (kind === 'green' || kind === 'paint') {
       material.metalness = kind === 'green' ? .12 : .04;
-      material.roughness = kind === 'green' ? .55 : .78;
+      material.roughness = kind === 'green' ? .55 : .57;
       material.roughnessMap = textures.paint;
-      material.clearcoat = kind === 'green' ? .38 : .12;
-      material.clearcoatRoughness = .32;
+      material.clearcoat = kind === 'green' ? .38 : .27;
+      material.clearcoatRoughness = kind === 'green' ? .32 : .19;
       // Paint varies in finish, not panel shape. Even submillimetre bump on
       // metric-UV batches can read as repeated dents under grazing reflections.
     } else {
@@ -117,12 +127,22 @@ export function createStationMaterialStudy(station) {
       if (kind === 'pavement') {
         // Reuse the linear height field as neutral aggregate albedo, retaining
         // its previous mean brightness instead of darkening the whole platform.
-        material.map = textures.mineral; material.color.multiplyScalar(1 / .77);
+        material.map = textures.mineral;
+        material.color.multiplyScalar((material.userData.stationSurfaceRole === 'platform-deck' ? .82 : 1) / .77);
+      } else if (material.userData.stationSurfaceRole === 'platform-wall') {
+        // Give even Normal the mineral grain below the painted panels.
+        material.map = texture;
+        material.color.multiplyScalar(1 / (mineral ? .77 : .66));
       }
       if (kind === 'vinyl') {
         material.bumpMap = textures.paint; material.bumpScale = .00015;
       }
       if (kind === 'tactile' || kind === 'seat' || kind === 'entrance') {
+        if (kind === 'tactile') {
+          material.map = textures.tactile;
+          material.color.multiplyScalar(1 / .714);
+          material.roughness = .67;
+        }
         material.bumpMap = kind === 'seat' ? textures.weave : textures.tactile;
         material.bumpScale = 0;
       }

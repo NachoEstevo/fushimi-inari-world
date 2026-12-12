@@ -82,7 +82,7 @@ test('the viewer keeps frames flowing for detached groups and reserves exclusive
 });
 
 test('startup awaits the platform neighborhood with the real camera before it can release the welcome sheet',async()=>{
- const start=source.indexOf("loadingStage('Preparing nearby walking details…');"),end=source.indexOf('\n  if(arrivalPrepared){',start);
+ const start=source.indexOf("loadingStage('Preparing nearby walking details…'"),end=source.indexOf('\n  if(arrivalPrepared){',start);
  const startup=source.slice(start,end),camera=new THREE.PerspectiveCamera();camera.position.set(20,2,30);
  for(const arrivalPrepared of [true,false]){
   const ready=deferred(),calls=[],expected=arrivalPrepared?[1,2,3]:camera.position.toArray();let finished=false;

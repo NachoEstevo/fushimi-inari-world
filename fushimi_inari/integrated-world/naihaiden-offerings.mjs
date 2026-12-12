@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import {createActivity} from './activity-state.mjs';
+export {installPrayerBells} from './prayer-bells.mjs';
 import {offeringFace} from './sanctuary-access.mjs';
 
 // DSC_0712_20190331.jpg shows a dark grille all the way across the front.
 // The nine cords belong to the quieter, non-festival arrangement in that
 // reference. Their exact construction and the unseen catch surface are inferred.
-const spacing=1.10,upper=3.91,rear=-.52;
 const color=hex=>new THREE.Color(hex).toArray();
 
 function grille(){
@@ -47,81 +46,6 @@ function grille(){
   for(const [name,a] of [['position',pos],['color',rgb],['normal',normal]])geometry.setAttribute(name,new THREE.Float32BufferAttribute(a,3));
   geometry.setIndex(index);
   return geometry;
-}
-
-// One indexed batch for all nine cords. Small shade differences follow
-// the lay of the braid. Only the vertices of a moving cord are uploaded.
-function bellCords(){
-  const pos=[],rgb=[],index=[];
-  const red=color('#ae3427'),ivory=color('#d1ae75'),dark=color('#522829');
-  const bronze=color('#a47036'),edge=color('#e4b354'),hem=color('#723023');
-  const sides=8;
-  for(let i=-4;i<=4;i++){
-    let prev=-1;
-    function ring(h,r,paint,turn=0){
-      const row=pos.length/3;
-      for(let j=0;j<sides;j++){
-        const angle=(j+turn)*2*Math.PI/sides;
-        pos.push(i*spacing+Math.sin(angle)*r,upper-h,rear+Math.cos(angle)*r);
-        rgb.push(...(paint===red&&j%4===1?ivory:paint));
-        if(prev>=0){
-          const k=(j+1)%sides;
-          index.push(prev+j,row+j,prev+k,prev+k,row+j,row+k);
-        }
-      }
-      prev=row;
-    }
-    ring(0,.015,dark);ring(.23,.015,dark);ring(.24,.062,edge);
-    ring(.285,.094,bronze);ring(.32,.098,edge);ring(.357,.09,bronze);
-    ring(.405,.045,hem);ring(.423,.015,edge);
-    for(let j=0;j<29;j++)ring(.432+j*.079,.0165,red,j*.78);
-    ring(2.66,.038,bronze);ring(2.69,.037,edge);
-    ring(2.70,.024,hem);ring(2.772,.042,red);ring(2.79,.040,dark);
-    ring(2.799,.032,ivory);ring(2.96,.066,ivory);ring(2.982,.056,hem);ring(2.982,0,dark);
-  }
-  const g=new THREE.BufferGeometry();
-  g.setIndex(index);
-  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));g.computeVertexNormals();
-  g.computeBoundingSphere();g.boundingSphere.radius+=.28;
-  const cord=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75}));
-  cord.name='Naihaiden · nine braided bell cords';
-  cord.receiveShadow=cord.castShadow=true;
-  return cord;
-}
-
-export function installPrayerBells(box,now=()=>performance.now()){
-  const cords=bellCords(),g=cords.geometry,original=g.attributes.position.array.slice();
-  const position=g.attributes.position,count=position.count/9,activity=createActivity(1800);
-  box.add(cords);
-  const contact=new THREE.Vector3(),data=box.userData.interactable;
-  let current=4,playing=false,camera;
-  function rotate(angle){
-    const first=current*count,c=Math.cos(angle),s=Math.sin(angle);
-    for(let k=first;k<first+count;k++){
-      const y=original[k*3+1]-upper,z=original[k*3+2]-rear;
-      position.setY(k,upper+y*c+z*s);
-      position.setZ(k,rear+z*c-y*s);
-    }
-    position.addUpdateRange(first*3,count*3);position.needsUpdate=true;
-  }
-  data.prompt='Ring the bell';data.reach=2.34;
-  data.directAction=()=>{
-    if(!activity.start(now()))return 'The bell is still ringing.';
-    if(playing)rotate(0);
-    const x=camera?box.worldToLocal(contact.copy(camera.position)).x:0;
-    current=THREE.MathUtils.clamp(4+Math.round(x/spacing),0,8);
-    playing=true;data.onTrigger?.();
-    return 'The bell rings gently.';
-  };
-  return {object:box,run(view){
-    camera=view;
-    if(!playing)return;
-    const t=activity.progress(now());
-    const swing=.088*Math.sin(t*Math.PI*6)*Math.pow(1-t,1.6);
-    rotate(swing);
-    if(t>=1)playing=false;
-  }};
 }
 
 const close=(a,b)=>Math.abs(a-b)<.001;

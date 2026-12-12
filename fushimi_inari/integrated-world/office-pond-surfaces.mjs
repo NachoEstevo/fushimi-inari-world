@@ -1,3 +1,4 @@
+import {finiteTerrainTriangles,terrainCutOutput} from './terrain-triangles.mjs';
 import {createWaterAppearance} from './water-appearance.mjs';
 import * as THREE from 'three';
 import {createStartupCheckpoint,yieldStartupTask} from './startup-work.mjs';
@@ -51,22 +52,22 @@ export function buildMappedPondSurfaces(root,features,network,materials,{ids,nam
   basin.geometry.dispose();basin.geometry=geometry(basinPositions,basinUV);
  }
  function* clipTerrainWork(vertices){
-  if(vertices.length%9||!vertices.every(Number.isFinite))throw Error('Office pond terrain requires finite triangle positions');
+  if(!finiteTerrainTriangles(vertices))throw Error('Office pond terrain requires finite triangle positions');
   if(!plans.length)return Array.from(vertices);
-  const output=[],edges=new Map();
+  const output=terrainCutOutput(vertices),edges=new Map();
   const whole=[Math.min(...plans.map(p=>p.bounds[0])),Math.max(...plans.map(p=>p.bounds[1])),Math.min(...plans.map(p=>p.bounds[2])),Math.max(...plans.map(p=>p.bounds[3]))];
   for(let i=0;i<vertices.length;i+=9){
    if(i%2304===0)yield;
    const region=[Math.min(vertices[i],vertices[i+3],vertices[i+6]),Math.max(vertices[i],vertices[i+3],vertices[i+6]),Math.min(vertices[i+2],vertices[i+5],vertices[i+8]),Math.max(vertices[i+2],vertices[i+5],vertices[i+8])];
-   if(!overlaps(region,whole)){for(let j=0;j<9;j++)output.push(vertices[i+j]);continue;}
-   const near=plans.filter(p=>overlaps(region,p.bounds));if(!near.length){for(let j=0;j<9;j++)output.push(vertices[i+j]);continue;}
+   if(!overlaps(region,whole)){output.copy(i);continue;}
+   const near=plans.filter(p=>overlaps(region,p.bounds));if(!near.length){output.copy(i);continue;}
    const xyz=[0,1,2].map(k=>Array.from(vertices.slice(i+k*3,i+k*3+3))),tri=xyz.map(p=>[p[0],p[2]]);
-   const [a,b,c]=xyz,det=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);if(Math.abs(det)<1e-12){output.push(...vertices.slice(i,i+9));continue;}
+   const [a,b,c]=xyz,det=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);if(Math.abs(det)<1e-12){output.copy(i);continue;}
    const height=(x,z)=>{const u=((x-a[0])*(c[2]-a[2])-(z-a[2])*(c[0]-a[0]))/det,v=((b[0]-a[0])*(z-a[2])-(b[2]-a[2])*(x-a[0]))/det;return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]);};
    let pieces=[tri];for(const p of near)for(const cut of p.cuts){if(!overlaps(region,cut.bounds))continue;pieces=pieces.flatMap(poly=>Math.abs(polygonArea(clipConvex(poly,cut.ring)))>1e-9?subtractConvex(poly,cut.ring):[poly]);}
    for(let polygon of pieces){
     if(polygonArea(polygon)>0)polygon=polygon.toReversed();
-    for(let k=1;k<polygon.length-1;k++){const face=[polygon[0],polygon[k],polygon[k+1]];if(Math.abs(polygonArea(face))<1e-9)continue;for(const [x,z]of face)output.push(x,height(x,z),z);}
+    for(let k=1;k<polygon.length-1;k++){const face=[polygon[0],polygon[k],polygon[k+1]];if(Math.abs(polygonArea(face))<1e-9)continue;for(const [x,z]of face)output.point(x,height(x,z),z);}
     for(let k=0;k<polygon.length;k++){
      const x=polygon[k],z=polygon[(k+1)%polygon.length];if(Math.hypot(x[0]-z[0],x[1]-z[1])<1e-6)continue;
      for(const p of near){if(!p.ring.some((a,j)=>edgeDistance(x,a,p.ring[(j+1)%p.ring.length])<1e-5&&edgeDistance(z,a,p.ring[(j+1)%p.ring.length])<1e-5))continue;
@@ -78,7 +79,7 @@ export function buildMappedPondSurfaces(root,features,network,materials,{ids,nam
   shoreline=[...edges.values()];record.shorelineSegments=shoreline.length;
   for(const p of record.ponds){const levels=shoreline.filter(e=>e.id===p.id).flatMap(e=>[e.a[1],e.b[1]]);if(levels.length){p.waterLevel=Math.min(p.waterLevel,Math.min(...levels)-.04);p.minRenderedRim=Math.min(...levels);p.maxRenderedRim=Math.max(...levels);p.maxExposedLinerHeight=p.maxRenderedRim-p.waterLevel;}p.bedLevel=p.waterLevel-.35;}
   rebuild();
-  return output;
+  return output.finish();
  }
  record.clipTerrain=vertices=>{
   const work=clipTerrainWork(vertices);let step=work.next();while(!step.done)step=work.next();return step.value;

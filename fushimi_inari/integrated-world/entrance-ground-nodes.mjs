@@ -1,5 +1,5 @@
 import {attribute,varying,texture,mix,normalView,materialColor,materialNormal} from 'three/tsl';
-import {makeEntranceGroundFinish} from './entrance-ground.mjs';
+import {makeEntranceGroundFinish,hasDistantGravel} from './entrance-ground.mjs';
 import {terrainXZ} from './courtyard-ground-nodes.mjs';
 export {makeEntranceGroundMask,makeNorthCourtGrade,makeAzumamaroCourtGrade} from './entrance-ground.mjs';
 
@@ -23,7 +23,7 @@ function* entranceGroundWork(geometry,material,gravel,romon,features){
  for(let i=0;i<p.count;i++){
   if(i%256===0)yield;
   const x=p.getX(i),z=p.getZ(i);
-  if(Math.abs(x-romon.target[0])>100||Math.abs(z-romon.target[2])>100)continue;
+  if((Math.abs(x-romon.target[0])>100||Math.abs(z-romon.target[2])>100)&&!hasDistantGravel(x,z))continue;
   const key=`${x},${z}`;
   if(!cache.has(key))cache.set(key,mask(x,z));
   weights[i]=cache.get(key);

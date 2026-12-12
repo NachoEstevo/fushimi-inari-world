@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {refineCourtLanterns} from './court-lanterns.mjs';
 import {isUnsupportedEntranceProp} from './entrance-unsupported-props.mjs';
-import {buildLegacy} from './legacy-builders.mjs';
+import {legacyFixture} from './legacy-fixture.mjs';
 import {buildPrayerApproach,retireIllustrativeGates,offeringFace,prayerStairBed} from './sanctuary-access.mjs';
 import {terrainTriangles} from './terrain-triangles.mjs';
 import {installPrayerBells,preparePrayerFront} from './naihaiden-offerings.mjs';
@@ -14,16 +14,6 @@ import {precinctLevel} from './precinct-grade.mjs';
 import {SpatialCollisionWorld} from './collision.mjs';
 import {createProximityInteractions} from './proximity-interaction.mjs';
 import {assembleShrine} from '../../scripts/bake-shrine-ambient.mjs';
-
-async function legacyFixture(bell){
-  const {window,document}=globalThis;
-  globalThis.window??={};
-  globalThis.document={createElement:()=>({getContext:()=>new Proxy({},
-    {get:(obj,k)=>obj[k]??(()=>({width:15,addColorStop(){}}))})})};
-  try{
-    return await buildLegacy({getMaxAnisotropy:()=>4},{loadTexture:()=>new THREE.Texture(),bell});
-  }finally{globalThis.window=window;globalThis.document=document;}
-}
 
 test('retire the compressed placements, keeping the source geometries, lamps and independent gate colliders',async()=>{
   const legacy=await legacyFixture(),old=legacy.toriiMeshes;

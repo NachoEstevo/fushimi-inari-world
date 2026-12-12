@@ -1,3 +1,4 @@
+import {preparePassing,trackWalker} from './visitor-yield.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visitorClearance,planVisitorRoutes,createVisitorState,stepVisitor,moveVisitor,planViewStop} from './visitor-navigation.mjs';
@@ -74,4 +75,57 @@ test('yield even during the last step into a viewing stop, release the pose when
  assert.ok(p.looking&&state.pause>1.8);
  moveVisitor(p,eye,.05,.3);
  assert.equal(state.travel,0);assert.equal(p.looking,false);assert.ok(state.pause<=.92);
+});
+
+test('choose a continuous shoulder of the public path, falling back before a step or obstruction',()=>{
+ const a=assembly();
+ a.isWalkable=(x,z)=>z>=-.2;
+ assert.ok(planVisitorRoutes(a)[0].points.every(p=>p[2]===1.25));
+ a.walkHeight=(x,z)=>z>1&&x>3?.12:0;
+ assert.ok(planVisitorRoutes(a)[0].points.every(p=>Math.abs(p[2]-.9)<1e-6));
+ a.colliders.push({type:'cylinder',args:[3,1.2,.07,0,2]});
+ assert.ok(planVisitorRoutes(a)[0].points.every(p=>p[2]===0));
+});
+
+test('leave the line of travel, stop within talking distance, then return to the same paving',()=>{
+ const state=createVisitorState(gallery),walker={},eye={x:0,y:1.7,z:4};
+ state.pause=9;
+ const person={state,blockers:[walker]},a=assembly();
+ a.isWalkable=(x,z)=>x<=0;
+ preparePassing(person,a,visitorClearance(a),walker);
+ const advance=greeting=>{trackWalker(walker,eye,.05);moveVisitor(person,eye,.05,greeting);};
+ advance(null);
+ assert.ok(!person.aside);
+ for(let i=0;i<9;i++){eye.z-=.25;advance(null);}
+ for(let i=0;i<20;i++)advance(.2);
+ assert.ok(state.x<-.55&&Math.hypot(eye.z-state.z,state.x)<2);
+ const side=state.x;
+ for(let i=0;i<12;i++)advance(null);
+ assert.equal(state.x,side);
+ eye.z=5;
+ for(let i=0;i<24;i++)advance(null);
+ assert.equal(state.x,0);assert.equal(state.z,0);assert.equal(person.aside,null);
+});
+
+test('a stationary player, aerial camera, jump or closed shoulder never starts a sidestep',()=>{
+ for(const [speed,altitude,clear] of [[0,1.7,true],[5,9,true],[90,1.7,true],[5,1.7,false]]){
+  const walker={},eye={x:0,y:altitude,z:3},state=createVisitorState(gallery),person={state,blockers:[walker]};
+  const a=assembly();a.isWalkable=()=>clear;
+  preparePassing(person,a,visitorClearance(a),walker);
+  trackWalker(walker,eye,0);eye.z-=speed*.05;trackWalker(walker,eye,.05);
+  moveVisitor(person,eye,.05,null);
+  assert.ok(!person.aside);
+ }
+});
+
+test('the older walker at Rōmon turns clear of the last half metre of the rear apron',()=>{
+ const a=assembly();a.isWalkable=()=>true;
+ a.spatial.byId={romon:{target:[3,0,0]}};
+ a.walkHeight=x=>x>5.98?.025:0;
+ for(const segment of a.surfaces.segments)segment.id='way/626177625';
+ const [walk]=planVisitorRoutes(a);
+ assert.ok(walk.points.at(-1)[0]<=5.5&&walk.points.at(-1)[0]>5.2);
+ assert.ok(walk.points.every(([,y])=>y===0));
+ a.spatial.byId={entrance:{target:[3,0,0]}};
+ assert.equal(planVisitorRoutes(a)[0].points.at(-1)[0],6);
 });

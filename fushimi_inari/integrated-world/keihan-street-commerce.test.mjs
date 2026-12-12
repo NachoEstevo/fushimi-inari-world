@@ -251,3 +251,29 @@ test('dispensing settles once into the tray and a resting bottle never rocks for
  r.update(camera,2);const rest=machine.can.position.toArray();assert.equal(machine.can.rotation.x,0);r.update(camera,200);assert.deepEqual(machine.can.position.toArray(),rest);assert.equal(machine.can.rotation.x,0);
  machine.controller.collect();r.update(camera,201);machine.controller.dispense();r.update(camera,202);assert.ok(machine.can.position.y>rest[1]);r.dispose();
 });
+
+test('the fitted market adds a shared three-bite snack, a worktop and one movable tool',()=>{
+ const a=fixture(),original=planKeihanCommerce(a);
+ const grill={x:-306.28,y:29.98,z:-116.5,width:2.1,depth:.64,height:.91};
+ a.keihanStreetContext={grill};
+ const plan=planKeihanCommerce(a);
+ assert.deepEqual(plan.sites.slice(0,-1),original.sites);
+ const site=plan.sites.at(-1);
+ assert.ok(site.position[2]<grill.z&&site.vendorPosition[2]>grill.z+grill.depth);
+ assert.equal(site.counterPosition[1],grill.y+grill.height);
+ const r=installKeihanStreetCommerce(a),stall=r.detailGroups.find(o=>o.name==='Counter details '+site.id);
+ assert.equal(r.stats.textureAtlases,2);assert.equal(r.stats.pointLights,0);
+ let draws=0,triangles=0;
+ stall.traverse(o=>{if(o.isMesh){draws++;triangles+=o.geometry.attributes.position.count/3;}});
+ assert.equal(draws,2);assert.ok(triangles<1600);
+ const first=r.createServing('yatai','beef-skewer'),second=r.createServing('yatai','beef-skewer');
+ first.userData.setBitesRemaining(1);
+ assert.equal(first.children.filter(o=>o.visible).length,2);
+ assert.equal(second.children.filter(o=>o.visible).length,4);
+ const geometry=second.children[1].children[0].geometry;
+ assert.equal(first.children[1].children[0].geometry,geometry);
+ let disposed=0;geometry.addEventListener('dispose',()=>disposed++);
+ r.dispose();r.dispose();assert.equal(disposed,1);
+ a.colliders.push({type:'cylinder',args:[grill.x,site.vendorPosition[2],.1,grill.y,grill.y+2]});
+ assert.deepEqual(planKeihanCommerce(a).sites,original.sites);
+});

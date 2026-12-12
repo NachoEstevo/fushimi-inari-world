@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
+import {SpatialCollisionWorld} from './collision.mjs';
+import {createProximityInteractions} from './proximity-interaction.mjs';
 import {createZenReturnTrain} from './zen-return-train.mjs';
 import {createKeihanStationSpec} from './keihan-station-spec.mjs';
 const features=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url)));
@@ -71,4 +73,23 @@ test('the initial approach preserves the normal walking body radius rather than 
  const spec=createKeihanStationSpec(features,{height:()=>10}),p=spec.arrival.platformPose.position;
  const colliders=[-1,1].map(side=>({type:'box',args:[p[0]+1,p[2]+side*.76,.5,.5,0,spec.platformFloor,spec.platformFloor+2.5,'approach-wall']}));
  const f=fixture({colliders});f.camera.position.x+=2;assert.equal(f.train.start().ok,false);assert.equal(f.train.cameraOwned,false);assert.equal(f.begun,0);f.train.dispose();
+});
+
+test('the return prompt follows the closed door from both directions, not the arrival position underfoot',()=>{
+ const f=fixture(),door=f.train.interactionRoot,focus=door.userData.interactable.focus;
+ const {camera,station,train}=f;
+ const {track,train:car}=station.spec,world=new SpatialCollisionWorld();
+ const [x,z]=track.local(car.carWidth/2,car.carCenters[car.selectedCar]+car.doorOffsets[car.selectedDoor]);
+ world.addBox(x,z,.05,.65,track.yaw,car.floor,car.floor+2.4,'closed train door');
+ let time=0;
+ const runtime=createProximityInteractions({targets:[door],camera,obstacles:world,now:()=>time});
+ assert.equal(runtime.find(),null,'the walk begins facing away from the carriage');
+ camera.lookAt(focus.x,focus.y,focus.z);assert.equal(runtime.find()===door,true);
+ for(const dz of [-3,3]){
+  camera.position.fromArray(platform(f));camera.position.z+=dz;camera.lookAt(x,focus.y,z);
+  assert.equal(runtime.find()===door,true);
+  assert.match(runtime.run().message,/Boarding/);assert.equal(train.active,true);
+  assert.equal(train.cancel(),true);time+=2200;
+ }
+ train.dispose();
 });

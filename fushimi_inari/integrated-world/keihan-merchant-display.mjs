@@ -65,7 +65,10 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
   const point=(a,b,s)=>[x+Math.sin(a)*s*r,y+b*r,z+Math.cos(a)*s*r];
   for(let i=0;i<8;i++){
    const a=i*Math.PI/4,b=a+Math.PI/4;
-   quad(point(a,-.72,1),point(b,-.72,1),point(b,.72,1),point(a,.72,1),tint,'lantern',1,1.28,tint,(i%4)/4,(i%4+1)/4);
+   // Place the two print seams at the sides of the cylinder so the
+   // inscription faces the path on one side and the counter on the other.
+   const u=(i+2)%4;
+   quad(point(a,-.72,1),point(b,-.72,1),point(b,.72,1),point(a,.72,1),tint,'lantern',1,1.28,tint,u/4,(u+1)/4);
    for(const s of [-1,1]){
     const c=s>0?a:b,d=s>0?b:a;
     quad(point(c,.72*s,1),point(d,.72*s,1),point(d,1.13*s,.62),point(c,1.13*s,.62),tint,'paper',.98,.42);

@@ -4,8 +4,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const KEY='ichinomineRefinement';
 const near=(a,b)=>Math.abs(a-b)<.002;
-function riceSheafCrest(ctx,x,y){
-  ctx.lineWidth=2.2;ctx.fillStyle='#f4f0df';
+export function riceSheafCrest(ctx,x,y,ink='#f4f0df'){
+  ctx.lineWidth=2.2;ctx.fillStyle=ink;
   // Paired ears of rice surround an untouched red centre. Stems, grain and
   // the lower bindings interpret the photographed daki-ine; not traced pixels.
   for(const side of [-1,1])for(const radius of [43,52,61]){

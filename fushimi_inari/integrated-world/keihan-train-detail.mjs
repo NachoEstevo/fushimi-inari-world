@@ -18,9 +18,9 @@ export function keihanServiceMaterial(){
  }}return m;
 }
 
-export function keihanDisplayPlane(parts,material,{x,y,z,width,height,side=0,identity=false}){
+export function keihanDisplayPlane(parts,material,{x,y,z,width,height,side=0,identity=false,crop=[0,1]}){
  const g=new THREE.PlaneGeometry(width,height),uv=g.attributes.uv;
- for(let i=0;i<uv.count;i++){uv.setX(i,(uv.getX(i)+(identity?1:0))*.5);if(!identity)uv.setY(i,.25+uv.getY(i)*.5);}
+ for(let i=0;i<uv.count;i++){uv.setX(i,(crop[0]+uv.getX(i)*(crop[1]-crop[0])+(identity?1:0))*.5);if(!identity)uv.setY(i,.25+uv.getY(i)*.5);}
  if(side)g.rotateY(side*Math.PI/2);g.translate(x,y,z);parts.put(g,material,false);
 }
 
@@ -87,9 +87,6 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
   const grille=new THREE.PlaneGeometry(1.48,2.57).rotateX(-Math.PI/2).translate(0,3.513,center+v);
   carriageFinish(parts,p.seat,'grille',grille);
  }
- if(selected)for(const bogie of [-6,6])for(const side of [-1,1])for(const axle of [-.65,.65]){
-  const wheel=new THREE.CylinderGeometry(.33,.33,.13,12);wheel.rotateZ(Math.PI/2);wheel.translate(side*.91,-.54,center+bogie+axle);parts.put(wheel,p.dark);
- }
  return {seats,dividers,windows};
 }
 
@@ -98,9 +95,9 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
 function doorPocket(parts,p,side,W,z,edge){
  const at=z+edge*.997;
  const outer=new THREE.PlaneGeometry(.69,1.32).rotateY(side*Math.PI/2);
- parts.put(outer.translate(side*(W/2+.064),1.74,at),p.cream);
+ parts.put(outer.translate(side*(W/2+.064),1.74,at),p.green??p.cream);
  const lower=new THREE.PlaneGeometry(.69,1.08).rotateY(side*Math.PI/2);
- parts.put(lower.translate(side*(W/2+.064),.54,at),p.green);
+ parts.put(lower.translate(side*(W/2+.064),.54,at),p.cream);
  const lining=new THREE.PlaneGeometry(.69,2.395).rotateY(-side*Math.PI/2);
  parts.put(lining.translate(side*(W/2-.096),1.198,at),p.cream);
  parts.box(.172,1.092,.042,side*(W/2-.015),1.85,z+edge*1.348,p.dark);

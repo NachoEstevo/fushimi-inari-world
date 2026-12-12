@@ -10,6 +10,10 @@ import {streetMerchant,streetShop} from './keihan-merchant-street.mjs';
 import {streetReturn} from './keihan-merchant-returns.mjs';
 import {hommachiFront,hommachiReturn} from './keihan-merchant-hommachi.mjs';
 import {crossingFacade} from './keihan-merchant-crossing.mjs';
+import {bridgeParcel,bridgeFacade} from './keihan-bridge.mjs';
+import {stationSide as stationSideDetails,marketCanopy} from './keihan-market-street.mjs';
+import {stationParcel} from './keihan-street-survey.mjs';
+import {bridgeBank} from './keihan-bridge-bank.mjs';
 
 const streets=['way/946510942','way/79699849','way/79699850'];
 // Mapped east-gate alley and the canal-bank approach around the bridge.
@@ -69,10 +73,12 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
   const cx=points.reduce((n,p)=>n+p[0],0)/points.length,cz=points.reduce((n,p)=>n+p[2],0)/points.length;
   if(cx<-360||cx>=-160||cz<-320||cz>35)continue;
   const road=nearest(segments,cx,cz),pedestrian=nearest(pedestrianSegments,cx,cz),stationSide=cx>=-350&&cx<=-280&&cz>=-310&&cz<=-125;
-  if(!road||road.d>45&&!stationSide&&(!pedestrian||pedestrian.d>20))continue;
+  const parcel=stationParcel(b.id,points);
+  if(!road||road.d>45&&!stationSide&&!parcel?.railSide&&(!pedestrian||pedestrian.d>20))continue;
   if(points.some(p=>insideKeihanPolygon(p[0],p[2],KEIHAN_PLATFORM1)||insideKeihanPolygon(p[0],p[2],KEIHAN_PLATFORM2)))continue;
   const explicit=Number.parseFloat(b.tags?.height),levels=Number.parseFloat(b.tags?.['building:levels']);
-  const height=Number.isFinite(explicit)&&explicit>0?explicit:Number.isFinite(levels)&&levels>0?levels*3:6;
+  const bridge=bridgeParcel(b.id,points);
+  const height=Number.isFinite(explicit)&&explicit>0?explicit:parcel?.height??(Number.isFinite(levels)&&levels>0?levels*3:bridge?.height??6);
   const frontages=streetFaces(points,[...segments,...pedestrianSegments]);
   const parkingFace=parkingRearFace(b.id,points,surfaces.terrainHeight);
   if(parkingFace&&!frontages.some(f=>f.edge===parkingFace.edge))frontages.push(parkingFace);
@@ -80,7 +86,11 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
   const support=pedestrianFace&&pedestrianFace.distance<road.d?{d:pedestrianFace.distance,y:pedestrianFace.road.y}:road.d>45&&!stationSide&&pedestrian?pedestrian:road;
   const floor=support.d<20?support.y:surfaces.terrainHeight(cx,cz);
   if(!Number.isFinite(floor)||!Number.isFinite(height))continue;
-  records.push({id:b.id,points,center:[cx,cz],floor,height,heightSource:Number.isFinite(explicit)&&explicit>0?'OSM height':Number.isFinite(levels)&&levels>0?'OSM storeys at estimated 3m':'inferred two-storey 6m envelope',frontage:frontages[0]??null,frontages});
+  const heightSource=Number.isFinite(explicit)&&explicit>0?'OSM height':parcel?'PLATEAU 2025 body height':Number.isFinite(levels)&&levels>0?'OSM storeys at estimated 3m':bridge?'PLATEAU envelope and street photograph estimate':'inferred two-storey 6m envelope';
+  const record={id:b.id,points,center:[cx,cz],floor,height,heightSource,frontage:frontages[0]??null,frontages};
+  if(bridge?.height===height){record.bridgeFinish=bridge.kind;record.bridgeTint=bridge.tint;}
+  if(parcel?.height===height){record.storeys=parcel.storeys;record.railSide=parcel.railSide;}
+  records.push(record);
  }
  if(!records.length)return {built:false,builtIds:[],reason:'No eligible mapped street footprints'};
  const {palette}=createKeihanContextMaterials(),surfaceLibrary=materials?.architecturalSurfaceLibrary;
@@ -91,8 +101,11 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
   palette.plaster.bumpMap=plaster.bumpMap;palette.plaster.roughnessMap=plaster.roughnessMap;palette.plaster.bumpScale=.0007;
   oldPlaster.dispose();
  }
- const batches=new Map(),pending=[],merchantEmitters=[],group=new THREE.Group();group.name=name;
+ const batches=new Map(),pending=[],merchantEmitters=[],bridgeParts=[],group=new THREE.Group();group.name=name;
  const existingEntrance=root.getObjectByName('Mapped entrance neighborhood context'),finishRecords=[];
+ for(const detail of existingEntrance?.userData.facadeDetails??[]){
+  if(detail.merchantLight)merchantEmitters.push(detail.merchantLight);
+ }
  for(const spec of entranceLayout.records){
   if(!HOMMACHI_FINISH_IDS.includes(spec.id)||!existingEntrance?.userData.sourceIds?.includes(spec.id))continue;
   const frontages=streetFaces(spec.points,segments.filter(s=>s.id==='way/79699850'));if(!frontages.length)continue;
@@ -121,7 +134,7 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
     const shop=streetMerchant(s,frontage.edge);if(shop)frontage.merchant=shop;
    }
   }
-  const tint=s.frontages.find(f=>f.merchant)?.merchant.wall??tints[index%tints.length];
+  const tint=s.bridgeTint??s.frontages.find(f=>f.merchant)?.merchant.wall??tints[index%tints.length];
   if(!s.finishOnly){
   for(let i=0;i<points.length;i++){
    const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);if(length<.01)continue;
@@ -133,8 +146,9 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
    wall.setIndex([...wall.index.array.slice(0,12),...wall.index.array.slice(24)]);
    part(wall.rotateY(yaw).translate(mx,(top+bottom)/2,mz),palette.plaster,tint);
    const mid=[mx,mz],normal=[dz/length,-dx/length];
-   const crossing=crossingFacade(s,i,mid,normal,length);
-   if(crossing)(s.crossingEdges??=[]).push(i);
+   const bridge=bridgeFacade(s,i,mid,normal,length,merchantEmitters),crossing=crossingFacade(s,i,mid,normal,length);
+   if(bridge)bridgeParts.push(bridge);
+   if(bridge||crossing)(s.crossingEdges??=[]).push(i);
    const wrapped=crossing??streetReturn(s,i,mid,normal,length)??hommachiReturn(s,i,mid,normal,length);
    if(wrapped)part(wrapped,palette.cloth);
    if(open){
@@ -154,7 +168,9 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
   const fb=(w,h,d,u,y,v,mat,color)=>box(w,h,d,a[0]+t[0]*u+n[0]*v,floor+y,a[2]+t[1]*u+n[1]*v,mat,yaw,color);
   const panel=(w,h,u,y,v,mat)=>part(new THREE.PlaneGeometry(w,h).rotateY(Math.atan2(n[0],n[1])).translate(a[0]+t[0]*u+n[0]*v,floor+y,a[2]+t[1]*u+n[1]*v),mat);
   if(pedestrianBounds[frontage.road.id]||frontage.kind==='parking-rear-finish'){
-   // The mapped edge establishes location and facing, not a shop identity.
+   const returnFace=stationSideDetails(s,frontage.edge,mid,n,length);
+   if(returnFace){part(returnFace,palette.cloth);continue;}
+   // Remaining edges establish location and facing only.
    // Restrained wall-bound windows interpret anonymous neighborhood context;
    // no shopfront, awning or equipment projects into the narrow public route.
    const parking=frontage.kind==='parking-rear-finish',count=Math.max(1,Math.min(parking?2:3,Math.floor(length/3))),spacing=length/count;
@@ -200,7 +216,7 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
     for(const y of [upper-.56,upper+.56])d.block(x,y,.10,w*.88,.055,.055,'#564a3c','board','rail');
    }
   }
-  if(height>7.25){
+  if(height>7.25&&s.storeys!==2){
    const upper=Math.min(height-1.18,7.16),slots=Math.max(1,Math.floor(length/2.94));
    for(let i=0;i<slots;i++){
     const x=((i+.5)/slots-.5)*length,w=Math.min(length/slots-.405,1.86);
@@ -214,12 +230,13 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
    d.block(0,height-.18,.089,length,.125,.20,'#493e38','board','rail');
    d.block(length*.5-.094,height*.5,.107,.067,height-.2,.08,'#61584f','board','post');
   }
+  const profiled=shop&&marketCanopy(d,length,shop);
   part(d.finish(),palette.cloth);
   // Grounded dark skirting and a sloped canopy add depth without moving the
   // wall, inventing an entrance, or extending the existing street envelope.
   panel(length,.13,length/2,.065,.135,palette.roof);
   fb(length,.12,.42,length/2,2.61,.17,palette.roof);
-  if(frontage.distance>1.4&&frontage.distance<8){
+  if(!profiled&&frontage.distance>1.4&&frontage.distance<8){
    const depth=Math.min(.58,frontage.distance-.85),color=shop?.awning??(index%3===0?'#8c5141':index%2?'#526f63':'#b7a58a');
    const canopy=new THREE.BoxGeometry(length,.04,depth),p=canopy.attributes.position;
    const outward=Math.sign(n[0]*Math.sin(yaw)+n[1]*Math.cos(yaw));
@@ -235,9 +252,24 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
   }
   }
  }
- for(const [material,parts]of batches){const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}
- const report={built:true,builtIds:records.map(s=>s.id),records,finishRecords,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Exact OSM footprints in Keihan neighborhood and Hommachi approach; source street datums from existing paved segments, including bounded east-gate alley and canal-bank segments. Facade vocabulary from user Street View October 2024 and November 2020. Selected retail bays reference OSM shop nodes, merchant pages and the March 2026 approach walk. See docs/keihan-merchants.md. Existing station, independent storefront and entrance neighborhood owners excluded from new shells. Selected existing Hommachi entrance shells receive finish-only panels.',inferred:'Default 6m heights, facade colors/window rhythm/shutters and shallow awnings are interpretive. Placement of counters, merchandise and facade details is estimated. Unassigned window panels retain an anonymous residential-scale finish. Closed footprint shells; no walkable interior advertised. Finish-only panels add no walls, roofs, floors or colliders and preserve their entrance-neighborhood owner.'};
- report.parkingRearFinish={ids:records.filter(r=>r.frontages.some(f=>f.kind==='parking-rear-finish')).map(r=>r.id),source:'July 2019 visitor panorama CIHM0ogKEICAgICU_I3zQQ, camera 34.96828,135.76932',inferred:'Anonymous low dark window-band vocabulary interpreted from the photographed parking rear. Parcel attribution, band dimensions and subdivisions approximate; existing mapped walls, heights and roof forms retained. Finish panels only, no retail front, source road ID or additional collider.'};
+ function append(material,parts,label){
+  const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());
+  const mesh=new THREE.Mesh(geometry,material);
+  if(label)mesh.name=label;
+  mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+  return geometry.attributes.position.count/3;
+ }
+ let triangles=0;
+ for(const [material,parts]of batches)triangles+=append(material,parts);
+ // The JR details keep their own bounds and share the existing opaque atlas.
+ const pines=bridgeBank(root,group,records,features,surfaces,bridgeParts);
+ const leaves=pines?pines.geometry.attributes.position.count*pines.count/3:0;
+ const fittings=bridgeParts.length?append(palette.cloth,bridgeParts,'Inari bridge · shopfronts and canal returns'):0;
+ triangles+=leaves+fittings;
+ const report={built:true,builtIds:records.map(s=>s.id),records,finishRecords,drawBatches:group.children.length,triangles,collidersAdded:pending.length,provenance:'OSM footprints in the Keihan neighbourhood and Hommachi approach. Elevations follow the paved streets, east-gate alley and canal-bank segments. Selected roof heights use PLATEAU Kyoto 2025 mesh 52353661. Facade vocabulary from user Street View October 2024 and November 2020. Selected retail bays reference OSM shop nodes, merchant pages and the March 2026 approach walk. See docs/keihan-merchants.md. Existing station, independent storefront and entrance neighborhood owners excluded from new shells. Selected existing Hommachi entrance shells receive finish-only panels.',inferred:'Default 6m heights, facade colors/window rhythm/shutters and shallow awnings are interpretive. Placement of counters, merchandise and facade details is estimated. Unassigned window panels retain an anonymous residential-scale finish. Closed footprint shells; no walkable interior advertised. Finish-only panels add no walls, roofs, floors or colliders and preserve their entrance-neighborhood owner.'};
+ report.parkingRearFinish={ids:records.filter(r=>r.frontages.some(f=>f.kind==='parking-rear-finish')).map(r=>r.id),source:'July 2019 visitor panorama CIHM0ogKEICAgICU_I3zQQ, camera 34.96828,135.76932',inferred:'Low window bands from the former parking view. The rear panels retain the mapped walls and add no retail front, road or collider. The two exposed side elevations of Soleil Inari and its 8.5 m roof combine the listing, GSI and PLATEAU. Window spacing and roof pitches are estimates.'};
  report.merchantEmitters=merchantEmitters;
+ report.jrBridge={ids:records.filter(r=>r.bridgeFinish).map(r=>r.id),drawBatches:group.children.length-batches.size,
+  triangles:fittings+leaves,pineInstances:pines?.count??0,provenance:'VIRTUAL KYOTO pzqrZKD0eR8 03:14–04:22 and GSI aerial imagery. PLATEAU 2025 mesh 52353661. Estimated storefronts, roofs, stair and bank planting. See docs/keihan-merchants.md.'};
  group.userData=report;root.add(group);colliders.push(...pending);return {group,...report};
 }

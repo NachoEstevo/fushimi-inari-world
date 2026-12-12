@@ -146,7 +146,7 @@ export function installZenJourneyUI({journey,album,onIntention=()=>{},onWeather=
  }
  const unsubscribe=journey.subscribe(render);selectPane('story');render();
  return {get active(){return book.open&&current!=='seals';},
-  update(time){if(time-last<500)return;last=time;if(book.open&&!wasOpen){if(current==='ending'&&!journey.snapshot().visit.finishedAt)selectPane('story');render();refreshPhotos();}wasOpen=book.open;},
+  update(time){if(time-last<500||book.classList.contains('reading-guide'))return;last=time;if(book.open&&!wasOpen){if(current==='ending'&&!journey.snapshot().visit.finishedAt)selectPane('story');render();refreshPhotos();}wasOpen=book.open;},
   showEnding(){selectPane('ending');render();if(!book.open)onOpen();},
   dispose(){if(disposed)return;disposed=true;request++;unsubscribe();if(title)title.textContent=oldTitle;if(eyebrow)eyebrow.hidden=oldEyebrowHidden;if(overview)overview.hidden=false;binding.replaceChildren(...original);style.remove();}
  };

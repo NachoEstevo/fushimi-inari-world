@@ -9,7 +9,9 @@ export function bindFace(model){
  const eyes=model.getObjectByName('Blink'),brows=model.getObjectByName('Brows'),mouth=model.getObjectByName('Smile');
  if(!eyes||!brows||!mouth)return null;
  const pupils=model.getObjectByName('Gaze'),jaw=model.getObjectByName('Speech');
- return {eyes,brows,mouth,pupils,jaw,browY:brows.position.y};
+ const {open=1,level=0,width=1,curve=1}=model.userData.portrait??{};
+ const sliding=pupils?.parent?.name==='Face';
+ return {eyes,brows,mouth,pupils,jaw,open,width,curve,sliding,browY:brows.position.y+level};
 }
 
 // A few syllables interrupted by a pause. Begin and end with closed lips.
@@ -35,13 +37,17 @@ export function animateFace(face,time,seed,smile=0,reply=0){
  // A slightly irregular interval keeps bystanders from blinking in unison.
  const phase=time*(1+.045*Math.sin(seed))+1.37*seed+.29*Math.sin(time*.91+seed);
  const cycle=phase%8.8;
- const since=Math.min(Math.abs(cycle-2.6),Math.abs(cycle-6.31));
- const blink=since<.115?Math.cos(since/.115*Math.PI/2)**2:0;
- face.eyes.scale.y=(1-blink*.93)*(1-smile*.16+.048*reply);
+ // The upper lid drops, rests for a beat, then opens more slowly.
+ // Original rigs scale the whole eye and retain a narrow visible slit.
+ const t=cycle-(cycle<4.5?2.6:6.31);
+ const phaseOpen=t<0?-t/.074:(t-.021)/.124;
+ const u=Math.min(1,Math.max(0,phaseOpen));
+ const blink=(1-u*u*(3-2*u))*(face.sliding?.996:.93);
+ face.eyes.scale.y=(1-blink)*face.open*(1-smile*.16+.048*reply);
  face.brows.position.y=face.browY+.014*smile+.006*reply;
  face.brows.rotation.z=.023*smile*Math.sin(seed+time*2.16);
- face.mouth.scale.x=1+.12*smile-.09*reply;
- face.mouth.scale.y=1+.34*smile+.07*reply;
+ face.mouth.scale.x=face.width+.12*smile-.09*reply;
+ face.mouth.scale.y=face.curve+.34*smile+.07*reply;
  face.jaw?.position.set(0,-.023*reply,-.007*reply);
 }
 
@@ -79,6 +85,10 @@ export function updatePersonGaze(current,target,dt){
  return current+(target-current)*(1-Math.exp(-5*Math.max(0,Math.min(.1,dt))));
 }
 
+// Aim from the front of the face. The origin of the rig is between
+// the feet, and the difference matters most at conversational distance.
+export const gazePitch=(dy,distance)=>clamp(-Math.atan2(dy,Math.max(.35,distance-.135)),.36);
+
 export function observePasserby(person,eye,dt,greeting){
  const {state:s,bones}=person,dx=eye.x-s.x,dz=eye.z-s.z,dy=eye.y-s.y-person.eyeHeight;
  const target=personGazeTarget(dx,dy,dz,s.yaw),d2=dx*dx+dz*dz;
@@ -86,9 +96,23 @@ export function observePasserby(person,eye,dt,greeting){
  // On a prolonged pause the walker returns to looking down the path.
  person.attention=front?(person.attention??0)+dt:0;
  const focus=greeting!==null||person.attention<2.8?1:.28;
- let yaw=target*focus,pitch=front?clamp(-Math.atan2(dy,Math.sqrt(d2)),.2)*focus:0;
+ const interested=front&&d2<11&&!person.looking&&person.attention<2.8;
+ const engaged=interested||greeting!==null;
+ const last=person.engagement??0;
+ person.engagement=engaged||last>.001?updatePersonGaze(last,engaged?1:0,dt):0;
+ let yaw=target*focus,pitch=front?gazePitch(dy+(person.elder?.043:0),Math.sqrt(d2))*focus:0;
  let torso=0;
+ // Let the eyes find the person before the shoulders finish turning.
+ if(greeting!==null&&(!person.vendor||front)&&d2>.16&&d2<16&&!reducePersonMotion()){
+  const delta=Math.atan2(dx,dz)-s.yaw;
+  yaw=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),.52);
+ }
  if(greeting===null){
+  if(person.steps&&!front&&!reducePersonMotion()){
+   // Look a little farther down the paving when descending Omotesandō.
+   pitch=person.gait*(.033+.72*Math.max(0,person.steps.grade));
+  }
+  if(s.turnRate&&!reducePersonMotion())yaw=clamp(yaw+s.turnRate*.105,.41);
   // A passerby deliberately looking into a shop keeps their attention on
   // the display until addressed. A greeting always takes precedence.
   const takingInView=person.stop?person.looking:!front;
@@ -105,14 +129,15 @@ export function observePasserby(person,eye,dt,greeting){
   if(!front&&person.vendor)pitch=.16*Math.max(0,Math.sin(person.animationTime*.94+person.index));
  }
  person.torsoTurn=updatePersonGaze(person.torsoTurn??0,torso,dt*.79);
- person.gaze=updatePersonGaze(person.gaze??0,yaw,torso?dt*1.22:dt);
+ person.gaze=updatePersonGaze(person.gaze??0,yaw,greeting!==null?dt*1.66:torso?dt*1.22:dt);
  person.pitch=updatePersonGaze(person.pitch??0,pitch,dt);
- posePersonPresence(bones,person.animationTime,person.index,person.gait??0,person.gaze,person.pitch,person.elder,person.vendor,person.torsoTurn);
+ posePersonPresence(bones,person.animationTime,person.index,person.gait??0,person.gaze,person.pitch,person,greeting);
  // Let the eyes acquire the landmark before the slower head and torso.
  directGlance(bones,(yaw+torso-person.gaze-person.torsoTurn)*.24,(pitch-person.pitch)*.24);
 }
 
-export function posePersonPresence(rig,time,phase,movement,gaze,pitch=0,elder=false,vendor=false,torsoTurn=0){
+export function posePersonPresence(rig,time,phase,movement,gaze,pitch=0,person,greeting=null){
+ const elder=person?.elder,vendor=person?.vendor,torsoTurn=person?.torsoTurn??0;
  const stillness=reducePersonMotion()?0:1-Math.max(0,Math.min(1,movement))*.65;
  const breath=Math.sin(time*1.25+phase),sway=Math.sin(time*.48+phase*.7);
  const glance=Math.max(0,Math.sin(time*.62+phase*2.1))**6;
@@ -122,27 +147,46 @@ export function posePersonPresence(rig,time,phase,movement,gaze,pitch=0,elder=fa
  // The idle clip raises the chin slightly and shifts the shoulders.
  // Bring those offsets back to neutral while following a specific point.
  const looking=Math.min(1,Math.abs(torsoTurn)*8);
- const free=1-Math.min(1,Math.abs(gaze)/.32);
+ // Once face-to-face the relative angle is nearly zero. The walker
+ // is still addressing someone, so ease out the idle sideways glance.
+ const attention=Math.max(person?.engagement??0,greeting===null?0:Math.min(1,5*greeting,5*(1-greeting)));
+ const free=(1-Math.min(1,Math.abs(gaze)/.32))*(1-attention);
  rig.Head.bone.rotateY(gaze+(Math.sin(time*.36+phase)*.039+glance*(phase%2?.17:-.17))*free*stillness);
  rig.Head.bone.rotateX(pitch+.037*looking+(glance*.055+breath*.01)*free-(elder?.04:0));
  const w=workspaces.get(rig);
  if(!w)return;
  w.time=time;w.phase=phase;w.vendor=vendor;
- animateFace(w.face,time,phase);
+ // A brief acknowledgement on approach, without stopping the walker
+ // or breaking an observation or an exchange already in progress.
+ const met=person?.attention??0;
+ const hello=met>0&&met<1.52&&!person?.serving&&!person?.looking&&attention>0&&stillness?
+  attention*Math.sin(met/1.52*Math.PI)**2:0;
+ if(hello)rig.Head.bone.rotateX(.045*hello);
+ w.hello=.46*hello;
+ animateFace(w.face,time,phase,w.hello);
  if(vendor)return;
  const tilt=stillness*(phase%2?1:-1);
- rig.Torso.bone.rotateY(.042*tilt*(1-looking)+torsoTurn);
+ rig.Torso.bone.rotateY(.042*tilt*(1-looking)*(1-attention)+torsoTurn);
  rig.Torso.bone.rotateZ(.024*tilt);
  for(let i=0;i<2;i++){
   const {bone,axis}=w.arms[i];
-  const bend=(i===phase%2?.24:.065)+Math.sin(time*.87+phase+i*2)*.044;
-  bone.quaternion.premultiply(w.rotation.setFromAxisAngle(axis,-bend*stillness));
+  let bend=((i===phase%2?.24:.065)+Math.sin(time*.87+phase+i*2)*.044)*stillness;
+  // Relax the elbow on the backswing. The forearm trails the shoulder
+  // slightly as weight changes sides.
+  if(person?.steps&&movement>.01&&stillness){
+   const {stride,balance}=person.steps;
+   bend+=(.105+(i===0?-1:1)*(stride*.068+balance*.046))*movement;
+  }
+  bone.quaternion.premultiply(w.rotation.setFromAxisAngle(axis,-bend));
  }
 }
 
 export function smileAtVisitor(rig,amount,reply=0){
  const w=workspaces.get(rig);
- if(w)animateFace(w.face,w.time??0,w.phase??0,amount,reply);
+ if(w){
+  const smile=amount+(1-amount)*(w.hello??0);
+  animateFace(w.face,w.time??0,w.phase??0,smile,reply);
+ }
 }
 
 function rotateJoint(w,bone,x,z,angle,y=0){

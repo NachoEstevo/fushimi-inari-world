@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {directionArt,paintPlatformGallery} from './keihan-platform-gallery.mjs';
 import {paintStationArt} from './keihan-station-art.mjs';
 import {addStationFittings} from './keihan-station-fittings.mjs';
 import {wallX,wallYaw} from './keihan-station-platform.mjs';
@@ -17,7 +18,7 @@ export const KEIHAN_DETAIL_BOARDS=Object.freeze([
 function atlas(){
  if(!globalThis.document?.createElement)return null;
  const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=768;const c=canvas.getContext('2d');if(!c)return null;
- c.save();c.scale(.75,.75);
+ c.save();c.scale(150/256,150/256);
  for(const [i,b]of KEIHAN_DETAIL_BOARDS.entries()){
   const y=i*256;c.fillStyle='#f1f0e8';c.fillRect(0,y,1536,256);c.fillStyle='#234a40';c.fillRect(0,y,240,256);c.fillRect(240,y+235,1296,21);
   c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ffffff';c.font=`bold ${i===2?57:144}px sans-serif`;c.fillText(b.number,120,y+126,224);
@@ -31,7 +32,7 @@ function atlas(){
   }
   c.font='bold 65px sans-serif';c.fillText(b.title,280,y+62,1216);c.font='43px sans-serif';c.fillText(b.subtitle,280,y+139,1216);c.fillStyle='#59645e';c.font='30px sans-serif';c.fillText(b.footer,280,y+202,1216);
  }
- c.restore();paintStationArt(c);
+ c.restore();paintStationArt(c);paintPlatformGallery(c);
  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;return map;
 }
 
@@ -48,7 +49,8 @@ export function buildKeihanStationDetailPolish(assembly){
   const backing=new THREE.BoxGeometry(width+.07,height+.07,.075);
   parts.put(backing.rotateY(yaw).translate(...position),frame);
   const geometry=new THREE.PlaneGeometry(width,height),uv=geometry.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*.75,(uv.getY(i)+3-index)/4);
+  const [u,v,w,h]=directionArt(index);
+  for(let i=0;i<uv.count;i++)uv.setXY(i,(u+1+uv.getX(i)*(w-2))/1536,1-(v+1+(1-uv.getY(i))*(h-2))/768);
   const face=new THREE.Mesh(geometry,print);face.position.z=.041;g.add(face);
   if(suspended)for(const side of [-1,1])parts.box(.025,.35,.025,position[0]+side*width*.37,position[1]+height/2+.175,position[2],frame);
   records.push({id:KEIHAN_DETAIL_BOARDS[index].id,position:[...position],yaw,width,height,source:KEIHAN_DETAIL_SOURCE,placement:'inferred inside existing canopy / wall envelope'});

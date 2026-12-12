@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {directionArt} from './keihan-platform-gallery.mjs';
 import {wallX,wallYaw} from './keihan-station-platform.mjs';
 
 // Detail just the bays seen from the moving car and the opposite windows.
@@ -10,7 +11,7 @@ export function stationSightlines({box,beam,panel,parts,passengerPrint},spec){
  box(1.04,.114,1.025,-303.419,3.218,-202.101,dark);
  for(const [z,x]of [[-206.31,-305.284],[-198.56,wallX(-198.56)-.183]]){
   box(.075,.507,2.85,x,1.85,z,iron,wallYaw+Math.PI/2);
-  panel([0,384,1152,192],2.77,.458,x-.042,1.85,z,wallYaw);
+  panel(directionArt(2),2.77,.458,x-.042,1.85,z,wallYaw);
  }
  // Across from the arrival car, only the visible bays of platform 1.
  for(let i=0;i<=9;i++){
@@ -25,7 +26,7 @@ export function stationSightlines({box,beam,panel,parts,passengerPrint},spec){
   }
  }
  box(.113,.216,54.15,-317.124,3.215,-178,steel);
- panel([0,192,1152,192],3.25,3.25/6,-319,2.7,-176.041,Math.PI);
+ panel(directionArt(1),3.25,3.25/6,-319,2.7,-176.041,Math.PI);
  // Recessed west platform wall, canopy closures and a low kick course.
  box(2.204,.111,47.88,-321.906,3.221,-178.264,dark);
  box(.112,3.204,47.67,-322.156,1.602,-178.28,'#5f666a');
@@ -40,7 +41,7 @@ export function stationSightlines({box,beam,panel,parts,passengerPrint},spec){
   box(.103,.039,1.74,-319.794,2.988,z+1.389,'#e6e6ce');
   if(i===1||i===5){
    box(.085,.597,3.171,-321.92,1.749,z+2.27,iron);
-   panel([0,192,1152,192],3.03,.505,-321.874,1.749,z+2.27,Math.PI/2);
+   panel(directionArt(1),3.03,.505,-321.874,1.749,z+2.27,Math.PI/2);
   }else if(i!==4&&passengerPrint){
    box(.062,1.292,1.144,-321.992,1.695,z+1.966,iron);
    const g=new THREE.PlaneGeometry(1.01,1.19),uv=g.attributes.uv;

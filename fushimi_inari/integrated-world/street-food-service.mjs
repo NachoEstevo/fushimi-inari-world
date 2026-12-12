@@ -12,29 +12,34 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
   closeButton.onclick=()=>closeMenu();dialog.addEventListener('cancel',event=>{event.preventDefault();closeMenu();});
   dialog.addEventListener('close',()=>{if(!dialog.open){menuSite=null;walker.pause(getBlocked());}});
  }
+ // Walking already announces the live prompt with role=status. Keep
+ // alternate hosts without that region accessible via their own announcer.
+ const progress=text=>{if(!doc?.getElementById?.('interaction-hint'))announce(text);};
  function closeMenu(){menuSite=null;if(dialog?.open)dialog.close();walker.pause(getBlocked());}
  function inReach(entry){entry.owner.getWorldPosition(point);return Math.hypot(camera.position.x-point.x,camera.position.z-point.z)<3.4&&Math.abs(camera.position.y-point.y-1.7)<1.2;}
  const point=new THREE.Vector3();
  function open(id){
   const entry=entries.get(id);if(disposed||!dialog||!entry||entry.state.phase!=='ready'||getBlocked()||walker.mode!=='walk'||!inReach(entry))return false;
   menuSite=id;title.textContent=entry.site.kind==='grill'?'Food counter':entry.site.name;list.replaceChildren();
-  for(const item of entry.state.menu){const button=doc.createElement('button');button.type='button';button.textContent=item.name;button.onclick=()=>{if(order(id,item.id)){closeMenu();announce('Preparing your snack.');}};list.append(button);}
+  for(const item of entry.state.menu){const button=doc.createElement('button');button.type='button';button.textContent=item.name;button.onclick=()=>{if(order(id,item.id)){closeMenu();progress('Preparing your snack.');}};list.append(button);}
   walker.pause(true);dialog.showModal();list.querySelector('button')?.focus();return true;
  }
  function order(id,itemId){
   const entry=entries.get(id);if(disposed||!entry||getBlocked()||!inReach(entry)||!entry.models.has(itemId))return false;
   if(!entry.state.order(itemId))return false;
   for(const model of entry.models.values())model.visible=false;
-  if(!entry.present?.(entry.state,entry.models.get(itemId),entry.site.stockPosition))entry.greet?.();
+  if(entry.present)entry.present(entry.state,entry.models.get(itemId),entry.site.stockPosition);
+  else entry.greet?.();
   return true;
  }
  function interact(id){
   const entry=entries.get(id);if(disposed||!entry||getBlocked()||!inReach(entry))return '';
   if(entry.state.phase==='ready'){open(id);return '';}
-  if(entry.state.phase==='preparing')return 'Preparing your snack.';
+  if(entry.state.phase==='preparing')return '';
   const item=entry.state.collect();if(!item)return '';
   for(const model of entry.models.values())model.visible=false;
-  return {message:'Enjoy your walk.',event:{type:'food.collected',siteId:id,kind:entry.site.kind,itemId:item.id,name:item.name}};
+  const farewell=entry.present&&entry.greet?.(item);
+  return {message:typeof farewell==='string'?farewell:'Enjoy your walk.',event:{type:'food.collected',siteId:id,kind:entry.site.kind,itemId:item.id,name:item.name}};
  }
  function place(model,site){
   const [x,y,z]=site.counterPosition;
@@ -45,8 +50,13 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
   const state=createStreetFoodOrder(site.kind),owner=new THREE.Group(),models=new Map();owner.name='Street food service · '+site.id;owner.position.fromArray(site.position);
   for(const item of state.menu){const model=commerce.createServing(site.kind,item.id);if(!model)continue;place(model,site);model.rotation.y=Math.atan2(site.position[0]-site.counterPosition[0],site.position[2]-site.counterPosition[2]);model.visible=false;owner.add(model);models.set(item.id,model);preparationRoots.push(...(model.userData.preparationRoots??[model]));}
   if(!models.size)continue;
-  const data={language:'en',title:site.name,proximity:true,reach:3.1,cooldownMs:450,directAction:()=>interact(site.id)};
-  Object.defineProperty(data,'prompt',{enumerable:true,get:()=>state.phase==='served'?'Take '+state.item.name:state.phase==='preparing'?'Preparing your snack':'Order a snack'});
+  const data={language:'en',title:site.name,proximity:true,focus:site.focus,reach:3.1,cooldownMs:450,directAction:()=>interact(site.id)};
+  Object.defineProperty(data,'prompt',{enumerable:true,get:()=>{
+   if(state.phase==='preparing')return 'Preparing your snack';
+   const carrying=held.group.visible;
+   if(state.phase==='served')return (carrying?'Swap for ':'Take ')+state.item.name;
+   return carrying?'Order another snack':'Order a snack';
+  }});
   owner.userData.interactable=data;owner.userData.detailRadius=30;assembly.root.add(owner);assembly.legacy.interactables.push(owner);detailGroups.push(owner);entries.set(site.id,{site,state,owner,models});
   const vendor=assembly.root.getObjectByName('Food attendant · '+site.id);
   if(vendor){
@@ -66,7 +76,7 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
      // off screen or its model did not load during the preparation.
      const model=entry.models.get(entry.state.item.id);
      place(model,entry.site);model.visible=true;
-     if(inReach(entry))announce(entry.state.item.name+' is ready.');
+     if(inReach(entry))progress(entry.state.item.name+' is ready.');
     }
    }
   },afterCamera(dt,{blocked=false}={}){held.update(dt,{blocked:blocked||!!dialog?.open});},

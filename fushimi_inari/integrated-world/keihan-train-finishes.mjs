@@ -8,7 +8,7 @@ const tiles={
  aisle:[0,0,384,384],ceiling:[384,0,640,384],back:[0,384,256,256],
  cushion:[256,384,256,256],partition:[512,384,128,256],gangway:[640,384,192,384],
  hills:[832,384,192,192],water:[832,576,192,192],grille:[0,640,256,128],
- glazing:[256,640,256,128],grip:[512,640,64,128]
+ glazing:[256,640,256,128],grip:[512,640,64,64],sill:[512,704,64,64],cab:[576,640,64,128]
 };
 const white='#f3f1e8',slate='#344248';
 function rect(c,color,x,y,w,h){
@@ -117,6 +117,12 @@ function draw(c,tile,w,h){
    for(const [x,width]of [[63,7],[73,27],[211,12]])rect(c,'#ffffff7a',x,0,width,h);
    return;
   }
+  case 'cab':
+   rect(c,shade(c,['#233945','#315d6a','#1f404b','#17313a','#10252d'],0,h),0,0,w,h);
+   c.transform(1,0,.24,1,0,0);
+   for(const [x,a]of [[-8,17],[12,3],[47,7]])rect(c,'#adc8d026',x,0,a,h);
+   return;
+  case 'sill':return rect(c,'#d6a036',0,0,w,h);
   case 'grip':return rect(c,'#7db432',0,0,w,h);
   case 'grille':
    rect(c,slate,0,0,w,h);

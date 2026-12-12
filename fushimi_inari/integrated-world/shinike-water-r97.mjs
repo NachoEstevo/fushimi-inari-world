@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {finiteTerrainTriangles} from './terrain-triangles.mjs';
 import {createWaterAppearance} from './water-appearance.mjs?v=immersion-20261025c';
 import {clipMitsuTerrain,clipMitsuTerrainAsync} from './mitsu-frontage-aprons.mjs';
 import {createStartupCheckpoint,yieldStartupTask} from './startup-work.mjs';
@@ -66,7 +67,7 @@ function* shinikeWaterWork(root,features,materials,options,clipWork){
  const legacy=legacyPlane(root);if(!legacy)return {built:false,builtIds:[],reason:'unique-legacy-water-signature-required'};
  root.updateWorldMatrix(true,true);const legacyWaterLevel=legacy.getWorldPosition(new THREE.Vector3()).y;let waterLevel=legacyWaterLevel;
  if(Math.abs(waterLevel-65.71652051629592)>.02)return {built:false,builtIds:[],reason:'legacy-water-datum-changed',waterLevel};
- const terrain=options.terrainPositions;if(!terrain?.length||terrain.length%9||!terrain.every(Number.isFinite))return {built:false,builtIds:[],reason:'actual-rendered-terrain-required'};
+ const terrain=options.terrainPositions;if(!terrain?.length||!finiteTerrainTriangles(terrain))return {built:false,builtIds:[],reason:'actual-rendered-terrain-required'};
  const shoreline=[];let covered=0,min=Infinity,max=-Infinity,minWitness=null;
  // Intersect every pond-boundary segment with each original triangle using
  // barycentric half-spaces. This records actual cut-edge creases and heights.
@@ -89,7 +90,7 @@ function* shinikeWaterWork(root,features,materials,options,clipWork){
  if(Math.abs(covered-plan.area)>.025||!shoreline.length)return {built:false,builtIds:[],reason:'incomplete-or-overlapping-terrain-coverage',covered,expected:plan.area};
  waterLevel=Math.min(legacyWaterLevel,min-.04);
  if(min<waterLevel+.03)return {built:false,builtIds:[],reason:'water-above-lowest-retained-shore',waterLevel,min,minWitness};
- const clipTerrain=vertices=>{if(vertices.length%9||!vertices.every(Number.isFinite))throw Error('Shin-ike terrain requires finite triangle positions');return clipMitsuTerrain(vertices,plan.triangles);};
+ const clipTerrain=vertices=>{if(!finiteTerrainTriangles(vertices))throw Error('Shin-ike terrain requires finite triangle positions');return clipMitsuTerrain(vertices,plan.triangles);};
  // Validate clipping before removing the legacy plane or attaching any geometry.
  const clipped=yield clipWork(terrain,plan.triangles);if(!clipped.length)return {built:false,builtIds:[],reason:'terrain-clip-unexpectedly-empty'};
  const group=new THREE.Group();group.name=NAME;const waterPositions=[];
@@ -143,6 +144,6 @@ function* shinikeWaterWork(root,features,materials,options,clipWork){
  const bedMaterial=new THREE.MeshStandardMaterial({color:'#30382a',roughness:1,metalness:0,side:THREE.DoubleSide,transparent:false,opacity:1,depthWrite:true});
  const bed=new THREE.Mesh(geometry(bedPositions),bedMaterial);bed.name='Shin-ike bounded dark silt visual backing R98';bed.receiveShadow=true;bed.userData.shinikeSubmergedBacking=true;group.add(bed);
  const dryBankArea=exposedBankArea(bankPositions,waterLevel);
- group.userData={built:true,builtIds:[SHINIKE_ID],revision:'R97',waterLevel,legacyWaterLevel,minRetainedShore:min,minShoreWitness:minWitness,pondArea:plan.area,ring:plan.ring,materialBatches:3,bedLevel,backingDepth,dryBankArea,visibleWaterArea:plan.area-dryBankArea,bankToeLevel:bedLevel,backingTriangles:bedPositions.length/9,waterTriangles:waterPositions.length/9,bankTriangles:bankPositions.length/9,shorelineSegments:shoreline.length,terrainRange:[min,max],maximumExposedBank:max-waterLevel,maximumBankInset:4,bankBands,bankProfile:'cosine shoulder and submerged toe',bankSlope:'Eight nested inward contour bands toward centroid; inset min(4,max(.35,drop*1.25),distance*.3), clipped and nonoverlapping',legacyPlanesRemoved:1,removedLegacyLogs:0,collidersAdded:0,walkingChanged:false,clipTerrain,clipTerrainAsync:async(vertices,{yieldWork=yieldStartupTask}={})=>{if(vertices.length%9||!vertices.every(Number.isFinite))throw Error('Shin-ike terrain requires finite triangle positions');return clipMitsuTerrainAsync(vertices,plan.triangles,{yieldWork});},source:'https://fushimiinari-guide.com/wp-content/uploads/DSC_0009_20190202.jpg',limits:'Single fixed horizontal datum is no higher than legacy water and 40mm below lowest actual retained shoreline; absolute level inferred, not surveyed. Muted olive-gray appearance and lower water observed; exact DEM-cut sloped earth bank heights/inset and cosine shoulder profile inferred, not surveyed. No external terrain, route, shrine pier, reflection pass or GPU work.'};
+ group.userData={built:true,builtIds:[SHINIKE_ID],revision:'R97',waterLevel,legacyWaterLevel,minRetainedShore:min,minShoreWitness:minWitness,pondArea:plan.area,ring:plan.ring,materialBatches:3,bedLevel,backingDepth,dryBankArea,visibleWaterArea:plan.area-dryBankArea,bankToeLevel:bedLevel,backingTriangles:bedPositions.length/9,waterTriangles:waterPositions.length/9,bankTriangles:bankPositions.length/9,shorelineSegments:shoreline.length,terrainRange:[min,max],maximumExposedBank:max-waterLevel,maximumBankInset:4,bankBands,bankProfile:'cosine shoulder and submerged toe',bankSlope:'Eight nested inward contour bands toward centroid; inset min(4,max(.35,drop*1.25),distance*.3), clipped and nonoverlapping',legacyPlanesRemoved:1,removedLegacyLogs:0,collidersAdded:0,walkingChanged:false,clipTerrain,clipTerrainAsync:async(vertices,{yieldWork=yieldStartupTask}={})=>{if(!finiteTerrainTriangles(vertices))throw Error('Shin-ike terrain requires finite triangle positions');return clipMitsuTerrainAsync(vertices,plan.triangles,{yieldWork});},source:'https://fushimiinari-guide.com/wp-content/uploads/DSC_0009_20190202.jpg',limits:'Single fixed horizontal datum is no higher than legacy water and 40mm below lowest actual retained shoreline; absolute level inferred, not surveyed. Muted olive-gray appearance and lower water observed; exact DEM-cut sloped earth bank heights/inset and cosine shoulder profile inferred, not surveyed. No external terrain, route, shrine pier, reflection pass or GPU work.'};
  root.add(group);legacy.removeFromParent();const fallenLog=legacyFallenLog(root,plan);if(fallenLog){fallenLog.removeFromParent();group.userData.removedLegacyLogs=1;}return group.userData;
 }

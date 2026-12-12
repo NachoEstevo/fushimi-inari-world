@@ -67,20 +67,19 @@ function oicyCourt(d,w,edge){
 }
 
 export function streetReturn(s,i,mid,n,w){
- if(s.id!=='way/305214374'&&s.id!=='way/1494164552'&&s.id!=='way/305213551')return null;
+ if(s.id==='way/305213542'&&i===3&&s.height===6.6&&Math.hypot(mid[0]+296.552,mid[1]+107.056)<.026){
+  const d=merchantDisplay(mid,n,s.floor);
+  for(const sign of [-1,1])d.panel(sign*w/4,3.26,.071,w/2,6.52,'slats','#907962');
+  d.block(0,6.451,.106,w,.104,.203,'#5f5048','board','rail');
+  d.block(w/2-.204,3.207,.114,.083,6.415,.096,'#927058','board','post');
+  for(const y of [.732,2.685,4.638])d.block(w/2-.199,y,.145,.132,.074,.108,'#674f3d');
+  return d.finish();
+ }
+ if(s.id!=='way/305214374'&&s.id!=='way/1494164552')return null;
  if(s.id==='way/1494164552')n=n.map(v=>-v);
  const d=merchantDisplay(mid,n,s.floor);
  if(s.id==='way/305214374'&&i===3&&Math.hypot(mid[0]+162.68,mid[1]+79.31)<.09)nezameya(d,w);
  else if(s.id==='way/1494164552'&&i>=2&&i<=5&&s.points.length===8)oicyCourt(d,w,i);
- else if(s.id==='way/305213551'&&i===4&&Math.hypot(mid[0]+196.85,mid[1]+91.28)<.095){
-  d.panel(0,1.32,.071,w-.12,2.46,'brick','#bdb5ab');
-  d.panel(w*.28,1.35,.083,1.58,2.30,'glass');
-  d.block(w*.28,2.631,.272,2.27,.114,.435,'#be8855','linen','rail');
-  for(let j=-3;j<=3;j++)d.panel(w*.28+j*.308,2.62,.494,.153,.134,'linen','#fff0d9');
-  d.panel(-w*.093,3.466,.076,1.6,.658,'takeout');
-  d.panel(-w*.093,1.779,.077,1.17,.58,'glass');
-  d.panel(-w*.093,.973,.077,1.109,.683,'matcha');
-  d.panel(w*.25,4.393,.072,1.59,1.26,'window');
- }else return null;
+ else return null;
  return d.finish();
 }

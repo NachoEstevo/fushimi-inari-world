@@ -11,16 +11,23 @@ export function buildUpperAccessR95(root,features,network,materials,colliders,op
  const old=root.getObjectByName(NAME);if(old)return old.userData;
  const flight=(network.segments??[]).filter(s=>s.id==='way/626313768'&&s.stair);
  if(!flight.length||!options.terrainPositions?.length)return {built:false,reason:'Resolved Okumiya stair and rendered terrain required'};
- const stone=materials.stoneMat??materials.entryStoneMat,wood=materials.woodMat??materials.timberMat??materials.roofMat;
+ const stone=(network.stats?.okumiyaFlight&&materials.entryStoneMat)||materials.stoneMat||materials.entryStoneMat,wood=materials.woodMat??materials.timberMat??materials.roofMat;
  if(!stone||!wood)return {built:false,reason:'Existing stone/timber materials required'};
+ const xMin=96,xMax=120,zMin=-25,zMax=0;
  const terrain=[];for(let i=0;i<options.terrainPositions.length;i+=9){const p=options.terrainPositions;
-  if(Math.max(p[i],p[i+3],p[i+6])<96||Math.min(p[i],p[i+3],p[i+6])>120||Math.max(p[i+2],p[i+5],p[i+8])< -25||Math.min(p[i+2],p[i+5],p[i+8])>0)continue;
+  if(Math.max(p[i],p[i+3],p[i+6])<xMin||Math.min(p[i],p[i+3],p[i+6])>xMax||Math.max(p[i+2],p[i+5],p[i+8])<zMin||Math.min(p[i+2],p[i+5],p[i+8])>zMax)continue;
   for(let j=0;j<9;j++)terrain.push(p[i+j]);
  }const sample=makeShoulderTriangleHeight(terrain);
- const routes=(network.segments?.length?network.segments:features.paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,width:pathWidth(p.tags??{})})))).filter(s=>Math.max(s.a[0],s.b[0])+s.width>96&&Math.min(s.a[0],s.b[0])-s.width<120&&Math.max(s.a[2],s.b[2])+s.width> -25&&Math.min(s.a[2],s.b[2])-s.width<0);
+ const routes=(network.segments?.length?network.segments:features.paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,width:pathWidth(p.tags??{})})))).filter(s=>Math.max(s.a[0],s.b[0])+s.width>xMin&&Math.min(s.a[0],s.b[0])-s.width<xMax&&Math.max(s.a[2],s.b[2])+s.width>zMin&&Math.min(s.a[2],s.b[2])-s.width<zMax);
  const roofs=features.buildings.map(b=>({x0:Math.min(...b.points.map(p=>p[0]))-1.1,x1:Math.max(...b.points.map(p=>p[0]))+1.1,z0:Math.min(...b.points.map(p=>p[2]))-1.1,z1:Math.max(...b.points.map(p=>p[2]))+1.1}));
  const routeClear=(x,z,r)=>!routes.some(s=>{const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(z-s.a[2])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-s.a[0]-t*dx,z-s.a[2]-t*dz)<s.width/2+r;});
- const roofClear=(x,z,r)=>!roofs.some(b=>x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r);
+ // Most queries are corners of individual foliage cards in the same
+ // terrain patch. Keep the full list for any probe outside that patch.
+ const localRoofs=roofs.filter(b=>b.x1>=xMin&&b.x0<=xMax&&b.z1>=zMin&&b.z0<=zMax);
+ const roofClear=(x,z,r)=>{
+  const candidates=x-r>=xMin&&x+r<=xMax&&z-r>=zMin&&z+r<=zMax?localRoofs:roofs;
+  return !candidates.some(b=>x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r);
+ };
  const occupied=createPlanarOccupancy(colliders,{clearance:.08});
  const leaf=typeof document!=='undefined'?leafClusterMaterial().clone():new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,side:THREE.DoubleSide,roughness:1});leaf.vertexColors=true;
  const batches=new Map(),pending=[],edges=[],posts=[],rails=[],trees=[],growth=[],skipped=[];
@@ -87,6 +94,6 @@ export function buildUpperAccessR95(root,features,network,materials,colliders,op
  }
  const group=new THREE.Group();group.name=NAME;let triangles=0;
  for(const [mat,parts]of batches){const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());g.computeBoundingSphere();triangles+=g.attributes.position.count/3;const mesh=new THREE.Mesh(g,mat);mesh.castShadow=mat!==leaf;mesh.receiveShadow=true;group.add(mesh);}
- group.userData={built:group.children.length>0,edges,posts,rails,trees,growth,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,source:'iqK2tg-TxbY 06:05 low north coping/wooded flank,06:15 south open stone balustrade/trees; historical paused pixels re-inspected',limits:'Photo-inferred stone dimensions/post spacing and vegetation roots. Mapped stair alignment/width/levels unchanged. No new gate, shrine, lantern or temporary construction. Native integration review pending.'};
+ group.userData={built:group.children.length>0,edges,posts,rails,trees,growth,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,source:'iqK2tg-TxbY 06:05 low north coping/wooded flank,06:15 south open stone balustrade/trees; historical paused pixels re-inspected',limits:'Photo-inferred stone dimensions, post spacing and vegetation roots. The resolved flight and its centreline own all stair levels.'};
  if(group.userData.built){root.add(group);colliders.push(...pending);}return group.userData;
 }

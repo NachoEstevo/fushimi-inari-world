@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {okumiyaTsuridoro} from './okumiya-tsuridoro.mjs';
+import {okumiyaScreens,paintedHeaders} from './okumiya-front.mjs';
 import {finishPrecinctVeranda} from './precinct-veranda-materials.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {okumiyaLayout as layout,okumiyaRailRuns,okumiyaRafter,okumiyaRoofY,okumiyaLatticeReturns,okumiyaBargeboard} from './okumiya-layout.mjs';
@@ -35,10 +37,10 @@ export function refineOkumiya(object,materials){
   podium.material=podium.material.clone();podium.material.normalScale.set(.32,.32);
   podium.material.roughness=.96;podium.material.metalness=0;
   const red=materials.vermilionMat,gold=materials.goldMat;
-  const wood=new THREE.MeshStandardMaterial({color:'#192127',roughness:.91});
+  const wood=new THREE.MeshStandardMaterial({color:'#211c20',roughness:.91});
   const trim=new THREE.MeshStandardMaterial({color:'#514037',roughness:.86});
   const pale=new THREE.MeshStandardMaterial({color:'#e4dfd3',roughness:.94,side:THREE.DoubleSide});
-  const green=new THREE.MeshStandardMaterial({color:'#32685b',roughness:.91});
+  const pigments=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.87,side:THREE.DoubleSide});
   const rose=new THREE.MeshStandardMaterial({color:'#ba8d86',roughness:.96,side:THREE.DoubleSide});
   const batches=new Map();
   const part=(geo,mat)=>{
@@ -135,14 +137,7 @@ export function refineOkumiya(object,materials){
     for(const y of [.49,1.61])box(.085,.09,spec.depth+.05,spec.x,y,spec.z,red);
   }
 
-  for(const x of layout.frontBayCentres){
-    box(1.56,1.48,.045,x,2.35,1.925,wood);
-    for(let j=-8;j<=8;j++)box(.027,1.48,.043,x+j*.087,2.35,1.964,wood);
-    for(const y of [1.65,1.91,2.17,2.43,2.69,2.95,3.07])box(1.60,.027,.047,x,y,1.968,wood);
-    // Sloping timber guards sit in front of the dark upper lattice bays.
-    for(const dx of [-.72,0,.72])beam([x+dx,1.67,2.10],[x+dx,2.21,1.99],.038,.04,trim);
-    box(1.47,.04,.04,x,1.67,2.10,trim);box(1.47,.04,.04,x,2.21,1.99,trim);
-  }
+  okumiyaScreens({box,beam,wood,trim,pale,gold});
   for(const y of [.52,1.61,3.16,3.38])box(5.90,.13,.20,0,y,2.015,red);
   for(const x of layout.frontPostCentres)for(const y of [.79,1.58,3.12])disc(.045,x,y,2.105,gold);
 
@@ -247,30 +242,14 @@ export function refineOkumiya(object,materials){
     box(.26,.12,.31,x,2.94,2.07,red);box(.40,.08,.26,x,2.85,2.07,red);
     box(.48,.035,.20,x,2.80,2.07,trim);
   }
-  for(const x of layout.frontBayCentres)box(1.40,.11,.035,x,3.01,2.155,green);
+  part(paintedHeaders(),pigments);
 
   // Hexagonal hanging lanterns: light panels, cage, crown and pendant skirt.
   // These are geometry only; no additional light, timer or material map.
   for(const child of [...object.children])if(child.geometry?.type==='SphereGeometry'&&near(child.geometry.parameters.radius,.18)){
     child.removeFromParent();child.geometry.dispose();
   }
-  const leaf=new THREE.Shape();leaf.moveTo(0,0);leaf.bezierCurveTo(-.055,.06,-.075,.14,0,.22);leaf.bezierCurveTo(.075,.14,.055,.06,0,0);
-  for(const x of layout.frontBayCentres){
-    const y=2.66,z=2.55;
-    beam([x,3.13,z],[x,okumiyaRoofY(x,z)-.20,z],.014,.014,wood);
-    part(new THREE.TorusGeometry(.046,.009,4,10).translate(x,3.09,z),gold);
-    part(new THREE.CylinderGeometry(.157,.157,.29,6).translate(x,y,z),pale);
-    for(const offset of [-.18,.18])part(new THREE.CylinderGeometry(.19,.19,.045,6).translate(x,y+offset,z),gold);
-    for(let i=0;i<6;i++){
-      const angle=i*Math.PI/3;
-      box(.018,.34,.018,x+Math.sin(angle)*.16,y,z+Math.cos(angle)*.16,gold);
-      const crown=new THREE.ExtrudeGeometry(leaf,{depth:.006,bevelEnabled:false,curveSegments:3});
-      crown.rotateY(angle);part(crown.translate(x+Math.sin(angle)*.19,y+.20,z+Math.cos(angle)*.19),gold);
-      const skirt=new THREE.ExtrudeGeometry(leaf,{depth:.006,bevelEnabled:false,curveSegments:3});
-      skirt.rotateZ(Math.PI).rotateY(angle);part(skirt.translate(x+Math.sin(angle)*.20,y-.20,z+Math.cos(angle)*.20),gold);
-    }
-    part(new THREE.SphereGeometry(.13,10,6).scale(1,.4,1).translate(x,y-.25,z),gold);
-  }
+  okumiyaTsuridoro({part,sheet,beam,wood,gold,pale});
 
   // Restrained silhouette of the white carved bracket seen in IMG_6627.
   // Retain only the visible head, ear, trunk and tusk; no invented engraving.

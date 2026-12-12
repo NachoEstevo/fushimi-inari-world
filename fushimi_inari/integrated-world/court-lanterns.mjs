@@ -19,7 +19,17 @@ function carvedGranite(){
     g.setAttribute('color',new THREE.BufferAttribute(paint,3));
     parts.push(g);
   }
-  const block=(w,h,d,x,y,z,c)=>part(new THREE.BoxGeometry(w,h,d).translate(x,y,z),c);
+  function block(w,h,d,x,y,z,c,open=false){
+    const geo=new THREE.BoxGeometry(w,h,d);
+    if(open){
+      // Vertical bars terminate inside the sill and cap. Only the four
+      // visible sides need geometry, even for the closest lanterns.
+      const n=geo.attributes.normal;
+      geo.setIndex(Array.from(geo.index.array).filter(i=>!n.getY(i)));
+      geo.clearGroups();
+    }
+    part(geo.translate(x,y,z),c);
+  }
   const tier=(lo,hi,y,h,c,sides=8)=>part(new THREE.CylinderGeometry(hi,lo,h,sides,1,true)
     .rotateY(Math.PI/sides).translate(0,y+h/2,0),c);
   const moss='#a7ab8a',light='#ebe7d9',sand='#cbc8b9',dark='#757569';
@@ -34,10 +44,10 @@ function carvedGranite(){
   block(.518,.042,.518,0,1.386,0,dark);
   // Four open windows, recessed luminous core, rebated rails and posts.
   for(const s of [-1,1]){
-    for(const t of [-1,1])block(.084,.332,.084,.208*s,1.571,.208*t,sand);
+    for(const t of [-1,1])block(.084,.332,.084,.208*s,1.571,.208*t,sand,true);
     for(const j of [-1,0,1]){
-      block(.014,.33,.017,.088*j,1.57,.212*s,dark);
-      block(.017,.33,.014,.212*s,1.57,.088*j,dark);
+      block(.014,.33,.017,.088*j,1.57,.212*s,dark,true);
+      block(.017,.33,.014,.212*s,1.57,.088*j,dark,true);
     }
   }
   block(.534,.045,.534,0,1.755,0,dark);

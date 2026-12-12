@@ -3,6 +3,7 @@ import {forestFloor,woodlandExclusion} from './forest-floor.mjs';
 import {refineForestTrunks} from './forest-bark.mjs';
 import {forestLeafMaterial} from './forest-leaves.mjs';
 import {routeSpec} from './route-spec.mjs';
+import {okumiyaGrove} from './okumiya-grove.mjs';
 import {locateDenboikeGrove} from './denboike-grove.mjs';
 import {mountainEvergreen,reshapeWoodlandCards} from './forest-crowns.mjs';
 import {outlookOpening} from './panorama-policy.mjs?v=33';
@@ -12,14 +13,14 @@ import {understoryGeometry,createUnderstoryPlacement,understoryGround,understory
 
 // Mixed evergreen woodland follows the paths. Tree positions and plant
 // silhouettes are interpretive, not an inventory of surveyed trees.
-export function extendForest(root,legacy,features,anchors,ground,pathDistance,colliders,{terrainPositions}={}){
-  const work=forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,terrainPositions);let next=work.next();
+export function extendForest(root,legacy,features,anchors,ground,pathDistance,colliders,{terrainPositions,gateOverlap}={}){
+  const work=forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,terrainPositions,gateOverlap);let next=work.next();
   while(!next.done)next=work.next();return next.value;
 }
-export async function extendForestAsync(root,legacy,features,anchors,ground,pathDistance,colliders,{terrainPositions,yieldWork,now=()=>performance.now(),budgetMs=32}={}){
+export async function extendForestAsync(root,legacy,features,anchors,ground,pathDistance,colliders,{terrainPositions,gateOverlap,yieldWork,now=()=>performance.now(),budgetMs=32}={}){
   if(typeof yieldWork!=='function')throw new TypeError('Forest preparation requires yieldWork');
   if(!(budgetMs>0&&budgetMs<=32))throw new RangeError('Forest preparation budget must be between 0 and 32 ms');
-  const work=forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,terrainPositions);let start=now(),next=work.next();
+  const work=forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,terrainPositions,gateOverlap);let start=now(),next=work.next();
   while(!next.done){
     if(now()-start>=budgetMs){await yieldWork();start=now();}
     next=work.next();
@@ -28,7 +29,7 @@ export async function extendForestAsync(root,legacy,features,anchors,ground,path
 }
 // Preserve the random sequence and ownership order while the async caller
 // checks its budget between candidates and completed tree/bucket work.
-function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,terrainPositions){
+function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,terrainPositions,gateOverlap){
   const bamboo=refineBamboo(legacy);
   let seed=routeSpec.forest.seed;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -52,6 +53,40 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,
   yield;
   const denboike=locateDenboikeGrove(buckets,features,pathDistance);
   const floor=forestFloor(terrainPositions,ground);
+  // Appending a final cell preserves the original random sequence for
+  // every pre-existing trunk, branch, patch and collider across the map.
+  const upper=okumiyaGrove(features,floor,pathDistance,blocked,colliders);
+  if(upper.length)buckets.set('Okumiya',upper);
+  const matsuo=colliders.some(c=>c.args.at(-1)==='osanba_matsuo');
+  const inMatsuo=(x,z,r)=>matsuo&&Math.abs(x-463.492)<2.42+r&&z>-335.48-r&&z< -328.83+r;
+  const westAltars=colliders.some(c=>c.args.at(-1)==='osanba_altar');
+  const suehiro=colliders.some(c=>c.args.at(-1)==='suehiro_court');
+  const kiyohashi=colliders.some(c=>c.args.at(-1)==='kiyohashi_rail');
+  const atOfferings=(x,z,r)=>westAltars&&x>345.9-r&&x<354+r&&z> -302.5-r&&z< -297.9+r;
+  const moved=[];
+  function placeTree(tree){
+    const {x,z,edge,scale}=tree;
+    let px,pz;
+    if(inMatsuo(x,z,.4*scale)){
+      px=x+.11;pz=z+4.78;
+    }else if(atOfferings(x,z,.4*scale)){
+      px=x+.27;pz=z+5.92;
+    }else if(suehiro&&Math.abs(x-269.95)<.035&&Math.abs(z+252.38)<.035){
+      // Move this one trunk off the second terrace wall onto the bed.
+      px=x-.66;pz=z+.66;
+    }else if(kiyohashi&&Math.abs(x-1117.672)<.02&&Math.abs(z+331.817)<.02){
+      // The regraded bank exposes the downhill root of this one tree.
+      // Keep its horizontal position, seating the trunk and crown on the new soil.
+      const y=floor(x,z);
+      return Number.isFinite(y)?{...tree,y}:tree;
+    }else if(edge&&gateOverlap?.(x,z,.44*scale)){
+      px=x+1.3*(x-edge.x)/edge.distance;pz=z+1.3*(z-edge.z)/edge.distance;
+    }else return tree;
+    const y=floor(px,pz);
+    if(!Number.isFinite(y)||blocked(px,pz)||(pathDistance(px,pz)?.distance??Infinity)<2.9)return tree;
+    moved.push({from:[x,z],to:[px,pz]});
+    return {...tree,x:px,y,z:pz};
+  }
   const branchMaterial=legacy.foliage[0].material;
   refineForestTrunks(legacy.foliage[0]);
   reshapeWoodlandCards(legacy.foliage[1]);
@@ -76,13 +111,19 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,
     const put=(bucket,x,y,z,sx,sy,sz,yaw)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();matrices[bucket].push(dummy.matrix.clone());};
     const plant=(x,z,sx,sy,sz,yaw)=>{
       if(blocked(x,z)||outlookOpening(x,z))return;
+      // Keep the photographed gravel in front of Shinme, the iron lamps
+      // and the map clear of low foliage reaching in from the grove.
+      if(x>90.14&&x<102.65&&z> -18.33&&z< -8.44)return;
+      if(x>92.08&&x<100.8&&z> -30&&z<=-18.33)return;
       const radius=understoryBudget.radius*Math.max(sx,sz);
+      if(inMatsuo(x,z,radius)||atOfferings(x,z,radius)||gateOverlap?.(x,z,radius*.67))return;
+      if(x>116.84-radius&&x<128.976+radius&&z> -30.493-radius&&z< -12.37+radius)return;
       const height=understoryGround(floor,x,z,radius);
       if(height===null||!placeUnderstory(x,z,radius))return;
       put(3,x,height-.049,z,sx,sy,sz,yaw);understory++;
     };
     for(const tree of trees){
-      const {x,y,z,yaw,broad,under,edge}=tree;
+      const {x,y,z,yaw,broad,under,edge}=placeTree(tree);
       // The photographed gap above the west descent has low foliage, with
       // tall conifers framing the sides. Limit just the procedurally placed
       // central cedars, retaining all roots and the random draw sequence.
@@ -96,8 +137,9 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,
           const angle=yaw+layer*2.4+(random()-.5)*.8;
           // Reposition two existing sprays on the photographed trees. Keep the
           // same draws, instance slots, upper canopy, trunk, collider and LODs.
-          const low=tree.denboike&&layer<2, height=low?tree.denboike.height:1;
-          const targetX=low?(tree.denboike.x-x)*.36:0,targetZ=low?(tree.denboike.z-z)*.36:0;
+          const sprays=tree.denboike??tree.lowerCanopy;
+          const low=sprays&&layer<2,height=low?sprays.height:1;
+          const targetX=low?(sprays.x-x)*.36:0,targetZ=low?(sprays.z-z)*.36:0;
           const bx=x+Math.sin(angle)*spread+targetX,by=y+(6.8+random()*2.8)*scale*height,bz=z+Math.cos(angle)*spread+targetZ;
           const width=low?1.26:1;
           put(2,bx,by,bz,(1.8+random())*scale*width,(1.1+random()*1.1)*scale,(1.7+random())*scale*width,angle);
@@ -107,7 +149,9 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,
         }
       }else for(let layer=0;layer<3;layer++)put(1,x,y+(7.8+layer*1.75)*scale,z,(1.65-layer*.32)*scale,(1.05-layer*.10)*scale,(1.65-layer*.32)*scale,yaw+layer*.8);
       if(under)for(let n=0;n<3;n++){
-        const ux=x+(random()-.5)*6,uz=z+(random()-.5)*6;
+        // Keep the source random positions stable when moving just a trunk
+        // and its crowns. The path test below also affects the random stream.
+        const ux=tree.x+(random()-.5)*6,uz=tree.z+(random()-.5)*6;
         const near=pathDistance(ux,uz);if(near&&near.distance<2.1)continue;
         // Consume the same random values before filtering new placements
         // so unrelated trees, branches and colliders stay fixed.
@@ -124,7 +168,7 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,
       // Use the existing tree angle for variation, so the random sequence
       // of every tree, branch and collider stays unchanged.
       if(edge&&Math.abs(y-(floor(edge.x,edge.z)??y))>.17){
-        const nx=(x-edge.x)/edge.distance,nz=(z-edge.z)/edge.distance;
+        const nx=(tree.x-edge.x)/edge.distance,nz=(tree.z-edge.z)/edge.distance;
         for(let i=0;i<5;i++){
           const angle=yaw+i*2.4,offset=3.74+1.29*Math.sin(angle);
           const along=(i-2)*1.35+.64*Math.cos(angle);
@@ -183,5 +227,5 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,
     total+=trees.length;
     yield;
   }
-  return {trees:total,broadleaf,understory,bamboo,denboike,seed:routeSpec.forest.seed,provenance:routeSpec.forest.provenance};
+  return {trees:total,broadleaf,understory,bamboo,denboike,moved,okumiya:upper.length,seed:routeSpec.forest.seed,provenance:routeSpec.forest.provenance};
 }

@@ -76,7 +76,14 @@ export function createZenReturnTrain({station,camera,walker,controls,onBegin=()=
   try{onBegin(stats);}catch{stats.error='Return train could not begin';stats.phase='cancelled';release();return {ok:false,reason:stats.error};}
   walker.pause?.(true);controls.enabled=false;return {ok:true};
  }
- interactionRoot.userData.interactable={title:'Return train',language:'en',proximity:true,reach:5,cooldownMs:2000,
+ // The boarding radius is measured from the platform stop. Look at the
+ // outside of the selected door instead of the spot under the player's feet.
+ let focus;
+ if(available){
+  const [x,y,z]=plan.entry.position,[nx,nz]=station.spec.track.east,d=station.spec.train.carWidth/2;
+  focus={x:x+nx*d,y:y-.45,z:z+nz*d,halfWidth:.65,halfHeight:1};
+ }
+ interactionRoot.userData.interactable={focus,title:'Return train',language:'en',proximity:true,reach:5,cooldownMs:2000,
   prompt:'Board the return train',directAction(){const result=start();return result.ok?'Boarding the return train.':result.reason;}};
  return {interactionRoot,stats,plan,start,cancel,get active(){return stats.active;},get cameraOwned(){return stats.cameraOwned;},
   continueWalking(){if(!stats.cameraOwned||stats.active)return false;release();return true;},

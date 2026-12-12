@@ -1,13 +1,12 @@
 export function renderStats(renderer){
-  let previous=null,intervals=[],total=0;
-  const reset=()=>{previous=null;intervals=[];total=0;};
+  let previous=null,intervals=[],total=0,elapsed=0;
+  const reset=()=>{previous=null;intervals=[];total=0;elapsed=0;};
   const record=(time,submitMs)=>{
     if(document.hidden){reset();return;}
     if(previous===null){previous=time;return;}
     const delta=time-previous;previous=time;
     if(delta<=0)return;
-    intervals.push(delta);total+=submitMs;
-    const elapsed=intervals.reduce((sum,value)=>sum+value,0);
+    intervals.push(delta);total+=submitMs;elapsed+=delta;
     if(elapsed<1000)return;
     const sorted=[...intervals].sort((a,b)=>a-b),mean=elapsed/intervals.length;
     const stats={fps:Number((1000/mean).toFixed(1)),frameMs:Number(mean.toFixed(1)),
@@ -19,10 +18,10 @@ export function renderStats(renderer){
       time:new Date().toISOString()};
     document.body.dataset.renderStats=JSON.stringify(stats);
     const label=document.getElementById('render-stats');
-    if(label){label.textContent=`${Math.round(stats.fps)} FPS · ${stats.frameMs} ms · pico ${stats.worstMs} ms`;
+    if(label){label.textContent=`${Math.round(stats.fps)} FPS · ${stats.frameMs} ms · peak ${stats.worstMs} ms`;
       label.dataset.health=stats.worstMs>100?'stall':stats.fps<30?'slow':'steady';
-      label.title=`Tiempo entre cuadros; pico del último intervalo. CPU envío: ${stats.submitMs} ms (no es tiempo GPU). ${stats.calls} llamadas de dibujo.`;}
-    intervals=[];total=0;
+      label.title=`Worst frame in the last sample. CPU submission took ${stats.submitMs} ms for ${stats.calls} draw calls.`;}
+    intervals=[];total=0;elapsed=0;
   };
   record.reset=reset;return record;
 }

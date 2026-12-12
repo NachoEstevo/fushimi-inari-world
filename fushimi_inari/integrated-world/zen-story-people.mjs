@@ -1,20 +1,28 @@
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {SpatialCollisionWorld} from './collision.mjs';
+import {visitorClearance} from './visitor-navigation.mjs';
 import {withinZenInteractionReach} from './zen-interaction-reach.mjs';
 import {animateAki} from './zen-story-people-motion.mjs';
 import {dressVisitor} from './visitor-wardrobe.mjs';
 import {FIELD_OBSERVATIONS} from './field-notes.mjs';
 
-export function planZenStorySites(assembly){
- const spec=assembly.keihanStation?.spec,view=assembly.spatial?.byId?.yotsu,world=new SpatialCollisionWorld(4);
- for(const c of assembly.colliders??[])world[c.type==='box'?'addBox':'addCylinder'](...c.args);
- const supported=(x,z)=>assembly.isWalkable?.(x,z)??!!assembly.surfaces?.sample?.(x,z);
- function choose(point,offsets=[[.7,0],[-.7,0],[0,.7],[0,-.7],[0,0],[1.2,0],[-1.2,0]],avoid=null){
+function storyClearance(assembly){
+ const spec=assembly.keihanStation?.spec,view=assembly.spatial?.byId?.yotsu;
+ const station=spec?.route?.turn??spec?.route?.platformDoor??spec?.publicExit?.position;
+ const lookout=view?.checkpoint??view?.target;
+ return visitorClearance(assembly,(x,z)=>
+  station&&Math.abs(station[0]-x)<32&&Math.abs(station[2]-z)<32||
+  lookout&&Math.abs(lookout[0]-x)<32&&Math.abs(lookout[2]-z)<32);
+}
+
+export function planZenStorySites(assembly,clear=storyClearance(assembly)){
+ const spec=assembly.keihanStation?.spec,view=assembly.spatial?.byId?.yotsu;
+ const supported=(x,z)=>(assembly.isWalkable?.(x,z)??!!assembly.surfaces?.sample?.(x,z))||!!assembly.isPublicWalkSupport?.(x,z);
+ function choose(point,offsets=[[1.38,0],[.7,0],[-.7,0],[0,.7],[0,-.7],[0,0],[1.2,0],[-1.2,0]],avoid=null){
   if(!point)return null;
   for(const [dx,dz]of offsets){
    const x=point[0]+dx,z=point[2]+dz;if(avoid&&Math.hypot(x-avoid[0],z-avoid[2])<3)continue;if(!supported(x,z))continue;const y=assembly.walkHeight(x,z);if(!Number.isFinite(y))continue;
-   const clear=world.resolvePlayer(x,y+1.55,z,.30);if(Math.hypot(clear.x-x,clear.z-z)<.005)return [x,y,z];
+   if(clear(x,z,.30,y))return [x,y,z];
   }return null;
  }
  const station=choose(spec?.route?.turn??spec?.route?.platformDoor??spec?.publicExit?.position);
@@ -22,7 +30,7 @@ export function planZenStorySites(assembly){
  if(viewPoint&&assembly.spatial.main?.length){let closest=assembly.spatial.main[0],d=Infinity;for(const p of assembly.spatial.main){const q=(p[0]-viewPoint[0])**2+(p[2]-viewPoint[2])**2;if(q<d){closest=p;d=q;}}viewPoint=closest;}
  // Kyoto is west of this lookout. Keep Aki behind or beside its camera,
  // on a supported public surface, rather than in the centre of the outlook.
- const viewOffsets=[[3.2,0],[3.2,1.6],[3.2,-1.6],[4.2,0],[2.6,2],[2.6,-2],[0,3.4],[0,-3.4],[5.5,0],[6.5,1.5],[6.5,-1.5]];
+ const viewOffsets=[[1.24,-1.67],[3.2,0],[3.2,1.6],[3.2,-1.6],[4.2,0],[2.6,2],[2.6,-2],[0,3.4],[0,-3.4],[5.5,0],[6.5,1.5],[6.5,-1.5]];
  return {station,view:choose(viewPoint,viewOffsets,view?.checkpoint??view?.target),return:station};
 }
 
@@ -39,6 +47,24 @@ const CONVERSATIONS={
  return:{title:'Aki',again:'“I’ve left just enough room on the postcard for a few words.”',followUp:['What will you write?','“Next time, come with me. I know a place where you can see across Kyoto.”'],intro:'“I’m taking the next train. The photo from Yotsutsuji is on my postcard.”',choices:[['Who is it for?','“My sister. She asked what Kyoto looks like from up there.”'],['Did you stop for tea?','“At Suehiro-ya, near the summit. I needed the rest.”']],farewell:'Have a good trip.'}
 };
 
+function conversationAt(site,light,passed){
+ const story=CONVERSATIONS[site],night=light==='night';
+ if(site==='station'&&passed)return {...story,
+  again:'“We missed each other at the lookout. I’m still choosing a picture.”',
+  followUp:['Will you go back?','“I’d like one more look at the rooftops. My sister would love that view.”']};
+ if(!story||!night&&light!=='gold')return story;
+ if(site==='station')return {...story,
+  intro:night?'“I want to get the lights of Kyoto on a postcard. I’m going up to Yotsutsuji.”':story.intro,
+  followUp:[story.followUp[0],night?'“A lantern between two gates. I want to catch its reflection on the wood.”':
+   '“The last streak of sun on a gate. It slips down the posts as I watch.”']};
+ if(site==='view')return {...story,
+  intro:night?'“Kyoto looks so different after dark. Help me pick a photo for my postcard?”':story.intro,
+  choices:[story.choices[0],story.choices[1],[story.choices[2][0],
+   night?'“See the hills just above the lights? Let’s keep the sky.”':'“Look at that last bit of gold over the hills. Let’s keep the sky.”','hills']]};
+ if(site==='return'&&night)return {...story,choices:[story.choices[0],['Where did you rest?','“By Suehiro-ya, near the summit. I sat there until my legs felt like mine again.”']]};
+ return story;
+}
+
 const postcards={
  roofs:'“I picked the rooftops for the postcard. I tried to count them and lost my place at fifty.”',
  hills:'“I kept the hills on the postcard, just like you said. Look how much sky we got.”'
@@ -46,10 +72,11 @@ const postcards={
 
 export function createAkiConversation(onAction=()=>{}){
  const met=new Set();
- let stage=null,responded=false,choices=[],pending=null,postcard=null;
+ let stage=null,story=null,responded=false,choices=[],pending=null,postcard=null;
  return {
-  open(site,extraChoices=[]){
-   const story=CONVERSATIONS[site];if(!story)return false;
+  open(site,extraChoices=[],light='day',passed=false){
+   const chapter=conversationAt(site,light,passed&&met.has('station'));if(!chapter)return false;
+   story=chapter;
    stage=site;pending=null;responded=false;
    choices=met.has(site)?[...extraChoices,story.followUp,...story.choices]:[...story.choices,...extraChoices];
    return true;
@@ -57,7 +84,7 @@ export function createAkiConversation(onAction=()=>{}){
   get choices(){return choices;},
   get intro(){
    if(stage==='return'&&postcard)return postcards[postcard];
-   return met.has(stage)?CONVERSATIONS[stage].again:CONVERSATIONS[stage]?.intro;
+   return met.has(stage)?story.again:story?.intro;
   },
   respond(index){
    if(!stage||!Number.isInteger(index)||!choices[index])return false;
@@ -79,8 +106,9 @@ export function createAkiConversation(onAction=()=>{}){
 
 export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=()=>{},document:doc=globalThis.document}){
  const group=new THREE.Group();group.name='Aki · fictional fellow traveler';group.userData.zenMoment='aki';assembly.root.add(group);
- const sites=planZenStorySites(assembly),interactionRoots=[],ownedMaterials=new Set(),skeletons=new Set(),conversation=createAkiConversation(onAction);
- let fieldChoices=[],opener=null;
+ const clear=storyClearance(assembly);
+ const sites=planZenStorySites(assembly,clear),interactionRoots=[],ownedMaterials=new Set(),skeletons=new Set(),conversation=createAkiConversation(onAction);
+ let fieldChoices=[],opener=null,placed=null,light='day',passed=false;
  function syncJourney(state){
   conversation.seedJourney(state);
   fieldChoices=FIELD_OBSERVATIONS.filter(({id})=>state?.moments?.[id]).map(({share,reply})=>[share,reply]);
@@ -119,9 +147,9 @@ export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=
   dialog.setAttribute('data-side',face.x>.04?'left':'right');
   dialog.setAttribute('data-edge',face.y<(stage==='view'?.285:0)?'top':'bottom');
   dialog.setAttribute('data-site',stage);
-  dialogStage=stage;conversation.open(stage,stage==='return'?fieldChoices:[]);answer=false;motion?.react(conversation.hasMet(stage)?'again':'greet');render();dialog.showModal();$('[data-aki-choices] button')?.focus();return 'Talking with Aki.';
+  dialogStage=stage;conversation.open(stage,stage==='return'?fieldChoices:[],light,passed);answer=false;motion?.react(conversation.hasMet(stage)?'again':'greet');render();dialog.showModal();$('[data-aki-choices] button')?.focus();return 'Talking with Aki.';
  };
- group.userData.interactable={language:'en',title:'Aki',proximity:true,reach:2.5,cooldownMs:900,get prompt(){return conversation.hasMet(stage)?'Talk with Aki again':'Talk with Aki';},directAction:action};
+ group.userData.interactable={language:'en',title:'Aki',proximity:true,visibleVisitor:true,reach:2.5,cooldownMs:900,get prompt(){return conversation.hasMet(stage)?'Talk with Aki again':'Talk with Aki';},directAction:action};
  if(sites[stage]){group.position.set(...sites[stage]);assembly.legacy.interactables.push(group);interactionRoots.push(group);}
  group.visible=false;
  const ready=Promise.resolve(visitors?.ready).then(()=>{
@@ -135,17 +163,25 @@ export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=
    if(!o.isMesh||!o.visible)return;
    stats.batches++;stats.triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;o.frustumCulled=false;
   });
-  if(person.idle)motion=animateAki(group,model,person.idle);
+  if(person.idle)motion=animateAki(group,model,person.idle,assembly,clear);
   stats.loadedModels=1;stats.storyPeople=sites[stage]?1:0;
  }).catch(error=>{stats.loadError=error.message;});
- return {group,interactionRoots,stats,ready,get active(){return !!dialog?.open;},update(dt,now,{blocked:hold=false}={}){
-  if(disposed)return;blocked=hold;
+ return {group,interactionRoots,stats,ready,get active(){return !!dialog?.open;},update(dt,now,{blocked:hold=false,light:timeOfDay='day'}={}){
+  if(disposed)return;blocked=hold;light=timeOfDay;
   if(!dialogStage){
    const remote=camera.position.distanceToSquared(group.position)>2500;
    if(sites.view&&Math.hypot(camera.position.x-sites.view[0],camera.position.z-sites.view[2])<38&&(remote||sites[stage]===sites.view))stage='view';
-   else if((conversation.hasMet('view')||fieldChoices.length)&&sites.return&&Math.hypot(camera.position.x-sites.return[0],camera.position.z-sites.return[2])<65&&(remote||sites[stage]===sites.return))stage=conversation.hasMet('station')||fieldChoices.length?'return':'station';
+   else if(sites.return&&(remote||sites[stage]===sites.return)&&Math.hypot(camera.position.x-sites.return[0],camera.position.z-sites.return[2])<65){
+    // Merely passing the lookout must not strand Aki there or complete a visit.
+    const reunited=conversation.hasMet('station')&&conversation.hasMet('view');
+    if(stage==='view')passed=true;
+    stage=reunited||fieldChoices.length?'return':'station';
+   }
   }
-  const p=sites[stage];if(!p||!model){group.visible=false;return;}group.position.set(...p);const d=camera.position.distanceToSquared(group.position);group.visible=d<3600;if(!group.visible||hold)return;
+  const p=sites[stage];
+  if(p&&placed!==p){group.position.set(...p);placed=p;}
+  if(!p||!model){group.visible=false;return;}
+  const d=camera.position.distanceToSquared(group.position);group.visible=d<3600;if(!group.visible||hold)return;
   motion?.update(dt,camera,stage,!!dialogStage);
  },dispose(){
   if(disposed)return;

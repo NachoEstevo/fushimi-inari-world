@@ -51,7 +51,7 @@ export function ainomineLayout(features,surfaceHeight){
   // A low foundation seats on the highest mapped corner. It does not flatten
   // the mountain or apply a broad legacy-compound radius to this small site.
   const floor=Math.max(...polygon.map(p=>height(p[0],p[2])))+.035;
-  const gateV=Math.min(.68,bounds.maxV-.08),gateHalfSpan=1.10,gatePostRadius=.18,lanternV=-.42;
+  const gateV=Math.min(.68,bounds.maxV-.08),gateHalfSpan=1.10,gatePostRadius=.18,gateTop=3.05,lanternV=-.42;
   const solids=[];
   const cylinder=(u,v,r,h,tag)=>{
     const p=world(u,v),seat=Math.min(floor,height(...p));
@@ -61,7 +61,7 @@ export function ainomineLayout(features,surfaceHeight){
     const p=world(u,v);solids.push({type:'box',args:[p[0],p[1],w/2,d/2,yaw,floor-.06,floor+h,tag]});
   };
   for(const side of [-1,1]){
-    cylinder(side*gateHalfSpan,gateV,gatePostRadius,2.72,'ainomine_stone_pillar');
+    cylinder(side*gateHalfSpan,gateV,gatePostRadius,gateTop,'ainomine_stone_pillar');
     const p=world(side*1.89,lanternV),seat=Math.min(floor,height(...p));
     solids.push({type:'box',args:[p[0],p[1],.29,.29,yaw,seat-.03,seat+1.55,'ainomine_lantern_pedestal']});
     solids.push({type:'box',args:[p[0],p[1],.375,.375,yaw,seat+1.50,seat+1.99,'ainomine_lantern_roof']});
@@ -86,8 +86,8 @@ export function ainomineLayout(features,surfaceHeight){
   return {
     id:'ainomine',osm:ainomineBuildingId,center:[center[0],floor,center[2]],sourcePoint:[...poi.point],
     polygon,localPolygon:local,bounds,width,depth,
-    roof:{halfWidth:width/2+.20,back:-1.06,front:.55,eave:2.48,ridge:3.10},
-    front,right,yaw,world,floor,gateV,gateHalfSpan,gatePostRadius,lanternV,solids,
+    roof:{halfWidth:width/2+.20,back:-1.06,front:.422,eave:2.48,ridge:3.10},
+    front,right,yaw,world,floor,gateV,gateHalfSpan,gatePostRadius,gateTop,lanternV,solids,
     route:{id:nearest.id,point:routePoint,halfWidth:nearest.width/2,direction:nearest.direction,axisDistance},
     provenance:'OSM building/POI placement; footprint-derived frontage aimed toward the existing northern public route. Architectural dimensions and last-metres approach inferred from the official low-resolution photo, not a site survey.'
   };

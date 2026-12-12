@@ -1,3 +1,4 @@
+import {drawSketcher} from './sketcher.mjs';
 import {shade} from './sculpture.mjs';
 import {drawKnit,drawPrint,drawDayWear} from './garment-detail.mjs';
 import {drawCamera,drawPack,drawExtras} from './travel-kit.mjs';
@@ -35,10 +36,10 @@ export function drawOutfit(pen,{male,robe,joint}){
  for(const sign of [-1,1]){
   if(!robe)drawTrousers(pen,sign);
   finish('Skin');
-  drawHand(pen,sign,male,robe);drawShoe(pen,sign,robe,male);bottom();
+  drawHand(pen,sign,male,robe,joint);drawShoe(pen,sign,robe,male);bottom();
  }
  finish('Skin');
- if(!robe){finish('Camera');drawCamera(pen,joint);finish('Backpack');drawPack(pen,joint);drawExtras(pen,male);}
+ if(!robe){finish('Camera');drawCamera(pen,joint);finish('Backpack');if(male)drawSketcher(pen,joint);else drawPack(pen,joint);drawExtras(pen,male);}
  else{
   drawPrint(pen);
   // Cord and small knot on the obi.
@@ -72,9 +73,9 @@ function drawSleeve({stroke},s,style){
   [1.207,1.862,-.021,robe?.134:.07,robe?.137:.073,lower,gray(.85)],
   [1.222,1.862,-.021,.057,.055,lower,gray(.45)]
  );
- stroke(upper,gray(1),rows.map(([x,...rest])=>[s*x,...rest]),.1,.1,10);
+ stroke(upper,gray(1),rows.map(([x,...rest])=>[s*x,...rest]),.1,.1,robe?10:9);
 }
-function drawHand({stroke},s,male,robe){
+function drawHand({stroke},s,male,robe,joint){
  const side=s>0?'L':'R',hand='Fist.'+side,lower='LowerArm.'+side,skin=male?'#f6bf99':'#ffccab';
  const along=rows=>rows.map(([x,...rest])=>[s*x,...rest]);
  const upper='UpperArm.'+side;
@@ -97,7 +98,9 @@ function drawHand({stroke},s,male,robe){
    [tip-.019,y,.008,.018,.019],[tip,y,.018,.014,.015],[tip+.009,y,.024,0,0]
   ]),.021,.021,6);
  }
- stroke(hand,skin,along([[1.316,1.896,-.009,.029,.034],[1.35,1.924,.005,.033,.031],[1.409,1.937,.039,.024,.024],[1.432,1.939,.051,0,0]]),.03,.028,8);
+ const thumb=male&&s>0?'BookThumb':hand;
+ if(thumb!==hand)joint(thumb,hand,[1.316,1.896,-.009]);
+ stroke(thumb,skin,along([[1.316,1.896,-.009,.029,.034],[1.35,1.924,.005,.033,.031],[1.409,1.937,.039,.024,.024],[1.432,1.939,.051,0,0]]),.03,.028,8);
 }
 
 function drawJacket({rings,stroke,oval,finish}){

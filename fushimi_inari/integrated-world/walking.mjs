@@ -1,12 +1,13 @@
 import {hasWalkingSurface} from './public-walk-domain.mjs';
 import {installPointerLook} from './pointer-look.mjs';
 import {flightDisplacement} from './flight-motion.mjs';
-import {createProximityInteractions,interactionInputBlocked} from './proximity-interaction.mjs?v=counter-reach-3';
+import {createProximityInteractions,interactionInputBlocked,interactionPrompt} from './proximity-interaction.mjs?v=counter-reach-3';
 import * as THREE from 'three';
 import {SpatialCollisionWorld} from './collision.mjs';
 import {walkingSpeed,movementSteps,paceSpeed,WALKING_EYE_HEIGHT,smoothWalkingEye,createFootstepCadence,createWalkingVelocity,createHeadBob,footstepInterval} from './walking-motion.mjs?v=walk-feel-1';
 import {auditSectorConnections} from './sector-audit.mjs';
 import {createWalkSettings,lookAngles} from './walk-settings.mjs';
+import {installWalkPad} from './walk-pad.mjs';
 import {createGamepadInput,GAMEPAD_LOOK_RADIANS} from './gamepad-input.mjs';
 
 export function installWalking({camera,renderer,controls,ground,assembly,audio,onStart,onInteraction=()=>{},canMove=()=>true,resolveMove,allowDebugCamera=false,settings=createWalkSettings(),gamepad=createGamepadInput()}){
@@ -15,8 +16,9 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
   // Route audits are QA output only (no runtime reader), so normal startup skips them.
   if(new URLSearchParams(location.search).has('audit'))runRouteAudits({assembly,ground,obstacles});
   const keys=new Set(),direction=new THREE.Vector3(),right=new THREE.Vector3();
+  const padInput=installWalkPad();
   const panel=document.getElementById('interaction');
-  const proximity=createProximityInteractions({targets:assembly.legacy?.interactables??[],camera});
+  const proximity=createProximityInteractions({targets:assembly.legacy?.interactables??[],camera,obstacles});
   const prompts=document.createElement('div');prompts.id='interaction-stack';
   const hint=document.createElement('div');hint.id='interaction-hint';hint.hidden=true;hint.setAttribute('role','status');
   const hintKey=document.createElement('kbd'),hintText=document.createElement('span');hintKey.textContent='E';hint.append(hintKey,hintText);
@@ -29,7 +31,7 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
     const blocked=inputBlocked(document.activeElement),target=blocked?null:proximity.find(),data=target?.userData.interactable;
     if(hint.hidden===!!target)hint.hidden=!target;
     const hintClass=target?.userData.fieldNote?'field-note-hint':'';if(hint.className!==hintClass)hint.className=hintClass;
-    if(data){const prompt=data.prompt??data.actions?.[0]?.label??'Interact';if(hintText.textContent!==prompt)hintText.textContent=prompt;}
+    if(data){const prompt=interactionPrompt(data);if(hintText.textContent!==prompt)hintText.textContent=prompt;}
     const hideFeedback=blocked||performance.now()>feedbackUntil;
     if(feedback.hidden!==hideFeedback)feedback.hidden=hideFeedback;
     if(interactionAudit&&performance.now()-lastInteractionAudit>500){lastInteractionAudit=performance.now();document.body.dataset.nearbyInteraction=JSON.stringify({active,paused,flying,blocked,focus:document.activeElement?.tagName,target:target?.name,candidates:proximity.inspect()});}
@@ -43,10 +45,10 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
   let reducedMotion=null;try{reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')??null;}catch{}
   let active=false,paused=false,flying=false,pace='slow',supportY=0,menuHandler=null,cancelInteraction=null;
   function removeView(){camera.position.x-=view.x;camera.position.y-=view.y;camera.position.z-=view.z;view.x=view.y=view.z=0;}
-  function settle(){removeView();bob.reset();velocity.reset();footsteps.reset();gamepad.reset();}
+  function settle(){removeView();bob.reset();velocity.reset();footsteps.reset();gamepad.reset();padInput?.reset();}
   function stop(){
     cancelInteraction?.();
-    settle();
+    settle();padInput?.setVisible(false);
     hint.hidden=true;feedback.hidden=true;active=false;flying=false;keys.clear();pointerLook.release();controls.enabled=allowDebugCamera;crosshair.hidden=true;
     controls.target.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(8));
     document.body.classList.remove('walking');button.textContent='Walk · WASD';
@@ -56,6 +58,7 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
     document.activeElement?.blur();settle();
     onStart();active=true;flying=flight&&allowDebugCamera;keys.clear();controls.enabled=false;crosshair.hidden=false;
     if(!flying){supportY=assembly.walkHeight(camera.position.x,camera.position.z);camera.position.y=supportY+WALKING_EYE_HEIGHT;}
+    padInput?.setVisible(!flying&&!paused);
     document.body.classList.add('walking');button.textContent=allowDebugCamera?'Orbit view':'Walk · WASD';
   }
   button.onclick=()=>{if(active&&allowDebugCamera)stop();else start();};
@@ -72,9 +75,9 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
   function interact(){
     const result=proximity.run();if(!result)return;
     onInteraction(result.object,result.event);
-    // A modal already announces and describes its action. Prevent its opening
-    // message from resurfacing after a quick dismissal.
-    const message=document.querySelector('dialog[open]')?'':result.message;
+    // Modal and camera-owned activities announce their own status. A quick
+    // cancellation must not resurface the opening message afterwards.
+    const message=!active||paused||document.querySelector('dialog[open]')?'':result.message;
     panel.hidden=true;feedback.textContent=message;feedbackUntil=message?performance.now()+2600:0;feedback.hidden=!message;
     updateInteraction();
   }
@@ -101,7 +104,7 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
     setCancelInteraction(fn){cancelInteraction=typeof fn==='function'?fn:null;},
     interact:()=>{if(!inputBlocked(null,true))interact();},get pointerLooking(){return pointerLook.engaged;},releasePointerLock:()=>pointerLook.release(),fly:()=>start(true),get mode(){return active?(flying?'fly':'walk'):'orbit';},get pace(){return pace;},setPace(value){pace=value==='fast'?'fast':'slow';},
     get viewOffset(){return {x:view.x,y:view.y,z:view.z};},
-    pause(value){paused=value;keys.clear();settle();if(value){cancelInteraction?.();pointerLook.release();hint.hidden=true;feedback.hidden=true;}},get active(){return active;},get paused(){return paused;},teleport(point,target){
+    pause(value){paused=value;keys.clear();settle();padInput?.setVisible(active&&!paused&&!flying);if(value){cancelInteraction?.();pointerLook.release();hint.hidden=true;feedback.hidden=true;}},get active(){return active;},get paused(){return paused;},teleport(point,target,aimHeight=false){
     cancelInteraction?.();
     keys.clear();settle();pointerLook.release();panel.hidden=true;
     // Check the same public paving as walking, including the sloped terrace
@@ -114,7 +117,8 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
       if(Math.hypot(resolved.x-x,resolved.z-z)>=.05)continue;
       const candidate=[x,y,z];
       if(resolveMove&&!resolveMove(candidate,candidate,.28))continue;
-      camera.position.set(x,y,z);camera.lookAt(target[0],y,target[2]);
+      feedbackUntil=0;feedback.hidden=true;
+      camera.position.set(x,y,z);camera.lookAt(target[0],aimHeight?target[1]:y,target[2]);
       start();return true;
     }
     return false;
@@ -141,6 +145,8 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
     const keyLength=Math.hypot(forward,side);if(keyLength>1){forward/=keyLength;side/=keyLength;}
     // The stronger of keyboard and left stick wins; analog deflection scales speed.
     if(pad&&Math.hypot(pad.moveX,pad.moveY)>Math.hypot(forward,side)){forward=-pad.moveY;side=pad.moveX;}
+    const touch=padInput?.axes;
+    if(touch&&(touch.x*touch.x+touch.y*touch.y>forward*forward+side*side)){forward=-touch.y;side=touch.x;}
     const boost=keys.has('ShiftLeft')||keys.has('ShiftRight')||!!pad?.sprint;
     const speed=walkingSpeed(paceSpeed(pace,'walk'),boost);
     velocity.update((direction.x*forward+right.x*side)*speed,(direction.z*forward+right.z*side)*speed,speed,dt);

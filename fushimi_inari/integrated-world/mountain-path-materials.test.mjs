@@ -10,7 +10,13 @@ test('mountain stairs keep their single matte tile and uneven restrained joint w
  try{
   const source=new THREE.MeshStandardMaterial(),{mountainTread:tread,mountainRetaining:retaining}=mountainPathMaterials({materials:{stoneMat:source}});
   assert.equal(canvases,1);assert.equal(tread.map.image.width,512);assert.equal(tread.map.image.height,256);assert.equal(tread.bumpMap,tread.map);assert.equal(tread.bumpScale,.003);assert.equal(tread.roughness,.97);
-  const flecks=operations.filter(o=>o.w<30&&o.h<15);assert.ok(flecks.length>=40);assert.ok(flecks.every(o=>o.y<40||o.y>216),'wear remains near joints');
+  assert.equal(tread.map.wrapT,THREE.ClampToEdgeWrapping);
+  const flecks=operations.filter(o=>o.w<30&&o.h<15);
+  const top=flecks.filter(o=>o.y<154),coping=flecks.filter(o=>o.y>=154&&o.y<176),riser=flecks.filter(o=>o.y>=176);
+  assert.ok(top.length>=40&&coping.length>=40&&riser.length>=40);
+  assert.ok(top.every(o=>o.y<18||o.y>126),'leave the walking centre clean');
+  assert.ok(riser.every(o=>o.y>217),'riser deposits stay near the foot');
+  assert.ok(coping.every(o=>o.y>=159&&o.y+o.h<176),'moss stays inside the cap strip');
   assert.ok(!operations.some(o=>o.w===2&&o.h===256),'no continuous dark stripe across the tread');
   tread.map.dispose();tread.dispose();retaining.dispose();source.dispose();
  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}

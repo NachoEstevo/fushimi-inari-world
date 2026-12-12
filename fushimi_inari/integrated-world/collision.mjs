@@ -1,3 +1,39 @@
+// Clip the finite eye-to-target segment against the obstacle's vertical span,
+// then test the remaining interval in XZ. These are the walking shapes at
+// their actual size, without the player's clearance radius.
+function crossesObstacle(c,from,dx,dy,dz,allowEndInside){
+  let lo=0,hi=1;
+  if(Math.abs(dy)<1e-9){
+    if(from.y<c.yMin||from.y>c.yMax)return false;
+  }else{
+    const a=(c.yMin-from.y)/dy,b=(c.yMax-from.y)/dy;
+    lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+    if(lo>=hi)return false;
+  }
+  if(c.r!==undefined){
+    const x=from.x-c.x,z=from.z-c.z,length=dx*dx+dz*dz;
+    if(allowEndInside&&hi===1&&(x+dx)**2+(z+dz)**2<=c.r*c.r)return false;
+    const t=length?Math.max(lo,Math.min(hi,-(x*dx+z*dz)/length)):lo;
+    return (x+t*dx)**2+(z+t*dz)**2<c.r*c.r;
+  }
+  const x=from.x-c.cx,z=from.z-c.cz;
+  const u=x*c.cos-z*c.sin,du=dx*c.cos-dz*c.sin;
+  const v=x*c.sin+z*c.cos,dv=dx*c.sin+dz*c.cos;
+  // Some interaction points are part of the shrine, sign or marker
+  // they activate. Only exempt a solid containing that exact endpoint.
+  if(allowEndInside&&hi===1&&Math.abs(u+du)<=c.halfW&&Math.abs(v+dv)<=c.halfD)return false;
+  if(Math.abs(du)<1e-9){
+    if(Math.abs(u)>=c.halfW)return false;
+  }else{
+    const a=(-c.halfW-u)/du,b=(c.halfW-u)/du;
+    lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+    if(lo>=hi)return false;
+  }
+  if(Math.abs(dv)<1e-9)return Math.abs(v)<c.halfD;
+  const a=(-c.halfD-v)/dv,b=(c.halfD-v)/dv;
+  return Math.max(lo,Math.min(a,b))<Math.min(hi,Math.max(a,b));
+}
+
     export class SpatialCollisionWorld {
       constructor(cellSize = 4.0) {
         this.cellSize = cellSize;
@@ -51,6 +87,21 @@
         for(let cx=x0;cx<=x1;cx++)for(let cz=z0;cz<=z1;cz++)
           for(const i of this.boxGrid.get(this._key(cx,cz))??[])if(i>=start)found.add(i);
         return [...found].sort((a,b)=>a-b);
+      }
+      // A nearby interaction spans only a few cells. Reuse both grids and
+      // exit on the first hit. No sorted candidate list or mesh traversal.
+      blocksSight(from,to,allowEndInside=false) {
+        const size=this.cellSize,dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z;
+        const x0=Math.floor(Math.min(from.x,to.x)/size),x1=Math.floor(Math.max(from.x,to.x)/size);
+        const z0=Math.floor(Math.min(from.z,to.z)/size),z1=Math.floor(Math.max(from.z,to.z)/size);
+        if(!Number.isFinite(x0+x1+z0+z1+dy))return true;
+        for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+          const key=this._key(x,z),posts=this.grid.get(key),boxes=this.boxGrid.get(key);
+          if(posts)for(const c of posts)if(crossesObstacle(c,from,dx,dy,dz,allowEndInside))return true;
+          if(boxes)for(const i of boxes)if(crossesObstacle(this.boxes[i],from,dx,dy,dz,allowEndInside))return true;
+        }
+        for(const i of this.largeBoxes)if(crossesObstacle(this.boxes[i],from,dx,dy,dz,allowEndInside))return true;
+        return false;
       }
       resolvePlayer(px, py, pz, playerRadius = 0.28) {
         let x = px, z = pz;

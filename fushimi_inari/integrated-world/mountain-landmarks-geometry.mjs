@@ -90,10 +90,16 @@ export function shide(parts,x,y,z,scale,material,face='z'){
   // billboard. Geometric folds also catch light without an alpha texture.
   const outline=[[0,0],[.16,-.08],[.07,-.22],[.23,-.31],[.12,-.46],[.26,-.55],[.15,-.69]];
   for(let i=1;i<outline.length;i++){
-    const a=outline[i-1],b=outline[i],w=.10,offset=i%2?.018:-.018;
-    const vertex=(u,v)=>face==='z'?[x+u*scale,y+v*scale,z+offset]:[x+offset,y+v*scale,z+u*scale];
-    parts.sheet([...vertex(a[0]-w/2,a[1]),...vertex(a[0]+w/2,a[1]),...vertex(b[0]-w/2,b[1]),
-      ...vertex(b[0]-w/2,b[1]),...vertex(a[0]+w/2,a[1]),...vertex(b[0]+w/2,b[1])],material);
+    const a=outline[i-1],b=outline[i],half=face==='+z'?.074:.05;
+    // Share the end of each fold with the next. Preserve the original
+    // -Z and +X orientations and allow a +Z-facing prayer front.
+    const vertex=([u,v],side,k)=>{
+      const offset=(k%2?.018:-.018)*scale;
+      return face==='x'?[x+offset,y+v*scale,z+(u+side)*scale]:[x+(u+side)*scale,y+v*scale,z+offset];
+    };
+    const sign=face==='+z'?-half:half;
+    const p=vertex(a,-sign,i-1),q=vertex(a,sign,i-1),r=vertex(b,-sign,i),s=vertex(b,sign,i);
+    parts.sheet([...p,...q,...r,...r,...q,...s],material);
   }
 }
 

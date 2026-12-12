@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {finiteTerrainTriangles} from './terrain-triangles.mjs';
 import {precinctPanels,timberWalls} from './precinct-timber-panels.mjs';
 import {ochayaRoof} from './ochaya-roof.mjs';
 import {forestFloor} from './forest-floor.mjs';
@@ -56,11 +57,11 @@ export function buildShinsenjoPrecinct(root,materials,features,surfaces,collider
     // The building floor owns only its mapped interior. Retained terrain stays
     // on its original triangle planes; no flattening, collar or public grading.
     clipTerrainAsync:async(positions,options)=>{
-      if(positions.length%9||!positions.every(Number.isFinite))throw Error('Shinsenjo terrain requires finite triangle positions');
+      if(!finiteTerrainTriangles(positions))throw Error('Shinsenjo terrain requires finite triangle positions');
       return clipMitsuTerrainAsync(positions,faces.map(f=>f.map(i=>plan.ring[i])),options);
     },
     clipTerrain:positions=>{
-      if(positions.length%9||!positions.every(Number.isFinite))throw Error('Shinsenjo terrain requires finite triangle positions');
+      if(!finiteTerrainTriangles(positions))throw Error('Shinsenjo terrain requires finite triangle positions');
       return clipMitsuTerrain(positions,faces.map(f=>f.map(i=>plan.ring[i])));
     }};return g.userData;
 }

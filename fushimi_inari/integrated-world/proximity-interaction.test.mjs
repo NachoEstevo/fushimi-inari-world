@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createPersonInteraction} from './person-interaction.mjs';
 import assert from 'node:assert/strict';
 import {Group,PerspectiveCamera,Mesh,BoxGeometry,MeshBasicMaterial} from 'three';
 import {createProximityInteractions,interactionInputBlocked} from './proximity-interaction.mjs';
@@ -68,4 +69,36 @@ test('typed successful actions preserve a readable message and completed event w
  owner.userData.interactable={proximity:true,cooldownMs:0,directAction:()=>collected?{message:'Tea collected.',event:{type:'drink.collected',drink:'tea'}}:{message:'Choose a drink.'}};owner.updateMatrixWorld(true);
  const runtime=createProximityInteractions({targets:[owner],camera,now:()=>time++});assert.equal(runtime.run().event,undefined);
  collected=true;const result=runtime.run();assert.equal(result.message,'Tea collected.');assert.deepEqual(result.event,{type:'drink.collected',drink:'tea'});
+});
+
+test('a nearby shoulder can stay in frame across a small turn without taking a central greeting or object action',()=>{
+ for(const aspect of [16/9,9/16]){
+  const camera=new PerspectiveCamera(65,aspect,.03,100),side=new Group(),walker=new Group(),counter=new Group();
+  camera.position.y=1.7;
+  let wall=0;
+  const exchange=createPersonInteraction({zone:'romon',now:()=>wall});
+  side.userData.interactable=exchange.data;
+  walker.userData.interactable=createPersonInteraction().data;
+  counter.userData.interactable={proximity:true,directAction:()=> 'Order'};
+  const runtime=createProximityInteractions({targets:[side,walker,counter],camera,now:()=>wall});
+  walker.position.z=-2.1;counter.position.z=-2.25;
+  side.position.set(1.85,0,-.24);
+  assert.equal(runtime.find(),walker,'someone at the side is outside the image');
+  const atEdge=.85/camera.projectionMatrix.elements[0];
+  side.position.set(atEdge+.18,0,-.85);
+  assert.equal(runtime.find(),walker);
+  walker.visible=false;assert.equal(runtime.find(),counter);
+  counter.userData.interactable.reach=4.8;counter.position.z=-4.46;
+  assert.equal(runtime.find(),counter,'even the far end of a long counter has priority over a sliver');
+  counter.visible=false;assert.equal(runtime.find(),side,'a shoulder still inside the turn margin');
+  assert.match(runtime.run().message,/fox/);
+  wall=640;camera.rotation.y=Math.PI;
+  assert.equal(runtime.find(),null);
+  assert.ok(exchange.progress()>0,'turning away cannot close a running response');
+  camera.rotation.y=0;
+  assert.equal(runtime.run(),null,'returning keeps the original cooldown');
+  side.position.set(.04,0,-.46);assert.equal(runtime.find(),side,'standing close at eye height');
+  side.position.set(.04,-.76,-.89);assert.equal(runtime.find(),null);
+  camera.lookAt(.04,.67,-.89);assert.equal(runtime.find(),side,'look down to greet somebody on a lower landing');
+ }
 });

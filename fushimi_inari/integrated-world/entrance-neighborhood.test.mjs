@@ -17,7 +17,13 @@ test('metadata heights take precedence, storey conversion and fallback remain ex
 test('photographed Minami detail is limited to the uniquely closest NE public edge',()=>{
  const records=entranceNeighborhoodLayout(features).records,minami=records.find(r=>r.id==='way/260121332');
  assert.equal(minami.publicFacadeEdge,1);assert.equal(minami.height,5.2);assert.match(minami.heightSource,/photograph/);
- assert.equal(records.filter(r=>r.publicFacadeEdge!==null).length,1);
+ // Additional street-level seats align each JR shop entrance with its own
+ // section of pavement on a sloping lot. Minami's photographic roof stays unique.
+ const seats=new Map([[260121332,1],[1325611854,0],[305215298,1],[305215308,3],[305215309,1],
+  [305215287,5],[1325603036,0],[305215290,3],[305215320,6],[305286270,3],[305286245,1]]);
+ const active=records.filter(r=>r.publicFacadeEdge!==null);
+ assert.equal(active.length,seats.size);
+ for(const r of active)assert.equal(r.publicFacadeEdge,seats.get(Number(r.id.slice(4))));
  const a=minami.points[1],b=minami.points[2],dx=b[0]-a[0],dz=b[2]-a[2];assert.ok(dz>0&&dx>0); // outward normal [dz,-dx] faces northeast
  const route=features.paths.find(p=>p.id==='way/105449676');
  const distance=(p,a,b)=>{const dx=b[0]-a[0],dz=b[2]-a[2],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[2])*dz)/(dx*dx+dz*dz)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[2]-t*dz);};
@@ -28,7 +34,12 @@ test('photographed Minami detail is limited to the uniquely closest NE public ed
 test('only the photographed Gishikiden receives the explicit16m massing estimate',()=>{
  const records=entranceNeighborhoodLayout(features).records,gishikiden=records.find(r=>r.id==='way/223276575'),source=features.buildings.find(b=>b.id===gishikiden.id);
  assert.equal(gishikiden.height,16);assert.match(gishikiden.heightSource,/estimated16m/);assert.match(gishikiden.heightSource,/not storeys/);assert.deepEqual(gishikiden.points,source.points.slice(0,-1));
- for(const r of records.filter(r=>!['way/223276575','way/260121332'].includes(r.id))){const b=features.buildings.find(b=>b.id===r.id),h=Number.parseFloat(b.tags.height),levels=Number.parseFloat(b.tags['building:levels']);assert.equal(r.height,Number.isFinite(h)&&h>0?h:Number.isFinite(levels)&&levels>0?levels*3:4.5);}
+ const measured=new Map([[1325611854,6.8],[305215298,11.9],[305215308,13.5],[305215309,8.5],[305215287,12.2],[305215290,10.5],[305215320,16.4],[305286270,5],[305286245,2.9]].map(([id,h])=>['way/'+id,h]));
+ for(const [id,h]of measured){
+  const source=records.find(r=>r.id===id);
+  assert.equal(source.height,h);assert.match(source.heightSource,/PLATEAU/);
+ }
+ for(const r of records.filter(r=>!measured.has(r.id)&&!['way/223276575','way/260121332'].includes(r.id))){const b=features.buildings.find(b=>b.id===r.id),h=Number.parseFloat(b.tags.height),levels=Number.parseFloat(b.tags['building:levels']);assert.equal(r.height,Number.isFinite(h)&&h>0?h:Number.isFinite(levels)&&levels>0?levels*3:4.5);}
 });
 
 // A mapped canopy, rather than camera interpretation, determines the entrance.

@@ -4,6 +4,28 @@ import {createHash} from 'node:crypto';
 import {terrainTriangles} from './terrain-triangles.mjs';
 import * as terrainBuilders from './terrain-triangles.mjs';
 
+test('terrain cut validation preserves the sparse and dense owner contracts',()=>{
+  const {finiteTerrainTriangles}=terrainBuilders;
+  const triangle=Float64Array.from([0,-0,0,1,1,1,0,1,1]);
+  assert.equal(finiteTerrainTriangles(triangle),true);
+  assert.equal(finiteTerrainTriangles(triangle.slice(1)),false);
+  for(const value of [undefined,null,NaN,Infinity,-Infinity,'0']){
+    assert.equal(finiteTerrainTriangles([...triangle,...triangle.slice(0,8),value]),false);
+  }
+  const sparse=Array.from(triangle);delete sparse[3];
+  assert.equal(finiteTerrainTriangles(sparse),true);
+  assert.equal(finiteTerrainTriangles(sparse,true),false);
+});
+
+test('terrain cuts retain order and precision through truncation and growth',()=>{
+  const input=new Float64Array([0,-0,0,Math.PI,1,1,0,1,1,2,3]);
+  const cut=terrainBuilders.terrainCutOutput(input);
+  cut.copy(0);cut.point(1.123456789,2,3);cut.copy(9);
+  assert.deepEqual(cut.finish(),[...input.slice(0,9),1.123456789,2,3,2,3]);
+  assert.deepEqual(terrainBuilders.terrainCutOutput(input).finish(),[]);
+  assert.deepEqual(terrainBuilders.terrainCutOutput([]).finish(),[]);
+});
+
 test('paced terrain retains exact vertex and sampler order across detail selection and emission',async()=>{
   assert.equal(typeof terrainBuilders.terrainTrianglesAsync,'function');
   const terrain={cols:5,rows:6,xmin:0,zmin:0,step:10};

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {pass,uniform,vec2,vec3,vec4,mix,float,Fn,If,uv,smoothstep,reference,perspectiveDepthToViewZ,textureSize,texture,max,abs} from 'three/tsl';
+import {createLightSweep} from './light-sweep.mjs';
 import {paintedContours} from './aozora-ink.mjs';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
@@ -69,7 +70,11 @@ export function createRenderQuality({renderer,scene,camera,sun,sky,cityHorizon,s
   const luminance=color.rgb.dot(vec3(.2126,.7152,.0722));
   const graded=mix(vec3(luminance),color.rgb,saturation).mul(tint).max(0);
   const ink=uniform(0),art=paintedContours({camera,depth,graded,strength:ink});
-  post.outputNode=vec4(sunset?art.add(sunset.light):art,color.a).add(glow);
+  // renderOutput() remains the only tone mapping operation. The sweep
+  // mixes the already displayed view after it, using the same full-screen pass.
+  const sweep=createLightSweep({camera,depth,color:vec4(sunset?art.add(sunset.light):art,color.a).add(glow)});
+  post.outputColorTransform=false;
+  post.outputNode=sweep.node;
   const looks=LOOK_BLOOM;
   function report(status=transitioning?'resizing':'ready'){
     document.body.dataset.renderQuality=JSON.stringify({mode,look,status,pixelRatio:renderer.getPixelRatio(),shadowSize:sun.shadow.mapSize.x,ao:!!occlusion?.active,bloom:glow.strength.value,detailScale:mode==='high'?1.25:1,maxPixels:presets[mode].maxPixels});
@@ -139,7 +144,7 @@ export function createRenderQuality({renderer,scene,camera,sun,sky,cityHorizon,s
   }
   function render(){
     if(disposed||transitioning)return;
-    sunset?.update(mode==='high');
+    sweep.update();sunset?.update(mode==='high');
     updateCrownProjection?.(renderer.domElement?.height);
     cityHorizon?.render();
     // Animation commits transforms before this call. The main pass and nested
@@ -152,7 +157,7 @@ export function createRenderQuality({renderer,scene,camera,sun,sky,cityHorizon,s
   }
   // The menu emits changes only; establish balanced bloom and telemetry now.
   applyMode('balanced');
-  return {setMode,setLook,resize,render,compileAsync,get shaftDepth(){return shaftPass?.depth;},prepareShafts:()=>shaftPass?.prepare(),get shaftVolumeStats(){return shaftPass?.stats;},refreshTextures:textures,get compiling(){return compiling>0;},get pipelineStats(){return pipelineGuard.stats;},get detailScale(){return mode==='high'?1.25:1;},get mode(){return mode;},get look(){return look;},get ambientOcclusion(){return occlusion?.stats??{supported:false,active:false,renders:0};},dispose(){if(disposed)return;disposed=true;pipelineGuard.dispose();cityHorizon?.dispose();shaftPass?.dispose();sunset?.dispose();occlusion?.dispose();glow.dispose();scenePass.dispose();post.dispose();originalTextures.clear();if(renderer.toneMapping===OUTPUT_TONE_MAPPING)renderer.toneMapping=previousToneMapping;}};
+  return {setMode,setLook,resize,render,compileAsync,sweep,get shaftDepth(){return shaftPass?.depth;},prepareShafts:()=>shaftPass?.prepare(),get shaftVolumeStats(){return shaftPass?.stats;},refreshTextures:textures,get compiling(){return compiling>0;},get pipelineStats(){return pipelineGuard.stats;},get detailScale(){return mode==='high'?1.25:1;},get mode(){return mode;},get look(){return look;},get ambientOcclusion(){return occlusion?.stats??{supported:false,active:false,renders:0};},dispose(){if(disposed)return;disposed=true;pipelineGuard.dispose();cityHorizon?.dispose();shaftPass?.dispose();sunset?.dispose();sweep.dispose();occlusion?.dispose();glow.dispose();scenePass.dispose();post.dispose();originalTextures.clear();if(renderer.toneMapping===OUTPUT_TONE_MAPPING)renderer.toneMapping=previousToneMapping;}};
 }
 
 // GTAO from scene depth alone. Sky and other background depth are discarded by

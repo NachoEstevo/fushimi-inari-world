@@ -11,7 +11,7 @@ function averagedYaw(route,d,yaw){
 
 // Separating axes of the two oriented envelopes. Each includes the tips
 // measured from the original mesh, its thickest sleeves and a 2 cm margin.
-function intersects(a,b){
+export function intersects(a,b){
  const dx=b.x-a.x,dz=b.z-a.z;
  const c=Math.abs(a.cos*b.cos+a.sin*b.sin),s=Math.abs(a.cos*b.sin-a.sin*b.cos);
  return Math.abs(dx*a.cos-dz*a.sin)<a.width+c*b.width+s*b.depth&&

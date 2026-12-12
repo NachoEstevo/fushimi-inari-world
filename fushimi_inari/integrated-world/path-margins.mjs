@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {arakiGravel} from './entrance-ground.mjs';
 import {partitionInstances} from './spatial-mesh.mjs';
 import {forestFloor,woodlandExclusion} from './forest-floor.mjs';
 import {createUnderstoryPlacement} from './forest-understory.mjs';
@@ -61,6 +62,13 @@ export function buildPathMargins(root,network,ground,features,anchors,{terrainPo
       if(stones.length>=1200||plants.length>=maxFans)break;
     }
     if(stones.length>=1200||plants.length>=maxFans)break;
+  }
+  // Preserve the placement sequence outside Araki. Cull the finished
+  // clumps which would otherwise grow through the guide board's gravel.
+  const inCourt=arakiGravel(features);
+  if(inCourt)for(const list of [stones,plants])for(let i=list.length-1;i>=0;i--){
+    const m=list[i].elements;
+    if(inCourt(m[12],m[14])>.45)list.splice(i,1);
   }
   const add=(geometry,material,matrices)=>{
     if(!matrices.length)return;const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);

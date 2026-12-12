@@ -11,12 +11,12 @@ export const TAMAYAMA_LAYOUT=Object.freeze({
   body:{width:3.4,height:2.6,depth:2.8,center:[0,1.5,-.4]},
   apron:{width:3.7,height:.22,depth:4.8,center:[0,.11,0]},
   roof:{halfWidth:2.4,back:-2.1,front:2.3,ridgeZ:-.70,ridgeY:4.30},
-  karahafu:{halfWidth:2.4,back:1.04,front:2.48},
+  karahafu:{halfWidth:2.4,back:1.04,front:2.48,soffit:1.889},
   porch:{postX:1.47,postZ:1.94,postWidth:.22,postBottom:.22,postTop:2.88},
   fence:{centerX:2.85,width:2.30,z:.40,bottom:.22,top:1.67},
   stoneLanterns:[[-2.25,1.85,0,.82],[2.25,1.85,0,.82],[-3.12,.94,0,.98],[3.12,.94,0,.98]],
   timberLanterns:[[-3.94,1.88],[3.94,1.88]],
-  offering:{center:[0,.63,1.08],width:.90,height:.72,depth:.22}
+  offering:{center:[0,.63,1.08],width:.90,height:.72,depth:.22,tableWidth:1.392,tableDepth:.268}
 });
 
 export function tamayamaMainRoofHeight(z,x=0){
@@ -42,7 +42,7 @@ export function tamayamaLocalSolids(){
   const l=TAMAYAMA_LAYOUT,p=l.porch,f=l.fence,o=l.offering;
   const solids=[
     {id:'body',center:[0,-.4],half:[1.7,1.4],bottom:.20,top:2.80},
-    {id:'offering',center:[o.center[0],o.center[2]],half:[o.width/2,o.depth/2],bottom:.27,top:.99}
+    {id:'offering',center:[o.center[0],o.center[2]],half:[o.tableWidth/2,o.tableDepth/2],bottom:.22,top:1.082}
   ];
   for(const side of [-1,1]){
     solids.push({id:`porch-${side}`,center:[side*p.postX,p.postZ],half:[p.postWidth/2,p.postWidth/2],bottom:p.postBottom,top:p.postTop});

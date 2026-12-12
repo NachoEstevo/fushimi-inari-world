@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {attribute,positionLocal,positionWorld,vec3,uniform,float,smoothstep,select} from 'three/tsl';
 import {createZenAmbientAudio} from './zen-ambient-audio.mjs';
+import {roofOutline} from './keihan-platform-canopy.mjs';
 import {suehiroZenShelter} from './zen-shelter-metadata.mjs';
 
 const MAX_RAIN=1400,MASK_SLOTS=4;
@@ -12,7 +13,8 @@ export function zenShelters(assembly={},shop){
  const candidates=[],station=assembly.keihanStation;
  if(station?.built&&Number.isFinite(station.spec?.platformFloor)){
   const floor=station.spec.platformFloor;
-  for(const [id,x,z,w,d]of [['south',-302.4,-176.7,6.8,50],['middle',-305.1,-249,3.2,96],['west',-319,-228,3.8,148]])
+  candidates.push({id:'keihan-platform-south',points:roofOutline(),floor,roofY:floor+3.175});
+  for(const [id,x,z,w,d]of [['middle',-305.1,-249,3.2,96],['west',-319,-228,3.8,148]])
    candidates.push({id:'keihan-platform-'+id,points:rectangle(x,z,w-.16,d-.16),floor,roofY:floor+3.175});
   const y=station.spec.publicExit?.position?.[1];
   if(Number.isFinite(y))candidates.push({id:'keihan-entry',points:rectangle(-302.55,-142.22,5.34,19.94),floor:y-.1,roofY:y+3.27});

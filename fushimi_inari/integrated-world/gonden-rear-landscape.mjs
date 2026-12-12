@@ -32,7 +32,14 @@ function* buildGondenRearLandscapeWork(root,features,surfaces,materials,collider
  }
  const sample=makeShoulderTriangleHeight(nearby);
  const point=(x,z,lift=0)=>{const p=world(x,z),y=sample(p.x,p.z);if(!Number.isFinite(y))throw Error('Missing rendered terrain sample for Gonden rear');return [p.x,y+lift,p.z];};
- const segments=surfaces.segments??[];
+ // All probes are inside the transformed rear strip. The tree roots
+ // have the largest route clearance. Keep the full segment width here,
+ // including paths whose endpoints both lie beyond the strip.
+ const segments=(surfaces.segments??[]).filter(({a,b,width})=>{
+  const reach=width/2+.55;
+  return Math.max(a[0],b[0])+reach>=minX&&Math.min(a[0],b[0])-reach<=maxX&&
+   Math.max(a[2],b[2])+reach>=minZ&&Math.min(a[2],b[2])-reach<=maxZ;
+ });
  const blocked=(x,z,padding)=>segments.some(s=>{const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(z-s.a[2])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-s.a[0]-t*dx,z-s.a[2]-t*dz)<s.width/2+padding;});
  const obstructed=(x,z,r)=>colliders.some(c=>{const a=c.args;if(a.at(-1)==='gonden')return false;if(c.type==='cylinder')return Math.hypot(x-a[0],z-a[1])<r+a[2]+.12;if(c.type!=='box')return false;const yaw=a[4]??0,dx=x-a[0],dz=z-a[1],u=dx*Math.cos(yaw)-dz*Math.sin(yaw),v=dx*Math.sin(yaw)+dz*Math.cos(yaw);return Math.abs(u)<a[2]+r+.12&&Math.abs(v)<a[3]+r+.12;});
  const group=new THREE.Group();group.name=NAME;const batches=new Map(),pending=[],trees=[],fence=[],skipped=[],positions=[];

@@ -1,3 +1,5 @@
+import {paintBoardingMarks} from './keihan-boarding.mjs';
+
 // White foxes, dark slats and vermilion frames are documented in Keihan's
 // 2017 renewal, and in the later photographs of the platform and east exit.
 // All drawings here are original. Keep one shared 1536 × 768 station atlas.
@@ -65,6 +67,7 @@ export function paintStationArt(c){
  rect(c,'#596169',1180,0,356,192);
  for(let x=1180;x<1536;x+=18){rect(c,'#3a474d',x,0,6,192);rect(c,'#737d81',x+6,0,2,192);}
  for(let y=0;y<192;y+=48){rect(c,'#344148',1180,y,356,4);rect(c,'#738083',1180,y+4,356,1);}
+ paintBoardingMarks(c);
  // The two doorpost indicators use the narrow edge left by the roof panel.
  rect(c,'#162924',1452,0,84,96);
  c.save();c.translate(1452,0);c.fillStyle='#67ff8c';c.beginPath();c.moveTo(8,39);c.lineTo(43,39);c.lineTo(43,17);
@@ -86,13 +89,18 @@ export function drawStationTransom(c){
  c.fillStyle=green;c.font='bold '+h*.159+'px sans-serif';c.fillText('Fushimi-inari',w/2,h*.728);
 }
 
-export function drawStationFascia(c){
- const w=c.canvas.width,h=c.canvas.height;
- rect(c,'#2c3943',0,0,w,h);
- c.fillStyle='#f3f2e8';c.textAlign='left';c.textBaseline='alphabetic';
- c.font='bold '+h*.47+'px sans-serif';c.fillText('京阪電車  伏見稲荷駅',w*.25,h*.52,w*.71);
- c.font=h*.246+'px sans-serif';c.fillText('Keihan Railway  Fushimi-inari Station',w*.252,h*.846,w*.704);
- c.font='bold '+h*.264+'px sans-serif';c.fillText('KEIHAN',w*.03,h*.565,w*.194);
+export function drawStationFascia(c,w=c.canvas.width,h=c.canvas.height,background='#34414d'){
+ rect(c,background,0,0,w,h);
+ c.save();c.fillStyle='#f3f2e8';c.textAlign='left';c.textBaseline='alphabetic';
+ c.shadowColor='#162531';c.shadowBlur=h*.029;c.shadowOffsetY=h*.028;
+ c.font='bold '+h*.426+'px sans-serif';c.fillText('京阪電車  伏見稲荷駅',w*.278,h*.506,w*.687);
+ c.font=h*.236+'px sans-serif';c.fillText('Keihan Railway  Fushimi-inari Station',w*.282,h*.84,w*.673);
+ c.font='bold '+h*.28+'px sans-serif';c.fillText('KEIHAN',w*.066,h*.584,w*.183);
+ for(const s of [-1,1]){
+  c.fillStyle=s<0?'#ff7135':'#84dcd7';c.beginPath();
+  c.moveTo(w*.022,h*(.464+s*.027));c.lineTo(w*.022,h*(.464+s*.238));c.lineTo(w*.055,h*(.464+s*.11));c.fill();
+ }
+ c.restore();
 }
 
 // Closed kiosk at the east entrance, with its own nameplate under the fascia.

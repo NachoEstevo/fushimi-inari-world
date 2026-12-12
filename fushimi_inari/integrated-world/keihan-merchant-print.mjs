@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import {approachCells,paintApproach} from './keihan-merchant-approach-print.mjs';
+import {approachCells,bridgeCells,paintApproach} from './keihan-merchant-approach-print.mjs';
+import {inariStreetCells,paintInariStreet} from './inari-street-print.mjs';
+import {marketCells,paintMarket} from './keihan-market-print.mjs';
 
 // One static sheet on the existing vertex-colour cloth batches. The boxes,
 // cups, lanterns and display cases are geometry. Text and patterns are drawn
@@ -10,26 +12,38 @@ const signs=[
  ['nezameya','祢ざめ家','#c58b57',ink],['suguki','稲荷すぐきや','#efe2c8','#392218'],['coffee','Vermillion',ink,paper],
  ['matcha','宇治抹茶','#486240',paper],['souvenir','京みやげ',indigo,paper],['okaki','お か き','#844c49',paper],
  ['chaya','参道茶屋','#efe8cc','#402824'],['inariya','いなり煎餅','#2a2422',gold],['mochi','末吉餅','#e8d7b2','#563322'],
- ['grill','串焼き','#38231d',paper],['sushi','いなり寿し',indigo,paper],['chopsticks','遊 膳','#3e3030',gold],
+ ['sake','日本酒','#a4382b',paper],['sushi','いなり寿し',indigo,paper],['chopsticks','遊 膳','#3e3030',gold],
  ['yatsuhashi','八ッ橋',red,paper],['textiles','ちりめん','#762b47',paper],['gifts','島田神具店','#353047',paper],
  ['senbei','稲荷せんべい','#362623',paper],['meal','御食事処','#403024',paper],['ice','ソフトクリーム','#ede3b9','#395b31'],
  ['cake','和菓子','#562a2a',paper],['takeout','COFFEE','#282220',paper],['strawberry','伏見稲荷 そらつき','#a45c60',paper]
 ];
 const hangings=[
  ['noodles','ラーメン',red,paper],['teaSide','伊藤久右衛門',paper,ink],['drug','薬',paper,red],['nezameSide','祢ざめ家',paper,ink],
- ['giftSide','京みやげ',indigo,paper],['sweetSide','稲荷煎餅',paper,ink],['roast','串焼き',red,paper],['wafer','いなりや','#282227',paper],
+ ['giftSide','京みやげ',indigo,paper],['sweetSide','稲荷煎餅',paper,ink],['daruma','くすり',paper,red],['wafer','いなりや','#282227',paper],
  ['amazake','あまざけ',paper,'#642b22'],['cold','冷やしあめ',paper,ink],['zenzai','ぜんざい',red,paper],['mochiSide','末吉餅',paper,'#82312b'],
  ['teaBag','宇治茶',indigo,paper],['giftBox','御土産',paper,red],['chayaSide','参道茶屋','#332924',paper],['fabric','ちりめん','#f3dfcb','#9b3748'],
  ['rice','いなり寿し',paper,ink],['dango','焼きだんご',red,paper],['soy','お豆腐ソフト',paper,'#324e3b'],['fox','きつね煎餅',paper,ink],
  ['shrine','神具',paper,ink],['pickle','京つけもの','#343443',paper],['uji','抹茶','#486240',paper],['teahouse','甘味',paper,red]
 ];
-const surfaces=['linen','slats','screen','glass','shutter','brick','floral','shelf','reed','lattice','teaWrap','lantern','paper','window','board','berries','tile','wall',
+const surfaces=['slats','screen','glass','brick','floral','shelf','lattice','teaWrap','window','board','berries','tile','wall',
  'paving','bottles','kitchen','wrappers','foxPack','oicy'];
-const W=1536,H=1152;
-const cells=new Map(approachCells);
+const W=1536,H=1280;
+const cells=new Map([...approachCells,...bridgeCells,...inariStreetCells,...marketCells]);
 for(const [i,[id]]of signs.entries())cells.set(id,[i%6*256,Math.floor(i/6)*96,256,96]);
 for(const [i,[id]]of hangings.entries())cells.set(id,[i*64,384,64,208]);
-for(const [i,id]of surfaces.entries())cells.set(id,[i%6*256,592+Math.floor(i/6)*108,256,108]);
+for(const [i,id]of surfaces.entries()){
+ const slot=i<17?i:i+1;
+ const width=slot<12?166:256;
+ cells.set(id,[slot%6*width,592+Math.floor(slot/6)*108,width,108]);
+}
+// The crosswise patterns and white swatch need less horizontal resolution.
+// Pack the narrow sign and the bridge shop boards next to these five cells.
+for(const [id,x,y,w]of [
+ ['linen',1280,808,96],['shutter',1376,808,64],['paper',1440,808,24],
+ ['reed',512,916,128],['lantern',640,916,96]
+]){
+ cells.set(id,[x,y,w,108]);surfaces.push(id);
+}
 
 // Padded bounds avoid colour bleeding into oblique views of projecting signs.
 export function printBounds(id){
@@ -172,7 +186,13 @@ function paint(c){
  c.textAlign='center';c.textBaseline='middle';
  for(const [id,bounds]of cells){
   const [x,y,w,h]=bounds;c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();
-  if(approachCells.has(id))paintApproach(c,id,w,h);
+  if(approachCells.has(id)||bridgeCells.has(id))paintApproach(c,id,w,h);
+  else if(inariStreetCells.has(id))paintInariStreet(c,id,w,h);
+  else if(marketCells.has(id)||id==='pharmacy'||id==='drug'||id==='daruma')paintMarket(c,id,w,h);
+  else if(w===166&&surfaces.includes(id)){
+   // Preserve the original pattern pitch on the twelve compressed swatches.
+   c.transform(w/256,0,0,1,0,0);pattern(c,id,256,h);
+  }
   else if(surfaces.includes(id))pattern(c,id,w,h);
   else{
    const [,text,bg,fg]=[...signs,...hangings].find(row=>row[0]===id);
@@ -196,6 +216,18 @@ function paint(c){
 }
 
 const atlases=new WeakMap();
+const luminousPrints=new WeakMap();
+
+// One mode-controlled material for the two sides of the station street.
+// The MIO owner runs the existing day/night transition for the shared map.
+export function merchantLitPrint(root){
+ if(luminousPrints.has(root))return luminousPrints.get(root);
+ const map=merchantPrintTexture(root);
+ const lit=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:.8,side:THREE.DoubleSide,
+  emissiveMap:map,emissive:'#fffaef',emissiveIntensity:.12});
+ luminousPrints.set(root,lit);return lit;
+}
+
 export function merchantPrintTexture(root){
  if(atlases.has(root))return atlases.get(root);
  const canvas=typeof document==='undefined'?null:document.createElement('canvas');

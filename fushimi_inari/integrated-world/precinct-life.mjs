@@ -1,6 +1,6 @@
 import {createStampHandleGeometry,createCommemorativeInkGeometry} from './reception-stamp-geometry.mjs';
 import * as THREE from 'three';
-import {installPrayerBells} from './naihaiden-offerings.mjs';
+import {installPrayerBells,installOkumiyaBells} from './prayer-bells.mjs';
 import {createActivity} from './activity-state.mjs';
 import {createKitsune,createAttendant} from './precinct-models.mjs?v=32';
 import {upgradeReceptionAttendant} from './reception-attendant.mjs?v=34';
@@ -18,7 +18,7 @@ export function sculptEntranceFoxes(g){
   }
 }
 
-export function installPrecinctLife(root,legacy,callbacks,offeringGrille){
+export function installPrecinctLife(root,legacy,callbacks,offeringGrille,shrineBells=[]){
   const updates=[],world=new THREE.Vector3();
   const register=(object,data)=>{object.userData.interactable={...data,language:'en',note:'Interpretive activity in a reconstructed shrine.'};legacy.interactables.push(object);};
   const foxes=[];root.traverse(o=>{if(o.userData.foxStatue)foxes.push(o);});
@@ -26,7 +26,7 @@ export function installPrecinctLife(root,legacy,callbacks,offeringGrille){
   const reception=root.getObjectByName('Mapped shrine reception');
   if(reception){
     const person=createAttendant();person.position.set(2.2,.12,11.83);reception.add(person);
-    const animateImported=upgradeReceptionAttendant(person);
+    const animateImported=upgradeReceptionAttendant(person,root);
     const paper=box(reception,.36,.012,.25,mat('#eee5d2'),2.2,1.275,12.03);
     const stamp=mesh(reception,createStampHandleGeometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72}),2.25,1.30,12.04);
     const seal=mesh(reception,createCommemorativeInkGeometry(),mat('#b53c32'),2.25,1.282,12.04);seal.visible=false;
@@ -68,5 +68,8 @@ export function installPrecinctLife(root,legacy,callbacks,offeringGrille){
     updates.push({object:bell,run:()=>{const t=activity.progress(performance.now()),sway=.14*Math.sin(t*Math.PI*8)*(1-t);bell.rotation.z=sway;rope.rotation.z=sway;rope.position.x=x+sway*.6;}});
   }
   if(offeringGrille)updates.push(installPrayerBells(offeringGrille));
-  return {update(camera){for(const update of updates){update.object.getWorldPosition(world);if(camera.position.distanceToSquared(world)<4900)update.run(camera);}},stats:{foxes:foxes.length,attendants:reception?1:0,ladles:ladles.length,bells:bells.length+(offeringGrille?9:0)}};
+  const okumiya=legacy.interactables.find(o=>o.parent?.userData?.okumiyaDetail);
+  const extra=[...shrineBells,installOkumiyaBells(okumiya?.parent)].filter(Boolean);
+  updates.push(...extra);
+  return {update(camera){for(const update of updates){update.object.getWorldPosition(world);if(camera.position.distanceToSquared(world)<4900)update.run(camera);}},stats:{foxes:foxes.length,attendants:reception?1:0,ladles:ladles.length,bells:bells.length+(offeringGrille?9:0)+extra.reduce((sum,b)=>sum+(b.bellCount??1),0)}};
 }

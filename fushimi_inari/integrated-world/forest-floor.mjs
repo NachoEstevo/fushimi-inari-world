@@ -8,7 +8,8 @@ const floors=new WeakMap();
 export function forestFloor(positions,ground){
   if(!positions?.length)return ground;
   if(floors.has(positions))return floors.get(positions);
-  const step=10,xMin=1,zMin=-60,cols=145,rows=96;
+  // Include the outer roadbed tiles selected by integratedDetail.
+  const step=10,xMin=1,zMin=-63,cols=145,rows=100;
   const first=new Int32Array(cols*rows).fill(-1),last=new Int32Array(first.length);
   for(let i=0;i<positions.length;i+=9){
     const x=Math.floor(Math.min(positions[i],positions[i+3],positions[i+6])/step)-xMin;

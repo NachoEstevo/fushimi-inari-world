@@ -2,16 +2,18 @@ import * as THREE from 'three';
 
 // Editable sculpture source. Run shinme-horse-bake.mjs to regenerate the
 // unified runtime surface; no remeshing or extra batches run in the world.
-function loft(parts,material,z,sections,segments=12,sides=10){
+// Rows run along the pavilion's Z axis. Each carries height, depth in the
+// silhouette, breadth and an optional lateral shift for a turn of the head.
+function loft(parts,material,z,sections,segments,sides){
   const center=new THREE.CatmullRomCurve3(sections.map(([x,y])=>new THREE.Vector3(x,y,0)));
-  const radius=new THREE.CatmullRomCurve3(sections.map(([, ,a,b])=>new THREE.Vector3(a,b,0)));
+  const radius=new THREE.CatmullRomCurve3(sections.map(([,,a,b,x=0])=>new THREE.Vector3(a,b,x)));
   const positions=[],indices=[];
   for(let i=0;i<=segments;i++){
     const t=i/segments,p=center.getPoint(t),tangent=center.getTangent(t),r=radius.getPoint(t);
     const length=Math.hypot(tangent.x,tangent.y),nx=-tangent.y/length,ny=tangent.x/length;
     for(let j=0;j<sides;j++){
       const angle=2*Math.PI*j/sides,c=Math.cos(angle),s=Math.sin(angle);
-      positions.push(p.x+nx*Math.max(.002,r.x)*c,p.y+ny*Math.max(.002,r.x)*c,z+Math.max(.002,r.y)*s);
+      positions.push(r.z-Math.max(.002,r.y)*s,p.y+ny*Math.max(.002,r.x)*c,z+p.x+nx*Math.max(.002,r.x)*c);
     }
   }
   for(let i=0;i<segments;i++)for(let j=0;j<sides;j++){
@@ -19,7 +21,7 @@ function loft(parts,material,z,sections,segments=12,sides=10){
     indices.push(a,b,c,b,d,c);
   }
   for(const [ring,t,reverse] of [[0,0,true],[segments,1,false]]){
-    const p=center.getPoint(t),cap=positions.length/3;positions.push(p.x,p.y,z);
+    const p=center.getPoint(t),cap=positions.length/3;positions.push(radius.getPoint(t).z,p.y,z+p.x);
     for(let j=0;j<sides;j++){
       const a=ring*sides+j,b=ring*sides+(j+1)%sides;
       indices.push(cap,...(reverse?[b,a]:[a,b]));
@@ -30,30 +32,68 @@ function loft(parts,material,z,sections,segments=12,sides=10){
   geometry.setIndex(indices);geometry.computeVertexNormals();parts.put(geometry,material);
 }
 
+// South pavilion. The frontal photograph in nabesan.cloudfree.jp/
+// sk18fushimiinari.html (IMG_1481) shows the broad breast, lifted head
+// and white flanks visible behind the green lattice. The pose beyond the
+// window and the hidden hindquarters are an interpretation.
 export function addShinmeHorseSource(parts,p,z){
-  const shape=(sections,segments=12,sides=10,offset=0)=>loft(parts,p.paper,z+offset,sections,segments,sides);
-  // Withers, rounded ribcage and hindquarters; the arched neck joins the chest.
-  shape([[-.70,1.52,.025,.025],[-.50,1.53,.28,.23],[-.24,1.53,.36,.28],
-    [.19,1.54,.36,.28],[.49,1.56,.33,.27],[.69,1.59,.22,.18],[.75,1.61,.02,.02]],16,12);
-  shape([[-.32,1.40,.10,.10],[-.39,1.58,.29,.22],[-.48,1.80,.28,.22],[-.61,2.10,.22,.18],
-    [-.67,2.31,.15,.14],[-.68,2.40,.07,.10]],12,12);
-  // A long cheek and tapered lower face give the head its equine profile.
-  shape([[-.67,2.43,.08,.10],[-.74,2.34,.16,.15],[-.82,2.23,.16,.16],
-    [-.94,2.12,.13,.13],[-1.04,2.04,.12,.13],[-1.09,2.02,.045,.06]],12,10);
+  const form=(rows,segments=18,sides=14)=>loft(parts,p.paper,z,rows,segments,sides);
+  form([
+    [-.80,1.51,.013,.018,-.058],[-.747,1.518,.197,.18,-.057],[-.604,1.515,.329,.279,-.05],
+    [-.405,1.515,.374,.321,-.044],[-.21,1.496,.386,.333,-.028],[.06,1.464,.365,.312],
+    [.296,1.492,.322,.279,.032],[.503,1.533,.35,.298,.051],[.681,1.551,.307,.28,.068],
+    [.795,1.553,.195,.213,.074],[.833,1.55,.021,.028,.076]
+  ],32,24);
+  // Lift from the withers to the poll. Between them the neck curves to
+  // the animal's left, the muzzle returning slightly toward the viewer.
+  form([
+    [-.413,1.43,.06,.08,-.04],[-.493,1.58,.335,.258,-.062],
+    [-.581,1.748,.342,.228,-.098],[-.697,1.935,.264,.183,-.152],
+    [-.767,2.109,.21,.139,-.185],[-.839,2.251,.16,.12,-.202],
+    [-.92,2.33,.098,.097,-.204]
+  ],22,20);
+  form([
+    [-.835,2.37,.049,.088,-.207],[-.922,2.34,.159,.127,-.202],
+    [-1.016,2.234,.173,.156,-.185],[-1.097,2.139,.149,.13,-.172],
+    [-1.172,2.018,.111,.101,-.153],[-1.235,1.929,.114,.114,-.135],
+    [-1.272,1.858,.093,.105,-.125],[-1.278,1.82,.047,.069,-.119],
+    [-1.26,1.804,.014,.024,-.119]
+  ],27,18);
   for(const side of [-1,1]){
-    const shift=side*.015,legZ=side*.14;
-    // Forearm/knee/cannon/fetlock and rounded thigh/hock rather than straight posts.
-    shape([[-.40+shift,1.68,.055,.06],[-.44+shift,1.43,.16,.13],[-.46+shift,1.22,.13,.11],
-      [-.49+shift,.99,.085,.075],[-.48+shift,.76,.06,.06],[-.51+shift,.49,.06,.06]],9,8,legZ);
-    shape([[.43+shift,1.72,.06,.07],[.48+shift,1.48,.19,.14],[.58+shift,1.28,.17,.13],
-      [.67+shift,1.05,.10,.085],[.63+shift,.85,.075,.07],[.59+shift,.55,.06,.06],
-      [.57+shift,.49,.06,.06]],9,8,legZ);
-    shape([[-.67,2.36,.055,.05],[-.66,2.53,.047,.04],[-.69,2.67,.006,.008]],5,8,side*.095);
+    const x=side*.157-.057,d=side*.049;
+    // Shoulder, narrowing forearm, carpus, cannon and pastern.
+    form([
+      [-.456,1.728,.133,.095,x],[-.523,1.557,.227,.154,x],[-.552,1.382,.201,.162,x],
+      [-.504,1.194,.133,.105,x],[-.514,1.068,.089,.078,x],
+      [-.563+d,.902,.061,.058,x],[-.562+d,.856,.071,.065,x],
+      [-.555+d,.793,.054,.051,x],[-.543+d,.63,.042,.044,x],
+      [-.536+d,.581,.058,.058,x],[-.587+d,.472,.054,.059,x],[-.613+d,.435,.048,.054,x]
+    ],32,14);
+    const rear=.067+side*.167,shift=side*.072;
+    // Thigh, high hock, straight cannon, rounded fetlock.
+    form([
+      [.502,1.773,.064,.058,rear],[.567,1.564,.251,.148,rear],
+      [.527,1.325,.238,.139,rear],[.504,1.197,.166,.116,rear],
+      [.611+shift,.994,.113,.086,rear],[.687+shift,.882,.089,.071,rear],
+      [.665+shift,.796,.062,.051,rear],[.651+shift,.629,.049,.046,rear],
+      [.65+shift,.57,.059,.056,rear],[.604+shift,.468,.05,.057,rear],[.585+shift,.431,.046,.057,rear]
+    ],31,14);
+    const cheek=-.191+side*.088,ear=-.203+side*.094;
+    form([[-.901,2.249,.05,.05,cheek],[-.989,2.147,.108,.059,cheek],
+      [-1.112,2.045,.08,.05,cheek+.02],[-1.194,1.956,.03,.029,cheek+.035]],12);
+    form([[-1.023,2.33,.04,.049,cheek+.04*side],[-1.092,2.288,.045,.048,cheek+.044*side],
+      [-1.145,2.237,.018,.015,cheek+.043*side]],8);
+    form([[-.905,2.395,.056,.042,ear],[-.907,2.489,.048,.061,ear+side*.018],
+      [-.932,2.573,.035,.045,ear+side*.04],[-.964,2.667,.005,.007,ear+side*.048]],14);
   }
-  // Carved mane and falling tail remain pale like the photographed statue.
-  shape([[-.58,2.48,.04,.08],[-.45,2.30,.075,.09],[-.32,2.08,.075,.09],
-    [-.14,1.90,.08,.09],[.01,1.78,.025,.035]],10,8);
-  shape([[-.69,2.45,.045,.08],[-.78,2.40,.055,.10],[-.86,2.33,.015,.035]],6,8);
-  shape([[.70,1.68,.075,.09],[.83,1.51,.09,.09],[.90,1.23,.09,.08],
-    [.91,.98,.07,.06],[.95,.83,.015,.018]],8,8);
+  // Carved locks at the crest and forelock.
+  form([[-.985,2.461,.055,.067,-.21],[-.827,2.449,.082,.086,-.207],
+    [-.624,2.296,.086,.086,-.179],[-.483,2.094,.085,.082,-.138],
+    [-.346,1.936,.084,.076,-.059],[-.228,1.818,.039,.052,-.052]]);
+  form([[-.954,2.451,.062,.061,-.218],[-1.05,2.423,.054,.086,-.196],
+    [-1.135,2.355,.052,.075,-.186],[-1.177,2.288,.021,.035,-.212]],12);
+  // The carved tail sweeps to one side, clear of both hocks.
+  form([[.724,1.775,.047,.077,.065],[.878,1.669,.091,.099,.104],
+    [.959,1.424,.096,.126,.128],[.967,1.113,.088,.108,.132],
+    [1.018,.836,.068,.098,.195],[1.117,.704,.041,.076,.297],[1.152,.671,.008,.016,.338]]);
 }

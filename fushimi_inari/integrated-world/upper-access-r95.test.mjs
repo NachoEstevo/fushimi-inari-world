@@ -36,3 +36,20 @@ test('prior trees and stone boundary owners suppress duplicates; missing support
  const empty=fixture();empty.options={};assert.equal(build(empty).built,false);assert.equal(empty.root.children.length,0);assert.equal(empty.colliders.length,0);
  const blocked=fixture();blocked.colliders.push({type:'box',args:[108,-18,20,10,0,0,100,'existing_balustrade_owner']});const result=build(blocked);assert.equal(result.edges.length,0);assert.equal(result.posts.length,0);
 });
+
+test('probes beyond the stair sampling area still check roofs from outside the local patch',()=>{
+ const open=fixture(),closed=fixture();
+ for(const f of [open,closed]){
+  f.features={buildings:[]};
+  for(const s of f.network.segments)if(s.id==='way/626313768'){
+   for(const key of ['a','b']){
+    const [x,y,z]=s[key];s[key]=[x,y,z-10];
+   }
+  }
+ }
+ closed.features.buildings.push({points:[[91,0,-33],[121,0,-33],[121,0,-30],[91,0,-30]]});
+ const before=build(open),after=build(closed);
+ assert.ok(before.edges.some(e=>e.side===-1));
+ assert.ok(!after.edges.some(e=>e.side===-1));
+ assert.deepEqual(after.edges.filter(e=>e.side===1),before.edges.filter(e=>e.side===1));
+});

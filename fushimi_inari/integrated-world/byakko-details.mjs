@@ -90,11 +90,25 @@ export function refineByakkoDetails(object,materials){
 
 // Called after geographic remapping. Geometry, footing and collision share the
 // same world transform rather than independently copying source coordinates.
-export function seatByakkoDetails(root,surfaces,colliders){
+export function seatByakkoDetails(root,surfaces,colliders,stairs){
   const group=root.getObjectByName('Byakko photographed granite pedestal and fox case');
   if(!group)return null;
   const report=group.parent.userData.byakkoDetails;
   if(report.seated)return report;
+  // iqK2tg-TxbY 06:09 resolves the case in the old frontal reference:
+  // it is the north member of the pair on the shared staircase. Only retire
+  // the inferred extra assembly when its mapped replacement was seated.
+  const mapped=stairs?.records?.find(r=>r.id==='way/1051399549');
+  if(mapped&&colliders.some(c=>c.args.at(-1)==='okumiya_stair_lantern_'+mapped.id)){
+    group.removeFromParent();
+    for(const child of group.children)child.geometry.dispose();
+    delete report.proposedLocalCollider;
+    delete report.localPosition;
+    return Object.assign(report,{seated:true,worldCenter:mapped.center,owner:mapped.id,
+      footingBottom:mapped.bottom,dimensions:'Mapped stair guardian on terrain-seated granite',
+      placementRisk:'Stair pair visible in iqK2tg-TxbY at 06:09. Carving and scale inferred.',
+      materialBatches:mapped.batches,wireSegments:0});
+  }
   group.updateWorldMatrix(true,false);
   const center=group.localToWorld(new THREE.Vector3());
   const corners=[[-.75,-.71],[.75,-.71],[-.75,.71],[.75,.71]].map(([x,z])=>group.localToWorld(new THREE.Vector3(x,0,z)));

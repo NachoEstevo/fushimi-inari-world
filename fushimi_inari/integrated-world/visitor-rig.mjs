@@ -1,5 +1,6 @@
-import {PropertyBinding,Quaternion,Vector3} from 'three';
+import {MathUtils,PropertyBinding,Quaternion,Vector3} from 'three';
 import {gaitRadiansPerMeter} from './visitor-navigation.mjs';
+import {plantVisitorSteps} from './visitor-footwork.mjs';
 const strides=new WeakMap();
 const names=['Body_1','UpperLeg.L','UpperLeg.R','LowerLeg.L','LowerLeg.R','UpperArm.L','UpperArm.R','Head','Foot.L','Foot.R'];
 
@@ -28,16 +29,30 @@ export function resetVisitorRig(rig){
 }
 
 export function setVisitorStride(state,model,elder=false){
- if(elder)state.speed*=.85;
+ if(elder){state.radiansPerMeter=8.3;state.speed*=.85;}
  if(!model.userData.visitorRobe)return;
  // The robe has a narrower hem. Shorten steps and reduce travel speed
  // together so the character keeps a relaxed rhythm.
  state.radiansPerMeter=10.5;state.speed*=.77;
 }
-const lateralAxis=new Vector3(1,0,0);
+const lateralAxis=new Vector3(1,0,0),forwardAxis=new Vector3(0,0,1);
 const angle=value=>Math.acos(Math.min(1,Math.max(-1,value)));
-export function poseVisitorGait(rig,phase,weight,cadence=gaitRadiansPerMeter){
- if(weight<=0)return;
+export function poseWalkingVisitor(p,dt,distance){
+ const s=p.state,cadence=s.radiansPerMeter??gaitRadiansPerMeter;
+ // At street distance a simple repeating stride suffices. Close to the
+ // player, keep the same planted foot through stops, slopes and turns.
+ // Acquire the close pose as the feet pass one another. Keep it when
+ // moving away to avoid switching gaits halfway through a step.
+ if(p.steps||p.aside||distance<12&&((p.gait??0)<.02||Math.abs(Math.cos(s.phase))<.15)){
+  p.steps=plantVisitorSteps(p,dt,Math.PI/(2*cadence));
+ }
+ p.gait=MathUtils.damp(p.gait??0,s.travel>0?1:0,9,dt);
+ poseVisitorGait(p.bones,s.phase,p.gait,cadence,p.steps);
+}
+
+export function poseVisitorGait(rig,phase,weight,cadence=gaitRadiansPerMeter,steps){
+ const load=steps?.pelvis??weight,solve=steps?1:weight;
+ if(load<.0001)return;
  const {model,legs,rotation}=strides.get(rig),body=rig.Body_1.bone;
  // Feet are separate controls in the same frame as Body. During stance a
  // sole travels backwards exactly as far as the root moves forwards.
@@ -45,27 +60,43 @@ export function poseVisitorGait(rig,phase,weight,cadence=gaitRadiansPerMeter){
  const t=phase/Math.PI-2*Math.floor(phase/(2*Math.PI));
  const support=1-2*(t%1);
  const thigh=legs[0].knee.position.y,shin=thigh*1.16;
- const height=Math.sqrt(Math.max(0,(thigh+shin-.02)**2-(reach*support)**2));
- const anchor=legs[0].foot.position;
- body.position.y+=(anchor.y+height-legs[0].hip.position.y-body.position.y)*weight;
- body.position.z+=(anchor.z-legs[0].hip.position.z-body.position.z)*weight;
- body.position.x+=Math.sin(phase)*.018*weight;
+ const sway=steps?.balance??Math.sin(phase),stride=steps?.stride??Math.cos(phase);
+ body.position.x+=sway*.028*load;
+ body.position.z+=(rig['Foot.L'].position.z-legs[0].hip.position.z+.034*weight-body.position.z)*load;
+ const extension=(thigh+shin-.02)**2;
+ let height=Infinity;
  for(let i=0;i<2;i++){
-  const {hip,knee,foot,arm,lateral}=legs[i],swing=i===0?t>=1:t<1;
-  const u=(t%1)*Math.PI,lift=swing?Math.sin(u)**2:0;
-  const advance=swing?-Math.cos(u):support;
-  foot.position.z+=advance*reach*weight;
-  foot.position.y+=.125*lift*weight;
-  if(swing)foot.quaternion.premultiply(rotation.setFromAxisAngle(lateralAxis,.23*lift*Math.cos(u)*weight));
-  // Solve the knee in the plane of travel. This works in character space
-  // even when the parent is rotated, scaled or many metres from the origin.
+  const {hip,foot}=legs[i];
+  if(!steps){
+   const swing=i===0?t>=1:t<1;
+   const u=(t%1)*Math.PI,lift=swing?Math.sin(u)**2:0;
+   foot.position.z+=(swing?-Math.cos(u):support)*reach*weight;
+   foot.position.y+=.125*lift*weight;
+   if(swing)foot.quaternion.premultiply(rotation.setFromAxisAngle(lateralAxis,.23*lift*Math.cos(u)*weight));
+  }
+  const forward=foot.position.z-body.position.z-hip.position.z;
+  const side=foot.position.x-body.position.x-hip.position.x;
+  height=Math.min(height,foot.position.y-hip.position.y+Math.sqrt(Math.max(0,extension-forward*forward-side*side)));
+ }
+ body.position.y+=(height-body.position.y)*load;
+ if(rig.Torso){
+  const twist=stride*.083*weight;
+  rig.Torso.bone.rotateX(.068*weight);rig.Head.bone.rotateX(-.02*weight);
+  rig.Torso.bone.rotateY(twist);rig.Torso.bone.rotateZ(-.022*sway*load);
+  rig.Head.bone.rotateY(-twist*.82);
+ }
+ for(let i=0;i<2;i++){
+  const {hip,knee,foot,arm,lateral}=legs[i];
+  const dx=foot.position.x-body.position.x-hip.position.x;
   const dz=foot.position.z-body.position.z-hip.position.z;
   const dy=body.position.y+hip.position.y-foot.position.y;
-  const distance=Math.hypot(dy,dz);
+  const vertical=Math.hypot(dx,dy),distance=Math.hypot(vertical,dz);
   const flex=angle((distance*distance-thigh*thigh-shin*shin)/(2*thigh*shin));
-  const tilt=Math.atan2(dz,dy)+angle((distance*distance+thigh*thigh-shin*shin)/(2*distance*thigh));
-  hip.quaternion.slerp(rotation.setFromAxisAngle(lateralAxis,Math.PI-tilt),weight);
-  knee.quaternion.slerp(rotation.setFromAxisAngle(lateralAxis,flex),weight);
-  arm.quaternion.premultiply(rotation.setFromAxisAngle(lateral,(i===0?1:-1)*.23*Math.cos(phase)*weight));
+  const tilt=Math.atan2(dz,vertical)+angle((distance*distance+thigh*thigh-shin*shin)/(2*distance*thigh));
+  hip.quaternion.slerp(rotation.setFromAxisAngle(lateralAxis,Math.PI-tilt),solve);
+  hip.quaternion.premultiply(rotation.setFromAxisAngle(forwardAxis,Math.atan2(dx,dy)*solve));
+  knee.quaternion.slerp(rotation.setFromAxisAngle(lateralAxis,flex),solve);
+  const arc=model.userData.visitorRobe ? .107 : .155;
+  arm.quaternion.premultiply(rotation.setFromAxisAngle(lateral,(i===0?1:-1)*arc*stride*weight));
  }
 }

@@ -1,4 +1,4 @@
-// Last 128 rows of the shared shop sheet. The observed hardware, notices
+// Rows 1024–1151 of the shared shop sheet. The observed hardware, notices
 // and products are redrawn locally. No photographs, addresses, schedules or
 // advertising copy are baked in.
 export const approachCells=new Map([
@@ -13,6 +13,15 @@ export const approachCells=new Map([
  ['jrPlan',[1360,1088,88,64]],['deli',[1448,1088,88,64]]
 ]);
 
+export const bridgeCells=new Map([
+ ['honkeWall',[1464,808,72,216]],['picoPoster',[736,916,80,108]],
+ ['picoBar',[816,916,200,54]],['picoMint',[816,970,100,54]],['taiyaki',[916,970,100,54]],
+ ['picoMenu',[1016,916,80,108]],['miso',[1096,916,40,108]],['yuko',[1136,916,40,108]],
+ ['omiya',[1176,916,102,54]],['omiyaDoor',[1176,970,102,54]],
+ ['hto',[1278,916,104,54]],['yayoi',[1278,970,104,54]],
+ ['olive',[1382,916,82,54]],['kyoshin',[1382,970,82,54]]
+]);
+
 export function paintApproach(c,id,w,h){
  const white='#f8f7ec',red='#bd2c28',navy='#34424d',ink='#39302b',paper='#fff3d8';
  const sans='"Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif';
@@ -24,8 +33,67 @@ export function paintApproach(c,id,w,h){
  const gradient=(a,b)=>{
   const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,a);g.addColorStop(1,b);rect(0,0,w,h,g);
  };
+ const mincho='"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif';
+ const column=(text,x,y,pitch,size,color=ink)=>{
+  for(const [j,ch]of [...text].entries())label(x,y+j*pitch,size,ch,color,size,mincho);
+ };
  rect(0,0,w,h,white);
- if(id==='daily'){
+ if(id==='honkeWall'){
+  rect(0,0,w,h,'#ebe2cd');
+  column('手焼き',57,16,15,14);
+  column('稲荷せんべい処',39,26,14.4,15);
+  column('いな里屋本家',19,91,20,23);
+ }else if(id==='miso'){
+  column('味噌せんべい',w/2,17,15,17);
+  rect(26,7,6,20,red);
+ }else if(id==='yuko'){
+  rect(0,0,w,28,'#cf4f46');label(w/2,16,11,'京銘菓',white);
+  column('夕子',w/2,47,32,26,red);
+ }else if(id==='omiya'){
+  gradient('#615d5d','#322e30');label(w/2,28,32,'近 江 家',white,w-18,mincho);
+ }else if(id==='omiyaDoor'){
+  label(w/2,26,30,'近 江 家',ink,w-17,mincho);
+ }else if(id==='picoPoster'){
+  gradient('#474249','#302f34');
+  label(21,11,8,'Organic',paper);
+  label(40,24,18,'COFFEE',white);
+  rect(26,38,28,30,white);rect(28,40,24,26,'#393538');rect(23,36,34,6,white);
+  label(40,54,12,'Pico',white,21,'Georgia, serif');
+  label(40,80,11,'Take Out',white);rect(26,90,20,6,'#5edbae');
+  for(let j=0;j<8;j++)rect(46+j,85+j,1,16-j*2,'#5edbae');
+ }else if(id==='picoMint'){
+  rect(0,0,w,h,'#27aa87');label(w/2,18,19,'Pico',white,70,'Georgia, serif');
+  label(w/2,37,10,'Coffee & Smoothies',white);
+ }else if(id==='picoMenu'){
+  gradient('#363539','#273434');label(w/2,13,11,'Pico',white);
+  for(let i=0;i<12;i++){
+   const x=17+(i%3)*23,y=26+Math.floor(i/3)*21;
+   rect(x-6,y,12,10,['#cc9570','#ebe3bf','#89b383','#d9898e'][i%4]);
+   rect(x-7,y-2,14,2,white);rect(x-8,y+12,16,1,white);rect(x-5,y+14,10,1,white);
+  }
+ }else if(id==='taiyaki'){
+  gradient('#8b4841','#bb8043');
+  disc(27,28,17,'#f6cf7d');disc(22,25,2,'#86442c');
+  for(let j=0;j<9;j++)rect(42+j,26-j,1,4+j*2,'#f6cf7d');
+  label(74,28,16,'たい焼き',white,39,mincho);
+ }else if(id==='picoBar'){
+  gradient('#3b3437','#302d2d');
+  label(100,14,17,'Pico',white,84,'Georgia, serif');
+  label(100,34,15,'COFFEE     HOT CHOCOLATE',paper);
+  for(let i=0;i<6;i++)rect(i*31+10,45,26,1,'#fff8e1af');
+ }else if(id==='hto'){
+  label(w/2,16,17,'HTOビル','#475d7f');rect(0,26,w,28,'#275597');
+  label(w/2,40,15,'税理士事務所',white,w-17);
+ }else if(id==='olive'){
+  gradient('#5f775e','#354d45');
+  label(w/2,15,11,'美 容 室',paper,w-18);
+  label(w/2,35,18,'オリーブ',white,w-11,mincho);
+ }else if(id==='kyoshin'){
+  label(w/2,18,14,'京都信用金庫',ink);
+  label(w/2,36,13,'稲荷支店','#504b46',w-20);
+ }else if(id==='yayoi'){
+  rect(0,0,w,h,'#282c30');label(w/2,16,12,'弥生刃物',white);label(w/2,36,18,'YAYOI KNIFE',white);
+ }else if(id==='daily'){
   rect(0,0,w,h,'#373947');
   label(w/2,27,46,'Daily',white,w-16,'Georgia, serif');
   label(w/2,50,11,'Y A M A Z A K I',white);

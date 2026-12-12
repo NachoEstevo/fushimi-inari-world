@@ -7,7 +7,7 @@ import {batch,finish,sculpt,paw,headProfile,patina} from './romon-kitsune.mjs';
 // silhouettes from behind, including the gilded jewels on their curled tails.
 const bronze='#617676',gold='#edb856',red='#d32f25';
 
-function seatedBody(body){
+export function seatedBody(body){
  // The haunches support a high, slender breast. The long front legs slope
  // forward, past the tip of the nose when seen from outside the court.
  body('y',14,bronze,[
@@ -92,7 +92,7 @@ function mouth(head,rice){
  }
 }
 
-function votiveBib(cloth){
+export function votiveBib(cloth){
  // A front panel with a short woven border. The sides gather behind
  // the neck, tapering down to the width of the ties at the back.
  const gather=(p,u,v,t)=>{

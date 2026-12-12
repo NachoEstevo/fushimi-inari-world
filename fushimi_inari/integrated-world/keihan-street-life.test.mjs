@@ -20,6 +20,15 @@ test('three extra walkers use separate clear portions of existing mapped streets
  const assembly={root:new THREE.Group(),colliders:[],surfaces,walkHeight:(x,z)=>surfaces.height(x,z)};
  const plan=planKeihanStreetLife(assembly),extras=plan.routes.filter(r=>['west-food-street-arrival','hommachi-between','hommachi-south-rest'].includes(r.zone));
  assert.equal(extras.length,3);
+ for(const zone of ['west-food-street-arrival','west-food-street-3']){
+  const route=plan.routes.find(r=>r.zone===zone);
+  for(const [i,[x,,z]] of route.points.entries()){
+   assert.equal(surfaces.sample(x,z).segment.id,route.id,'both shoes stay on the same street at a junction');
+   if(i<2)continue;
+   const [ax,,az]=route.points[i-2],[bx,,bz]=route.points[i-1];
+   assert.ok((bx-ax)*(x-bx)+(bz-az)*(z-bz)>0,'offsets at a bend do not double back');
+  }
+ }
  for(const route of extras)for(const other of plan.routes){
   if(route===other)continue;
   const minimum=Math.min(...route.points.flatMap(a=>other.points.map(b=>Math.hypot(a[0]-b[0],a[2]-b[2]))));
@@ -150,4 +159,23 @@ for(const name of ['Casual_Male','Casual_Female','Kimono_Female'])test(`${name}:
  assert.ok(Math.abs(lifted.x)<.5&&lifted.z<.5,'wave stays near the body');
  for(let i=0;i<100;i++){resetVisitorRig(rig);captureVisitorPose(rig);posePersonGreeting(rig,.5,'wave');assert.ok(hand().distanceTo(lifted)<1e-6);}
  resetVisitorRig(rig);assert.ok(hand().distanceTo(resting)<1e-6);prepared.dispose();
+});
+
+test('only a clear and equipped market stall can replace the arrival patrol',()=>{
+ const patrol=[['west-food-street-arrival','mapped-street',-280,-100]];
+ const a=makeAssembly(),grill={x:-280,y:2,z:-97,width:2.10,height:.91,depth:.64};
+ a.keihanStreetContext={grill:{...grill,height:NaN}};
+ assert.equal(planKeihanStreetLife(a,patrol).routes.length,1);
+ a.keihanStreetContext.grill=grill;
+ // The market owns one parcel collider for the public domain.
+ a.colliders.push({type:'box',args:[-280,-94.5,2,2.5,0,2,5,'yataimura_terrace']});
+ const plan=planKeihanStreetLife(a,patrol),[chef]=plan.vendors;
+ assert.equal(plan.routes.length,0);
+ assert.equal(chef.kind,'yatai');
+ assert.ok(Math.abs(chef.z-grill.z-grill.depth-.29)<1e-5);
+ assert.equal(chef.yaw,Math.PI);
+ a.colliders.push({type:'box',args:[chef.x,chef.z,.1,.1,0,2,5,'kitchen']});
+ const blocked=planKeihanStreetLife(a,patrol);
+ assert.equal(blocked.routes.length,1);
+ assert.equal(blocked.vendors.length,0);
 });

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {makeShoulderTriangleHeight} from './omotesando-shoulders-layout.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
+import {mountainTrunk} from './forest-bark.mjs';
 import {leafClusterMaterial} from './leaf-cluster.mjs';
 
 const NAME='Okumiya main stair north wooded bank R96';
@@ -13,7 +14,7 @@ export function buildUpperAccessR96(root,features,surfaces,materials,colliders,o
  const old=root.getObjectByName(NAME);if(old)return old.userData;
  if(!options.terrainPositions?.length)return {built:false,reason:'Rendered terrain triangles required'};
  if(!features.paths.some(p=>p.id==='way/626313768'))return {built:false,reason:'Upper access source unavailable'};
- const wood=materials.woodMat??materials.timberMat??materials.roofMat;
+ const wood=options.trunk??materials.woodMat??materials.timberMat??materials.roofMat;
  if(!wood)return {built:false,reason:'Existing timber material required'};
  // Only the actual rendered planes may seat roots. Do not fall back to DEM.
  const nearby=[];const source=options.terrainPositions;
@@ -32,7 +33,17 @@ export function buildUpperAccessR96(root,features,surfaces,materials,colliders,o
  const leaf=typeof document!=='undefined'?leafClusterMaterial().clone():new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,side:THREE.DoubleSide,roughness:1});leaf.vertexColors=true;
  const batches=new Map(),trees=[],roots=[],growth=[],skipped=[],pending=[];
  const add=(g,m)=>{if(g.index){const old=g;g=g.toNonIndexed();old.dispose();}if(!batches.has(m))batches.set(m,[]);batches.get(m).push(g);};
- const beam=(a,b,r)=>{const p=new THREE.Vector3(...a),q=new THREE.Vector3(...b),d=q.clone().sub(p);add(new THREE.CylinderGeometry(r*.72,r,d.length(),7).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize())).translate(...p.add(q).multiplyScalar(.5).toArray()),wood);};
+ const beam=(a,b,r)=>{
+  const p=new THREE.Vector3(...a),q=new THREE.Vector3(...b),d=q.clone().sub(p);
+  const part=new THREE.CylinderGeometry(r*.72,r,d.length(),7);
+  if(options.trunk){
+   const uv=part.attributes.uv;
+   for(let i=0;i<uv.count;i++)uv.setY(i,(.45+uv.getY(i)*.44)/3);
+   part.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(uv.count*3).fill(.58),3));
+  }
+  part.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));
+  add(part.translate(...p.add(q).multiplyScalar(.5).toArray()),wood);
+ };
  let seed=96031;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const cloud=(x,y,z,rx,ry,rz,count,low)=>{
   const positions=[],colors=[],uv=[];
@@ -48,12 +59,21 @@ export function buildUpperAccessR96(root,features,surfaces,materials,colliders,o
   if(!positions.length)return 0;
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();add(g,leaf);return positions.length/18;
  };
- for(const [i,[x,z]]of upperAccessR96Pockets.entries()){
+ // Match the widened flight. Shift only the two pockets directly at
+ // its north edge so the copings keep their low bank of broadleaf cover.
+ const pockets=surfaces.stats?.okumiyaFlight
+   ?[[98.5,-25.8],[103.5,-26.72],[108.15,-27.48],[117,-31.5],[110.41,-26.94]]
+   :upperAccessR96Pockets;
+ for(const [i,[x,z]]of pockets.entries()){
   const y=sample(x,z);if(!Number.isFinite(y)){skipped.push({point:[x,z],reason:'No rendered support triangle'});continue;}
   if(!clear(x,z,.55)){skipped.push({point:[x,z],reason:'Public route or roof clearance'});continue;}
   // Existing forest remains the tree owner; add only safe low growth nearby.
   if(!occupied(x,z,.5)){
-   const h=9.1+i*.42;beam([x,y-.09,z],[x+.12,y+h*.72,z],.19);
+   const h=9.1+i*.42;
+   if(options.trunk){
+    const scale=i===1?.596:.462;
+    add(mountainTrunk().scale(scale,h*.777/9.8,scale).rotateY(i*1.13).translate(x,y,z),wood);
+   }else beam([x,y-.09,z],[x+.12,y+h*.72,z],.19);
    for(let n=0;n<3;n++){const a=n*2.4+i,cx=x+Math.cos(a)*.8,cz=z+Math.sin(a)*.8;if(!clear(cx,cz,.13))continue;beam([x,y+h*.48,z],[cx,y+h*.75,cz],.05);cloud(cx,y+h*.82,cz,1.8,1.6,1.6,180,false);}
    // Explicit basal buttresses follow rendered slope rather than a floating
    // radial star. Every end and midpoint must stay outside walking/roof/solid envelopes.
@@ -61,12 +81,12 @@ export function buildUpperAccessR96(root,features,surfaces,materials,colliders,o
     const angle=j*Math.PI/2+i*.47,tx=x+Math.cos(angle)*.95,tz=z+Math.sin(angle)*.95,mx=(x+tx)/2,mz=(z+tz)/2;
     const ty=sample(tx,tz),my=sample(mx,mz);
     if(!Number.isFinite(ty)||!Number.isFinite(my)||!clear(tx,tz,.16)||!clear(mx,mz,.16)||occupied(tx,tz,.14)||occupied(mx,mz,.14))continue;
-    beam([x,y+.25,z],[mx,my+.10,mz],.13);beam([mx,my+.10,mz],[tx,ty-.035,tz],.085);
+    beam([x,y+.119,z],[mx,my+.036,mz],.109);beam([mx,my+.036,mz],[tx,ty-.055,tz],.064);
     roots.push({a:[x,y,z],mid:[mx,my,mz],b:[tx,ty,tz]});
    }
    trees.push({root:[x,y,z],height:h});pending.push({type:'cylinder',args:[x,z,.21,y-.09,y+h*.72,'upper_access_r96_tree']});
   }else skipped.push({point:[x,z],reason:'Existing solid/tree owner'});
-  const cards=cloud(x,y+1.15,z,1.9,1.15,1.4,320,true);growth.push({root:[x,y,z],cards});
+  const cards=i===1&&surfaces.stats?.okumiyaFlight?cloud(x,y+.308,z,1.11,.356,.82,137,true):cloud(x,y+1.15,z,1.9,1.15,1.4,320,true);growth.push({root:[x,y,z],cards});
  }
  const group=new THREE.Group();group.name=NAME;let triangles=0;
  for(const [mat,parts]of batches){const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());g.computeBoundingSphere();triangles+=g.attributes.position.count/3;const mesh=new THREE.Mesh(g,mat);mesh.castShadow=mat!==leaf;mesh.receiveShadow=true;group.add(mesh);}

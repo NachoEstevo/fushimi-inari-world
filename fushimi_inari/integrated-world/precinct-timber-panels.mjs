@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import {polygonArea} from './entrance-area-surfaces-layout.mjs';
 
+// Adjacent parts can share an explicit site key. The sector pass can then
+// merge them after floor and collision queries. Pooling the whole map by
+// texture would draw distant buildings behind otherwise culled sectors.
+const siteMaterials=new WeakMap();
+
 // One opaque vertex-colour batch per compound, including depth-bearing
 // details. No intermediate Object3D, material or geometry per timber.
-export function precinctPanels(){
+export function precinctPanels(site){
  const points=[],uv=[],colors=[],palette=new Map();
  function face(vertices,tint,light=1){
   if(!palette.has(tint))palette.set(tint,new THREE.Color(tint));
@@ -26,7 +31,13 @@ export function precinctPanels(){
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
   const map=materials.architecturalSurfaceLibrary?.getMaps('plaster')?.map??null;
-  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.91,side:THREE.DoubleSide,map});
+  // Resolve the current library texture before reuse. Streaming fills it
+  // in place, while a replacement must receive an independent material.
+  let mat=siteMaterials.get(site);
+  if(!mat||mat.map!==map){
+   mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.91,side:THREE.DoubleSide,map});
+   if(site&&map?.isTexture)siteMaterials.set(site,mat);
+  }
   const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;
   mesh.receiveShadow=mesh.castShadow=true;group.add(mesh);
   return points.length/9;

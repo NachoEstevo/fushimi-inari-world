@@ -46,8 +46,11 @@ export function applyMetricUVs(geometry){
  const uv=new Float32Array(position.count*2);
  for(let i=0;i<position.count;i++){
   const nx=normal.getX(i),ny=normal.getY(i),nz=normal.getZ(i),length=Math.hypot(nx,nz);
-  uv[i*2]=(Math.abs(ny)>.9?position.getX(i):(position.getX(i)*nz-position.getZ(i)*nx)/length)/1.5;
-  uv[i*2+1]=(Math.abs(ny)>.9?position.getZ(i):position.getY(i))/1.5;
+  // A narrow fill triangle can collapse when converted to Float32.
+  // Project such vertices on the horizontal plane instead of dividing by zero.
+  const horizontal=Math.abs(ny)>.9||length<1e-8;
+  uv[i*2]=(horizontal?position.getX(i):(position.getX(i)*nz-position.getZ(i)*nx)/length)/1.5;
+  uv[i*2+1]=(horizontal?position.getZ(i):position.getY(i))/1.5;
  }
  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
  return geometry;

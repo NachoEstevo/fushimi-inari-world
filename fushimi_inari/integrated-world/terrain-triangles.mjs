@@ -2,18 +2,22 @@
 // its finely subdivided neighbour, especially beside flattened terraces.
 // One viewer/gate-seating contract: keep detail selection and the rendered
 // terrain offset together instead of sampling a different height function.
+export const terrainSkinDepth=.06;
 export function integratedTerrainTriangles(terrain,anchors,pathDistance,terrainHeight,{detailBounds=[]}={}){
-  return terrainTriangles(terrain,integratedDetail(terrain,anchors,pathDistance,detailBounds),(x,z)=>terrainHeight(x,z)-.06);
+  return terrainTriangles(terrain,integratedDetail(terrain,anchors,pathDistance,detailBounds),(x,z)=>terrainHeight(x,z)-terrainSkinDepth);
 }
 export async function integratedTerrainTrianglesAsync(terrain,anchors,pathDistance,terrainHeight,{detailBounds=[],...pacing}={}){
-  return terrainTrianglesAsync(terrain,integratedDetail(terrain,anchors,pathDistance,detailBounds),(x,z)=>terrainHeight(x,z)-.06,pacing);
+  return terrainTrianglesAsync(terrain,integratedDetail(terrain,anchors,pathDistance,detailBounds),(x,z)=>terrainHeight(x,z)-terrainSkinDepth,pacing);
 }
 function integratedDetail(terrain,anchors,pathDistance,detailBounds){
   if(!detailBounds.every(b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[1]&&b[2]<b[3]))throw new TypeError('Terrain detail bounds must be finite [minX,maxX,minZ,maxZ] rectangles');
   return (c,r)=>{
     const x=terrain.xmin+c*terrain.step,z=terrain.zmin+r*terrain.step;
     const nearby=anchors.some(a=>a.radius&&Math.hypot(x+5-a.target[0],z+5-a.target[2])<a.radius*1.5+10);
-    const corridor=x>110&&x<1430&&z>-580&&z<330&&(pathDistance(x+5,z+5)?.distance??100)<8;
+    // Include the outermost walking routes, one kerb beyond the mountain
+    // paving bounds. Their rendered bed uses the same 1 m triangulation.
+    const inRange=x>110&&x<1430&&z>-580&&z<330||x>=250&&x<1460&&z>=-630&&z<370;
+    const corridor=inRange&&(pathDistance(x+5,z+5)?.distance??100)<8;
     // Architecture may register a real court crossing a coarse cell edge.
     // Own resolution only: keep the sampler/offset and neighbor stitching.
     const registered=detailBounds.some(b=>x<b[1]&&x+terrain.step>b[0]&&z<b[3]&&z+terrain.step>b[2]);
@@ -78,4 +82,32 @@ function* terrainTriangleWork(terrain,isDetailed,height,cacheHeights=false){
     }
   }
   return vertices;
+}
+
+// Used only while cutting the terrain at startup. Preserve Array.every's
+// handling of missing entries except for owners that require a dense list.
+export function finiteTerrainTriangles(values,requireDense=false){
+  if(values.length%9)return false;
+  for(let i=0;i<values.length;i++){
+    if(!Number.isFinite(values[i])&&(requireDense||i in values))return false;
+  }
+  return true;
+}
+
+// Seven successive local cuts keep nearly all input triangles. Reserve a
+// numeric Array with room for the split edges, avoiding repeated full-map
+// reallocations. It can grow normally for more complex or smaller fixtures.
+export function terrainCutOutput(input){
+  // Seed double storage in V8. finish() never returns the placeholder.
+  const vertices=[NaN];
+  vertices.length=input.length+Math.ceil(input.length/1024);
+  let cursor=0;
+  return {
+    copy(i){
+      const end=Math.min(i+9,input.length);
+      while(i<end)vertices[cursor++]=input[i++];
+    },
+    point(x,y,z){vertices[cursor++]=x;vertices[cursor++]=y;vertices[cursor++]=z;},
+    finish(){vertices.length=cursor;return vertices;}
+  };
 }

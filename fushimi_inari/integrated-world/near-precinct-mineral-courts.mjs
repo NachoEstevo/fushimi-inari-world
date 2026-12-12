@@ -40,7 +40,7 @@ export function nearPrecinctCourtEnvelopes(features){
 export function buildNearPrecinctMineralCourts(root,features,network,materials){
  const name='Near precinct continuous mineral aprons R77',old=root.getObjectByName(name);if(old)return old.userData;
  if(!materials.gravelMat)return null;
- const occupied=[];
+ const occupied=network.shinmeTurnCut?[network.shinmeTurnCut,...(network.tamayamaLanding??[])]:[];
  root.traverse(o=>{
   if(!o.isGroup)return;
   if(o.userData.zone==='tamayama'&&o.userData.tamayamaDetail){o.updateWorldMatrix(true,false);occupied.push(tamayamaForecourtPlan(o.matrixWorld.elements).envelope);}

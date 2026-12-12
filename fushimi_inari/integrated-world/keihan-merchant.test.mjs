@@ -4,14 +4,18 @@ import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {heightAt} from '../geography/geo-core.mjs';
 import {makePathSurfaces} from './path-surfaces.mjs';
-import {insideKeihanPolygon} from './keihan-station-spec.mjs';
+import {createKeihanStationSpec,insideKeihanPolygon} from './keihan-station-spec.mjs';
+import {keihanTracks} from './keihan-rail-traces.mjs';
+import {crossingFacade} from './keihan-merchant-crossing.mjs';
 import {createPublicWalkDomain} from './public-walk-domain.mjs';
 import {SpatialCollisionWorld} from './collision.mjs';
 import {buildKeihanStreetContext} from './keihan-street-context.mjs';
 import {buildKeihanUrasando,keihanUrasandoLayout} from './keihan-urasando.mjs';
 import {buildKeihanFrontages} from './keihan-frontages.mjs';
 import {merchantPrintTexture,printBounds} from './keihan-merchant-print.mjs';
+import {marketCells,paintMarket} from './keihan-market-print.mjs';
 import {streetMerchant} from './keihan-merchant-street.mjs';
+import {stationParcel} from './keihan-street-survey.mjs';
 import {oicyAlley} from './keihan-merchant-oicy.mjs';
 import {finishCrossingShoulders} from './keihan-street-ground.mjs';
 
@@ -43,19 +47,55 @@ test('shop identities agree with local parcel and POI data',()=>{
  assert.match(features.buildings.find(f=>f.id==='way/305214838').tags.name,/^Vermillion/);
 });
 
-test('railway-facing finishes use the two registered blocks and retain both wall and roof owners',()=>{
- const postal=street.records.find(s=>s.id==='way/295577531'),clinic=street.records.find(s=>s.id==='way/296201566');
- assert.deepEqual(postal.crossingEdges,[0,1]);
- assert.deepEqual(clinic.crossingEdges,[1,2,3]);
- for(const s of [postal,clinic]){
-  assert.equal(s.height,9);
+test('the sixteen measured buildings reject changed OSM outlines',()=>{
+ const measured=street.records.filter(r=>stationParcel(r.id,r.points));
+ assert.equal(measured.length,16);
+ for(const {id,points,height,heightSource}of measured){
+  assert.equal(height,stationParcel(id,points).height,id);
+  assert.equal(heightSource,'PLATEAU 2025 body height',id);
+  assert.equal(stationParcel(id,points.slice(1)),null,id);
+  for(const at of [0,Math.floor(points.length/2)]){
+   const moved=points.map(([x,y,z],i)=>[x,y,z+(i===at?.20:0)]);
+   assert.equal(stationParcel(id,moved),null,id);
+  }
+ }
+});
+
+test('railway-facing finishes retain the registered wall and roof owners',()=>{
+ for(const [id,h,edges]of [[295577531,9.7,[0,1]],[296201566,9,[1,2,3]],[162036102,13.59,[0,2,35]],[162036115,10.7,[0,3,7]],[768795455,6,[1,2]]]){
+  const s=street.records.find(r=>r.id==='way/'+id);
+  assert.equal(s.height,h);
+  assert.deepEqual(s.crossingEdges,edges);
   assert.ok(!s.frontages.some(f=>f.merchant));
   assert.equal(colliders.filter(c=>c.args.at(-1)==='keihan_context_'+s.id.split('/')[1]).length,s.points.length);
  }
 });
 
+test('the surveyed heights and projecting eaves stay clear of the track on both sides',()=>{
+ const [east,west]=keihanTracks(createKeihanStationSpec(features,surfaces));
+ for(const s of street.records.filter(r=>r.railSide||r.id==='way/768795455')){
+  const gap=s.railSide?(x,z)=>west.xAt(z)-x:(x,z)=>x-east.xAt(z);
+  let clearance=Infinity,top=0;
+  for(const [i,a]of s.points.entries()){
+   const b=s.points[(i+1)%s.points.length],x=b[0]-a[0],z=b[2]-a[2],w=Math.hypot(x,z);
+   const mid=[(a[0]+b[0])/2,(a[2]+b[2])/2],detail=crossingFacade(s,i,mid,[z/w,-x/w],w);
+   // Include the 11 cm half-width of the cap on anonymous return faces.
+   clearance=Math.min(clearance,gap(a[0],a[2])-.11);
+   if(!detail)continue;
+   const p=detail.attributes.position;
+   for(let j=0;j<p.count;j++){
+    clearance=Math.min(clearance,gap(p.getX(j),p.getZ(j)));
+    top=Math.max(top,p.getY(j)-s.floor);
+   }
+  }
+  assert.ok(clearance>4.25,s.id);
+  const expected=s.railSide==='palace'?17.6:s.railSide==='workshop'?10.7:8.5;
+  assert.ok(Math.abs(top-expected)<.001,s.id);
+ }
+});
+
 test('the crossing recolours only existing shoulder weights and leaves path and terrain coordinates untouched',()=>{
- const points=[[-323,-131],[-317,-124],[-337,-148],[-329,-167],[-321,-138],[-319,-101],[-308,-126],[-344,-172],[-300,-180]];
+ const points=[[-323,-131],[-317,-124],[-337,-148],[-329,-167],[-321,-138],[-297,-110],[-319,-101],[-308,-126],[-344,-172],[-300,-180]];
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points.flatMap(([x,z])=>[x,29,z]),3));
  geometry.setAttribute('entranceGround',new THREE.Float32BufferAttribute(points.map(()=>.07),1));
@@ -63,7 +103,7 @@ test('the crossing recolours only existing shoulder weights and leaves path and 
  finishCrossingShoulders(geometry,{...features,paths:[]});
  assert.deepEqual(a.array,untouched);
  finishCrossingShoulders(geometry,features);
- for(let i=0;i<points.length;i++)assert.equal(a.getX(i),i<5?1:untouched[i]);
+ for(let i=0;i<points.length;i++)assert.equal(a.getX(i),i<6?1:untouched[i]);
  assert.deepEqual(geometry.attributes.position.array,original);
 });
 
@@ -78,9 +118,9 @@ test('shifted street edges lose the merchant assignment before cutting any reces
  }
 });
 
-test('the same static print surface serves all three owners without extra draws, malformed UVs or collapsed triangles',()=>{
+test('the same static print surface serves all three owners without malformed UVs or collapsed triangles',()=>{
  const atlas=merchantPrintTexture(root);
- for(const [built,batches,limit]of [[street,6,32000],[frontages,10,19000],[ura,8,20000]]){
+ for(const [built,batches,limit]of [[street,6+street.jrBridge.drawBatches,32000+street.jrBridge.triangles],[frontages,10,19000],[ura,8,20000]]){
   assert.equal(built.drawBatches,batches);assert.ok(built.triangles<limit);
   const sheets=built.group.children.filter(o=>o.material.map===atlas);
   assert.ok(sheets.length>0);
@@ -97,20 +137,45 @@ test('the same static print surface serves all three owners without extra draws,
  }
 });
 
+test('the four Marumochiya characters clear all cuts and the padded print bounds',()=>{
+ const [,,w,h]=marketCells.get('mochiCloth'),letters=[],cuts=[3];
+ paintMarket({
+  createLinearGradient(){return {addColorStop(){}};},
+  fillRect(x,y,width){if(width===1)cuts.push(x);},
+  fillText(ch,x,y){letters.push({ch,x,y,r:Number(this.font.match(/(\d+)px/)[1])/2});}
+ },'mochiCloth',w,h);
+ cuts.push(w-3);
+ assert.equal(letters.map(l=>l.ch).join(''),'水まる餅');
+ assert.equal(cuts.length,5);
+ for(const [i,{x,y,r}]of letters.entries()){
+  assert.ok(x-r>cuts[i]&&x+r<cuts[i+1]);
+  assert.ok(y-r>3&&y+r<h-3);
+ }
+});
+
 test('registered lettering faces the reader and the sales displays sit behind the wall line',()=>{
- for(const [id,kind,y,target]of [[305213549,'ramen',3.29,'ramen'],[305213559,'uji',3.29,'tea'],[305214374,'sushi',3.29,'nezameya'],[305213553,'chopsticks',3.29,'chopsticks']]){
+ for(const [id,kind,y,target,x=0,half=.51]of [
+  [305213549,'ramen',3.29,'ramen'],[305213559,'uji',3.29,'tea'],
+  [305214374,'sushi',3.29,'nezameya'],[305213553,'chopsticks',3.29,'chopsticks'],
+  [305213544,'owl',3.751,'owl'],[305213542,'wedding',6.02,'yomeiri'],
+  [305213561,'mako',3.192,'mako'],[305213545,'gou',3.054,'gou'],
+  [626177640,'confections',1.983,'mochiCloth',-.48,.276],[626177640,'confections',1.304,'maru',1.22,.173],
+  [305213537,'pharmacy',3.29,'pharmacy'],[305213535,'ippachi',3.29,'ippachi'],
+  [305213548,'ohana',2.326,'ohanabatake'],[295577531,'post',6.044,'kanoko']
+ ]){
   const record=street.records.find(r=>r.id==='way/'+id),f=record.frontages.find(f=>f.merchant?.kind===kind);
-  const a=record.points[f.edge],b=record.points[(f.edge+1)%record.points.length],cx=(a[0]+b[0])/2,cz=(a[2]+b[2])/2;
+  const edge=kind==='post'?0:f.edge;
+  const a=record.points[edge],b=record.points[(edge+1)%record.points.length],cx=(a[0]+b[0])/2,cz=(a[2]+b[2])/2;
   const normal=new THREE.Vector3(b[2]-a[2],0,a[0]-b[0]).normalize();
-  if((f.road.x-cx)*normal.x+(f.road.z-cz)*normal.z<0)normal.negate();
+  if(f&&(f.road.x-cx)*normal.x+(f.road.z-cz)*normal.z<0)normal.negate();
   function sample(offset,height){
    const p=new THREE.Vector3(cx+normal.z*offset,record.floor+height,cz-normal.x*offset).addScaledVector(normal,2);
    return new THREE.Raycaster(p,normal.clone().negate(),0,3.1).intersectObject(street.group,true)[0];
   }
-  const left=sample(-.51,y),right=sample(.51,y),[u,v,s,t]=printBounds(target);
+  const left=sample(x-half,y),right=sample(x+half,y),[u,v,s,t]=printBounds(target);
   assert.ok(left.uv.x>u&&right.uv.x<s&&left.uv.x<right.uv.x,kind);
-  assert.ok(left.uv.y>v&&left.uv.y<t);
-  assert.ok(sample(.81,1.52).distance>2.14,kind+' needs real display depth');
+  assert.ok(left.uv.y>v&&left.uv.y<t,kind);
+  if(['ramen','uji','sushi','chopsticks'].includes(kind))assert.ok(sample(.81,1.52).distance>2.14,kind+' needs real display depth');
  }
 });
 
@@ -162,7 +227,7 @@ test('the paving joins the street, stops inside the retail court, and preserves 
 
 test('only a few overhead emitters are registered per street with no extra scene lights',()=>{
  for(const area of [street,ura]){
-  assert.equal(area.merchantEmitters.length,area===street?5:4);
+  assert.equal(area.merchantEmitters.length,area===street?7:4);
   for(const [x,y,z]of area.merchantEmitters)assert.ok(y-surfaces.height(x,z)>1.76&&y-surfaces.height(x,z)<2.8);
   area.group.traverse(o=>assert.ok(!o.isLight));
  }

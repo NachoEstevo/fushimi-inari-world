@@ -24,6 +24,8 @@ export function createZenCat({assembly,camera,journey,onAction=()=>{},loadAsset=
   next.play();current=next;stats.pose=name;poseSince=activeTime;
  }
  const interaction={language:'en',title:'Mugi · station cat',proximity:true,reach:2.5,cooldownMs:700,
+  // Sight the cat at head height just beyond the shared seat collider.
+  focus:{x:group.position.x,y:group.position.y+.24,z:group.position.z-.29,halfWidth:.19,halfHeight:.27},
   get prompt(){return phase==='watching'?(familiar?'Say hello again to Mugi':'Offer your hand to Mugi'):phase==='greeting'?(familiar?'Gently stroke your familiar friend':'Gently stroke Mugi'):'Say hello to Mugi';},
   directAction(){
    if(disposed||!loaded||blocked||!withinZenInteractionReach(camera,group))return 'Mugi watches the platform.';

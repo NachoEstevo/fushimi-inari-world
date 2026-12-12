@@ -46,7 +46,8 @@ export function senbonFork(segments){
       }
     }
   }
-  return {distance,center,yaw,landing,end};
+  const mouth=[outside(arms[1],0),center(0),outside(arms[0],0)];
+  return {distance,center,yaw,landing,end,mouth};
 }
 
 // Clip the two paving courses and their shoulders at the same drain, without

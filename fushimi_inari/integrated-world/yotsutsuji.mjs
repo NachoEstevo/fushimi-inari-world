@@ -4,6 +4,7 @@ import {toriiMaterials} from './torii-materials.mjs';
 import {westBankBuilding} from './yotsutsuji-west-bank.mjs';
 import {yotsuForecourt} from './site-grading.mjs';
 import {teaHouseGlazing,teaPanelUV} from './tea-house-glazing.mjs';
+import {buildOkumuraTei} from './okumura-tei.mjs';
 import {yotsutsujiRetainingPlan,buildYotsutsujiRetaining,retainingBuilding,retainingEdgeIndex} from './yotsutsuji-retaining.mjs';
 import {buildYotsutsujiSupportsR95} from './yotsutsuji-support-r95.mjs?v=mountain-walk-1';
 import {yotsutsujiWestStairCutout,yotsutsujiCourtPieces} from './yotsutsuji-court-clearance.mjs';
@@ -84,6 +85,8 @@ export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces,{
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
     const roofMat=legacy.materials.roofMat.clone();roofMat.side=THREE.DoubleSide;
     const roof=new THREE.Mesh(geo,roofMat);roof.castShadow=true;roof.receiveShadow=true;group.add(roof);
+    const okumura=spec.id==='way/626313685'&&points.length===8&&points[4][0]===minX&&points[5][2]<points[4][2]-5;
+    if(okumura)buildOkumuraTei(root,group,points,spec,glass);
     points.forEach((a,i)=>{
       const b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
       const yaw=-Math.atan2(dz,dx),x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;
@@ -93,7 +96,7 @@ export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces,{
       const bottom=retained?retainingPlan.bottom:Math.min(spec.floor-.3,ground(x,z)-.3);
       if(retained)retainingEdge=buildYotsutsujiRetaining(group,retainingPlan,legacy.materials.stoneMat);
       else box(len,spec.floor-bottom,.3,x,(bottom+spec.floor)/2,z,legacy.materials.stoneMat,yaw);
-      box(len,spec.height,.22,x,spec.floor+spec.height/2,z,front?wood:legacy.materials.plasterMat,yaw);
+      if(!okumura||i!==4)box(len,spec.height,.22,x,spec.floor+spec.height/2,z,front?wood:legacy.materials.plasterMat,yaw);
       box(len+.25,.22,.5,x,spec.floor+spec.height,z,roofMat,yaw);
       // Close each gable to its actual roof profile.
       const edgePoints=[a,...((a[0]-cx)*(b[0]-cx)<0?[[cx,0,a[2]+dz*(cx-a[0])/dx]]:[]),b];
@@ -108,7 +111,7 @@ export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces,{
       g.setAttribute('uv',new THREE.Float32BufferAttribute(gable.flatMap((v,j)=>j%3===0?[v+gable[j+2],gable[j+1]]:[]),2));
       const infill=new THREE.Mesh(g,gm);infill.castShadow=true;group.add(infill);
       colliders.push({type:'box',args:[x,z,len/2,.18,yaw,bottom,spec.floor+spec.height,'tea_house_wall']});
-      if(!front||len<2)return;
+      if(okumura||!front||len<2)return;
       const sign=north?Math.sign(dx):-Math.sign(dz),normal=[dz/len*sign,-dx/len*sign];
       const bays=Math.max(1,Math.floor(len/1.4));
       for(let j=0;j<=bays;j++){

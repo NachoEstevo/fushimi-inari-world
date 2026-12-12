@@ -50,22 +50,34 @@ export function prepareVisitorTemplate(asset,{clothTexture,armFactor=.85}={}){
   if(!mesh.isSkinnedMesh)return;
   const original=mesh.geometry,weights=original.attributes.skinWeight,indices=original.attributes.skinIndex;
   const apparel=CLOTH.has(mesh.material.name),bones=mesh.skeleton.bones;
-  let armWeighted=false;
-  for(let i=0;i<indices.count&&!armWeighted;i++)for(let j=0;j<4;j++)if(weights.getComponent(i,j)>0&&ARM.test(bones[indices.getComponent(i,j)].name)){armWeighted=true;break;}
-  if(apparel||(armWeighted&&armFactor!==1)){
+  let firstArm=-1;
+  if(armFactor!==1)for(let i=0;i<indices.count&&firstArm<0;i++){
+   for(let j=0;j<4;j++)if(weights.getComponent(i,j)>0&&ARM.test(bones[indices.getComponent(i,j)].name)){
+    firstArm=i;break;
+   }
+  }
+  if(apparel||firstArm>=0){
    const geometry=original.clone(),position=geometry.attributes.position;
-   if(armWeighted&&armFactor!==1){
+   if(firstArm>=0){
     const transforms=bones.map(bone=>{
      const compression=SEGMENT.test(bone.name)?new THREE.Matrix4().makeScale(1,armFactor,1):new THREE.Matrix4();
      return new THREE.Matrix4().copy(mesh.bindMatrixInverse).multiply(bone.matrixWorld).multiply(compression)
       .multiply(new THREE.Matrix4().copy(previousWorld.get(bone)).invert()).multiply(mesh.bindMatrix);
     });
-    for(let i=0;i<position.count;i++){
+    for(let i=firstArm;i<position.count;i++){
      vector.fromBufferAttribute(position,i);sum.set(0,0,0);
      for(let j=0;j<4;j++){const weight=weights.getComponent(i,j);if(weight)sum.addScaledVector(point.copy(vector).applyMatrix4(transforms[indices.getComponent(i,j)]),weight);}
      position.setXYZ(i,sum.x,sum.y,sum.z);
     }
-    position.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere();
+    position.needsUpdate=true;geometry.computeVertexNormals();
+    // The Skin batch starts with the face and ends with the hands.
+    // Preserve the continuous shading across lids and cheeks. Those
+    // vertices never moved and the exporter authored their normals.
+    if(mesh.material.name==='Skin'&&firstArm>0){
+     const normal=geometry.attributes.normal,source=original.attributes.normal;
+     for(let i=0;i<firstArm;i++)normal.copyAt(i,source,i);
+    }
+    geometry.computeBoundingBox();geometry.computeBoundingSphere();
    }
    if(apparel){
     const normal=geometry.attributes.normal,uv=new Float32Array(position.count*2);

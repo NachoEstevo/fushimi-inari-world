@@ -16,7 +16,11 @@ test('cafe keeps mapped footprint, opens roadside bays and seats roof to adjacen
  assert.equal(ray.intersectObject(root,true).length,0,'bay is actually open at human eye height');
  const f=features.buildings.find(b=>b.id===MITSURUGI_CAFE_ID),loX=Math.min(...f.points.map(p=>p[0])),hiX=Math.max(...f.points.map(p=>p[0])),loZ=Math.min(...f.points.map(p=>p[2])),hiZ=Math.max(...f.points.map(p=>p[2]));
  let triangles=0,maxY=-Infinity;root.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;triangles+=(o.geometry.index?.count??p.count)/3;for(let i=0;i<p.count;i++){const v=new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);assert.ok(v.x>=loX-.001&&v.x<=hiX+.001&&v.z>=loZ-.001&&v.z<=hiZ+.001);maxY=Math.max(maxY,v.y);}});
- assert.ok(triangles<200);assert.ok(maxY<187.36,'roof bounded by entry datum, not maxDEM+6');
+ const joinery=root.getObjectByName('Mitsurugiya · court counter and hillside screens');
+ const fitted=joinery.geometry.attributes.position.count/3;
+ assert.ok(triangles-fitted<200,'original shell and six posts');
+ assert.ok(fitted>0&&fitted<800,'one combined mesh for both visible sides');
+ assert.ok(maxY<187.36,'roof bounded by entry datum, not maxDEM+6');
  assert.equal(JSON.stringify(features),before);assert.equal(buildMitsurugiCafeFrontage(root,features,{height:()=>0},colliders),r);assert.equal(colliders.length,6);
 });
 test('missing cafe/path or invalid support leaves generic ownership available',()=>{

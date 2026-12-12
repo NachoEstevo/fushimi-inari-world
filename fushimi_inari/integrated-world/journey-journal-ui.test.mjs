@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {installJourneyJournal} from './journey-journal-ui.mjs';
 
 function node(tag='div'){
- const listeners=new Map(),classes=new Set();return {tag,children:[],dataset:{},hidden:false,disabled:false,open:false,textContent:'',innerHTML:'',
-  classList:{add:v=>classes.add(v),remove:v=>classes.delete(v),toggle(v,on){if(on)classes.add(v);else classes.delete(v);}},
+ const listeners=new Map(),classes=new Set();return {tag,listeners,children:[],dataset:{},hidden:false,disabled:false,open:false,textContent:'',innerHTML:'',
+  classList:{contains:v=>classes.has(v),add:v=>classes.add(v),remove:v=>classes.delete(v),toggle(v,on){if(on)classes.add(v);else classes.delete(v);}},
   setAttribute(name,value){this[name]=value;},append(...children){this.children.push(...children);},before(child){this.sibling=child;},replaceChildren(){this.children=[];},focus(){},remove(){},
   addEventListener(type,fn){listeners.set(type,fn);},showModal(){this.open=true;},close(){this.open=false;listeners.get('close')?.();},querySelector(id){return this.elements[id.slice(1)];},querySelectorAll(){return this.tabs??[];}};
 }
@@ -16,7 +16,7 @@ function fixture(options={}){
  globalThis.document=document;globalThis.window={addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:type=>listeners.delete(type)};
  const camera={position:{x:0,y:1.7,z:0}},controls={enabled:true},walker={pause(){},releasePointerLock(){}},anchors={entrance:{target:[0,0,0]},yotsu:{target:[100,20,40]}};
  const ui=installJourneyJournal({camera,controls,walker,assembly:{spatial:{byId:anchors}},storage:null,...options});
- return {ui,camera,document,button:menu.sibling,book:nodes.find(n=>n.tag==='dialog'),notice:body.children[1],cleanup(){ui.dispose();globalThis.document=previous.document;globalThis.window=previous.window;}};
+ return {ui,camera,document,controls,button:menu.sibling,book:nodes.find(n=>n.tag==='dialog'),notice:body.children[1],cleanup(){ui.dispose();globalThis.document=previous.document;globalThis.window=previous.window;}};
 }
 
 test('ready notice is once per session and the open book shows progress and direct distance',()=>{
@@ -43,5 +43,61 @@ test('the first mark also belongs to the shrine approach and clears when leaving
  const f=fixture();try{
   f.ui.update(0);assert.equal(f.notice.hidden,false);assert.doesNotMatch(f.notice.textContent,/Keihan/);
   f.camera.position.z=200;f.ui.update(501);assert.equal(f.notice.hidden,true);
+ }finally{f.cleanup();}
+});
+
+test('the illustrated guide keeps the journal and walking controls intact through zoom, key and pointer navigation',()=>{
+ const pauses=[],f=fixture({walker:{pause:on=>pauses.push(on),releasePointerLock(){}}});
+ try{
+  const pages=new Map(),guide=node(),doc=f.document;
+  doc.createElement=()=>guide;
+  guide.remove=()=>{guide.removed=true;};
+  guide.querySelector=id=>{
+   if(!pages.has(id)){
+    const p=node();
+    p.focus=()=>{doc.activeElement=p;};
+    p.style={};pages.set(id,p);
+   }
+   return pages.get(id);
+  };
+  const find=guide.querySelector;
+  const frame=find('.guide-frame'),image=find('img');
+  frame.clientWidth=400;frame.clientHeight=600;image.clientWidth=900;image.clientHeight=1350;
+  image.getBoundingClientRect=()=>({left:85,top:65,width:450,height:675});
+  f.ui.recordInteraction({userData:{inariGuide:true}});
+  assert.equal(f.book.open,true);assert.equal(f.controls.enabled,false);
+  assert.equal(f.book['aria-labelledby'],'guide-title');assert.equal(pauses.at(-1),true);
+  assert.equal(doc.activeElement,find('.guide-close'));
+  assert.equal(find('.guide-prev').disabled,true);
+  assert.equal(find('.guide-page').textContent,'1 / 5');
+  assert.match(image.src,/textures\/inari-guide-v1\.webp$/);
+  image.onerror();assert.match(image.src,/textures\/balanced\/inari-guide-v1\.webp$/);
+  assert.equal(image.onerror,null);
+  find('.guide-zoom').onclick();assert.equal(find('.guide-zoom')['aria-pressed'],'true');
+  assert.ok(Math.abs(frame.scrollTop-589)<.01);
+  const key=guide.listeners.get('keydown');
+  key({key:'ArrowRight',altKey:true});
+  assert.equal(find('.guide-page').textContent,'1 / 5');
+  key({key:'ArrowRight',preventDefault(){}});
+  assert.equal(find('h3').textContent,'Senbon Torii');
+  image.listeners.get('click')({clientX:200,clientY:388});
+  assert.equal(find('h3').textContent,'Shin-ike');
+  find('.guide-next').focus();
+  find('.guide-next').onclick();find('.guide-next').onclick();
+  assert.equal(find('.guide-next').disabled,true);
+  assert.equal(doc.activeElement,find('.guide-prev'));
+  assert.equal(find('h3').textContent,'Ichinomine');
+  find('.guide-zoom').onclick();assert.equal(frame.classList.contains('is-zoomed'),false);
+  find('.guide-close').onclick();
+  assert.equal(guide.removed,true);assert.equal(f.book.open,false);
+  assert.equal(f.book['aria-labelledby'],'journal-title');
+  assert.equal(f.controls.enabled,true);assert.equal(pauses.at(-1),false);
+  // The legacy wooden trail sign and kiosk supply the same callback twice.
+  f.ui.openGuide();f.ui.openGuide();
+  assert.equal(f.book.open,true);assert.equal(f.book['aria-labelledby'],'guide-title');
+  assert.deepEqual(pauses,[true,false,true]);
+  find('.guide-close').onclick();assert.equal(f.book.open,false);
+  f.button.onclick();assert.equal(f.book.open,true);
+  assert.match(f.book.elements['journal-overview'].textContent,/0 of 5.*0 of 4/i);
  }finally{f.cleanup();}
 });

@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {installStreetFoodService} from './street-food-service.mjs';
-function fixture(doc=null,onSound=()=>{}){
+function fixture(doc=null,onSound=()=>{},announce){
  const scene=new THREE.Scene(),root=new THREE.Group(),camera=new THREE.PerspectiveCamera();scene.add(root);camera.position.set(0,1.7,1);
  const geo=new THREE.ConeGeometry(.05,.15,8),mat=new THREE.MeshStandardMaterial(),vendor=new THREE.Group();vendor.name='Food attendant · shop';let greetings=0;const original={directAction:()=>greetings++};vendor.userData.interactable=original;root.add(vendor);
  const assembly={root,legacy:{interactables:[vendor]}},commerce={sites:[{id:'shop',kind:'soft-serve',name:'Kyōzuan',position:[0,0,0],counterPosition:[0,1.23,-.2]}],createServing(){const g=new THREE.Group();const m=new THREE.Mesh(geo,mat);m.position.y=.075;g.add(m);return g;}};
  const pauses=[],walker={mode:'walk',pause:value=>pauses.push(value)};let blocked=false,collected=0;
- const api=installStreetFoodService({scene,camera,assembly,commerce,walker,document:doc,getBlocked:()=>blocked,onCollected:()=>collected++,onSound});
+ const api=installStreetFoodService({scene,camera,assembly,commerce,walker,document:doc,announce,getBlocked:()=>blocked,onCollected:()=>collected++,onSound});
  return {api,scene,root,camera,assembly,geo,mat,vendor,original,pauses,blocked:value=>blocked=value,get greetings(){return greetings;},get collected(){return collected;}};
 }
 test('service prepares a real serving, collects once, equips it and releases only its own owners',()=>{
@@ -49,4 +49,25 @@ test('viewer installs vendor interaction owners before the food service is attac
  const vendors=source.indexOf('const streetLife=installKeihanStreetLife('),service=source.indexOf('zen=installZenExperience(');
  assert.ok(vendors>=0&&vendors<service,'vendor roots must exist when the food service binds them');
  assert.equal(source.split('const streetLife=installKeihanStreetLife(').length,2,'one lifecycle owner');
+});
+
+test('the live walk prompt covers preparation and pickup once and names an exchange before it happens',()=>{
+ for(const walking of [false,true]){
+  const d=documentFixture(),alerts=[];
+  if(walking)d.doc.getElementById=id=>id==='interaction-hint'?{}:null;
+  const f=fixture(d.doc,undefined,text=>alerts.push(text));
+  const prompt=()=>f.vendor.userData.interactable.prompt;
+  for(const item of [0,1]){
+   assert.equal(prompt(),item?'Order another snack':'Order a snack');
+   assert.ok(f.api.open('shop'));
+   d.nodes.find(n=>n.className==='street-food-choices').children[item].onclick();
+   assert.equal(prompt(),'Preparing your snack');
+   for(let i=0;i<12;i++)f.api.update(.1);
+   assert.equal(prompt(),item?'Swap for Matcha soft serve':'Take Tofu soft serve');
+   assert.equal(f.api.stats.held.carrying,!!item);
+   assert.ok(f.api.collect(f.api.interact('shop').event));
+  }
+  assert.equal(alerts.length,walking?0:4);
+  f.api.dispose();f.geo.dispose();f.mat.dispose();
+ }
 });

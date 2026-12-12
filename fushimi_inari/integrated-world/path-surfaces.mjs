@@ -94,24 +94,32 @@ export function makePathSurfaces(features,ground){
   function sample(x,z){
     let best=null;
     for(const s of cells.get(`${Math.floor(x/size)},${Math.floor(z/size)}`)??[]){
+      // Many segments share each 16 m cell. Leave a centimetre of
+      // tolerance around the exact test, including its rounded ends.
+      const radius=s.width/2+.08,reach=radius+.01;
+      if(x<Math.min(s.a[0],s.b[0])-reach||x>Math.max(s.a[0],s.b[0])+reach||
+        z<Math.min(s.a[2],s.b[2])-reach||z>Math.max(s.a[2],s.b[2])+reach)continue;
       const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(z-s.a[2])*dz)/(dx*dx+dz*dz)));
       const d=Math.hypot(x-s.a[0]-dx*t,z-s.a[2]-dz*t);
-      if(d<=s.width/2+.08&&(!best||d<best.distance))best={height:s.ya+(s.yb-s.ya)*t,distance:d,segment:s};
+      // A broad flight ends at its last riser, without a rounded end
+      // extending the public walk through the adjoining buildings.
+      if(s.squareEnds&&(t===0||t===1)&&Math.abs((x-s.a[0]-dx*t)*dx+(z-s.a[2]-dz*t)*dz)>1e-6)continue;
+      if(d<=radius&&(!best||d<best.distance))best={height:s.ya+(s.yb-s.ya)*t,distance:d,segment:s};
     }
     return best;
   }
   function edgeCovered(x,z,y,pathId){
     for(const s of cells.get(`${Math.floor(x/size)},${Math.floor(z/size)}`)??[]){
       if(s.id===pathId)continue;
-      // Hot during path meshing: walk the node set without copying it.
-      let connected=false;
+      // Only a path that already meets this point at the right elevation
+      // can remove a curb. Check its shared OSM nodes last.
+      const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(z-s.a[2])*dz)/(dx*dx+dz*dz)));
+      if(!(Math.abs(y-s.ya-(s.yb-s.ya)*t)<.25))continue;
+      if(!(Math.hypot(x-s.a[0]-t*dx,z-s.a[2]-t*dz)<s.width/2+.12))continue;
       for(const id of pathNodes.get(s.id)??[]){
         const j=junctions.get(id);
-        if(j.paths.has(pathId)&&Math.hypot(x-j.point[0],z-j.point[2])<s.width+3){connected=true;break;}
+        if(j.paths.has(pathId)&&Math.hypot(x-j.point[0],z-j.point[2])<s.width+3)return true;
       }
-      if(!connected)continue;
-      const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(z-s.a[2])*dz)/(dx*dx+dz*dz)));
-      if(Math.hypot(x-s.a[0]-t*dx,z-s.a[2]-t*dz)<s.width/2+.12&&Math.abs(y-s.ya-(s.yb-s.ya)*t)<.25)return true;
     }
     return false;
   }

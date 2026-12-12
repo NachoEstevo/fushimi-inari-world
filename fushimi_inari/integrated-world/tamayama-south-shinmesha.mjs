@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {staticParts,stonePalette,shide} from './mountain-landmarks-geometry.mjs';
+import {shinmeFrame} from './shinme-front.mjs';
+import {staticParts,stonePalette} from './mountain-landmarks-geometry.mjs';
 import {addShinmeHorse} from './shinme-horse-geometry.mjs';
 
 export const SOUTH_SHINMESHA_ID='way/305214599';
@@ -25,8 +26,7 @@ export function buildTamayamaSouthShinmesha(root,materials,features,surfaces,col
   const floor=surfaces.height(x-Math.sin(plan.yaw)*frontDistance,z-Math.cos(plan.yaw)*frontDistance);
   if(!Number.isFinite(floor))return {built:false,reason:'invalid-floor'};
   const group=new THREE.Group();group.name=name;group.position.set(x,floor,z);group.rotation.y=plan.yaw;
-  const p=stonePalette(materials),green=new THREE.MeshStandardMaterial({color:'#315a4d',roughness:.87}),parts=staticParts(group);
-  const front=-d/2,back=d/2,wall=3.60,half=w/2,frontZ=front-.015;
+  const p=stonePalette(materials),parts=staticParts(group);
   // Stone plinth occupies the registered footprint. Public route runs east of it.
   // Conservative skirt down to the lowest actual rendered triangle touching
   // the footprint. This is hidden support, not an invented change in ground.
@@ -44,59 +44,10 @@ export function buildTamayamaSouthShinmesha(root,materials,features,surfaces,col
   const bottom=foundationBottom-floor;
   parts.box(w,.23-bottom,d,0,(.23+bottom)/2,0,p.stone);
   parts.box(w,.12,d,0,.29,0,p.shaded);
-  for(const side of [-1,1]){
-    parts.box(.18,wall,d-.2,side*(half-.09),.35+wall/2,0,p.paper);
-    for(const zz of [front+.1,back-.1]){const columnHeight=zz<0?3.35:wall;parts.box(.25,columnHeight,.25,side*(half-.13),.35+columnHeight/2,zz,p.red);}
-    parts.box(.2,.17,d,side*(half-.1),.52,0,p.red);
-    parts.box(.2,.19,d,side*(half-.1),3.58,0,p.red);
-  }
-  parts.box(w-.25,wall,.16,0,.35+wall/2,back-.08,p.paper);
-  // Front photograph shows broad white side panels and a central green lattice.
-  const opening=w*.52;
-  for(const side of [-1,1]){
-    const sideWidth=(w-opening)/2;
-    parts.box(sideWidth,wall,.16,side*(opening/2+sideWidth/2),.35+wall/2,front+.08,p.paper);
-    parts.box(.22,3.35,.23,side*(opening/2+.09),.35+3.35/2,front+.05,p.red);
-    parts.box(.12,2.63,.15,side*(half-.55),1.95,frontZ,p.red);
-  }
-  parts.box(w,.2,.25,0,.48,front+.04,p.red);
-  parts.box(w,.23,.28,0,3.58,front+.03,p.red);
-  // Recessed dark interior and open geometric lattice avoid an opaque glass box.
-  parts.box(opening,2.75,.04,0,1.86,front+1.55,p.dark);
-  // White standing horse remains behind the original display lattice.
-  const hz=front+.66;
-  addShinmeHorse(parts,p,hz);
-  for(let i=0;i<=10;i++)parts.box(.035,2.60,.055,-opening/2+opening*i/10,1.82,frontZ,green);
-  for(let i=0;i<=9;i++)parts.box(opening,.035,.055,0,.52+2.60*i/9,frontZ,green);
-  parts.box(.085,2.64,.09,0,1.84,front-.025,green);
-  // Cloth valance and rope are present in the independent 2014 close photograph.
-  for(let i=0;i<5;i++)parts.box(opening/5-.025,.31,.035,-opening/2+opening*(i+.5)/5,3.25,front-.06,p.paper);
-  parts.beam([-opening/2,3.05,front-.10],[opening/2,3.05,front-.10],.035,p.straw,.035,8);
-  for(const xx of [-.65,0,.65])shide(parts,xx,3.01,front-.12,.22,p.paper);
-  // Photo-estimated curved gable, with ridge running from front to back.
-  const roofHalf=half+.48,roofFront=front-.48,roofBack=back+.42;
-  const roofY=u=>5.25-1.38*Math.pow(Math.abs(u)/roofHalf,.65)+.17*Math.pow(Math.abs(u)/roofHalf,7);
-  for(const side of [-1,1])for(let i=0;i<20;i++){
-    const a=side*roofHalf*i/20,b=side*roofHalf*(i+1)/20,ya=roofY(a),yb=roofY(b);
-    const tri=[[a,ya,roofFront],[b,yb,roofFront],[a,ya,roofBack],[a,ya,roofBack],[b,yb,roofFront],[b,yb,roofBack]];
-    if(side>0){[tri[1],tri[2]]=[tri[2],tri[1]];[tri[4],tri[5]]=[tri[5],tri[4]];}
-    parts.sheet(tri.flat(),p.roof);
-    for(const zz of [roofFront,roofBack]){
-      parts.sheet([a,ya,zz,a,ya-.17,zz,b,yb,zz,b,yb,zz,a,ya-.17,zz,b,yb-.17,zz],p.dark);
-      parts.beam([a,ya-.21,zz+.025],[b,yb-.21,zz+.025],.065,p.red,.065,6);
-    }
-  }
-  for(const zz of [front+.08,back-.08]){
-    for(let i=0;i<40;i++){
-      const a=-half+w*i/40,b=-half+w*(i+1)/40,ya=roofY(a)-.2,yb=roofY(b)-.2;
-      parts.sheet([a,3.68,zz,b,3.68,zz,a,ya,zz,a,ya,zz,b,3.68,zz,b,yb,zz],p.paper);
-    }
-    for(const side of [-1,1])parts.beam([side*(half-.12),3.77,zz-.03],[0,5.01,zz-.03],.065,p.red,.065,6);
-    parts.box(.15,1.33,.15,0,4.35,zz,p.red);
-    parts.box(w,.17,.18,0,3.72,zz,p.red);
-  }
-  parts.beam([0,5.28,roofFront],[0,5.28,roofBack],.10,p.dark,.10,8);
+  addShinmeHorse(parts,p,-.55);
+  const frame=shinmeFrame(group,parts,p,materials,d,w);
   const stats=parts.flush();root.add(group);
+  stats.triangles+=frame.triangles;stats.batches+=frame.batches;
   // Solid pavilion, front is a display window. Collision stays inside mapped walls.
   colliders.push({type:'box',args:[x,z,w/2,d/2,plan.yaw,floor,floor+3.75,'south-shinmesha']});
   group.userData={built:true,...plan,floor,foundationBottom,...stats,builtIds:[SOUTH_SHINMESHA_ID]};return group.userData;

@@ -1,8 +1,8 @@
-import {pathOffset} from './path-frame.mjs?v=10';
+import {pathFrame} from './path-frame.mjs?v=10';
 import {clipConvex,subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
 import {makeShoulderTriangleHeight} from './omotesando-shoulders-layout.mjs';
 
-// Two mapped junctions have broad, sloping landings whose ribbons overlap a
+// Several mapped junctions have broad, sloping landings whose ribbons overlap a
 // narrower side path. Nearest-centreline ownership used to switch between two
 // different planes (34–37 cm at the walking lanes). These small patches own
 // the actual pavement union; their emitted triangles also supply walking Y.
@@ -10,6 +10,9 @@ import {makeShoulderTriangleHeight} from './omotesando-shoulders-layout.mjs';
 const JUNCTIONS=[
   {id:'tamayama',landing:'way/1133055112',branches:['way/1133055113'],node:10564305290,
     stair:'way/1133055110',blend:1.5},
+  {id:'tamayamaPorch',landing:'way/1133053715',
+    branches:['way/649175020','way/1392894128','way/1133055117'],node:1214631007,blend:1.48},
+  {id:'okumiyaFoot',landing:'way/1133055119',branches:['way/1133055118','way/1385037576'],node:1214630969,blend:1.32},
   {id:'okumiya',landing:'way/1392716577',branches:['way/105449724','way/1385048220'],node:2065278030,blend:1.5},
 ];
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
@@ -40,9 +43,7 @@ function polygonDistance(a,b){
 }
 function ribbon(segments,index){
   const s=segments[index];
-  const adjacent=(candidate,end)=>candidate?.id===s.id&&Math.hypot(candidate[end][0]-(end==='b'?s.a:s.b)[0],candidate[end][2]-(end==='b'?s.a:s.b)[2])<.001?candidate:null;
-  const na=pathOffset(s.a,s.b,adjacent(segments[index-1],'b'));
-  const nb=pathOffset(s.a,s.b,adjacent(segments[index+1],'a'),true);
+  const {startNormal:na,endNormal:nb}=pathFrame(segments,index);
   const point=(p,y,n,side)=>[p[0]+n[0]*s.width/2*side,y,p[2]+n[1]*s.width/2*side];
   const corners=[point(s.a,s.ya,na,-1),point(s.b,s.yb,nb,-1),point(s.b,s.yb,nb,1),point(s.a,s.ya,na,1)];
   const original=[...corners[0],...corners[2],...corners[1],...corners[0],...corners[3],...corners[2]];
@@ -100,12 +101,17 @@ export function refineTamayamaOkumiyaAccess(network,features){
   const records=[],mouths=[],stats={junctions:[],segments:0,triangles:0,replacedTriangles:0,extraMaterials:0,extraColliders:0};
   const indexed=network.segments.map((s,index)=>({s,index}));
   for(const config of JUNCTIONS){
+    if((config.id==='okumiyaFoot'||config.id==='tamayamaPorch')&&!network.stats?.okumiyaFlight)continue;
     const landing=features.paths.find(p=>p.id===config.landing);
     const branches=config.branches.map(id=>features.paths.find(p=>p.id===id));
     if(!landing?.nodeIds?.includes(config.node)||branches.some(p=>!p?.nodeIds?.includes(config.node)))continue;
     const primary=indexed.filter(({s})=>s.id===config.landing&&!s.stair).map(({index})=>ribbon(network.segments,index));
     if(!primary.length)continue;
-    const branchRecords=branches.map(path=>indexed.filter(({s})=>s.id===path.id&&!s.stair).map(({index})=>ribbon(network.segments,index)).filter(r=>primary.some(p=>polygonDistance(r.polygon,p.polygon)<=config.blend)));
+    const branchRecords=branches.map(path=>indexed.filter(({s})=>s.id===path.id&&!s.stair).map(({index})=>ribbon(network.segments,index)).filter(r=>
+      // The short spur abuts the west walk as well. End the blend on
+      // its stair edge instead of a split through the last paving slab.
+      (config.id==='tamayamaPorch'&&path.id==='way/1133055117')||
+      primary.some(p=>polygonDistance(r.polygon,p.polygon)<=config.blend)));
     // Tamayama's short side connector finishes at a mapped stair within the
     // broad landing's nominal width. Reserve the unchanged tread footprint
     // and ease the landing to its lower approach, instead of covering it.

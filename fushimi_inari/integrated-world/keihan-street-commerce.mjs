@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {yataiSite,yataiWorktop,grillTurner} from './keihan-yatai-grill.mjs';
 import {appendStreetFood,STREET_FOOD_ITEMS} from './keihan-street-food.mjs';
 import {DRINK_PRODUCTS,createDrinkVesselResources} from './drink-vessels.mjs';
 import {appendVendingFace,createVendingSelectionLamp,drawVendingAtlas,setVendingSelectionLamp} from './vending-face.mjs';
@@ -65,19 +66,49 @@ export function planKeihanCommerce(assembly){
    const vendorPosition=at(s.width/2,-1.12),u=s.kind==='senbei'?.90:s.kind==='soft-serve'?.94:s.width/2;
    // Inner rear corner of the first glazed case. This leaves the display
    // tray and open gift boxes clear and stays within the attendant's reach.
-   const counterPosition=s.kind==='senbei'?at(1.508,-.661):at(u,-.12);
+   const counterPosition=s.kind==='senbei'?at(1.508,-.661):
+    s.kind==='soft-serve'?at(1.538,-.667):at(u-.094,-.64);
    counterPosition[1]+=s.kind==='grill'?1.02:1.23;
    vendorStations.push({id:s.id,kind:s.kind,position:vendorPosition,yaw:Math.atan2(s.n[0],s.n[1])});
-   const site={id:s.id,kind:s.kind,name:s.name,position:at(u,.65),counterPosition,vendorPosition};
+   // The approach point is on the pavement. Aim at the opening above the
+   // glazed counter, shared by the attendant and the prepared serving.
+   const [nx,nz]=s.n;
+   const focus={x:counterPosition[0],y:s.floor+1.4,z:counterPosition[2],nx,nz,halfWidth:.65,halfHeight:.52};
+   const site={id:s.id,kind:s.kind,name:s.name,position:at(u,.65),counterPosition,vendorPosition,focus};
    if(s.kind==='senbei'){
     site.stockPosition=at(senbeiHolder.u,senbeiHolder.v);
     site.stockPosition[1]+=senbeiHolder.base;
+   }
+   if(s.kind==='soft-serve'||s.kind==='grill'){
+    const cold=s.kind==='soft-serve';
+    site.stockPosition=at(s.width/2-.338,cold?-.81:-.784);
+    site.stockPosition[1]+=cold?.86:1.06;
    }
    sites.push(site);
   }
   if(s.kind.endsWith('-row')&&s.machineRecess){const p=at(s.kind==='red-awning-row'?s.width-.70:.70,-.43);machines.push({id:`${s.id}-drink-machine`,position:p,yaw:Math.atan2(s.n[0],s.n[1]),existingCollider:false,color:s.kind==='red-awning-row'?'#bd3d31':'#e3ded0'});}
  }
+ const yatai=yataiSite(assembly);
+ if(yatai){
+  sites.push(yatai);
+  vendorStations.push({id:yatai.id,kind:yatai.kind,position:yatai.vendorPosition,yaw:Math.PI});
+ }
  return {machines,vendorStations,sites};
+}
+
+// Rear-access pocket at the edge of the case. The dark front screens
+// the prepared portion before the cook lifts it clear of the lip.
+function servingCaddy(batch,owner,site){
+ const stock=owner.worldToLocal(new THREE.Vector3(...site.stockPosition));
+ const x=stock.x,y=stock.y-.04,z=stock.z,cold=site.kind==='soft-serve';
+ const color=cold?'#6a816d':'#57372d';
+ const box=(w,h,d,u,v,t,tint)=>batch.box(w,h,d,x+u,y+v,z-t,'color',tint);
+ box(.206,.04,.122,0,.02,.035,color);
+ box(.206,.22,.014,0,.14,.09,color);
+ box(.013,.216,.116,-.097,.14,.034,color);
+ box(.214,.018,.021,0,.246,.09,cold?'#d4c895':'#93523a');
+ box(.146,.062,.004,0,.142,.099,cold?'#c7d59d':'#a63426');
+ for(const side of [-1,1])box(.011,.011,.004,side*.06,.141,.103,'#f3cc89');
 }
 
 export function installKeihanStreetCommerce(assembly){
@@ -113,11 +144,26 @@ export function installKeihanStreetCommerce(assembly){
   for(const [i,drink] of STREET_DRINKS.entries()){const model=drinkResources.create(drink.id);model.visible=i===0;model.traverse(o=>{if(o.isMesh)borrowedDrinkGeometry.add(o.geometry);});can.add(model);}
   const controller=createDrinkMachineState(state=>{can.visible=state.phase==='dispensed';can.children.forEach((model,i)=>{model.visible=i===state.selected;});setVendingSelectionLamp(lamp,state.selected);});
   owner.userData.interactable={language:'en',title:spec.existingCollider?'Platform drink machine':'Street drink machine',description:'Choose a drink, dispense it, then collect it from the lower tray.',note:'Interactive scene prop · no payment required.',actions:[{label:'Next drink',run:()=>controller.select()},{label:'Dispense',run:()=>controller.dispense()},{label:'Collect drink',run:()=>controller.collect()}]};
+  const nx=Math.sin(spec.yaw),nz=Math.cos(spec.yaw),[x,y,z]=spec.position;
   Object.assign(owner.userData.interactable,{proximity:true,cooldownMs:650,
+   focus:{x:x+nx*.41,y:y+1.2,z:z+nz*.41,nx,nz,halfWidth:.48,halfHeight:.85},
    directAction:createDrinkCollectionAction(controller,spec.id??owner.name)});
   Object.defineProperty(owner.userData.interactable,'prompt',{get:()=>controller.state.phase==='dispensed'?'Collect drink':'Get a drink',enumerable:true});
   if(!spec.existingCollider)colliders.push({type:'box',args:[spec.position[0],spec.position[2],.52,.35,spec.yaw,spec.position[1],spec.position[1]+1.85,'keihan-street-vending']});
   machines.push({group:owner,spec,controller,can,lamp,productButtons,collectionTarget,trayAt:null,lastPhase:null});
+ }
+ const yatai=plan.sites.find(s=>s.kind==='yatai');
+ if(yatai){
+  const owner=new THREE.Group(),{x,y,z,height}=assembly.keihanStreetContext.grill;
+  owner.name='Counter details '+yatai.id;owner.position.set(x,y+height,z);
+  owner.userData.detailRadius=26;group.add(owner);detailGroups.push(owner);
+  const b=geometryBatch(owner,palette);
+  yataiWorktop(b);
+  servingCaddy(b,owner,yatai);
+  b.finish();
+  const tool=new THREE.Group();tool.name='Yatai · turner';
+  tool.rotation.y=Math.PI;tool.visible=false;owner.add(tool);
+  const blade=geometryBatch(tool,palette);grillTurner(blade);blade.finish();
  }
  // Details stay on existing counters and upper facades. In particular, the
  // attendant strip v=-1.12 is reserved and public centerlines remain clear.
@@ -178,6 +224,7 @@ export function installKeihanStreetCommerce(assembly){
    // Merchant-association photo: slim ceiling strips, no red lantern row.
    for(const u of [s.width*.26,s.width*.5,s.width*.74])box(.025,.025,.75,u,2.53,-.70,'white');
   }
+  if(s.kind!=='senbei')servingCaddy(b,owner,plan.sites.find(site=>site.id===s.id));
   // Small visible shutter-box, drainpipe and service fittings add depth to
   // the upper store without replacing its registered architecture.
   box(.08,3.0,.08,s.width-.10,3.60,.09,'metal');box(.68,.38,.23,s.width-.55,3.33,.13,'white');
@@ -194,6 +241,7 @@ export function installKeihanStreetCommerce(assembly){
  // and materials. The commerce owner alone releases those resources.
  const servingTemplates=new Map();let servingTriangles=0;
  for(const [kind,items] of Object.entries(STREET_FOOD_ITEMS))for(const item of items){
+  if(kind==='yatai'&&!yatai)continue;
   const template=new THREE.Group();template.name=`Street serving ${item}`;
   const bites=kind==='senbei'?2:3,batchesByStage=[];
   for(let stage=0;stage<=bites;stage++){const part=new THREE.Group();part.name=`Food portion ${stage}`;part.userData.stage=stage;template.add(part);batchesByStage.push(geometryBatch(part,palette));}

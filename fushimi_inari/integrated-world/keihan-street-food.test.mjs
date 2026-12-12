@@ -132,3 +132,21 @@ test('the first edible turn seats inside the wafer and closes the entire lip wit
  assert.equal(pieces.filter(p=>p.stage===0).length,1,'the empty wafer remains after the last bite');
  for(const p of pieces)p.geometry.dispose();mat.dispose();
 });
+
+test('the market skewer has a paper grip, a flat bamboo stick and three browned portions',()=>{
+ const food=capture('yatai','beef-skewer',{packaged:true});
+ const stick=bounds(food[0]),pieces=food.filter(o=>o.stage);
+ assert.equal(pieces.length,3);
+ assert.ok(stick.max.y>.20&&stick.min.y>=-1e-6);
+ let triangles=0;
+ for(const [i,piece]of pieces.entries()){
+  const box=bounds(piece),{color,normal}=piece.geometry.attributes;
+  assert.equal(piece.stage,i+1);
+  assert.ok(box.min.y>.061&&box.max.y<stick.max.y);
+  assert.ok(box.min.x<-.02&&box.max.x>.02);
+  assert.ok(Math.max(...color.array)-Math.min(...color.array)>.35,'caramelisation');
+  assert.ok([...normal.array].every(Number.isFinite));
+ }
+ for(const {geometry}of food){triangles+=(geometry.index?.count??geometry.attributes.position.count)/3;geometry.dispose();}
+ assert.ok(triangles<=650);
+});

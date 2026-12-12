@@ -119,3 +119,11 @@ test('upper stair landing has exactly one mapped P2 top with no decorative dupli
  }
  assert.deepEqual(s.arrival.platformPose.target,[s.route.stairBottom[0],s.platformFloor+1.6,s.route.stairBottom[2]]);
 });
+
+test('both moving JR leaves and all carriage windows transmit the directional light',()=>{
+ const station=buildInariStationArrival(new THREE.Group(),{},features,surfaces);
+ const glass=[];
+ station.trainGroup.traverse(o=>{if(o.material?.transparent)glass.push(o);});
+ assert.equal(glass.length,3);
+ for(const mesh of glass)assert.ok(mesh.receiveShadow&&!mesh.castShadow);
+});

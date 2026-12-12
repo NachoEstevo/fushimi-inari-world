@@ -52,3 +52,42 @@ test('terrain cover awaits checkpoint pauses and falls back without a split cove
   assert.equal(awaited,Math.ceil(pos.length/192));
   assert.ok(Math.abs(result.cover[3]-.3)<1e-7);assert.equal(result.precinctGrass[3],.25);assert.equal(result.samples,7);
 });
+
+test('cached terrain preserves both attributes across row wraps, cut vertices and the first sample of each column',async()=>{
+  const cover=makePrecinctGroundCover(features,{surfaceAreas});
+  const points=Array.from(triangles());
+  for(let z=-24;z<=25;z++)for(let x=299;x<=330;x++){
+    points.push(x,82,z,x,40,z);
+  }
+  // These neighbours share cache slots but have different elevations.
+  for(const x of [800,2848,800,800.125])for(const z of [1,17,33,49.125])points.push(x,140,z);
+  const pos=new Float64Array(points),counts=[];
+  for(const cacheHeights of [false,true]){
+    const calls={height:0,path:0,pauses:0};
+    const result=await terrainGroundCoverAsync(pos,{cover,cacheHeights,
+      ground(x,z){calls.height++;return 40+Math.sin(x*.17)*3+Math.cos(z*.39)*2;},
+      pathDistance(x,z){calls.path++;return {distance:x<0?15:Math.abs(z%9)};},
+      checkpoint(){calls.pauses++;return Promise.resolve();}
+    });
+    counts.push({...calls,...result});
+  }
+  const [before,after]=counts;
+  for(const key of ['cover','precinctGrass']){
+    assert.deepEqual(Buffer.from(after[key].buffer),Buffer.from(before[key].buffer));
+  }
+  assert.equal(after.pauses,before.pauses);
+  assert.equal(after.samples,before.samples);
+  assert.ok(after.path<before.path);
+  assert.ok(after.height<before.height*.65);
+});
+
+test('cached terrain forwards slope and trail distance to replacement precinct samplers',async()=>{
+  const cover=makePrecinctGroundCover(features,{surfaceAreas});
+  cover.precinct=(x,y,z,slope,distance)=>slope*.25+distance*.01;
+  const pos=[1,20,0,-0,20,1,-300,18,0],options={
+    cover,ground:(x,z)=>Object.is(x,-0)?z-2:0,pathDistance:()=>({distance:8})
+  };
+  const plain=await terrainGroundCoverAsync(pos,options);
+  const cached=await terrainGroundCoverAsync(pos,{...options,cacheHeights:true});
+  assert.deepEqual(cached,plain);
+});

@@ -23,19 +23,24 @@ function surface(kind,floor){
   if(kind==='deck'){
    // 3 m patch, with discreet 1.5 m construction joints and 6–12 mm aggregate.
    const edge=Math.min((u*2)%1,1-(u*2)%1,(v*2)%1,1-(v*2)%1);
-   const joint=1-THREE.MathUtils.smoothstep(edge,0,.004);
-   const fleck=n>.92?(n-.92)*2.6:n<.08?(n-.08)*1.7:0;
-   shade=.89+(macro-.5)*.13+(medium-.5)*.07+(n-.5)*.05+fleck-joint*.12;
-   height=(n-.5)*.0007+(medium-.5)*.0006-joint*.0012;rough=.90+(medium-.5)*.10+(n-.5)*.08;ao=1-joint*.08;
+   const joint=1-THREE.MathUtils.smoothstep(edge,0,.006);
+   const chip=hash(x>>1,y>>1),fleck=chip>.94?.118:chip<.074?-.14:0;
+   const grain=(macro-.5)*.167+(medium-.5)*.095+(n-.5)*.185;
+   shade=.897+grain+fleck-joint*.145;
+   height=(n-.5)*.0012+(medium-.5)*.0009+fleck*.0014-joint*.0018;
+   rough=.852+(medium-.5)*.133+(n-.5)*.139;ao=1-joint*.11;
   }else{
    // 3.2 m wide painted concrete panels; weathering gathers near the base.
    const edge=Math.min(u,1-u),joint=1-THREE.MathUtils.smoothstep(edge,0,.0018);
    const base=Math.exp(-v*13),streak=Math.pow(noise(u,.36,64),3)*(.15+.85*(1-v));
-   shade=.96+(macro-.5)*.045+(medium-.5)*.025+(n-.5)*.014-base*.11-streak*.045-joint*.16;
+   shade=.97+(macro-.5)*.069+(medium-.5)*.036+(n-.5)*.033-base*.183-streak*.156-joint*.16;
    height=(medium-.5)*.00025+(n-.5)*.00008-joint*.0011;rough=.87+(medium-.5)*.09+base*.04;ao=1-joint*.14-base*.03;
   }
   heights[y*SIZE+x]=height;
-  for(let c=0;c<3;c++)color[i+c]=Math.round(clamp(shade*(c===2?.993:1),0,1)*255);
+  const warmth=kind==='deck'?(.013+(macro-.5)*.033+(n-.5)*.041):.01;
+  color[i]=Math.round(clamp(shade,0,1)*255);
+  color[i+1]=Math.round(clamp(shade-warmth*.24,0,1)*255);
+  color[i+2]=Math.round(clamp(shade-warmth,0,1)*255);
   color[i+3]=255;packed[i]=Math.round(ao*255);packed[i+1]=Math.round(clamp(rough,0,1)*255);packed[i+2]=0;packed[i+3]=255;
  }
  const metres=kind==='deck'?[3,3]:[3.2,3.1];
@@ -81,4 +86,6 @@ function contact(){
  }
  const map=texture(data,width,height,'Station static shelter and contact occlusion');map.channel=1;map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;return map;
 }
-export function createStationSurfaceTextures(floor=31){return {deck:surface('deck',floor),wall:surface('wall',floor),contact:contact()};}
+export function createStationSurfaceTextures(floor=31,withContact=true){
+ return {deck:surface('deck',floor),wall:surface('wall',floor),contact:withContact?contact():null};
+}

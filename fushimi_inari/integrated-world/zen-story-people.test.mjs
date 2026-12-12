@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Group,Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {animateAki} from './zen-story-people-motion.mjs';
-import {createAkiConversation} from './zen-story-people.mjs';
+import {createAkiConversation,createZenStoryPeople} from './zen-story-people.mjs';
 import {prepareVisitorTemplate} from './visitor-appearance.mjs';
 
 test('Aki remembers each completed conversation and offers an additional reply only on revisiting',()=>{
@@ -114,4 +114,35 @@ test('Aki checks the camera in both hands without pointing at the visitor and re
  }
  assert.ok(body.position.equals(home));
  motion.dispose();asset.dispose();
+});
+
+test('Aki adapts to evening light without losing the field note or the framing choice',()=>{
+ const story=createAkiConversation(),note=['Show a note','I remember.'];
+ story.open('station');story.respond(0);story.finish();
+ for(const [light,phrase] of [['night',/lantern/],['gold',/last streak/],['day',/patch of sun/]]){
+  story.open('station',[],light);
+  assert.match(story.choices[0][1],phrase);
+ }
+ story.open('view',[],'night');assert.match(story.intro,/dark/);
+ assert.match(story.choices[2][1],/lights/);
+ story.respond(2);story.finish();
+ story.open('return',[note],'night');
+ assert.match(story.intro,/hills/);assert.ok(story.choices.includes(note));
+ assert.doesNotMatch(JSON.stringify(story.choices),/tea/);
+});
+
+test('passing the lookout without a photo or reply leaves Aki at the station on return',async()=>{
+ const assembly={root:new Group(),colliders:[],legacy:{interactables:[]},walkHeight:()=>1,isWalkable:()=>true,
+  keihanStation:{spec:{route:{turn:[10,1,3]}}},spatial:{byId:{yotsu:{target:[100,1,50]}}}};
+ for(const remembered of [false,true]){
+  const camera={position:new Vector3()},actions=[];
+  const journey={snapshot:()=>({moments:remembered?{aki:12}:{}})};
+  const actor=createZenStoryPeople({assembly,camera,journey,onAction:e=>actions.push(e)});
+  await actor.ready;
+  const sites=actor.stats.positions;
+  camera.position.fromArray(sites.view);actor.update(.04,1);assert.equal(actor.stats.stage,'view');
+  camera.position.fromArray(sites.station);actor.update(.04,2);assert.equal(actor.stats.stage,'station');
+  assert.equal(actions.length,0);
+  actor.dispose();assert.equal(assembly.legacy.interactables.length,0);
+ }
 });

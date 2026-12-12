@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {mountainStallFinish} from './mountain-stall-finishes.mjs';
+import {mitamaTeaStalls} from './mitama-tei.mjs';
 
 export const mitsutsujiFrontageSpecs=Object.freeze([
   {id:'way/301527744',front:[0,1],height:5.55,kind:'gift'},
@@ -14,14 +16,14 @@ export function buildMitsutsujiFrontages(root,features,surfaces,materials,collid
   const name='Mitsutsuji source-registered timber street R88',old=root.getObjectByName(name);
   if(old)return old.userData;
   const group=new THREE.Group();group.name=name;
-  const wood=new THREE.MeshStandardMaterial({color:'#514032',roughness:.93});
-  const boards=new THREE.MeshStandardMaterial({color:'#353830',roughness:.96});
+  const wood=new THREE.MeshStandardMaterial({color:'#895a40',roughness:.93});
+  const boards=new THREE.MeshStandardMaterial({color:'#624432',roughness:.96});
   const plaster=new THREE.MeshStandardMaterial({color:'#bcb39c',roughness:1});
   const roof=new THREE.MeshStandardMaterial({color:'#48504b',roughness:.9,side:THREE.DoubleSide});
-  const fabric=new THREE.MeshStandardMaterial({color:'#70443b',roughness:1,side:THREE.DoubleSide});
+  const fittings=mountainStallFinish(root);
   const shadow=new THREE.MeshStandardMaterial({color:'#1d241f',roughness:1});
   const glazing=new THREE.MeshStandardMaterial({color:'#67716a',roughness:.5,metalness:.06});
-  const stone=materials.entryStoneMat??materials.stoneMat??new THREE.MeshStandardMaterial({color:'#858174',roughness:1});
+  const stone=materials.stoneMat??materials.entryStoneMat??new THREE.MeshStandardMaterial({color:'#858174',roughness:1});
   const canopy=new THREE.MeshStandardMaterial({color:'#bbb9a5',roughness:.73,side:THREE.DoubleSide});
   const batches=new Map(),records=[],builtIds=[],pending=[],frontages=[];
   const add=(g,m)=>{if(g.index){const old=g;g=g.toNonIndexed();old.dispose();}if(!batches.has(m))batches.set(m,[]);batches.get(m).push(g);};
@@ -50,14 +52,35 @@ export function buildMitsutsujiFrontages(root,features,surfaces,materials,collid
       const p=ring[e],q=ring[(e+1)%4],len=Math.hypot(q[0]-p[0],q[2]-p[2]);
       const front=(e===spec.front[0]&&(e+1)%4===spec.front[1])||(e===spec.front[1]&&(e+1)%4===spec.front[0]);
       const angle=-Math.atan2(q[2]-p[2],q[0]-p[0]),count=Math.ceil(len/.7);
+      if(!front)box(len,top-floor,.12,(p[0]+q[0])/2,(floor+top)/2,(p[2]+q[2])/2,boards,angle);
+      // The sloping plinth is one continuous skin. Share the corner
+      // elevations instead of closing every buried .7 m interval with a box.
+      const edge=(t,y,r=.06)=>[p[0]+(q[0]-p[0])*t-(q[2]-p[2])*r/len,y,p[2]+(q[2]-p[2])*t+(q[0]-p[0])*r/len];
+      const toe=t=>{
+        const [x,,z]=edge(t,0);
+        return Math.min(floor-.08,surfaces.terrainHeight(x,z)-.225)-(front?.76:0);
+      };
+      const skin=(a,b,c,d,start,end)=>{
+        const g=new THREE.BufferGeometry(),points=[a,b,c,a,c,d];
+        g.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));
+        g.setAttribute('uv',new THREE.Float32BufferAttribute(points.flatMap(v=>[(v===a||v===d?start:end)*len/1.35,v[1]/1.35]),2));
+        g.computeVertexNormals();add(g,stone);
+      };
+      quad([edge(0,floor),edge(1,floor),edge(1,floor,-.06),edge(0,floor,-.06)],stone);
+      let last=toe(0);
       for(let k=0;k<count;k++){
         const t0=k/count,t1=(k+1)/count,t=(t0+t1)/2,x=p[0]+(q[0]-p[0])*t,z=p[2]+(q[2]-p[2])*t;
         const ground=surfaces.terrainHeight(x,z)-.06;
         if(!Number.isFinite(ground))throw Error('Nonfinite Mitsutsuji wall terrain');
         const bottom=Math.min(ground,floor-.08);
-        box(len/count,floor-bottom,.12,x,(floor+bottom)/2,z,stone,angle);
+        const next=toe(t1);
+        skin(edge(t0,last),edge(t1,next),edge(t1,floor),edge(t0,floor),t0,t1);
+        if(k===0||k===count-1){
+          const u=k===0?0:1,r=k===0?-.06:.06;
+          quad([edge(u,toe(u),r),edge(u,toe(u),-r),edge(u,floor,-r),edge(u,floor,r)],stone);
+        }
+        last=next;
         if(!front){
-          box(len/count,top-floor,.12,x,(floor+top)/2,z,boards,angle);
           pending.push({type:'box',args:[x,z,len/count/2,.08,angle,bottom,top,'mitsutsuji_shell_'+spec.id]});
         }
       }
@@ -74,21 +97,16 @@ export function buildMitsutsujiFrontages(root,features,surfaces,materials,collid
     for(const h of [0.10,2.34,2.91])put(length,.13,.18,length/2,floor+h,.09,wood);
     for(let k=0;k<bays;k++){
       const s=(k+.5)*bay;
-      // Recessed dark frontage and actual timber frame read as open seating
-      // without inventing a navigable shop interior or menu/merchandise.
+      // Keep the walking limits and recessed wall behind the cabinetry.
       put(bay-.15,2.16,.035,s,floor+1.18,.82,shadow);
       collider(s,.82,(bay-.15)/2,.025,floor,top,'mitsutsuji_recess_'+spec.id);
-      put(bay-.15,.44,.045,s,floor+.36,.11,boards);
-      if(spec.kind==='cafe'){
-        put(bay-.18,.44,.025,s,floor+2.65,-.015,fabric);
-        if(k===0||k===bays-1){put(bay-.23,1.56,.025,s,floor+1.29,.14,glazing);for(let j=1;j<5;j++)put(.025,1.56,.04,k*bay+j*bay/5,floor+1.29,.105,wood);}
-        else put(bay-.18,.62,.025,s,floor+1.93,.33,fabric);
-      }else{
+      if(spec.kind==='gift'){
         put(bay-.17,2.09,.035,s,floor+4.18,.10,plaster);
         put(bay-.27,1.25,.04,s,floor+4.10,.055,glazing);
         for(let j=0;j<5;j++)put(.045,1.28,.045,k*bay+.15+j*(bay-.30)/4,floor+4.10,.015,wood);
       }
     }
+    for(const part of mitamaTeaStalls({spec,at,nx,nz,ux,uz,depth,length,direction,floor}))add(part,fittings);
     // The gift building's upper balcony remains within its original footprint:
     // it is a recessed balustrade, never an extra ground-space obstruction.
     if(spec.kind==='gift'){
@@ -155,7 +173,7 @@ export function buildMitsutsujiFrontages(root,features,surfaces,materials,collid
   let triangles=0;for(const [mat,parts]of batches){const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());geometry.computeBoundingSphere();if(!Array.from(geometry.attributes.position.array).every(Number.isFinite))throw Error('Nonfinite Mitsutsuji geometry');triangles+=geometry.attributes.position.count/3;const mesh=new THREE.Mesh(geometry,mat);mesh.name='Mitsutsuji merged street architecture';mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);}
   colliders.push(...pending);group.userData={builtIds,buildings:records,canopy:canopyRecord,drawBatches:group.children.length,triangles,colliders:pending.length,
     provenance:source+' actual 2021 lane IMG_6659_20210328.jpg and cafe IMG_7551_20210328.jpg; 2019 livingkyo200_43.png corroborates two-storey left/one-storey right street. Geographic IDs and footprints from checked-in OSM; hidden elevations and dimensions inferred.',
-    limits:'Kyoya untouched. No guessed signs, fixtures, broad grading, interiors or plant placement. Canopy is estimated within verified frontage overlap; minimum walking headroom sampled from actual route surfaces.'};
+    limits:'Shop sections, textiles, tatami and stock based on March 2021 and Love Wife Life photos. Return walls, dimensions and arrangement inferred. No changes to Kyoya or walking terrain. Canopy inside mapped frontage overlap.'};
   // Actual lane photos show clear air between the entry and upper stair gate,
   // rather than inferred torii repeating through the shop eaves/canopy.
   const gift=frontages.find(f=>f.spec.kind==='gift');

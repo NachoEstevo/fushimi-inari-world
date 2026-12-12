@@ -5,14 +5,14 @@ import {staticParts,stonePalette} from './mountain-landmarks-geometry.mjs';
 import {addShinmeHorse} from './shinme-horse-geometry.mjs';
 import {shinmeHorseForm} from './shinme-horse-form.mjs';
 
-test('horse stands on four hooves inside the original display footprint',()=>{
-  const group=new THREE.Group(),parts=staticParts(group),palette=stonePalette({}),z=-1.7;
+test('horse faces down the lane and stands on four hooves behind the lattice',()=>{
+  const group=new THREE.Group(),parts=staticParts(group),palette=stonePalette({}),z=-.55;
   addShinmeHorse(parts,palette,z);
   const stats=parts.flush();
   const bounds=new THREE.Box3().setFromObject(group);
-  assert.ok(bounds.min.x>-1.45 && bounds.max.x<1.25);
-  assert.ok(Math.abs(bounds.min.y-.35)<1e-5 && bounds.max.y<2.8 && bounds.max.y>2.5);
-  assert.ok(bounds.min.z>z-.4 && bounds.max.z<z+.4);
+  assert.ok(bounds.min.x>-.46 && bounds.max.x<.46);
+  assert.ok(Math.abs(bounds.min.y-.35)<1e-5 && bounds.max.y<2.73 && bounds.max.y>2.5);
+  assert.ok(bounds.min.z>-2 && bounds.max.z<1.63);
   const contacts=new Set();
   group.traverse(o=>{
     if(!o.isMesh)return;
@@ -20,21 +20,46 @@ test('horse stands on four hooves inside the original display footprint',()=>{
     const p=o.geometry.attributes.position;
     for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i)-.35)<1e-5){
       const x=p.getX(i),dz=p.getZ(i)-z;
-      if(Math.abs(x)>.25 && Math.abs(dz)>.06)contacts.add(`${Math.sign(x)},${Math.sign(dz)}`);
+      if(Math.abs(x)>.06 && Math.abs(dz)>.31)contacts.add(`${Math.sign(x)},${Math.sign(dz)}`);
     }
   });
   assert.deepEqual([...contacts].sort(),['-1,-1','-1,1','1,-1','1,1']);
   const skin=group.children.find(o=>o.material===palette.paper).geometry.attributes.position;
   const hooves=group.children.find(o=>o.material===palette.shaded).geometry.attributes.position;
-  for(const side of [-1,1])for(const x of [-.51+side*.015,.57+side*.015]){
-    const nearFoot=(p,i,r)=>Math.hypot(p.getX(i)-x,p.getZ(i)-(z+side*.14))<r&&p.getY(i)<.6;
+  // Each raised pastern must enter its own hoof. Both forelegs are closer
+  // to the pane than the hind legs, following the statue's shallow turn.
+  for(const [x,d] of [[-.214,-.671],[.1,-.573],[-.10,.503],[.234,.647]]){
+    const nearFoot=(p,i,r)=>Math.hypot(p.getX(i)-x,p.getZ(i)-(z+d))<r&&p.getY(i)<.6;
     let legBottom=Infinity,hoofTop=-Infinity;
     for(let i=0;i<skin.count;i++)if(nearFoot(skin,i,.06))legBottom=Math.min(legBottom,skin.getY(i));
     for(let i=0;i<hooves.count;i++)if(nearFoot(hooves,i,.1))hoofTop=Math.max(hoofTop,hooves.getY(i));
     assert.ok(legBottom<=hoofTop+.001,`leg must meet its hoof: ${legBottom} > ${hoofTop}`);
   }
+  const muzzle=new THREE.Box3();
+  for(let i=0;i<skin.count;i++)if(skin.getZ(i)<z-1.26)muzzle.expandByPoint(new THREE.Vector3().fromBufferAttribute(skin,i));
+  assert.ok(muzzle.min.y>1.7&&muzzle.max.y<2.2&&muzzle.max.x<0&&muzzle.min.x>-.28);
+  assert.ok(!muzzle.isEmpty()&&muzzle.min.z<z-1.31);
   assert.ok(stats.batches<=5);
-  assert.ok(stats.triangles<3200);
+  assert.ok(stats.triangles<4350);
+});
+
+test('saddle cloth and harness stay on the outside of the sculpture',()=>{
+  const group=new THREE.Group(),parts=staticParts(group),p=stonePalette({});
+  addShinmeHorse(parts,p,0);
+  parts.flush();
+  const surfaces=group.children.filter(m=>m.material===p.red||m.material===p.paper);
+  const check=(origin,direction)=>{
+    const ray=new THREE.Raycaster(new THREE.Vector3(...origin),new THREE.Vector3(...direction));
+    const [cloth,body]=ray.intersectObjects(surfaces);
+    assert.ok(cloth?.object.material===p.red && body?.object.material===p.paper,origin.join(','));
+    assert.ok(body.distance>cloth.distance+.001);
+  };
+  for(const side of [-1,1])for(const z of [-.28,-.17,-.04,.21])for(const y of [1.53,1.61,1.69]){
+    check([side,y,z],[-side,0,0]);
+  }
+  for(const [x,y] of [[-.055,1.462],[-.055,1.492],[-.14,2.032],[-.196,2.332]]){
+    for(const dx of [-.056,-.026,.034,.064])check([x+dx,y,-2],[0,0,1]);
+  }
 });
 
 test('the carved body is one closed surface',()=>{

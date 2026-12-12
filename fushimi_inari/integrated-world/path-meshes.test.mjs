@@ -44,12 +44,16 @@ test('paced path construction retains geometry, UVs, normals, colors and samplin
   }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });
 
-test('path fixture preserves its pre-pacing geometry golden',()=>{
+test('path fixture preserves the bevel, landing courses and colour-free curb batches',()=>{
   const previous=globalThis.document;globalThis.document=canvasDocument();
   try{
     const f=fixture(),group=paths.buildPathMeshes(f.network,f.legacy,f.ground);
-    const hash=createHash('sha256').update(JSON.stringify(snapshot(group))).digest('hex');
-    assert.equal(hash,'a682e70897c58cd0b14ff05c20c76f2cbb9f4cfc7786be05c98cd5e5912c1039');
+    // The scope label describes the whole network, not this geometry fixture.
+    const data=snapshot(group);
+    const {scope,...counts}=data[0].userData.mountainPaths;
+    data[0].userData={...data[0].userData,mountainPaths:counts};
+    const hash=createHash('sha256').update(JSON.stringify(data)).digest('hex');
+    assert.equal(hash,'b1cd431f8db6063dadfcdade2bfcfafbf6b854e2970ebd563a60a4b5f7d3d488');
   }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });
 

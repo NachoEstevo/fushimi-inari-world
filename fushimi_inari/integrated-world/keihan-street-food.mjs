@@ -1,15 +1,15 @@
 import * as THREE from 'three';
+import {STREET_FOOD_MENUS} from './street-food-state.mjs';
+import {beefSkewer} from './keihan-yatai-grill.mjs';
 
 // Original geometry; no copied branding or photo pixels. Hogyokudo's fox
 // senbei: https://kyoto-okashi.jp/shop/fushimi_hogyokudo/
 // Kyozuan's tofu and matcha: https://kyouzuan-hushimiinariten.take-eats.jp/
 // Dango are sold on the approach: https://hirano-seishoan.com/fushimiinari/shop/
 // The anonymous grill is interpretive, not an attribution to that business.
-export const STREET_FOOD_ITEMS=Object.freeze({
- senbei:Object.freeze(['fox-senbei']),
- 'soft-serve':Object.freeze(['tofu','matcha']),
- grill:Object.freeze(['dango']),
-});
+export const STREET_FOOD_ITEMS=Object.freeze(Object.fromEntries(
+ Object.entries(STREET_FOOD_MENUS).map(([kind,menu])=>[kind,Object.freeze(menu.map(item=>item.id))])
+));
 
 export function foxWaferOutline(bitten=false){
  const s=new THREE.Shape();s.moveTo(0,0);s.quadraticCurveTo(.028,.001,.043,.020);
@@ -223,6 +223,7 @@ export function appendStreetFood(batch,kind,item,{position=[0,0,0],pose='upright
  const pieces=[],add=(geometry,key,color,stage=0)=>pieces.push({geometry,key,color,stage});
  if(kind==='senbei')foxSenbei(add,packaged,variant);
  else if(kind==='soft-serve')softServe(add,item);
+ else if(kind==='yatai')beefSkewer(add,packaged,variant);
  else dango(add,packaged);
  if(kind==='senbei'&&pose==='stack')add(waferStackRims(),'color','#ad7849');
  for(const {geometry,key,color,stage} of pieces){

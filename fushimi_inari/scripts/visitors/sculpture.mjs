@@ -12,9 +12,10 @@ export function createSculpture(){
   if(!draws.has(name))draws.set(name,{position:[],color:[],weights:[],joints:[],index:[],base:tint(base)});
   draw=draws.get(name);
  }
- function vertex(v,c,b){
+ function vertex(v,c,b,normal){
   const id=draw.position.length/3;
   draw.position.push(...v);
+  if(normal)(draw.normals??=[]).push([id,normal]);
   const rgb=colorData(c,v);
   for(const value of Array.isArray(rgb)?rgb:tint(rgb))draw.color.push(Math.round(Math.max(0,Math.min(1,value))*255));
   draw.color.push(255);
@@ -67,6 +68,7 @@ export function createSculpture(){
   for(const d of draws.values()){
    const g=new BufferGeometry();g.setAttribute('position',new Float32BufferAttribute(d.position,3));g.setIndex(d.index);g.computeVertexNormals();
    d.normal=g.attributes.normal.array;
+   for(const [i,n] of d.normals??[])d.normal.set(n,i*3);
   }
   return draws;
  }

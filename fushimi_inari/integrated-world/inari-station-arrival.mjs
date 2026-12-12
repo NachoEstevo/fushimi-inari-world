@@ -212,6 +212,7 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  trainParts.box(2.35,.9,.05,0,1.92,cabV,palette.dark);
  for(const side of [-1,1]){trainParts.box(.75,.63,.055,side*.64,1.94,cabV+.04,palette.glass);trainParts.box(.25,.16,.10,side*.95,.95,cabV+.08,palette.light);}
  const trainStats=trainParts.flush();
+ trainGroup.traverse(o=>{if(o.material===palette.glass)o.castShadow=false;});
  const destination=signMaterial('普通  Local   奈良 Nara');const dest=new THREE.Mesh(new THREE.BoxGeometry(1.7,.28,.065),destination);dest.position.set(0,2.66,cabV+.06);trainGroup.add(dest);
  // Selected vestibule walls have a genuine 1.3m opening toward platform2.
  const selectedV=spec.train.carCenters[spec.train.selectedCar]+spec.train.doorOffsets[spec.train.selectedDoor];

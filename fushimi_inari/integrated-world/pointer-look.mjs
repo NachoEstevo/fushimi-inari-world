@@ -1,9 +1,12 @@
 export function installPointerLook({element,document:doc,enabled,look,onRelease=()=>{}}){
   let dragging=false,mouseArmed=false,lastX=0,lastY=0;
+  let touchId=null;
+  const otherTouch=event=>touchId!==null&&event?.pointerId!==touchId;
   const locked=()=>doc.pointerLockElement===element;
-  function release(){dragging=false;mouseArmed=false;if(locked())doc.exitPointerLock?.();onRelease();}
+  function release(){touchId=null;dragging=false;mouseArmed=false;if(locked())doc.exitPointerLock?.();onRelease();}
   element.addEventListener('pointerdown',event=>{
-    if(!enabled())return;
+    if(!enabled()||otherTouch(event))return;
+    if(event.pointerType==='touch')touchId=event.pointerId??null;
     // Keep a click-to-look fallback for embedded browsers that reject native lock.
     mouseArmed=event.pointerType!=='touch';
     dragging=true;lastX=event.clientX;lastY=event.clientY;
@@ -15,11 +18,12 @@ export function installPointerLook({element,document:doc,enabled,look,onRelease=
       try{element.setPointerCapture?.(event.pointerId);}catch{}
     }
   });
-  element.addEventListener('pointerup',()=>dragging=false);
-  element.addEventListener('pointercancel',release);
-  element.addEventListener('pointerenter',event=>{lastX=event.clientX;lastY=event.clientY;});
+  element.addEventListener('pointerup',event=>{if(!otherTouch(event)){dragging=false;touchId=null;}});
+  element.addEventListener('pointercancel',event=>{if(!otherTouch(event))release();});
+  element.addEventListener('lostpointercapture',event=>{if(event.pointerId===touchId)release();});
+  element.addEventListener('pointerenter',event=>{if(!otherTouch(event)){lastX=event.clientX;lastY=event.clientY;}});
   element.addEventListener('pointermove',event=>{
-    if(!enabled())return;
+    if(!enabled()||otherTouch(event))return;
     if(locked()){look(event.movementX||0,event.movementY||0);return;}
     if(!dragging&&!mouseArmed)return;
     look(event.clientX-lastX,event.clientY-lastY);lastX=event.clientX;lastY=event.clientY;

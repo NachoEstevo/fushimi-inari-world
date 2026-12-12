@@ -14,31 +14,81 @@ export function buildMappedChojaR95(root,features,materials,colliders,{terrainPo
  const height=makeShoulderTriangleHeight(terrain),support=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(v=>height(...v)),front=[x-.8,x,x+.8].map(px=>height(px,z1-.2));if([...support,...front].some(y=>!Number.isFinite(y)))return {builtIds:[],reason:'Unresolved rendered Choja support'};
  const floor=front.toSorted((a,b)=>a-b)[1],bottom=Math.min(...support,floor)-.08,g=new THREE.Group();g.name='Mapped Choja shrine R95';g.position.set(x,floor,z);
  const roof=roofSource.clone();roof.side=THREE.DoubleSide;roof.color.set('#4e493c');const batches=new Map();
- const add=(geo,mat)=>{if(geo.index){const old=geo;geo=old.toNonIndexed();old.dispose();}if(!batches.has(mat))batches.set(mat,[]);batches.get(mat).push(geo);};
+ const add=(geo,mat)=>{if(geo.index){const old=geo;geo=geo.toNonIndexed();old.dispose();}if(!batches.has(mat))batches.set(mat,[]);batches.get(mat).push(geo);};
  const part=(ww,h,dd,xx,yy,zz,mat)=>add(new THREE.BoxGeometry(ww,h,dd).translate(xx,yy,zz),mat);
+ const sheet=(v,mat)=>{
+  const geo=new THREE.BufferGeometry(),uv=[];
+  for(let i=0;i<v.length;i+=3)uv.push(v[i]+v[i+1],v[i+2]);
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();add(geo,mat);
+ };
+ const timber=materials.architecturalSurfaceLibrary?.getMaps('timber')?.map;
+ const wood=materials.woodMat??new THREE.MeshStandardMaterial({color:'#956746',roughness:.92,map:timber??null});
  part(w*.82,floor+.28-bottom,d*.76,0,(bottom-floor+.28)/2,-.08*d,stone);
+ part(w*.856,.104,d*.798,0,.251,-.08*d,stone);
  part(w*.68,2.16,d*.52,0,1.36,-.15*d,white);
- for(const xx of [-w*.34,w*.34])for(const zz of [-d*.41,d*.11])part(.12,2.55,.12,xx,1.55,zz,red);
- for(const y of [.40,1.24,2.58]){part(w*.76,.12,d*.64,0,y,-.15*d,red);}
+ part(w*.712,.108,d*.534,0,.344,-.15*d,dark);
+ for(const xx of [-w*.34,w*.34])for(const zz of [-d*.41,-d*.14,d*.11])part(.12,2.55,.12,xx,1.55,zz,red);
+ for(const y of [.44,1.24,2.58])part(w*.76,.12,d*.64,0,y,-.15*d,red);
  part(w*.59,1.30,.045,0,1.93,d*.122,dark);
- for(const xx of [-w*.27,0,w*.27])part(.10,2.10,.10,xx,1.57,d*.135,red);
- part(w*.35,.56,.32,0,.72,d*.26,dark);part(w*.39,.10,.38,0,1.03,d*.26,dark);
- // Photograph81555 left shrine: red/white narrow sanctuary, dark front,
- // long front nagare roof and ridge across X, not another identical row gable.
- const ridge=-.17*d,roofY=(xx,zz)=>{const t=zz>=ridge?(zz-ridge)/(d/2-ridge):(ridge-zz)/(ridge+d/2);return 3.98-1.08*(1-Math.pow(1-t,2))+.10*Math.pow(Math.abs(xx)/(w/2),6);},v=[],uv=[];
- for(const [a,b]of [[-d/2,ridge],[ridge,d/2]])for(let i=0;i<28;i++)for(let j=0;j<12;j++){const za=a+(b-a)*i/28,zb=a+(b-a)*(i+1)/28,xa=-w/2+j*w/12,xb=-w/2+(j+1)*w/12;for(const [xx,zz]of [[xa,za],[xa,zb],[xb,za],[xb,za],[xa,zb],[xb,zb]]){v.push(xx,roofY(xx,zz),zz);uv.push(xx,zz);}}
- const skin=new THREE.BufferGeometry();skin.setAttribute('position',new THREE.Float32BufferAttribute(v,3));skin.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));skin.computeVertexNormals();add(skin,roof);part(w*.94,.13,.22,0,4.06,ridge,dark);
- // Close the photographed plaster side walls up to the curved roof; the
- // projecting front porch remains open, not a daylight slit in a wall.
- for(const side of [-1,1])for(let i=0;i<20;i++){const za=-d*.41+i*d*.52/20,zb=-d*.41+(i+1)*d*.52/20,top=Math.min(roofY(side*w*.34,za),roofY(side*w*.34,zb))-.14;part(.055,top-2.44,zb-za+.004,side*w*.34,(top+2.44)/2,(za+zb)/2,white);}
- part(w*.68,roofY(0,-d*.41)-2.58,.055,0,(roofY(0,-d*.41)-.14+2.44)/2,-d*.41,white);
+ for(const s of [-1,1]){
+  part(w*.218,1.144,.034,w*.136*s,1.91,d*.132,wood);
+  for(const y of [1.478,1.985,2.36])part(.223,.042,.044,w*.211*s,y,d*.139,dark);
+  part(.102,.168,.052,w*.057*s,1.917,d*.139,dark);
+  part(.032,.069,.061,w*.057*s,1.917,d*.142,materials.goldMat??red);
+  part(.08,.18,.123,w*.125*s,.37,d*.26,wood);
+  part(.221,.164,.641,w*.314*s,2.687,d*.086,red);
+  part(.329,.124,.761,w*.314*s,2.801,d*.092,red);
+ }
+ for(const xx of [-w*.27,0,w*.27])part(.10,1.594,.10,xx,1.905,d*.135,red);
+ part(w*.35,.56,.32,0,.72,d*.26,wood);part(w*.39,.10,.38,0,1.03,d*.26,dark);
+ // The lower footprint at the end of footway 626177623 lies west of the
+ // four-roof group in Pakutaso 81555. Keep the mapped silhouette, without
+ // assigning a second photographed name or repeating a votive inscription.
+ const ridge=-.17*d;
+ const roofY=(xx,zz)=>{
+  const t=zz>=ridge?(zz-ridge)/(d/2-ridge):(ridge-zz)/(ridge+d/2);
+  return 3.98-1.08*(1-Math.pow(1-t,2))+.10*Math.pow(Math.abs(xx)/(w/2),6);
+ };
+ const v=[],verges=[],cheeks=[];
+ for(const [a,b]of [[-d/2,ridge],[ridge,d/2]])for(let i=0;i<16;i++){
+  const za=a+(b-a)*i/16,zb=a+(b-a)*(i+1)/16;
+  for(let j=0;j<8;j++){
+   const xa=-w/2+j*w/8,xb=-w/2+(j+1)*w/8;
+   for(const [xx,zz]of [[xa,za],[xa,zb],[xb,za],[xb,za],[xa,zb],[xb,zb]])v.push(xx,roofY(xx,zz),zz);
+  }
+  // Close to the sampled curve rather than stacked boxes with exposed ends.
+  for(const sign of [-1,1])for(const fascia of [true,false]){
+   const l=fascia?za:Math.max(za,-d*.41),r=fascia?zb:Math.min(zb,d*.11);
+   if(l>=r)continue;
+   const xx=w*(fascia?.5:.34)*sign;
+   const point=(z,top)=>[xx,top?roofY(xx,z)-(fascia?0:.003):fascia?roofY(xx,z)-.111:2.44,z];
+   const p=point(l,false),q=point(l,true),u=point(r,true),v=point(r,false);
+   const out=fascia?verges:cheeks;
+   if(sign===1)out.push(...p,...q,...u,...p,...u,...v);
+   else out.push(...p,...u,...q,...p,...v,...u);
+  }
+ }
+ sheet(v,roof);sheet(verges,dark);sheet(cheeks,white);
+ part(w*.94,.13,.22,0,4.036,ridge,dark);
+ for(const t of [-.41,.11]){
+  const top=roofY(0,d*t);
+  part(w*.68,top-2.44,.055,0,(top+2.44)/2,d*t,white);
+ }
+ for(let i=-8;i<=8;i++){
+  const xx=i*w*.054;
+  part(.063,.074,d*.362,xx,roofY(xx,d*.46)-.123,d*.28,red);
+  part(.064,.063,.026,xx,roofY(xx,d*.46)-.125,d*.461,white);
+ }
  // Match the actual swept roof at every fascia station. One flat centre-Y
  // beam previously detached from the raised edge by about10cm in the render.
  for(const zz of [-d/2+.06,d/2-.06])for(let i=0;i<24;i++){const xx=-w/2+(i+.5)*w/24;part(w/24+.002,.13,.12,xx,roofY(xx,zz)-.055,zz,red);}
- // Photographed gold hanging bell; no invented writing or carved identity.
- const gold=materials.goldMat??red;add(new THREE.SphereGeometry(.10,8,6).translate(0,2.20,d*.16),gold);
+ part(.036,.342,.036,0,2.392,d*.184,dark);
+ const gold=materials.goldMat??red;
+ add(new THREE.SphereGeometry(.093,8,6).translate(0,2.204,d*.184),gold);
  for(const [mat,parts]of batches){const geo=mergeGeometries(parts);parts.forEach(p=>p.dispose());geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,mat);mesh.castShadow=mesh.receiveShadow=true;g.add(mesh);}
- g.userData={sourceFeature:CHOJA,builtIds:[CHOJA],floor,bottom,support,roofSize:[w,d],source:'OSM305214359 namedChoja; Pakutaso81555 actual photo red/white left shrine with long nagare front roof',limits:'Mapped footprint; photo-inferred proportions, no surveyed height/carving/hidden facade claim'};root.add(g);
+ g.userData={sourceFeature:CHOJA,builtIds:[CHOJA],floor,bottom,support,roofSize:[w,d],source:'OSM 305214359 labelled Choja at the end of 626177623',limits:'Mapped lower footprint with inferred nagare roof. Relationship to the photographed upper row unverified.'};root.add(g);
  colliders.push({type:'box',args:[x,z-d*.08,w*.41,d*.38,0,bottom,floor+.28,'mapped_choja_plinth']},{type:'box',args:[x,z-d*.15,w*.34,d*.26,0,floor+.28,floor+2.58,'mapped_choja_body']});return g.userData;
 }
 

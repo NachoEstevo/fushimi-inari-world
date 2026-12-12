@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {prepareVisitorTemplate} from './visitor-appearance.mjs';
-import {dressVisitor} from './visitor-wardrobe.mjs';
+import {dressVisitor,visitorFiles,visitorTemplate} from './visitor-wardrobe.mjs';
 
 test('one prepared rig serves the hikers, the older visitor and Aki with independent clothing and controls',async()=>{
  const b=readFileSync(new URL('../assets/models/visitors/Casual_Male.glb',import.meta.url));
@@ -25,15 +25,18 @@ test('one prepared rig serves the hikers, the older visitor and Aki with indepen
   return {model,parts,elder};
  }
  const hiker=dress('reception');
- assert.ok(hiker.parts.includes('Backpack'));
+ assert.ok(hiker.parts.includes('Backpack')&&hiker.parts.includes('Tee')&&!hiker.parts.includes('Thread'));
  const elder=dress('romon');
  assert.ok(elder.elder&&elder.parts.includes('Cardigan')&&elder.parts.includes('Buttons'));
  assert.equal(elder.model.getObjectByName('Maturity').scale.y,1);
  const customer=dress('west-food-street-1');
- assert.ok(customer.parts.includes('Visor')&&customer.parts.includes('Tee'));
+ assert.ok(customer.parts.includes('Visor')&&customer.parts.includes('Shirt')&&!customer.parts.includes('Thread'));
  const aki=dress('aki',hiker.model);
  assert.ok(aki.parts.includes('Camera')&&aki.parts.includes('Shirt')&&!aki.parts.includes('Backpack'));
  assert.equal(aki.model.getObjectByName('Frames').scale.y,1);
+ const thumb=aki.model.getObjectByName('BookThumb');
+ assert.ok(thumb.quaternion.angleTo(asset.scene.getObjectByName('BookThumb').quaternion)<1e-6);
+ assert.ok(thumb.quaternion.angleTo(hiker.model.getObjectByName('BookThumb').quaternion)>.55);
  assert.ok(hiker.model.getObjectByName('Frames').scale.y<.01&&hiker.model.getObjectByName('Maturity').scale.y<.01);
  assert.equal(owned.size,12,'each actor owns just the hair, top and trousers');
  for(const material of owned)material.dispose();
@@ -65,4 +68,11 @@ test('a long-haired visitor, a walker in a scarf and the older woman have distin
  assert.ok(elder.maturity===1&&water.maturity<.01&&street.maturity<.01);
  for(const material of owned)material.dispose();
  asset.dispose();
+});
+
+test('the same roles keep the right hat, apron and hand even when a path or another stall is omitted',()=>{
+ const file=site=>visitorFiles[visitorTemplate(site)];
+ for(const site of ['reception','soft-serve','aki','romon'])assert.equal(file(site),'Casual_Male');
+ for(const site of ['grill','west-food-street-arrival','hommachi-south-rest'])assert.equal(file(site),'Casual_Female');
+ for(const site of ['senbei','entrance','gehaiden'])assert.equal(file(site),'Kimono_Female');
 });

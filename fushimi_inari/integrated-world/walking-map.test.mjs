@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {routeFrame,pointAlongRoute,installRoutePreview} from './route-preview.mjs';
+import {profileData} from './route-profile.mjs';
+import {createWalkingMap,mapBounds} from './walking-map.mjs';
+
+function fixture(){
+ const records={labels:[],arcs:[],lines:[],rotations:[],paints:0,measured:0};
+ const ctx={
+  save(){},restore(){},setLineDash(){},beginPath(){},closePath(){},stroke(){},fill(){},
+  translate(){},moveTo(){},fillRect(){},strokeText(){},
+  setTransform(...args){records.paints++;records.matrix=args;},
+  measureText(name){records.measured++;return {width:name.length*9};},
+  fillText(name){records.labels.push(name);},arc(x,y){records.arcs.push([x,y]);},
+  rotate(n){records.rotations.push(n);},lineTo(x,y){records.lines.push([x,y]);}
+ };
+ const canvas={getContext:()=>ctx,width:600,height:360};
+ const features={buildings:[],water:[],
+  paths:[
+   {points:[[-400,30,40],[400,30,40]],tags:{highway:'footway'}},
+   {points:[[500,30,0],[700,30,0]],tags:{highway:'residential'}}
+  ],
+  pois:[
+   {id:'backup',point:[-78,50,-49],tags:{name:'duplicate',religion:'shinto'}},
+   {id:'view',point:[65,42,32],tags:{name:'山',natural:'peak','name:en':'Hill'}}
+  ]
+ };
+ const assembly={spatial:{anchors:[
+  {id:'romon',label:'original',target:[-80,50,-50]},
+  {id:'audit_side',label:'test marker',target:[72,42,-45]}
+ ]}};
+ const draw=createWalkingMap({canvas,features,assembly});
+ const camera={position:{x:0,z:0},quaternion:{x:0,y:0,z:0,w:1}};
+ return {draw,camera,records,features,canvas,assembly};
+}
+
+test('long street segments are visible across the local map even with both ends offscreen',()=>{
+ const {draw,camera,records:r,features}=fixture();
+ assert.deepEqual(mapBounds(features.paths[0]),{left:-400,right:400,top:40,bottom:40,...features.paths[0]});
+ draw(camera,320,[]);
+ assert.deepEqual(r.matrix,[1.5,0,0,1.5,0,0]);
+ assert.deepEqual(r.lines.slice(0,2),[[-300,170],[700,170]]);
+ assert.ok(!r.lines.some(([x])=>x>=825));
+ assert.deepEqual(r.labels,['Rōmon','Hill','N','50 m']);
+ assert.ok(!r.arcs.some(([x,y])=>x===290&&y===63.75));
+});
+
+test('north stays up and a turn toward the east rotates the viewer clockwise',()=>{
+ const {draw,camera,records:r}=fixture();
+ const route=[];
+ draw(camera,320,route);
+ assert.ok(Math.abs(r.rotations[0])<1e-9);
+ camera.quaternion.y=-Math.SQRT1_2;camera.quaternion.w=Math.SQRT1_2;
+ draw(camera,320,route);
+ assert.ok(Math.abs(r.rotations[1]-Math.PI/2)<1e-9);
+ assert.equal(r.labels.filter(t=>t==='N').length,2);
+});
+
+test('idle map skips tiny movements and reuses metrics until the camera, scale or trail changes',()=>{
+ const {draw,camera,records:r}=fixture(),route=[];
+ draw(camera,320,route);
+ const reads=r.measured;
+ camera.position.x+=.1;camera.quaternion.y=.002;
+ draw(camera,320,route);assert.equal(r.paints,1);
+ camera.position.z+=.3;draw(camera,320,route);
+ assert.equal(r.paints,2);assert.equal(r.measured,reads);
+ route.push([0,0,0],[0,0,1]);
+ draw(camera,320,route.slice());assert.equal(r.paints,3);
+ draw(camera,1000,route);assert.equal(r.labels.at(-1),'100 m');
+ draw(camera,2700,route);assert.equal(r.labels.at(-1),'500 m');
+});
+
+const trail=[[-400,8,0],[-100,8,0],[-100,8,0],[-100,68,80]];
+test('the route preview fits its bounds and samples uneven distances along the profile',()=>{
+ const {stations,length}=profileData(trail);
+ assert.equal(length,400);
+ const {x,z,scale,meters}=routeFrame(trail);
+ for(const p of trail){
+  assert.ok(Math.abs((p[0]-x)*scale)<=157);
+  assert.ok(Math.abs((p[2]-z)*scale)<=78);
+ }
+ assert.ok(meters*scale<=76);
+ assert.deepEqual(pointAlongRoute(trail,stations,-1),trail[0]);
+ assert.deepEqual(pointAlongRoute(trail,stations,200),[-200,8,0]);
+ assert.deepEqual(pointAlongRoute(trail,stations,300),trail[1]);
+ assert.deepEqual(pointAlongRoute(trail,stations,350),[-100,38,40]);
+ assert.deepEqual(pointAlongRoute(trail,stations,430),trail.at(-1));
+});
+
+test('a closed preview does no drawing, scrubbing reuses the map and replanning resets the pin',()=>{
+ const {canvas,assembly,features,records:r}=fixture(),old=globalThis.document;
+ const elements={map:canvas,profile:{width:720}};
+ const get=id=>elements[id]??={style:{},setAttribute(k,v){this[k]=v;}};
+ globalThis.document={getElementById:get};
+ let route=trail;
+ try{
+  const refresh=installRoutePreview({assembly,features,getRoute:()=>route});
+  const details=get('route-preview'),slider=get('route-distance'),pin=get('route-pin');
+  refresh();assert.equal(details.hidden,false);assert.equal(r.paints,0);
+  details.open=true;details.ontoggle();
+  assert.equal(r.rotations.length,0);assert.equal(r.paints,1);
+  const start=pin.style.left;
+  slider.value=350;slider.oninput();
+  assert.equal(pin.style.top,'50%');assert.notEqual(start,pin.style.left);
+  assert.equal(get('route-height').textContent,'350 m · 38 m ASL');
+  assert.match(slider['aria-valuetext'],/38 metres/);
+  assert.equal(r.paints,1);
+  details.open=false;details.ontoggle();details.open=true;details.ontoggle();
+  assert.equal(r.paints,1);
+  route=trail.slice().reverse();refresh();
+  assert.equal(r.paints,2);assert.equal(Number(slider.value),0);
+  route=[];refresh();assert.equal(details.hidden,true);assert.equal(r.paints,2);
+ }finally{globalThis.document=old;}
+});

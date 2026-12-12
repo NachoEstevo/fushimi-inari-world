@@ -116,6 +116,7 @@ export function installZenExperience({scene,camera,cameraElement,walker,controls
    const external=blocked||document.hidden;inputBlocked=external;
    returnState.paused=external||food.active||vending.active;seatState.paused=external||world.active||returning.cameraOwned||food.active||vending.active;returning.update(dt,returnState);seatedLook.update(dt);seat.update(dt,seatState);
    food.update(dt,{blocked:external||world.active||seat.active||returning.cameraOwned||vending.active});vending.update(dt,{blocked:external||world.active||seat.active||returning.cameraOwned||food.active});
+   worldState.light=getTimeOfDay();
    worldState.blocked=external||returning.cameraOwned||food.active||vending.active;worldState.mode=walker.mode;worldState.weather=journeyState.weather;world.update(dt,time/1000,worldState);
    if(world.active!==worldWasActive){worldWasActive=world.active;walker.pause(world.active||external||seat.active||returning.cameraOwned);if(world.active)controls.enabled=false;}
 

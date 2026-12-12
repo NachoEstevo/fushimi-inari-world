@@ -1,29 +1,38 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {pathWidth} from '../geography/geo-core.mjs';
+import {tamayamaBankLamp} from './tamayama-bank-lamp.mjs';
+import {mountainTrunk} from './forest-bark.mjs';
 import {leafClusterMaterial} from './leaf-cluster.mjs';
 
-export const tamayamaBankRoots=Object.freeze([[83.7,-27.8],[88.8,-26.7],[92.6,-25.7]]);
-export const tamayamaBankLantern=Object.freeze([94.1,-28.9]);
+export const tamayamaBankRoots=Object.freeze([[83.7,-27.8],[88.8,-26.7],[92.19,-25.7]]);
+export const tamayamaBankLantern=Object.freeze([92.108,-28.9]);
 const flightIds=['way/105449693','way/1133055112','way/1133055111','way/649175020'];
 const NAME='Tamayama south stair bank landscape R90';
 
-export function buildTamayamaStairLandscape(root,features,surfaces,materials,colliders){
+export function buildTamayamaStairLandscape(root,features,surfaces,materials,colliders,trunkMat){
   const old=root.getObjectByName(NAME);if(old)return old.userData;
   if(!features.paths.some(p=>p.id==='way/105449693'))return {trees:[],fence:[],reason:'Main stair source unavailable'};
   const group=new THREE.Group();group.name=NAME;
   const batches=new Map(),pending=[],fence=[],trees=[],skipped=[];
   const timber=new THREE.MeshStandardMaterial({color:'#8a8062',roughness:1});
   const rail=new THREE.MeshStandardMaterial({color:'#7c5038',roughness:.95});
-  const bark=new THREE.MeshStandardMaterial({color:'#6d6957',roughness:1,normalMap:materials.vermilionMat?.normalMap??null,normalScale:new THREE.Vector2(.22,.22)});
-  const stone=(materials.entryStoneMat??materials.stoneMat).clone();stone.color.set('#91968c');stone.roughness=1;
+  const bark=trunkMat?.clone()??new THREE.MeshStandardMaterial({roughness:.91});
+  bark.vertexColors=true;bark.color.set(trunkMat?.map?'#d2c5b3':'#6d6957');bark.normalScale.set(.58,.58);
+  const stone=(materials.entryStoneMat??materials.stoneMat).clone();stone.color.set('#fffefa');stone.roughness=1;stone.vertexColors=true;
   const leaves=typeof document!=='undefined'?leafClusterMaterial().clone():new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:1,side:THREE.DoubleSide});
   leaves.vertexColors=true;leaves.side=THREE.DoubleSide;
   const add=(geometry,material)=>{if(geometry.index){const old=geometry;geometry=geometry.toNonIndexed();old.dispose();}if(!batches.has(material))batches.set(material,[]);batches.get(material).push(geometry);};
-  const box=(w,h,d,x,y,z,mat,yaw=0)=>add(new THREE.BoxGeometry(w,h,d).rotateY(yaw).translate(x,y,z),mat);
   const tube=(a,b,r,mat,sides=7)=>{
     const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
-    add(new THREE.CylinderGeometry(r*.82,r,delta.length(),sides).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize())).translate(...start.add(end).multiplyScalar(.5).toArray()),mat);
+    const branch=new THREE.CylinderGeometry(r*.82,r,delta.length(),sides);
+    if(mat===bark){
+      const uv=branch.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setY(i,(.5+uv.getY(i)*.39)/3);
+      branch.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(uv.count*3).fill(.72),3));
+    }
+    branch.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));
+    add(branch.translate(...start.add(end).multiplyScalar(.5).toArray()),mat);
   };
   // Cache only segments intersecting this bank neighbourhood. Low foliage
   // checks many samples once at construction; no per-frame spatial work.
@@ -81,8 +90,8 @@ export function buildTamayamaStairLandscape(root,features,surfaces,materials,col
     const positions=[],colors=[],uv=[];
     for(let leaf=0;leaf<count;leaf++){
       const az=rand()*Math.PI*2,v=rand()*2-1,rr=Math.cbrt(rand()),rrad=Math.sqrt(1-v*v)*rr;
-      const px=cx+Math.cos(az)*rrad*rx,py=cy+v*rr*ry,pz=cz+Math.sin(az)*rrad*rz,a=rand()*Math.PI*2,w=.48+rand()*.22;
-      if(low&&(px<79||px>94||pz<-30||pz>-23||nearPath(px,pz,.88)||inBuilding(px,pz,.88)))continue;
+      const px=cx+Math.cos(az)*rrad*rx,py=cy+v*rr*ry,pz=cz+Math.sin(az)*rrad*rz,a=rand()*Math.PI*2,w=(.48+rand()*.22)*(low==='edge'?.433:1);
+      if(low===true&&(px<79||px>92.452||pz<-30||pz>-23||nearPath(px,pz,.88)||inBuilding(px,pz,.88)))continue;
       const tilt=new THREE.Quaternion().setFromEuler(new THREE.Euler((rand()-.5)*1.8,0,(rand()-.5)*1.8));
       const u=new THREE.Vector3(Math.cos(a)*w,.03,Math.sin(a)*w).applyQuaternion(tilt),v3=new THREE.Vector3(-Math.sin(a)*w*.48,.045,Math.cos(a)*w*.48).applyQuaternion(tilt),center=new THREE.Vector3(px,py,pz),color=new THREE.Color().setHSL(.23+rand()*.055,.23+rand()*.12,.15+rand()*.12);
       for(const p of [center.clone().sub(u),center.clone().add(v3),center.clone().add(u),center.clone().sub(u),center.clone().add(u),center.clone().sub(v3)]){positions.push(...p.toArray());colors.push(color.r,color.g,color.b);}
@@ -97,7 +106,8 @@ export function buildTamayamaStairLandscape(root,features,surfaces,materials,col
     if(colliders.some(c=>c.type==='cylinder'&&/tree/.test(String(c.args.at(-1)))&&Math.hypot(c.args[0]-x,c.args[1]-z)<2)){skipped.push({kind:'tree',point:[x,z],reason:'existing tree owner'});continue;}
     const y=surfaces.terrainHeight(x,z)-.06,height=7.1+index*.55;
     if(!Number.isFinite(y))throw Error('Nonfinite Tamayama bank tree');
-    tube([x,y-.03,z],[x+.15,y+height*.71,z+.1],.22+index*.035,bark,9);
+    const radius=(.22+index*.035)/.421;
+    add(mountainTrunk().scale(radius,height*.788/9.8,radius).rotateY(index*2.3).translate(x,y,z),bark);
     for(let arm=0;arm<7;arm++){
       const angle=arm*2.39996+index*.7,r=arm===0?0:1.1+(arm%3)*.28,cx=x+Math.cos(angle)*r,cz=z+Math.sin(angle)*r,cy=y+height*(.67+(arm%3)*.07);
       tube([x+.1,y+height*.48,z+.1],[cx,cy,cz],.065,bark);
@@ -115,21 +125,22 @@ export function buildTamayamaStairLandscape(root,features,surfaces,materials,col
     const cards=sprays(x,ground+height*.62,z,rx,height*.58,rz,640,true);
     if(cards)understory.push({point:[x,ground,z],height,cards,source:'photo-inferred irregular low/middle branch mass'});
   }
+  // A low band of leaves between the stone fence and the ramp kerb.
+  // Leave the rest of the grove's placements unchanged.
+  if(surfaces.shinmeTurnCut)for(let i=0;i<14;i++){
+    const z=-27.797+i*.786,x=92.765+.164*Math.min(1,Math.max(0,(z+25)/3));
+    const y=surfaces.height(93.426,z);
+    sprays(x,y+.033,z,.134,.212,.416,19,'edge');
+  }
   let lantern=null;
   const [lx,lz]=tamayamaBankLantern;
   if(!nearPath(lx,lz,.66)&&!inBuilding(lx,lz,.7)&&!colliders.some(c=>/lantern/.test(String(c.args.at(-1)))&&Math.hypot(c.args[0]-lx,c.args[1]-lz)<1.8)){
     const y=surfaces.terrainHeight(lx,lz)-.06;if(!Number.isFinite(y))throw Error('Nonfinite Tamayama bank lantern');
-    const levels=[[1.2,.18,0],[.98,.18,.18],[.72,.25,.36],[.40,1.25,.61],[.75,.18,1.86],[.66,.62,2.04],[1.10,.12,2.66]];
-    for(const [width,height,bottom]of levels){box(width,height,width,lx,y+bottom+height/2,lz,stone);pending.push({type:'box',args:[lx,lz,width/2,width/2,0,y+bottom,y+bottom+height,'tamayama_bank_lantern']});}
-    // Four dark firebox panes are recesses, no emitted or runtime light.
-    const dark=new THREE.MeshStandardMaterial({color:'#414a40',roughness:1});
-    for(const side of [-1,1]){box(.41,.36,.018,lx,y+2.35,lz+side*.337,dark);box(.018,.36,.41,lx+side*.337,y+2.35,lz,dark);}
-    const roof=new THREE.LatheGeometry([new THREE.Vector2(.56,0),new THREE.Vector2(.40,.15),new THREE.Vector2(.30,.34),new THREE.Vector2(.16,.40)],4);roof.rotateY(Math.PI/4).translate(lx,y+2.78,lz);add(roof,stone);
-    add(new THREE.SphereGeometry(.125,8,5).translate(lx,y+3.27,lz),stone);
-    lantern={point:[lx,y,lz],height:3.395,source:'June2012 south180/west270 landmark right of south continuation gate; placement and dimensions estimated'};
+    const ramp=surfaces.shinmeTurnCut?surfaces.height(93.183,lz):y;
+    lantern=tamayamaBankLamp(lx,lz,y,ramp,stone,add,pending);
   }
   let triangles=0;
-  for(const [material,parts]of batches){const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());if(!Array.from(geometry.attributes.position.array).every(Number.isFinite))throw Error('Nonfinite Tamayama bank geometry');geometry.computeBoundingSphere();triangles+=geometry.attributes.position.count/3;const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=material!==leaves;mesh.receiveShadow=true;mesh.name='Batched Tamayama bank landscape';group.add(mesh);}
+  for(const [material,parts]of batches){const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());if(!Array.from(geometry.attributes.position.array).every(Number.isFinite))throw Error('Nonfinite Tamayama bank geometry');geometry.computeBoundingSphere();triangles+=geometry.attributes.position.count/3;const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=material!==leaves;mesh.receiveShadow=true;mesh.name=material===leaves?'Tamayama · leaf sprays':material===bark?'Tamayama · cedar stems':'Batched Tamayama bank landscape';group.add(mesh);}
   colliders.push(...pending);group.userData={trees,understory,fence,lantern,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,
     provenance:'June2012 GoogleStreetView MvihcVb0f466FBJebqyECg actual south180/west270 screenshots and video05:25. South/left-descending bank tied to OSM105449693/1133055112/1133055111/649175020, not the north shrine row. Fence extent, roots, botanical type, stone lantern station and all dimensions are photographic estimates.',
     constraints:'Existing rough stone retaining borders, lower gate, big south continuation gate, shrine row and public step profiles retain their owners. No grass, ornamental hedges, temporary stalls, random boulder fill or new gate.'};

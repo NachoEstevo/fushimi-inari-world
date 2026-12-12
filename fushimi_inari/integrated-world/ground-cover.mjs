@@ -2,10 +2,14 @@ import {pathWidth} from '../geography/geo-core.mjs';
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 // Approximate vegetation envelope shared with the distant woodland direction.
 // Not a surveyed lawn map. Preserve bare path margins and steep exposed banks.
-export function groundCover(x,y,z,slope,pathDistance){
+function woodlandEnvelope(x,y,z){
   const edge=135+Math.max(0,Math.abs(z)-350)*.25+Math.sin(z*.012)*35;
-  return smooth(edge-12,edge+24,x)*smooth(50,75,y)
-    *(1-smooth(.55,1.45,slope))*smooth(2.5,5.5,pathDistance);
+  return smooth(edge-12,edge+24,x)*smooth(50,75,y);
+}
+const trailEdge=distance=>smooth(2.5,5.5,distance);
+const precinctEnvelope=(x,z)=>smooth(-155,-143,x)*(1-smooth(148,160,x))*smooth(-115,-103,z)*(1-smooth(53,65,z));
+export function groundCover(x,y,z,slope,pathDistance){
+  return woodlandEnvelope(x,y,z)*(1-smooth(.55,1.45,slope))*trailEdge(pathDistance);
 }
 
 const inside=(x,z,ring)=>{
@@ -58,7 +62,7 @@ export function makePrecinctGroundCover(features,{surfaceAreas=[],hardscapeAt=()
   // A broad axis-aligned exclusion here leaves artificial dirt by Honden.
   const courts=[[-18,28,-33,-15],[-86,-68,-22,-3]];
   const precinct=(x,y,z,slope,pathDistance)=>{
-    const envelope=smooth(-155,-143,x)*(1-smooth(148,160,x))*smooth(-115,-103,z)*(1-smooth(53,65,z));
+    const envelope=precinctEnvelope(x,z);
     if(!envelope)return 0;
     if(hardscapeAt(x,z)||courts.some(([x0,x1,z0,z1])=>x>=x0&&x<=x1&&z>=z0&&z<=z1))return 0;
     let edge=1;
@@ -73,30 +77,61 @@ export function makePrecinctGroundCover(features,{surfaceAreas=[],hardscapeAt=()
     return envelope*edge*gentle*.94;
   };
   const combined=(x,y,z,slope,pathDistance)=>Math.max(groundCover(x,y,z,slope,pathDistance),precinct(x,y,z,slope,pathDistance));
+  precinct.envelope=precinctEnvelope;
   combined.precinct=precinct;combined.base=groundCover;
   return combined;
+}
+
+// Adjacent one-metre samples repeatedly ask for the same four neighbours.
+// Cover one row of 10 m cells and its two borders in 16 slots per column.
+// This cache is local to preparation and limited to 768 KiB. The bucket is
+// only a hint. Both coordinates must match, even when columns wrap.
+function cachedTerrainHeight(ground){
+  const columns=2048,rows=16,entries=new Float64Array(columns*rows*3).fill(NaN);
+  return (x,z)=>{
+    if(!Number.isInteger(x)||!Number.isInteger(z)||Object.is(x,-0)||Object.is(z,-0))return ground(x,z);
+    const i=((x&(columns-1))*rows+(z&(rows-1)))*3;
+    if(entries[i]!==x||entries[i+1]!==z){
+      entries[i]=x;entries[i+1]=z;entries[i+2]=ground(x,z);
+    }
+    return entries[i+2];
+  };
 }
 
 // Terrain cover and precinct grass per vertex of a non-indexed triangle list.
 // Each distinct planimetric (x,z) is sampled once; its first vertex fixes the
 // value, matching the former `${x},${z}` string cache without building keys.
 // The precinct term is evaluated once and reused for the combined maximum.
-export async function terrainGroundCoverAsync(pos,{ground,pathDistance,cover:coverAt,checkpoint=()=>null,interval=192}){
+export async function terrainGroundCoverAsync(pos,{ground,pathDistance,cover:coverAt,checkpoint=()=>null,interval=192,cacheHeights=false}){
   const count=pos.length/3,cover=new Float32Array(count),precinctGrass=new Float32Array(count);
-  const rows=new Map(),coverValues=[],grassValues=[],base=coverAt.base,precinct=coverAt.precinct;
+  const rows=new Map(),base=coverAt.base,precinct=coverAt.precinct;
+  const height=cacheHeights?cachedTerrainHeight(ground):ground;
+  const slopeAt=(x,z)=>Math.hypot(height(x+1,z)-height(x-1,z),height(x,z+1)-height(x,z-1))/2;
+  const knownCover=cacheHeights&&base===groundCover&&precinct.envelope===precinctEnvelope;
+  let samples=0;
   for(let i=0;i<pos.length;i+=3){
     if(i%interval===0){const pause=checkpoint();if(pause)await pause;}
-    const x=pos[i],z=pos[i+2];
+    const x=pos[i],z=pos[i+2],target=i/3;
     let row=rows.get(x);if(row===undefined){row=new Map();rows.set(x,row);}
-    let slot=row.get(z);
-    if(slot===undefined){
-      const y=pos[i+1],slope=Math.hypot(ground(x+1,z)-ground(x-1,z),ground(x,z+1)-ground(x,z-1))/2;
-      const distance=pathDistance(x,z)?.distance??100;
-      const grass=precinct(x,y,z,slope,distance);
-      slot=coverValues.length;row.set(z,slot);
-      coverValues.push(base?Math.max(base(x,y,z,slope,distance),grass):coverAt(x,y,z,slope,distance));grassValues.push(grass);
+    const prior=row.get(z);
+    if(prior!==undefined){
+      cover[target]=cover[prior];precinctGrass[target]=precinctGrass[prior];continue;
     }
-    cover[i/3]=coverValues[slot];precinctGrass[i/3]=grassValues[slot];
+    row.set(z,target);samples++;
+    const y=pos[i+1];
+    let slope,distance;
+    if(knownCover){
+      // Precinct grass ignores trail distance. Outside both envelopes
+      // neither term can depend on slope, including the paved city.
+      distance=woodlandEnvelope(x,y,z)?pathDistance(x,z)?.distance??100:0;
+      slope=trailEdge(distance)||precinctEnvelope(x,z)?slopeAt(x,z):0;
+    }else{
+      slope=slopeAt(x,z);
+      distance=pathDistance(x,z)?.distance??100;
+    }
+    const grass=precinct(x,y,z,slope,distance);
+    cover[target]=base?Math.max(base(x,y,z,slope,distance),grass):coverAt(x,y,z,slope,distance);
+    precinctGrass[target]=grass;
   }
-  return {cover,precinctGrass,samples:coverValues.length};
+  return {cover,precinctGrass,samples};
 }

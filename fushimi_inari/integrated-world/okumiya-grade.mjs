@@ -47,7 +47,14 @@ export function okumiyaTerrainGrade(network,previousTerrainHeight=network.terrai
       if(!length2)continue;
       const t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(z-s.a[2])*dz)/length2));
       const distance=Math.hypot(x-s.a[0]-t*dx,z-s.a[2]-t*dz);
-      const edge=distance-s.width/2;
+      let edge=distance-s.width/2;
+      if(s.squareEnds){
+        // Bound the expanded stair to its rectangle. A capsule would
+        // also lift the shrine, the nearby paths and both courtyards.
+        const length=Math.sqrt(length2),u=((x-s.a[0])*dx+(z-s.a[2])*dz)/length;
+        const overrun=Math.max(-u,u-length);
+        edge=Math.max(edge,overrun);
+      }
       if(edge>=1.5)continue;
       // Prefer the interior of a wide landing over a neighbouring narrow path.
       if(!nearest||edge<nearest.edge)nearest={s,t,edge};

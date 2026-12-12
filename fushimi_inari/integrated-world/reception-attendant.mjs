@@ -1,7 +1,8 @@
+import {receptionSource} from './visitor-models.mjs';
 import {createArmReach} from './visitor-arm-reach.mjs';
 import {bindFace,animateFace,focusEyes} from './person-presence.mjs';
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
 
 // The desk is at 1.2575 m. Lift the plate clear of the black mat before
 // crossing to the page, press at the seal, then leave the impression visible.
@@ -17,15 +18,27 @@ function moveStamp(position,t){
 
 // Reuse the accepted CC0 character, with a private wardrobe/material instance.
 // Two-bone reach keeps the moving handle under the palm throughout the action.
-export function upgradeReceptionAttendant(person){
+export function upgradeReceptionAttendant(person,root=person){
   let animate=null;
-  new GLTFLoader().loadAsync('../assets/models/visitors/Kimono_Female.glb').then(asset=>{
-    const model=asset.scene,bounds=new THREE.Box3().setFromObject(model);
+  receptionSource(root).then(asset=>{
+    const model=clone(asset.scene),bounds=new THREE.Box3().setFromObject(model);
     const scale=1.85/bounds.getSize(new THREE.Vector3()).y;
     model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
     model.traverse(o=>{if(o.isMesh){
+      // This figure stays in the building independently of the walkers.
+      // Its tailored hem and ivory clothes must never affect their template.
+      o.geometry=o.geometry.clone();
       o.material=o.material.clone();
-      if(o.material.name==='Clothes')o.material.color.set('#eee9df');
+      if(o.material.name==='Clothes'){
+        o.material.color.set('#eee9df');
+        // The walking kimono flares at the shin. Tuck the front hem back
+        // on this attendant's private mesh, behind the new counter panel.
+        const p=o.geometry.attributes.position;
+        for(let i=0;i<p.count;i++){
+          const fullness=THREE.MathUtils.smoothstep(p.getY(i),.65,1.12);
+          if(p.getZ(i)>0)p.setZ(i,p.getZ(i)*(.6+.4*fullness));
+        }
+      }
       if(o.material.name==='Band')o.material.color.set('#a92d31');
       o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
     }});

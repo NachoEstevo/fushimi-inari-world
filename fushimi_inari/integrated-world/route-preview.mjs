@@ -1,0 +1,72 @@
+import {createWalkingMap,mapBounds} from './walking-map.mjs';
+import {profileData,profileX} from './route-profile.mjs';
+
+export function routeFrame(points){
+  const {left,right,top,bottom}=mapBounds({points});
+  // Leave room for the ends, the compass and the scale in the 400 × 240 map.
+  const scale=Math.min(2,314/Math.max(1,right-left),156/Math.max(1,bottom-top));
+  const meters=[500,250,100,50,25,10].find(m=>m*scale<=76);
+  return {x:(left+right)/2,z:(top+bottom)/2,scale,meters};
+}
+
+export function pointAlongRoute(points,stations,distance){
+  if(distance<=0)return points[0];
+  if(distance>=stations.at(-1))return points.at(-1);
+  let lo=0,hi=stations.length-1;
+  while(hi>lo+1){
+    const mid=(lo+hi)>>1;
+    if(stations[mid]<=distance)lo=mid;else hi=mid;
+  }
+  const f=(distance-stations[lo])/(stations[hi]-stations[lo]);
+  return points[lo].map((v,j)=>v+f*(points[hi][j]-v));
+}
+
+// A closed route preview does no painting. Sliding along the route moves
+// only two HTML markers, leaving both canvases untouched.
+export function installRoutePreview({assembly,features,getRoute}){
+  const el=id=>document.getElementById(id);
+  const details=el('route-preview'),canvas=el('map'),slider=el('route-distance');
+  const pin=el('route-pin'),label=el('route-height'),cursor=el('profile-position');
+  let painted,frame,data,draw;
+
+  function sample(){
+    const f=Number(slider.value)/Number(slider.max),distance=f*data.length;
+    const [x,y,z]=pointAlongRoute(painted,data.stations,distance);
+    pin.style.left=(50+(x-frame.x)*frame.scale/4)+'%';
+    pin.style.top=(50+(z-frame.z)*frame.scale/2.4)+'%';
+    const width=el('profile').width;
+    cursor.style.left=profileX(width,f)/width*100+'%';
+    const position=distance>=1000?(distance/1000).toFixed(2)+' km':Math.round(distance)+' m';
+    label.textContent=position+' · '+Math.round(y)+' m ASL';
+    slider.setAttribute('aria-valuetext',position+' along the route, '+Math.round(y)+' metres above sea level');
+  }
+  function refresh(){
+    const points=getRoute();
+    details.hidden=!(points?.length>1);
+    if(painted!==points){
+      painted=null;data=null;
+      slider.value=0;
+    }
+    if(details.hidden||!details.open||painted)return;
+    draw??=createWalkingMap({canvas,features,assembly});
+    data=profileData(points);
+    frame=routeFrame(points);
+    draw(null,null,points,frame);
+    painted=points;
+    slider.max=Math.max(1,Math.round(data.length));
+    sample();
+  }
+  details.ontoggle=()=>{
+    refresh();
+    if(!details.open||details.hidden)return;
+    const pane=details.closest?.('[role=tabpanel]');
+    if(!pane?.clientHeight)return;
+    // Keep elevation, preview and scrubber together if the panel has room.
+    const top=pane.getBoundingClientRect().top;
+    const profile=el('route-elevation').getBoundingClientRect().top;
+    const remaining=details.getBoundingClientRect().bottom-top-pane.clientHeight;
+    if(remaining>0)pane.scrollTop+=Math.min(remaining+14,Math.max(0,profile-top-12));
+  };
+  slider.oninput=()=>{if(painted)sample();};
+  return refresh;
+}

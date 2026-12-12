@@ -46,15 +46,15 @@ test('food service can start an attendant greeting while its menu is paused',()=
  greeting.advance(.05,false);assert.ok(greeting.progress()>0);
 });
 
-test('street walkers have distinct first lines, rotate gestures and respect the greeting cooldown',()=>{
- const firstLines=new Set();
+test('street walkers have distinct lines on three visits, rotate gestures and respect the greeting cooldown',()=>{
+ const allLines=new Set();
  for(const [seed,[zone]]of STREET_PATROLS.entries()){
   let time=0;
   const actor=createPersonInteraction({seed,zone,now:()=>time});
   const lines=new Set(),gestures=new Set();
   for(let i=0;i<3;i++){
    const line=actor.data.directAction(),gesture=actor.gesture;
-   if(!i)firstLines.add(line);
+   allLines.add(line);
    lines.add(line);gestures.add(gesture);
    time+=300;actor.data.directAction();
    assert.equal(actor.gesture,gesture);
@@ -62,7 +62,7 @@ test('street walkers have distinct first lines, rotate gestures and respect the 
   }
   assert.equal(gestures.size,3);assert.equal(lines.size,3);
  }
- assert.equal(firstLines.size,STREET_PATROLS.length);
+ assert.equal(allLines.size,STREET_PATROLS.length*3);
 });
 
 test('quiet precinct gestures and a single follow-up after visiting the second pair of foxes',()=>{
@@ -81,4 +81,24 @@ test('quiet precinct gestures and a single follow-up after visiting the second p
    assert.notEqual(visitor.gesture,'wave');
   }
  }
+});
+
+test('late greetings keep the food demonstration and the quiet precinct free of daytime promises',()=>{
+ for(const [zone,kind] of [['gehaiden'],['temizuya'],['entrance'],[null,'senbei'],[null,'soft-serve'],[null,'grill']]){
+  const make=light=>{
+   const a=createPersonInteraction({zone,kind,vendor:!!kind,now:()=>0});a.advance(0,false,light);
+   return a.data.directAction();
+  };
+  assert.notEqual(make('day'),make('night'));
+  assert.doesNotMatch(make('night'),/sun|fresh|open|hours/i);
+ }
+});
+
+test('pickup replies acknowledge the selected snack even on a quick second order',()=>{
+ const make=()=>createPersonInteraction({vendor:true,kind:'soft-serve',now:()=>0});
+ const tofu=make(),matcha=make();
+ assert.match(tofu.data.directAction({id:'tofu'}),/tofu/);
+ assert.match(matcha.data.directAction({id:'matcha'}),/Matcha/);
+ assert.doesNotMatch(matcha.data.directAction({id:'matcha'}),/smiles/);
+ assert.match(tofu.data.directAction(),/smiles/);
 });

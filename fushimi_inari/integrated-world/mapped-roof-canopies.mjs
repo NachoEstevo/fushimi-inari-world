@@ -1,11 +1,11 @@
 import * as THREE from 'three';
+import {fitMitsurugiTemizuya} from './mitsurugi-temizuya.mjs';
 
 export const MITSURUGI_CANOPY_ID='way/1270763274';
 const NAME='Mapped Mitsurugi open roof';
 
-// OSM establishes a roof, not a solid building. The flat cover, 2.2m clearance,
-// .10m thickness and four inset timber supports are conservative inferred forms;
-// this does not identify a shrine, well, roof pitch or ornamental detail.
+// OSM establishes an open roof. The plaque and basin follow photographs
+// of the canopy by Mitsurugiya. Keep the registered rain mask and eave.
 export function buildMappedRoofCanopies(root,features,surfaces,materials={},colliders=[]){
   const previous=root.getObjectByName(NAME);if(previous)return previous.userData;
   const feature=features.buildings?.find(b=>b.id===MITSURUGI_CANOPY_ID);
@@ -18,7 +18,8 @@ export function buildMappedRoofCanopies(root,features,surfaces,materials={},coll
   if(!levels.every(Number.isFinite))return {builtIds:[],reason:'finite-post-support-required'};
   const roofY=Math.max(...levels)+2.2,group=new THREE.Group();group.name=NAME;
   const roofMaterial=materials.roofMat??new THREE.MeshStandardMaterial({color:'#66645c',roughness:.95});
-  const timber=materials.woodMat??materials.blackNemakiMat??new THREE.MeshStandardMaterial({color:'#51483b',roughness:.95});
+  const timber=materials.woodMat?.clone()??new THREE.MeshStandardMaterial({roughness:.95});
+  timber.color.set(timber.map?'#e2c090':'#986b49');
   const contour=ring.map(p=>new THREE.Vector2(p[0],p[2])),vertices=[];
   for(const triangle of THREE.ShapeUtils.triangulateShape(contour,[])){
     for(const j of [...triangle].reverse())vertices.push(ring[j][0],roofY+.10,ring[j][2]);
@@ -33,10 +34,14 @@ export function buildMappedRoofCanopies(root,features,surfaces,materials={},coll
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();
   const cover=new THREE.Mesh(geometry,roofMaterial);cover.name='Mapped open canopy roof';cover.castShadow=cover.receiveShadow=true;group.add(cover);
   posts.forEach(([x,z],i)=>{
-    const height=roofY-levels[i],post=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,height,8),timber);
+    const height=roofY-levels[i],post=new THREE.Mesh(new THREE.CylinderGeometry(.068,.078,height,4),timber);
+    post.rotation.y=Math.atan2(ring[0][2]-ring[1][2],ring[1][0]-ring[0][0])+Math.PI/4;
     post.position.set(x,levels[i]+height/2,z);post.castShadow=post.receiveShadow=true;group.add(post);
-    colliders.push({type:'cylinder',args:[x,z,.045,levels[i],roofY,'mitsurugi_canopy_post']});
+    colliders.push({type:'cylinder',args:[x,z,.078,levels[i],roofY,'mitsurugi_canopy_post']});
   });
-  group.userData={built:true,builtIds:[feature.id],sourceFeature:feature.id,roofY,posts,source:'geography/features.json building=roof',limits:'Mapped roof footprint; flat roof profile, 2.2m clearance and four inset supports inferred. No solid wall or floor added.'};
+  const fittings=fitMitsurugiTemizuya(group,root,ring,cx,cz,Math.max(...levels),surfaces);
+  group.userData={built:true,builtIds:[feature.id],sourceFeature:feature.id,roofY,posts,fittings,
+    source:'geography/features.json building=roof, Living Kyoto 400_35, DSCN0550',
+    limits:'Gable pitch, basin proportions and four inset supports inferred. Same 2.2 m eave datum and rain footprint.'};
   root.add(group);return group.userData;
 }

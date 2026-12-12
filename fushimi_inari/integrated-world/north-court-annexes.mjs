@@ -10,7 +10,7 @@ const fronts=[
  {id:'way/305214357',kind:'closed',left:3,right:2,a:[15.563,-30.969],b:[24.43,-31.637],eave:5.06,rise:1.53},
  {id:'way/305214370',kind:'stall',left:0,right:3,a:[28.599,-34.153],b:[37.639,-35.177],eave:2.99,rise:1.62},
  {id:'way/305214361',kind:'washroom',left:2,right:0,a:[38.697,-37.158],b:[44.143,-37.381],eave:3.70,rise:1.49},
- {id:'way/1263632487',kind:'office',left:1,right:2,a:[47.345,-36.958],b:[59.15,-37.203],eave:4.45,rise:1.77}
+ {id:'way/1263632487',kind:'office',left:1,right:2,a:[47.345,-36.958],b:[59.15,-37.203],eave:3.26,rise:2.94}
 ];
 
 function axis(a,b){
@@ -49,11 +49,21 @@ function courtRoof(d,w,depth,ring,{kind,eave,rise}){
   }
   depth=-ring[4][1];
  }
- const half=depth/2+.41;
- tileRun(d,w/2,.41,w+.71,half,eave,rise);
+ const half=depth/2+.41,front=kind==='office'?1.03:.41;
+ tileRun(d,w/2,front,w+.71,depth/2+front,eave,rise);
  tileRun(d,w/2,-depth/2,w+.71,half,eave+rise,-rise);
  for(const x of [0,w]){
-  d.triangle([x,eave-.056,.013],[x,eave-.056,-depth],[x,eave+rise,-depth/2],'#c6b698');
+  const ridge=[x,eave+rise,-depth/2];
+  d.triangle([x,eave-.056,.013],[x,eave-.056,-depth],ridge,'#c6b698');
+  if(kind==='office'){
+   // The projecting counter eave rises before the lower edge meets
+   // the wall. Close both long triangular gaps above its side screens.
+   for(const [edge,tip]of [[.013,front],[-depth,-depth-.41]]){
+    d.triangle([x,eave-.056,edge],[x,eave-.056,tip],ridge,'#c6b698');
+    const outer=x<1?-.045:w+.045;
+    d.quad([outer,eave-.056,tip],[outer,eave+rise,-depth/2],[outer,eave+rise-.13,-depth/2],[outer,eave-.19,tip],'#583c29','board');
+   }
+  }
   d.quad([x,eave-.246,0],[x,eave-.246,-depth],[x,eave-.052,-depth],[x,eave-.052,0],'#583c29','board');
  }
  d.block(w/2,eave+rise,-depth/2,w+.784,.159,.192,'#545353','tile');
@@ -84,7 +94,9 @@ function annex(spec,feature,features,surfaces,colliders){
   const len=Math.hypot(tx-x,tz-z),yaw=Math.atan2(z-tz,tx-x);
   if(len<.02)return;
   const low=Math.min(floor,surfaces.height(x,z),surfaces.height(tx,tz),surfaces.height(cx,cz))-.45;
-  colliders.push({type:'box',args:[cx,cz,len/2,.102,yaw,low,floor+eave,'north_annex_'+id.split('/')[1]]});
+  // The counter and tables project over the existing south wall.
+  const counter=facade&&kind==='office' ? .319 : 0;
+  colliders.push({type:'box',args:[cx+Math.sin(yaw)*counter,cz+Math.cos(yaw)*counter,len/2,.102+counter,yaw,low,floor+eave,'north_annex_'+id.split('/')[1]]});
   const band=(y,h,color,id)=>d.quad([p[0],y,p[1]],[q[0],y,q[1]],[q[0],h,q[1]],[p[0],h,p[1]],color,id,.56,.98);
   band(low-floor,.123,'#8e877b','tile');
   if(facade)return;
@@ -107,7 +119,7 @@ function annex(spec,feature,features,surfaces,colliders){
   edge([0,0],[w,0],true);
   if(kind==='closed')closedReturn(d,w);
   if(kind==='stall')courtStall(d,w);
-  if(kind==='office')officeReturn(d,w,depth);
+  if(kind==='office')officeReturn(d,w,depth,eave);
  }
  courtRoof(d,w,depth,outline,spec);
  return d.finish();

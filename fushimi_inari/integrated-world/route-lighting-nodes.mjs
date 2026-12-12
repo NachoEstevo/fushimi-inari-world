@@ -45,6 +45,12 @@ export function selectNearestRouteEmitters(emitters,position,nearest,distances){
 export function installRouteLighting(scene,route,ground,{extraRoutes=[],existingLights=[],extraEmitters=[],hangingEmitters=[],lanternMaterial=null}={}){
  const positions=routeLightPositions(route,ground);
  for(const extra of extraRoutes)for(const p of routeLightPositions(extra,ground,20))if(positions.every(q=>Math.hypot(p[0]-q[0],p[2]-q[2])>12))positions.push(p);
+ // A mapped or modelled standing lamp takes precedence over an estimated
+ // low trail marker. Filter after sampling so distant positions stay put.
+ for(let i=positions.length-1;i>=0;i--){
+  const [x,y,z]=positions[i];
+  if(extraEmitters.some(p=>Math.hypot(p[0]-x,p[2]-z)<5.25&&Math.abs(p[1]-y)<4.5))positions.splice(i,1);
+ }
  const emitters=[...positions.map(([x,y,z])=>[x,y+.9,z]),...extraEmitters];
  for(const light of existingLights){const p=light.getWorldPosition(new THREE.Vector3());emitters.push(p.toArray());light.visible=false;light.intensity=0;}
  // Small paper lamps sit only a few centimetres from the painted timber.

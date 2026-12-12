@@ -1,17 +1,18 @@
 // An appearance change is infrequent. Save only the last *presented* view,
 // directly after rendering while the WebGL/WebGPU canvas still has content.
-// Fade above the world but below the live HUD, then release the backing store.
-// No persistent render target, readPixels, per-frame captures or scene replays.
+// The depth composite reprojects this image in the existing output pass.
+// Without that effect the DOM fades it below the HUD. No scene replays.
 const maxPixels=1_920_000;
 
-export function createSceneDissolve(canvas,camera,enabled){
+export function createSceneDissolve(canvas,camera,enabled,sweep=null,now=()=>performance.now()){
   const doc=canvas.ownerDocument,win=doc.defaultView;
   const pending=new Set();
   let layer=null,fade=null,ready=false,disposed=false;
-  let eye,rotation,fov,aspect;
+  let eye,rotation,fov,aspect,kind,start=null,duration,motion=0;
   const usable=()=>!disposed&&!doc.hidden&&enabled()&&canvas.width>0&&canvas.height>0;
 
   function release(){
+    if(sweep&&layer){sweep.release();start=null;}
     if(fade){fade.onfinish=fade.oncancel=null;fade.cancel();fade=null;}
     if(layer){layer.remove();layer.width=layer.height=0;layer=null;}
   }
@@ -21,16 +22,18 @@ export function createSceneDissolve(canvas,camera,enabled){
   }
   function interrupt(){
     release();
+    kind=null;
     if(pending.size)apply();
   }
-  function enqueue(change){
+  function enqueue(change,next){
+    if(next)kind=next;
     if(disposed)return;
     pending.add(change);
     if(!ready||!usable())interrupt();
   }
   function snapshot(){
     const next=doc.createElement('canvas');
-    if(!next.animate)return;
+    if(!sweep&&!next.animate)return;
     const k=Math.min(1,Math.sqrt(maxPixels/(canvas.width*canvas.height)));
     next.width=Math.max(1,Math.floor(canvas.width*k));next.height=Math.max(1,Math.floor(canvas.height*k));
     next.className='sky-dissolve';
@@ -39,25 +42,40 @@ export function createSceneDissolve(canvas,camera,enabled){
     if(!ctx)return;
     ctx.drawImage(canvas,0,0,next.width,next.height);
     // A second selection mid-fade starts at the mix actually on screen.
-    if(layer){
+    if(layer&&!sweep){
       ctx.globalAlpha=Number(win.getComputedStyle(layer).opacity);
       ctx.drawImage(layer,0,0,next.width,next.height);
     }
     release();
     eye=camera.position.clone();rotation=camera.quaternion.clone();fov=camera.fov;aspect=camera.aspect;
     layer=next;
-    doc.getElementById('world').after(layer);
+    if(sweep){
+      duration=['day','gold','night'].includes(kind)?1140:830;
+      motion=0;
+      sweep.capture(next,kind);
+    }else doc.getElementById('world').after(layer);
   }
 
   function afterRender(){
     ready=true;
     if(!layer&&!pending.size)return;
     if(!usable()){interrupt();return;}
-    if(layer&&(eye.distanceToSquared(camera.position)>.0049||Math.abs(rotation.dot(camera.quaternion))<.999989||
+    if(layer&&(eye.distanceToSquared(camera.position)>(sweep?.35:.0049)||Math.abs(rotation.dot(camera.quaternion))<(sweep?.975:.999989)||
         camera.fov!==fov||camera.aspect!==aspect))release();
     if(pending.size){
       try{snapshot();}catch{release();} // A failed canvas copy must never drop a setting.
-      apply();return;
+      kind=null;apply();return;
+    }
+    if(layer&&sweep){
+      const time=now();start??=time;
+      const u=Math.max(0,(time-start)/duration);
+      // Shorten the sweep on a turn or a step. Reversing a step must never
+      // uncover an older frame once the new sky has reached a surface.
+      motion=Math.max(motion,eye.distanceToSquared(camera.position)/.35,
+        (1-Math.abs(rotation.dot(camera.quaternion)))/.025);
+      if(u>=1||motion>=1)release();
+      else sweep.progress(u+(1-u)*motion);
+      return;
     }
     if(layer&&!fade){
       try{

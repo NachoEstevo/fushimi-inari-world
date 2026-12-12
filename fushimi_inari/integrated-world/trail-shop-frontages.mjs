@@ -3,8 +3,11 @@ import {appendSuginoyaCounter,appendGanrikiCounter} from './trail-shop-counterwa
 import {shopFinish,shopJoinery} from './trail-shop-joinery.mjs';
 import {appendHyoteiRoom} from './hyotei-room.mjs';
 import {appendGanrikiGable} from './ganriki-gable.mjs';
+import {appendKyoya} from './kyoya.mjs';
 
 const shops=new Map([
+ ['way/301527778',{kind:'kyoya',name:'京屋',route:'way/1372838159',a:[595.055,-314.389],b:[585.349,-315.992],corners:4,eave:2.74,material:'timber',
+   source:'https://livingkyo.com/wp-content/uploads/2019/07/200_45.png'}],
  ['way/301527780',{kind:'hyotei',name:'Hyōtei',route:'way/649037626',a:[661.129,-280.347],b:[647.099,-283.564],corners:4,eave:2.68,material:'plaster',
    source:'https://blog-imgs-90.fc2.com/k/y/o/kyoto1966/370-13.jpg'}],
  ['way/301554311',{kind:'ganriki',name:'Ganriki-tei',route:'way/60272187',a:[973.581,-235.329],b:[980.833,-239.326],corners:4,eave:2.64,material:'timber',
@@ -41,6 +44,7 @@ export function appendTrailShop({building,ring,ground,append,approachHeight}){
  if(depth<2.8||plan.some(p=>p[1]<-.15)||!grade.every(Number.isFinite))return null;
  const at=(u,y,v)=>[a[0]+u*ux+v*uz,y,a[2]+u*uz-v*ux];
  const door=at(width*.5,0,-.16),floor=Number.isFinite(approachHeight)?approachHeight+.035:ground(door[0],door[2])+.07;
+ if(spec.kind==='kyoya')return appendKyoya({building,front,at,floor,grade,width,depth,spec,append});
  const base=Math.min(floor,...grade)-.12,ridge=depth*.5;
  const declared=Number.parseFloat(building.tags.height),levels=Number.parseFloat(building.tags['building:levels']);
  const height=Number.isFinite(declared)?declared:Number.isFinite(levels)?3*levels:spec.eave+Math.min(1.15,ridge*.24);

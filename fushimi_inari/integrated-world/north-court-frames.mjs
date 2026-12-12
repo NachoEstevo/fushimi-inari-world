@@ -51,29 +51,51 @@ export function closedReturn(d,w){
  tileRun(d,cx,.343,w*.66,.40,4.307,.14);
 }
 
-export function officeReturn(d,w,depth){
- const cx=w/2;
- d.panel(cx,2.25,.008,w,4.53,'paper',paper);
- d.block(cx,.042,.035,w+.08,.178,.153,'#9c9587','tile','rail');
- for(let i=0;i<6;i++){
-  const width=w/6,x=width*(i+.5);
-  d.block(x,.682,.009,width,1.122,.105,cedar,'board','post');
-  d.block(x,2.153,.011,width-.12,1.72,.083,dark,'board','post');
-  d.panel(x,2.168,.061,width-.221,1.59,i===2||i===3?'lattice':'screen','#c2ac8c');
-  for(const k of [-.32,0,.32])d.block(x+k*width,2.143,.083,.041,1.723,.057,cedar,'board','post');
-  d.block(x-width/2,2.19,.078,.14,4.41,.161,cedar,'board','post');
+// The south side has a staffed window, long writing tables, a paper
+// announcement and exposed rafter ends (iqK2tg-TxbY, 04:59). The
+// contents of the notices are not readable in the published walk.
+export function officeReturn(d,w,depth,eave){
+ const cx=w/2,span=w-2.28;
+ d.panel(cx,eave/2,.008,w,eave,'board',cedar);
+ d.panel(cx,.50,.02,w,.91,'board','#ad7752');
+ d.block(cx,.016,.035,w+.08,.266,.18,'#9c9587','tile','rail');
+ d.panel(cx,2.87,.021,w,.68,'wall',paper);
+ d.panel(cx,1.664,.022,span,1.584,'paper','#291e1a');
+ for(let i=0;i<8;i++){
+  const width=span/8,x=cx+width*(i-3.5);
+  d.panel(x,1.675,.036,width-.036,1.474,'glass',i%3?'#d0b7a3':'#a38b77');
+  d.block(x+width/2,1.685,.068,.053,1.501,.075,cedar,'board','post');
+  if(i===0||i===2||i===5||i===6){
+   const h=i===2 ? .31 : .23;
+   d.panel(x-.078,1.28+h*.5,.045,.212,h,'paper',paper);
+   d.panel(x-.078,1.21+h*.65,.05,.146,.029,'paper','#966146');
+  }
  }
- for(const h of [.184,1.25,3.03,3.49,4.16])d.block(cx,h,.048,w+.112,.132,.22,dark,'board','rail');
- tileRun(d,cx,.86,w+.47,.918,3.187,.34);
+ for(const x of [0,1.14,cx,cx+span/2,w])d.block(x,eave*.5,.084,.143,eave,.16,cedar,'board','post');
+ for(const h of [.149,2.465,eave-.174])d.block(cx,h,.09,w+.138,.135,.22,dark,'board','rail');
+ d.block(cx,.955,.232,w+.053,.117,.538,'#8b5738','board');
+ for(let i=0;i<4;i++){
+  const size=span/4,x=cx+(i-1.5)*size;
+  d.block(x,.772,.51,size-.024,.322,.412,'#ede9e3','paper');
+  for(const side of [-1,1])d.block(x+side*(size/2-.206),.19,.562,.044,.856,.044,'#846f58','paper','post');
+ }
+ for(const [x,y]of [[2.35,1.11],[4.58,1.1],[7.07,1.14],[7.56,1.093],[8.9,1.124]]){
+  d.block(x,1.035,.322,.344,.037,.243,'#543f32','board');
+  d.panel(x,y,.353,.202,(y-1.057)*2,'paper',paper,.042);
+ }
+ d.panel(w-.57,1.661,.024,.923,1.285,'paper','#c65549');
+ d.panel(w-.57,2.062,.027,.923,.41,'paper','#edd692');
+ d.triangle([w-1,1.028,.032],[w-.144,1.028,.032],[w-.571,1.367,.032],'#eee5d9');
+ for(let i=0;i<30;i++)d.block((i+.5)*w/30,eave-.144,.505,.085,.117,.99,dark,'board','post');
  for(const side of [-1,1]){
   const x=side>0?w+.033:-.033,step=depth/6;
   for(let i=0;i<6;i++){
    const l=-step*i,t=l-step;
    d.quad([x,1.15,l],[x,1.15,t],[x,2.94,t],[x,2.94,l],'#a3977a',i===3?'board':'lattice');
    d.quad([x,.17,l],[x,.17,t],[x,1.15,t],[x,1.15,l],cedar,'board');
-   d.block(x,2.126,l,.145,4.215,.126,cedar,'board','post');
+   d.block(x,eave*.5,l,.145,eave,.126,cedar,'board','post');
   }
-  for(const h of [1.2,2.96,4.11]){
+  for(const h of [1.2,2.96]){
    const edge=x+side*.066;
    d.quad([edge,h,0],[edge,h,-depth],[edge,h+.144,-depth],[edge,h+.144,0],dark,'board');
   }
@@ -188,6 +210,22 @@ export function courtStall(d,w){
 // The mapped path ends under a bell-shaped gable in the contractor's
 // photograph (Mokuei public017). Keep its opening and grade unobstructed.
 export function officePortal(d,width){
+ // The tiled roof behind the portal rises above the karahafu. Keep its
+ // front apron over the entrance projection and out of the mapped passage.
+ for(const [center,half,z]of [[.18,3.84,0],[7.04,3.63,-3.04]]){
+  const l=center-half,r=center+half;
+  const p=(x,t)=>[x,3.24+3.13*t,z+1.22-t*.89];
+  for(let i=0;i<5;i++)d.quad(p(l,i/5),p(r,i/5),p(r,(i+1)/5),p(l,(i+1)/5),'#605e5e','tile');
+  for(let i=1;i<24;i++){
+   const x=l+2*half*i/24;
+   d.quad(p(x-.05,0),[x,3.325,z+1.22],[x,6.455,z+.33],p(x-.05,1),'#787771');
+  }
+  d.block(center,3.18,z+1.15,2*half,.124,.145,dark,'board');
+  d.block(center,3.065,z+.61,2*half,.128,1.15,cedar,'board');
+  d.block(center,6.35,z+.14,2*half+.11,.159,.509,slate,'tile');
+  for(const x of [l,r])d.triangle(p(x,0),p(x,1),[x,3.24,z+.33],dark);
+ }
+
  const post=width/2+.24,span=post+.92;
  for(const sign of [-1,1]){
   const x=sign*post;
@@ -215,6 +253,11 @@ export function officePortal(d,width){
  const edge=post+1.54;
  d.quad([-edge,-.009,-.015],[edge,-.009,-.015],[edge,-.009,-5.1],[-edge,-.009,-5.1],'#a78f75','tile',.92,.35);
  d.quad([-edge,2.478,-2.21],[edge,2.478,-2.21],[edge,2.478,-5.1],[-edge,2.478,-5.1],dark,'board');
+ // The private space is unmodelled. Stop the view behind both side
+ // passages so the hill and the inner faces of the outer walls stay hidden.
+ d.quad([-edge,-.07,-5.1],[edge,-.07,-5.1],[edge,2.5,-5.1],[-edge,2.5,-5.1],'#665546','wall');
+ for(const y of [.31,2.12])d.block(0,y,-5.07,edge*2,.086,.082,dark,'board','rail');
+ for(const sign of [-1,1])d.block(sign*(post+.51),1.226,-5.04,.122,2.48,.15,cedar,'board','post');
  d.block(0,1.231,-4.385,post*2+.21,2.52,.16,dark,'board');
  for(const sign of [-1,1]){
   const x=sign*post/2;

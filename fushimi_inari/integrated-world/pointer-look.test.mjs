@@ -57,3 +57,17 @@ test('window blur clears click-armed fallback',()=>{
  f.windowHandlers.blur();assert.equal(f.input.engaged,false);
  f.handlers.pointermove({clientX:4,clientY:5});assert.deepEqual(f.moves,[]);
 });
+
+test('a second finger entering or leaving the canvas cannot jump or release an active drag',()=>{
+ const f=fixture();
+ const drag={pointerType:'touch',pointerId:2,clientX:12,clientY:20};
+ const other={pointerType:'touch',pointerId:3,clientX:100,clientY:120};
+ f.handlers.pointerdown(drag);
+ f.handlers.pointerenter(other);f.handlers.pointerdown(other);
+ f.handlers.pointermove(other);f.handlers.pointerup(other);f.handlers.pointercancel(other);
+ f.handlers.pointermove({...drag,clientX:24,clientY:19});
+ assert.deepEqual(f.moves,[[12,-1]]);
+ f.handlers.lostpointercapture(drag);
+ f.handlers.pointermove({...drag,clientX:32,clientY:19});
+ assert.deepEqual(f.moves,[[12,-1]]);assert.equal(f.input.engaged,false);
+});

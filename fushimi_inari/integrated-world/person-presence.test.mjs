@@ -73,3 +73,13 @@ test('a reply has distinct syllables and a pause, with the eyes free to look in 
  assert.ok(motion.filter((n,i)=>n>.006&&n>motion[i-1]&&n>motion[i+1]).length>=4);
  assert.equal(face.jaw.position.length(),0);
 });
+
+test('a visitor who is already facing the listener holds their gaze during a reply',()=>{
+ const {rig,head}=fixture(),time=(2.5*Math.PI-2.1)/.62;
+ captureVisitorPose(rig);
+ posePersonPresence(rig,time,1,0,0);
+ assert.ok(Math.abs(head.rotation.y)>.1,'the idle animation glances to the side');
+ resetVisitorRig(rig);
+ posePersonPresence(rig,time,1,0,0,0,{vendor:false},.5);
+ assert.ok(Math.abs(head.rotation.y)<.001);
+});

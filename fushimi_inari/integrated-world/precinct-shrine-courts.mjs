@@ -20,7 +20,8 @@ export function shrineCourtPlan(zone,matrix,cuts=[]){
 }
 
 export function courtCuts(features,network,region,zone){
-  const cuts=[];
+  const cuts=network.okumiyaCut&&region[1]>118&&region[0]<127&&region[2]<-11&&region[3]>-21?
+    network.okumiyaCut.slice():[];
   for(const f of [...(features.buildings??[]),...(features.water??[])]){
     // These mapped outlines enclose the authored pavilion's overhanging roof,
     // not its ground plinth. The retained physical plinth is already cut in

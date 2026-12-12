@@ -1,0 +1,26 @@
+// On-foot review positions, in world metres. Use the public-side approaches
+// rather than the graph node closest to the centre of each building. These
+// affect the optional checkpoint selector, never the walking route or spawn.
+const views={
+  romon:[-24,2.69,2,-.40,46.85],
+  gehaiden:[8.50,-10.62,17.62,-.53,47.44],
+  reception:[25.82,-11.45,28.57,-20.02,44.25],
+  naihaiden:[36.51,-1.88,45.43,-2.43,47.46],
+  honden:[61.44,15.08,60.42,2.21,50.03],
+  gonden:[60.07,-20.31,72.78,-21.64,47.63],
+  tamayama:[95.84,-37.2,102.1,-33.98,52.28],
+  byakko:[117.39,-21.71,124.44,-26.93,55.46],
+  okumiya:[113.118,-16.7,121.18,-15.98,55.808],
+  okusha:[250.32,69.71,259.15,68.033,64.738],
+  kumataka:[534.683,-128.129,541.584,-133.906,68.35],
+  gozendani:[1005.146,-258.1877,993.9159,-262.1068,145.8911],
+  sannomine:[880.278,-74.107,883,-86,193.779],
+  summit:[1171.575,15.89,1170.687,6.978,233.775],
+};
+
+export function landmarkView(id,walkHeight){
+  const pose=views[id];
+  if(!pose)return null;
+  const [x,z,tx,tz,y]=pose;
+  return {point:[x,walkHeight(x,z),z],target:[tx,y,tz],aimHeight:true};
+}

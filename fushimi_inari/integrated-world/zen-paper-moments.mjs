@@ -68,7 +68,10 @@ export function createZenPaperMoments({assembly,camera,journey,onAction=()=>{},d
   const texture=paperTexture(kind,doc),material=new THREE.MeshStandardMaterial({map:texture,roughness:.98,side:THREE.DoubleSide}),geometry=new THREE.PlaneGeometry(kind==='map'?.24:.22,.17,2,1);
   const p=geometry.attributes.position;for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<.001)p.setZ(i,.012);geometry.computeVertexNormals();geometry.rotateX(-Math.PI/2);
   const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;owner.add(mesh);textures.push(texture);materials.push(material);geometries.push(geometry);
-  owner.userData.interactable={language:'en',title:kind==='map'?'Folded trail map':'A postcard from Inariyama',proximity:true,reach:2.5,cooldownMs:900,prompt:kind==='map'?'Unfold the trail map':'Pick up a postcard',directAction:()=>open(kind,owner)};
+  owner.userData.interactable={language:'en',title:kind==='map'?'Folded trail map':'A postcard from Inariyama',proximity:true,reach:2.5,cooldownMs:900,
+   // The papers sit on the last row, whose open edge faces +Z.
+   focus:{x:position[0],y:position[1],z:position[2]+.34,halfWidth:.13,halfHeight:.15},
+   prompt:kind==='map'?'Unfold the trail map':'Pick up a postcard',directAction:()=>open(kind,owner)};
   assembly.legacy.interactables.push(owner);interactionRoots.push(owner);stats.paperProps++;stats.batches++;stats.triangles+=4;stats.textures++;
  }
  const floor=assembly.keihanStation?.spec?.platformFloor;if(Number.isFinite(floor))addPaper('map',[-301.1,floor+.55,-193],0);

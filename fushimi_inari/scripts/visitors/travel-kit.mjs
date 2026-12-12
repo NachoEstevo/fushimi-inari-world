@@ -3,8 +3,8 @@
 const metal='#d6cdbc',leather='#653f33',brass='#ca934d',black='#252535';
 const squash=x=>Math.sign(x)*Math.abs(x)**.36;
 
-function caseBody({grid},bone,[x,y,z],[w,h,d],c){
- const sections=[[-1,.001],[-1,.84],[-.85,1],[.79,1],[1,.85],[1,.001]];
+export function caseBody({grid},bone,[x,y,z],[w,h,d],c){
+ const sections=[[-1,0],[-1,.84],[-.85,1],[.79,1],[1,.85],[1,0]];
  grid(sections.length,12,(i,j,t)=>{
   const [s,r]=sections[i];
   return [[x+w*squash(Math.sin(t))*r,y+h*s,z+d*squash(Math.cos(t))*r],c,bone];
@@ -22,8 +22,8 @@ export function drawCamera(pen,joint){
    [s*.149,1.619,.214,.017,.01,['Torso',bone,.67]],
    [s*.157,1.744,.204,.017,.01,['Torso',bone,.38]],
    [s*.163,1.874,.172,.017,.01,['Torso',bone,.12]],
-   [s*.163,1.932,.146],[s*.164,1.979,.112],[s*.16,2.002,.067],
-   [s*.154,2.005,.022],[s*.172,1.99,-.097],[s*.12,1.88,-.126]
+   [s*.18,1.932,.154],[s*.197,1.976,.112],[s*.199,1.989,.077],
+   [s*.202,1.992,.011],[s*.198,1.973,-.106],[s*.12,1.88,-.126]
   ],.017,.01);
   oval(bone,brass,[s*.131,1.421,.238],[.019,.024,.016],7,5);
  }
@@ -50,11 +50,32 @@ export function drawPack(pen,joint){
  caseBody(pen,bone,[0,1.782,-.316],[.248,.104,.119],leather);
  for(const s of [-1,1]){
   const band=[[s*.209,1.202,-.243],[s*.268,1.269,-.126],[s*.271,1.487,.112],[s*.237,1.674,.168],[s*.227,1.858,.137],[s*.228,1.951,.07],[s*.222,1.97,-.017],[s*.213,1.918,-.129],[s*.195,1.769,-.259]];
-  stroke(bone,leather,band,.044,.021,8,[1,0,0]);
-  stroke(bone,canvas,band.map(([x,y,z])=>[x,y,z+.011]),.042,.02,8,[1,0,0]);
+  stroke(bone,leather,band,.044,.021,6,[1,0,0]);
+  stroke(bone,canvas,band.map(([x,y,z])=>[x,y,z+.011]),.042,.02,6,[1,0,0]);
   oval(bone,brass,[s*.224,1.818,.193],[.018,.018,.011],8,4);
   stroke(bone,leather,[[s*.114,1.207,-.387],[s*.114,1.241,-.454],[s*.114,1.402,-.472],[s*.114,1.459,-.467],[s*.114,1.493,-.411],[s*.114,1.628,-.41],[s*.114,1.749,-.44],[s*.114,1.869,-.425]],.026,.014);
   oval(bone,brass,[s*.114,1.702,-.451],[.026,.027,.013],8,4);
+ }
+}
+
+function shopCloth({grid,stroke},male){
+ const cap=male?'#fff4dc':'#993829',edge=male?'#416b77':'#f8cf90';
+ const rows=male?[
+  [2.472,.267,.301,cap],[2.496,.271,.303,cap],[2.501,.272,.304,edge],[2.514,.273,.305,edge],
+  [2.519,.274,.306,cap],[2.602,.278,.307,cap],[2.647,.265,.258,cap],[2.715,0,0,cap]
+ ]:[
+  [2.464,.263,.29,edge],[2.483,.268,.296,cap],[2.534,.271,.301,cap],[2.555,.263,.29,edge]
+ ];
+ grid(rows.length,16,(i,j,t)=>{
+  const [y,w,d,c]=rows[i],end=w===0,curve=Math.cos(t),side=Math.sin(t);
+  const lift=end?0:male?.01*curve-.022*side:.034*curve+.019*side;
+  return [[side*w*1.064,y+lift,d*curve*1.079-.003],c,'Head'];
+ });
+ if(!male){
+  for(const sign of [-1,1]){
+   const path=[[.154,2.483,-.207,.028,.028],[.218,2.481,-.208,.052,.037],[.259,2.439+sign*.036,-.226,.036,.023],[.306,2.412+sign*.088,-.232,.002,.002]];
+   stroke('Head',cap,path,.033,.024,5);
+  }
  }
 }
 
@@ -63,7 +84,8 @@ export function drawExtras(pen,male){
  drawSatchel(pen);
  // Alternatives to the camera and pack. Only the selected piece is drawn.
  finish('Apron');
- const apron='#334660';
+ shopCloth(pen,male);
+ const apron=male?'#315864':'#41323a';
  rings('Abdomen',apron,[[.849,.356,.242,-.033],[.891,.357,.243,-.033],[1.05,.354,.241,-.033],[1.204,.344,.235,-.027],[1.26,.323,.227,-.025]],18);
  const bib=[[1.205,.278,.219],[1.37,.237,.209],[1.56,.203,.228],[1.749,.199,.239]];
  grid(bib.length,11,(i,j)=>{
@@ -74,7 +96,8 @@ export function drawExtras(pen,male){
   stroke('Torso',apron,[[s*.168,1.709,.188],[s*.204,1.865,.151],[s*.192,1.923,.128],[s*.193,1.977,.084],[s*.192,1.99,-.011],[s*.195,1.929,-.162],[s*.167,1.642,-.235],[s*.201,1.214,-.231]],.031,.017,6);
   oval('Torso',brass,[s*.181,1.729,.211],[.013,.013,.008],7,4);
  }
- stroke('Torso',metal,[[-.119,1.657,.225],[0,1.661,.244],[.119,1.657,.225]],.006,.006,6);
+ if(male)stroke('Torso',metal,[[-.119,1.657,.225],[0,1.661,.244],[.119,1.657,.225]],.006,.006,6);
+ else for(const s of [-1,1])stroke('Torso','#ffc587',[[.063*s,1.664,.235],[0,1.59,.241]],.011,.007,5);
  if(male){
   finish('Visor');
   const blue='#384659';
@@ -99,10 +122,10 @@ function drawSatchel(pen){
  finish('Satchel');
  const clay='#9f5e43';
  const band=[[-.287,1.193,-.171,.026,.014,waist],[-.167,1.39,-.218],[.064,1.721,-.225],[.159,1.905,-.159],[.19,1.974,-.069],[.186,1.99,.031],[.166,1.933,.135],[.113,1.813,.20],[.033,1.681,.222],[-.069,1.542,.182],[-.169,1.388,.143,.026,.014,'Abdomen'],[-.265,1.203,.213,.026,.014,waist]];
- stroke('Torso',leather,band,.026,.014,7);
+ stroke('Torso',leather,band,.026,.014,6);
  const hip='Hips';
  caseBody(pen,hip,[-.218,1.047,.226],[.158,.146,.061],leather);
  caseBody(pen,hip,[-.218,1.112,.258],[.161,.086,.047],clay);
  stroke(hip,clay,[[-.218,1.09,.298],[-.218,1.006,.303],[-.218,.961,.287]],.025,.009,6);
- oval(hip,brass,[-.218,1.021,.315],[.022,.022,.009],9,5);
+ oval(hip,brass,[-.218,1.021,.315],[.022,.022,.009],7,4);
 }

@@ -70,6 +70,7 @@ const data=await fetch('../geography/terrain.json');if(location.search)import('.
     'assets/audio/credits.md':'c','assets/audio/recorded-station/kyoto-main-hall-lg.ogg':'o','assets/audio/recorded-station/gate.ogg':'o',
     'assets/models/visitors/credits.md':'c','assets/social-preview.png':'p',
     'assets/models/cat/Mugi.glb.gz':'g','assets/models/cat/CREDITS.md':'c','assets/models/cat/source.blend':'b',
+    'assets/illustrations/senbon-sunset.webp':'w','assets/illustrations/draft.webp':'x',
     'assets/illustrations/sketches/canal.webp':'w','assets/illustrations/sketches/source.png':'p',
   };
   try{
@@ -83,7 +84,8 @@ const data=await fetch('../geography/terrain.json');if(location.search)import('.
     const shipped=manifest.files.map(f=>f.path);
     const assets=shipped.filter(p=>!/\/bundle-.*\.js$/.test(p)).sort();
     assert.deepEqual(assets,[
-      'assets/audio/credits.md','assets/audio/recorded-station/gate.ogg','assets/illustrations/sketches/canal.webp',
+      'assets/audio/credits.md','assets/audio/recorded-station/gate.ogg','assets/illustrations/senbon-sunset.webp',
+      'assets/illustrations/sketches/canal.webp',
       'assets/models/cat/CREDITS.md','assets/models/cat/Mugi.glb.gz','assets/models/visitors/credits.md','assets/social-preview.png',
       'assets/textures/balanced/Torii/column.webp','assets/textures/balanced/kandakara-cedar-albedo-v1.webp','assets/textures/balanced/manifest.json','assets/textures/balanced/nanobanana/wood.webp',
       'assets/textures/high/Torii/column.webp','assets/textures/high/manifest.json',

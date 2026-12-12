@@ -16,3 +16,15 @@ test('geometric crossings without a shared node do not open curbs',()=>{
 test('different elevations never open a curb across an overlapping path',()=>{
   assert.equal(makePathSurfaces({paths:paths()},()=>0).edgeCovered(0,1,2,'main'),false);
 });
+test('sampling and curb openings retain distinct tolerances, tie order and finite coordinates',()=>{
+  const network=makePathSurfaces({paths:paths()},()=>0);
+  assert.equal(network.sample(0,0).segment.id,'main');
+  assert.equal(network.sample(1.08,3).segment.id,'branch');
+  assert.equal(network.sample(1.0800001,3),null);
+  assert.equal(network.edgeCovered(1.1199999,3,.14,'main'),true);
+  assert.equal(network.edgeCovered(1.12,3,.14,'main'),false);
+  for(const invalid of [Infinity,-Infinity,NaN]){
+    assert.equal(network.sample(invalid,3),null);
+    assert.equal(network.edgeCovered(0,3,invalid,'main'),false);
+  }
+});

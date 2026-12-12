@@ -144,3 +144,18 @@ test('sector residency keeps roofs and retained interactive bodies together and 
  manager.update({position:new THREE.Vector3(10,0,10)},1,1,true);
  assert.equal(body.visible,true);assert.equal(roof.visible,true);assert.equal(body.parent,root);
 });
+
+test('only the new static batch gets an index when an original also serves an interactive object',()=>{
+ const root=new THREE.Group(),retained=new Set(),mat=material();
+ const source=new THREE.SphereGeometry(2,16,12).toNonIndexed();
+ const buffer=source.attributes.position;
+ for(let i=0;i<3;i++){
+  const mesh=new THREE.Mesh(source,mat);mesh.position.set(12+i*6,0,24);
+  if(i===0)retained.add(mesh);root.add(mesh);
+ }
+ const expected=vertices(root,mat);
+ const batch=batchStaticScene(root,retained);
+ assert.equal(batch.mergedBatches,1);assert.ok(batch.meshes[0].geometry.index);
+ assert.equal(source.index,null);assert.equal(source.attributes.position,buffer);
+ assert.deepEqual(keys(vertices(root,mat)),keys(expected));
+});

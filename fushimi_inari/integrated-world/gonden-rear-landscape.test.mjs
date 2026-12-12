@@ -13,3 +13,17 @@ test('missing terrain sampler or unsupported tilt cannot mutate scene',()=>{cons
 
 
 test('mineral texture uses world metre UVs and foliage uses cutout spray UV/color attributes',()=>{const f=fixture();build(f);const g=f.root.getObjectByName('Gonden bounded rear service landscape R93'),ground=g.children.find(o=>o.material===f.materials.stoneMat),p=ground.geometry.attributes.position,uv=ground.geometry.attributes.uv;assert.equal(uv.count,p.count);for(let i=0;i<p.count;i++){assert.equal(uv.getX(i),p.getX(i));assert.equal(uv.getY(i),p.getZ(i));}const crowns=g.children.find(o=>o.geometry.attributes.color);assert.ok(crowns);assert.equal(crowns.geometry.attributes.uv.count,crowns.geometry.attributes.position.count);assert.ok(crowns.geometry.attributes.position.count<7000);});
+
+test('a wide route outside the strip still reaches its tree roots while distant paths need only one pass',()=>{
+ const first=fixture(),second=fixture();
+ const crossing={a:[79.52,0,-70],b:[79.52,0,10],width:1.8};
+ first.surfaces.segments=[crossing];
+ let reads=0;
+ const far=Array.from({length:128},(_,i)=>({a:[-150,0,i],b:[-160,0,i],get width(){reads++;return 4;}}));
+ second.surfaces.segments=[...far,crossing];
+ const result=build(first);
+ assert.ok(result.trees.length>0&&result.trees.length<5);
+ assert.deepEqual(build(second),result);
+ assert.deepEqual(second.colliders,first.colliders);
+ assert.ok(reads<=far.length*2);
+});

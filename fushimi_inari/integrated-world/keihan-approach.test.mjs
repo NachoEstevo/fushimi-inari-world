@@ -11,7 +11,7 @@ import {createKeihanStationSpec} from './keihan-station-spec.mjs';
 import {buildKeihanApproach,keihanApproachLayout,KEIHAN_CANAL_RING} from './keihan-approach.mjs';
 
 const features=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url))),terrain=JSON.parse(readFileSync(new URL('../geography/terrain.json',import.meta.url))),surfaces=makePathSurfaces(features,(x,z)=>heightAt(terrain,x,z));
-const make=()=>{const root=new THREE.Group(),colliders=[],result=buildKeihanApproach(root,features,surfaces,{},colliders);root.updateMatrixWorld(true);const world=new SpatialCollisionWorld();for(const c of colliders)c.type==='box'?world.addBox(...c.args):world.addCylinder(...c.args);return {root,result,world,colliders};};
+const make=(input=features)=>{const root=new THREE.Group(),colliders=[],result=buildKeihanApproach(root,input,surfaces,{},colliders);root.updateMatrixWorld(true);const world=new SpatialCollisionWorld();for(const c of colliders)c.type==='box'?world.addBox(...c.args):world.addCylinder(...c.args);return {root,result,world,colliders};};
 
 test('Keihan route starts at the exact east gate, crosses canal and JR tracks, and joins Urasando',()=>{
  const r=make().result,spec=createKeihanStationSpec(features,surfaces);
@@ -52,8 +52,12 @@ test('offset pedestrian bridge has its full mapped span and joins on both ends',
  for(let j=1;j<points.length;j++){const a=points[j-1],b=points[j],length=Math.hypot(b[0]-a[0],b[2]-a[2]),n=Math.ceil(length/.1),nx=-(b[2]-a[2])/length,nz=(b[0]-a[0])/length;for(const offset of [-.25,0,.25])for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n+nx*offset,z=a[2]+(b[2]-a[2])*i/n+nz*offset,y=r.surfaceHeight(x,z)??surfaces.sample(x,z)?.height;assert.ok(Number.isFinite(y),'pedestrian bridge gap '+[x,z]);const solved=world.resolvePlayer(x,y+1.7,z);assert.ok(Math.hypot(solved.x-x,solved.z-z)<1e-7);if(r.surfaceHeight(x,z)!==null){const hit=new THREE.Raycaster(new THREE.Vector3(x,y+.05,z),new THREE.Vector3(0,-1,0),0,.1).intersectObject(root,true)[0];assert.ok(hit,'sampler beyond actual top '+[x,y,z]);assert.ok(Math.abs(hit.point.y-y)<.015);}}}
 });
 
+// Preserve the original short cut and exact bank bytes for datasets that
+// do not supply all outer spans. Full-reach coverage is in keihan-canal.test.
+const centralReach=()=>make({...features,paths:features.paths.filter(p=>p.id!=='way/1073484327')});
+
 test('canal terrain opening removes its polygon while preserving original outside planes',()=>{
- const {root,result:r}=make(),vertices=[-250,41,-170,-190,47,-170,-190,60,-20,-250,41,-170,-190,60,-20,-250,54,-20],out=r.clipTerrain(vertices);
+ const {root,result:r}=centralReach(),vertices=[-250,41,-170,-190,47,-170,-190,60,-20,-250,41,-170,-190,60,-20,-250,54,-20],out=r.clipTerrain(vertices);
  assert.ok(out.length>0);const area=positions=>{let a=0;for(let i=0;i<positions.length;i+=9)a+=Math.abs(polygonArea([[positions[i],positions[i+2]],[positions[i+3],positions[i+5]],[positions[i+6],positions[i+8]]]));return a;};
  assert.ok(Math.abs(area(vertices)-area(out)-Math.abs(polygonArea(KEIHAN_CANAL_RING)))<1e-5);
  for(let i=0;i<out.length;i+=3){const [x,y,z]=out.slice(i,i+3);assert.ok(Math.abs(y-(41+(x+250)*.1+(z+170)*13/150))<1e-8);}
@@ -80,11 +84,11 @@ function assertOriginalCanal(result,output){
 }
 
 test('canal startup clipping retains original terrain bytes and complete rendered bank geometry',()=>{
- const {result}=make();assertOriginalCanal(result,result.clipTerrain(canalTerrainFixture()));
+ const {result}=centralReach();assertOriginalCanal(result,result.clipTerrain(canalTerrainFixture()));
 });
 
 test('outside canal terrain avoids triangle slices and whole-input iterator copies',()=>{
- const {result}=make(),values=[0,0,0,1,0,0,0,0,1,-240,3,-100,-239,4,-100,-240,3,-99,-220,4,-200,-219,4,-200,-220,4,-199,-220,3,-20,-219,4,-20,-220,3,-19];
+ const {result}=centralReach(),values=[0,0,0,1,0,0,0,0,1,-240,3,-100,-239,4,-100,-240,3,-99,-220,4,-200,-219,4,-200,-220,4,-199,-220,3,-20,-219,4,-20,-220,3,-19];
  const positions=new Float64Array(values);
  positions[Symbol.iterator]=()=>{throw Error('whole terrain copied through iterator');};
  positions.slice=()=>{throw Error('outside terrain allocated triangle');};
@@ -104,7 +108,7 @@ test('canal clipping rejects sparse and nonfinite triangles without replacing ba
 });
 
 test('asynchronous canal clipping yields during the full scan and retains exact terrain and bank bytes',async t=>{
- const {result}=make(),far=Array.from({length:1100},()=>[0,0,0,1,0,0,0,0,1]).flat(),positions=[...far,...canalTerrainFixture()];
+ const {result}=centralReach(),far=Array.from({length:1100},()=>[0,0,0,1,0,0,0,0,1]).flat(),positions=[...far,...canalTerrainFixture()];
  let elapsed=0;t.mock.method(performance,'now',()=>elapsed+=33);
  let yields=0,scanYields=0;
  const output=await result.clipTerrainAsync(positions,{yieldWork:async()=>{yields++;if(!result.group.userData.bankRimFromRenderedTerrain)scanYields++;}});

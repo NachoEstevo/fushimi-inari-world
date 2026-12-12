@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PerspectiveCamera} from 'three';
 import {createSceneDissolve} from './scene-dissolve.mjs';
 
-function fixture(){
+function fixture(sweep,now){
   const doc=new EventTarget(),win=new EventTarget(),canvas=new EventTarget();
   const camera=new PerspectiveCamera(),layers=[],copies=[];
   let enabled=true,copyFails=false,animateFails=false;
@@ -26,7 +26,7 @@ function fixture(){
       }
     };
   };
-  const api=createSceneDissolve(canvas,camera,()=>enabled);
+  const api=createSceneDissolve(canvas,camera,()=>enabled,sweep,now);
   return {...api,doc,win,canvas,camera,layers,copies,
     reduce(){enabled=false;},blockCopy(){copyFails=true;},blockAnimation(){animateFails=true;}};
 }
@@ -86,4 +86,43 @@ test('hidden, interrupted, reduced-motion and unsupported canvases still apply t
   }
   const f=fixture();f.afterRender();f.reduce();
   let count=0;f.enqueue(()=>count++);assert.equal(count,1);assert.equal(f.copies.length,0);
+});
+
+test('depth transitions run on presented frames, with one bounded capture and no overlay',()=>{
+  const captures=[],steps=[];
+  let time=50,releases=0;
+  const f=fixture({
+    capture(canvas,kind){captures.push({canvas,kind});},
+    release(){releases++;},
+    progress(t){steps.push(t);}
+  },()=>time);
+  const log=[];
+  f.afterRender();
+  f.enqueue(()=>log.push('gold'),'gold');f.afterRender();
+  time+=800;f.afterRender();
+  assert.deepEqual(steps,[0],'a delayed first presentation does not skip the reveal');
+  time+=285;f.afterRender();assert.equal(steps.at(-1),.25);
+  for(const [x,angle]of [[.32,0],[.05,.25],[0,0]]){
+    time+=16;f.camera.position.x=x;f.camera.rotation.y=angle;f.afterRender();
+  }
+  assert.deepEqual(steps,[...steps].sort((a,b)=>a-b));
+  f.enqueue(()=>log.push('night'),'night');f.afterRender();
+  assert.deepEqual(log,['gold','night']);
+  assert.equal(f.layers.length,0);assert.equal(f.copies.length,2);
+  assert.deepEqual(captures.map(entry=>entry.kind),log);
+  assert.equal(releases,1);
+  assert.equal(captures[0].canvas.width,0);
+  assert.ok(captures[1].canvas.width*captures[1].canvas.height<=1_920_000);
+  f.afterRender();assert.equal(steps.at(-1),0);
+  time+=1140;f.afterRender();assert.equal(releases,2);
+  f.afterRender();f.dispose();assert.equal(releases,2);
+});
+
+test('a turn, a teleport and reduced motion promptly release a retained frame',()=>{
+  for(const end of [f=>f.camera.rotateY(.5),f=>f.camera.position.x++,f=>f.reduce()]){
+    let count=0;
+    const f=fixture({capture(){},progress(){},release(){count++;}});
+    f.afterRender();f.enqueue(()=>{},'aozora');f.afterRender();
+    end(f);f.afterRender();f.afterRender();assert.equal(count,1);
+  }
 });

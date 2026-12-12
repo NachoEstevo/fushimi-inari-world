@@ -4,6 +4,8 @@ import {createArchitecturalSurfaceLibrary} from './architectural-surface-library
 import {appendTrailShop,isTrailShop,trailShopFront} from './trail-shop-frontages.mjs';
 import {appendIseya,iseyaId} from './iseya-frontage.mjs';
 import {appendUpperCafeFront,isReferencedUpperCafe,upperCafeInferredHeight,upperCafeFront} from './upper-cafe-fronts.mjs';
+import {appendKeihanRailBackground} from './keihan-rail-background.mjs';
+import {appendSuehiroBackground} from './suehiro-background.mjs';
 
 const pointDistance=(p,a,b)=>{const dx=b[0]-a[0],dz=b[2]-a[2],t=THREE.MathUtils.clamp(((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(p[0]-a[0]-dx*t,p[2]-a[2]-dz*t);};
 function edgeDistance(a,b,c,d){
@@ -114,6 +116,12 @@ export function createMappedBuildingFinishes({buildings,segments,ground,walkHeig
   for(const tri of THREE.ShapeUtils.triangulateShape(ring.map(p=>new THREE.Vector2(p[0],p[2])),[]))for(const j of tri)append('roof',[ring[j][0],roof,ring[j][2]],[ring[j][0]/3,ring[j][2]/3]);
   detailedIds.add(building.id);records.push({id:building.id,distance,height,heightSource:Number.isFinite(heightValue)?'height':Number.isFinite(levels)?'levels':'inferred',base,roof,bounds,material:kind,windowFaces,inferredFacade:!!upperCafe,opaqueOnly:true,...(upperCafe?{upperCafe}:{})});
  }
+ // Distant details stay with the existing mapped-building display switch.
+ // The source prisms remain intact. Never take a second owner's face.
+ const omitted=b=>detailedIds.has(b.id)||excludesBuilding(b)||omitBuilding(b);
+ const station=maxBuildings>0&&segments.some(({a})=>a&&Math.hypot(a[0]+310,a[2]+125)<28);
+ const railFaces=station?appendKeihanRailBackground(buildings,ground,append,omitted):0;
+ const suehiroFaces=maxBuildings>0&&segments.length>0&&buildings.some(b=>b.id==='way/1273586509')?appendSuehiroBackground(buildings,ground,append,omitted):0;
  for(const [kind,{vertices,uv,colors}]of buckets){
   const textures=surfaces.getMaps(kind);for(const t of Object.values(textures))maps.add(t);
   const material=surfaces.get(kind);materials.set(kind,material);
@@ -122,5 +130,7 @@ export function createMappedBuildingFinishes({buildings,segments,ground,walkHeig
   const chunks=spatialMeshes(geometry,material,256);geometry.dispose();for(const mesh of chunks.children){mesh.receiveShadow=false;geometries.push(mesh.geometry);}group.add(chunks);
  }
  const stats={buildings:detailedIds.size,records,maxBuildings,maxPerCell,maxDistance,materials:materials.size,textures:maps.size,textureBytes:[...maps].reduce((n,t)=>n+(t.image.data?.byteLength??t.image.width*t.image.height*4),0),batches:geometries.length,triangles:geometries.reduce((n,g)=>n+g.attributes.position.count/3,0),extraLights:0,perFrameWork:false,buildMs:performance.now()-started,provenance:'OSM footprint and existing extrusion heights; photographed upper cafes have inferred architectural details; all other context remains opaque; no added collisions'};
+ if(railFaces)stats.railFaces=railFaces;
+ if(suehiroFaces)stats.suehiroFaces=suehiroFaces;
  let disposed=false;return {group,detailedIds,stats,dispose(){if(disposed)return;disposed=true;group.removeFromParent();for(const g of geometries)g.dispose();if(ownsSurfaces)surfaces.dispose();}};
 }

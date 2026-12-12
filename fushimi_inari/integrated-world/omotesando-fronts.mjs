@@ -1,4 +1,5 @@
 import {merchantDisplay} from './keihan-merchant-display.mjs';
+import {inariStreetFacade} from './inari-street-facades.mjs';
 
 // The five-sided clinic and the gap between the two mapped hedges fix the
 // location of the recessed entrance. The two merchant photographs establish
@@ -101,7 +102,7 @@ function house(d,w,h,timber){
 }
 
 export function approachBuilding(s,floor){
- const study=records[s.id];if(!study)return null;
+ const study=records[s.id];if(!study)return inariStreetFacade(s,floor);
  const {points,height}=s,edge=study.edges[0],a=points[edge],b=points[(edge+1)%points.length];
  if(!a||!b||Math.hypot((a[0]+b[0])/2-study.anchor[0],(a[2]+b[2])/2-study.anchor[1])>.16)return null;
  if(study.clinic&&(Math.abs(height-6)>.01||Math.abs(b[0]-a[0]-14)>.23))return null;

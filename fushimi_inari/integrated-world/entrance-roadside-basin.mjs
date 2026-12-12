@@ -44,7 +44,13 @@ export function buildEntranceRoadsideBasin(root,barriers,surfaces,materials,coll
   const garden=new THREE.Group();garden.name='Basin photographed brick garden and companion lantern';
   const at=(station,offset)=>[a[0]+dx*station-dz/length*offset,a[1]+dz*station+dx/length*offset];
   const exclusionFeatures={...features,paths:(features?.paths??[]).map(p=>p.id==='way/105449722'?{...p,id:'basin-main-path-exclusion'}:p)};
-  const excluded=makeOmotesandoShoulderExclusion(exclusionFeatures);
+  // The hedge endpoints plus the full bed depth and the largest probe
+  // radius enclose the brick edge, cells and lantern for every hedge yaw.
+  const bedDepth=2.60,lanternRadius=.76,reach=bedDepth+lanternRadius;
+  const excluded=makeOmotesandoShoulderExclusion(exclusionFeatures,[
+    Math.min(a[0],b[0])-reach,Math.max(a[0],b[0])+reach,
+    Math.min(a[1],b[1])-reach,Math.max(a[1],b[1])+reach
+  ]);
   const brickParts=[],lanternParts=[],darkParts=[],greenPositions=[],greenColors=[],greenUV=[];
   const worldBox=(out,w,h,d,px,py,pz,angle=yaw)=>out.push(new THREE.BoxGeometry(w,h,d).rotateY(angle).translate(px,py,pz));
   let brickCount=0,gardenCells=0;
@@ -60,8 +66,8 @@ export function buildEntranceRoadsideBasin(root,barriers,surfaces,materials,coll
   // Cells are conservatively excluded by their full half-diagonal, preserving
   // every mapped route, building and water outline instead of covering them.
   const step=.26;
-  for(let along=.10;along<length-.10;along+=step)for(let inset=.04;inset<2.60;inset+=step){
-    const end=Math.min(length-.10,along+step),back=Math.min(2.60,inset+step);
+  for(let along=.10;along<length-.10;along+=step)for(let inset=.04;inset<bedDepth;inset+=step){
+    const end=Math.min(length-.10,along+step),back=Math.min(bedDepth,inset+step);
     const [cx,cz]=at((along+end)/2/length,(inset+back)/2);
     if(excluded(cx,cz,Math.hypot(end-along,back-inset)/2))continue;
     const corners=[[along,inset],[end,inset],[end,back],[along,back]].map(([u,v])=>{const [px,pz]=at(u/length,v);return [px,terrainSeat(px,pz),pz];});
@@ -82,7 +88,7 @@ export function buildEntranceRoadsideBasin(root,barriers,surfaces,materials,coll
   // avenue end of this same bed. Station .87 is estimated, not a mapped POI.
   const [lx,lz]=at(.87,1.10),lanternBase=terrain(lx,lz),lanternBottom=lanternBase-.07;
   let lanternAdded=false;
-  if(!excluded(lx,lz,.76)){
+  if(!excluded(lx,lz,lanternRadius)){
     const lbox=(w,h,d,y)=>worldBox(lanternParts,w,h,d,lx,lanternBase+y,lz);
     lbox(1.35,.30,1.12,.08);lbox(1.08,.23,.91,.345);
     const post=new THREE.CylinderGeometry(.21,.43,1.12,4).rotateY(Math.PI/4).translate(lx,lanternBase+1.02,lz);lanternParts.push(post);
@@ -114,7 +120,7 @@ export function buildEntranceRoadsideBasin(root,barriers,surfaces,materials,coll
       'https://www.goriluckey.com/wp-content/uploads/DSC_0537-2.jpg'],
     placement:'Photo-registered Gishikiden access garden; estimated hedge station .45 and garden-side inset 1.10 m; not surveyed',
     dimensions:'Estimated1.90 x .80 x .72 m from photographs',
-    garden:{mappedHedge:hedge.id,behindWall:'way/1133052438',estimatedWidth:2.60,brickCount,gardenCells,duplicateHedge:false},
+    garden:{mappedHedge:hedge.id,behindWall:'way/1133052438',estimatedWidth:bedDepth,brickCount,gardenCells,duplicateHedge:false},
     companionLantern:{added:lanternAdded,position:[lx,lanternBase,lz],estimatedHeight:3.32,station:.87,placement:'Photographed same bed; estimated relative offset, not a mapped POI'},
     state:'Unused dry trough; no invented lettering or purification interaction'};
   group.userData=record;root.add(group);

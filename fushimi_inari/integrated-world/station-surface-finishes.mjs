@@ -9,7 +9,8 @@ export function createStationSurfaceFinishes(station,bindings){
  if(!selected.length)return {stats,setEnabled(){},dispose(){}};
  let resources=null,disposed=false;
  function initialize(){
- const textures=createStationSurfaceTextures(station?.spec?.platformFloor),materials=new Map(),geometries=new Map();
+ const baked=selected.every(({mesh,upgraded:m})=>mesh.geometry.hasAttribute('uv1')&&m.aoMap?.channel===1);
+ const textures=createStationSurfaceTextures(station?.spec?.platformFloor,!baked),materials=new Map(),geometries=new Map();
  const records=selected.map(({mesh,upgraded:base})=>{
   const role=base.userData.stationSurfaceRole,deck=role==='platform-deck';
   if(!materials.has(base)){
@@ -18,21 +19,23 @@ export function createStationSurfaceFinishes(station,bindings){
    material.map=maps.map;material.normalMap=maps.normalMap;material.normalScale.set(1,1);
    material.bumpMap=null;material.bumpScale=0;material.roughnessMap=maps.roughnessMap;
    material.roughness=deck?1:.98;material.metalness=0;
-   material.aoMap=deck?textures.contact:maps.roughnessMap;material.aoMapIntensity=1;
+   if(!baked)material.aoMap=deck?textures.contact:maps.roughnessMap;
+   material.aoMapIntensity=1;
    material.emissiveIntensity=0;material.envMapIntensity=deck?.35:.3;
    // Albedo maps are neutral modulation, not a second grey paint layer.
-   material.color.multiplyScalar(deck?1.10:1.04);
+   const wallTint=base.map?(base.userData.stationMaterialStudy==='stone'?.77:.66):1;
+   material.color.multiplyScalar(deck?1.06:1.04*wallTint);
    materials.set(base,material);
   }
   const sourceGeometry=mesh.geometry;
-  if(deck&&!geometries.has(sourceGeometry)){
+  if(!baked&&deck&&!geometries.has(sourceGeometry)){
    const geometry=sourceGeometry.clone(),p=geometry.attributes.position,uv=new Float32Array(p.count*2),b=STATION_CONTACT_BOUNDS;
    for(let i=0;i<p.count;i++){uv[i*2]=(p.getX(i)-b.minX)/(b.maxX-b.minX);uv[i*2+1]=(p.getZ(i)-b.minZ)/(b.maxZ-b.minZ);}
    geometry.setAttribute('uv1',new THREE.Float32BufferAttribute(uv,2));geometries.set(sourceGeometry,geometry);
   }
-  return {mesh,base,high:materials.get(base),sourceGeometry,highGeometry:deck?geometries.get(sourceGeometry):sourceGeometry};
+  return {mesh,base,high:materials.get(base),sourceGeometry,highGeometry:deck&&!baked?geometries.get(sourceGeometry):sourceGeometry};
  });
- const maps=new Set([textures.contact,...Object.values(textures.deck),...Object.values(textures.wall)]);
+ const maps=new Set([textures.contact,...Object.values(textures.deck),...Object.values(textures.wall)].filter(Boolean));
  stats.materials=materials.size;stats.textures=maps.size;stats.textureBytes=[...maps].reduce((n,t)=>n+t.image.data.byteLength,0);stats.geometryUVs=geometries.size;
  return {records,materials,geometries,maps};
  }

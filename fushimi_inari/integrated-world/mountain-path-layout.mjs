@@ -48,9 +48,9 @@ export function mountainPathUV(segment,length){
 }
 
 export function mountainTreadUV(segment){
-  const across=segment.width/.64;
-  // The weathered front edge follows the actual riser on ascending AND
-  // descending segments. No displacement is applied to the walking surface.
-  const start=segment.riserAt==='b'?0:1,end=1-start;
-  return [[0,start],[0,end],[across,end],[across,start]];
+  const across=segment.width/1.6,u=(segment.distance*.873)%1;
+  // V=1 is the nosing. The remainder of the tile holds the sloped coping
+  // and riser, so neither repeats down the tread on a steeper flight.
+  const back=106/256,start=segment.riserAt==='b'?back:1,end=segment.riserAt==='b'?1:back;
+  return [[u,start],[u,end],[u+across,end],[u+across,start]];
 }

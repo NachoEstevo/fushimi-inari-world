@@ -16,8 +16,8 @@ test('the stamp stays under one palm as the other hand supports the page without
  await new Promise(resolve=>setImmediate(resolve));
  assert.ok(person.userData.importedAttendant);
  const joint=name=>reception.worldToLocal(person.getObjectByName(name).getWorldPosition(new Vector3()));
- let skin;
- person.traverse(mesh=>{if(mesh.material?.name==='Skin')skin=mesh;});
+ let skin,robe;
+ person.traverse(mesh=>{if(mesh.material?.name==='Skin')skin=mesh;if(mesh.material?.name==='Clothes')robe=mesh;});
  const {position,skinIndex}=skin.geometry.attributes,hand=[];
  for(let i=0;i<position.count;i++){
   if(skin.skeleton.bones[skinIndex.getX(i)].name==='FistL')hand.push(i);
@@ -28,6 +28,13 @@ test('the stamp stays under one palm as the other hand supports the page without
   const progress=(i%60)/60;
   person.rotation.x=.025*Math.sin(Math.PI*progress);
   animate(i*30,progress,handle);reception.updateMatrixWorld(true);
+  const cloth=robe.geometry.attributes.position;
+  let front=-Infinity;
+  for(let j=0;j<cloth.count;j++)if(cloth.getY(j)<1.2){
+   robe.getVertexPosition(j,point);point.applyMatrix4(robe.matrixWorld);reception.worldToLocal(point);
+   if(point.y<1.16)front=Math.max(front,point.z);
+  }
+  assert.ok(Number.isFinite(front)&&front<11.645,`hem in front of the counter at ${front}`);
   const {x,y,z}=handle.position;
   assert.ok(y>=1.2575,'plate never sinks under the desk');
   if(x-.0325<2.413)assert.ok(y>=1.2819,'clear the mat and the sheet');
