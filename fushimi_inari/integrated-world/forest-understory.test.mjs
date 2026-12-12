@@ -11,7 +11,7 @@ import {understoryGeometry,understoryBudget,createUnderstoryPlacement,understory
 test('near and far foliage have finite normals and real outlines within the shared clearance budget',()=>{
   for(const detail of ['near','far']){
     const g=understoryGeometry(detail),p=g.attributes.position,n=g.attributes.normal;
-    assert.ok(p.count/3<=understoryBudget[detail==='near'?'nearTriangles':'farTriangles']);
+    assert.ok((g.index?.count??p.count)/3<=understoryBudget[detail==='near'?'nearTriangles':'farTriangles']);
     for(let i=0;i<p.count;i++){
       assert.ok(Math.hypot(p.getX(i),p.getZ(i))<=understoryBudget.radius);
       assert.ok(p.getY(i)>=0&&p.getY(i)<.9);
@@ -79,6 +79,7 @@ test('placement is deterministic and uses full width even beyond the old 6 m pat
 
 test('grounding rejects invalid samples and abrupt ledges instead of bridging them with foliage',()=>{
   assert.ok(Math.abs(understoryGround((x,z)=>60+x*.1+z*.1,3,4,.8)-60.7)<1e-10);
+  assert.equal(understoryGround((x,z)=>60+.71*x-.62*z,0,0,.8),60);
   assert.equal(understoryGround(x=>x>0?61:60,0,0,.8),null);
   assert.equal(understoryGround(x=>x>0?NaN:60,0,0,.8),null);
 });

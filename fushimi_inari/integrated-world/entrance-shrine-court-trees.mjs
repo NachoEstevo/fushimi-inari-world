@@ -33,7 +33,10 @@ function pineNeedleTexture(){
 }
 
 export function buildEntranceShrineCourtTrees(root,features,surfaces,colliders){
-  const excluded=makeOmotesandoShoulderExclusion(features,[-86,-68,-22,-16]);
+  // The registered gate-side planting contributes its two smaller pines to
+  // these same three draw batches. Its solid bed already blocks their roots.
+  const gate=root.getObjectByName('Mapped Temizuya lateral white boundaries R87')?.userData.planting;
+  const excluded=makeOmotesandoShoulderExclusion(features,[-86,-9,-22,15]);
   const wood=[],leaves=[],pineLeaves=[],reports=[],dummy=new THREE.Object3D();
   const beam=(a,b,r)=>{
     const delta=b.clone().sub(a);
@@ -45,7 +48,8 @@ export function buildEntranceShrineCourtTrees(root,features,surfaces,colliders){
     dummy.position.set(x,y,z);dummy.rotation.set(.34*Math.sin(angle),angle,.28*Math.cos(angle));
     dummy.scale.set(sx,sy,sz);dummy.updateMatrix();(pine?pineLeaves:leaves).push(dummy.matrix.clone());
   };
-  trees.forEach(({kind,root:[x,z],height},index)=>{
+  const specimens=[...trees,...(gate?.pines??[])];
+  specimens.forEach(({kind,root:[x,z],height,spread=1},index)=>{
     // These roots were checked against source enclosure/retaining linework:
     // minimum centreline distances are 1.40, 1.14, 1.10 and .70m respectively.
     // Radius .22m keeps trunks clear. Source building/path rejection is live.
@@ -58,7 +62,8 @@ export function buildEntranceShrineCourtTrees(root,features,surfaces,colliders){
     beam(point(-.12,height*.78,.09),point(.12,height-.25,.03),.075);
     if(kind==='pine'){
       for(let tier=0;tier<5;tier++){
-        const y=height*(.40+tier*.135),reach=2.35-tier*.22;
+        const garden=index>=trees.length;
+        const y=height*(.40+tier*.135),reach=(2.35-tier*.22)*spread*(garden?1.13:1);
         const bias=Math.sin(index*1.9+tier*2.1)*.55;
         const arms=tier%2===0?5:4;
         for(let arm=0;arm<arms;arm++){
@@ -68,7 +73,9 @@ export function buildEntranceShrineCourtTrees(root,features,surfaces,colliders){
           beam(point(-.05,y-.48,.04),point(dx,y+rise-.10,dz),.045-tier*.005);
           // Overlapping, tilted three-dimensional lobes keep the pine tier
           // open at its edges while avoiding a single nearly flat leaf sheet.
-          spray(x+dx,ground+y+rise,z+dz,reach*.72,.56+(arm%3)*.13,reach*.60,angle,true);
+          const depth=(.56+(arm%3)*.13)*(garden?1.29:1);
+          spray(x+dx,ground+y+rise,z+dz,reach*.72,depth,reach*.60,angle,true);
+          if(garden&&arm%2===0)spray(x+dx*.79,ground+y+rise+.27,z+dz*.92,reach*.60,depth*.91,reach*.41,angle+.67,true);
         }
       }
     }else{
@@ -79,7 +86,7 @@ export function buildEntranceShrineCourtTrees(root,features,surfaces,colliders){
         spray(x+dx,ground+y,z+dz,1.65,1.65,1.45,angle);
       }
     }
-    colliders.push({type:'cylinder',args:[x,z,.25,ground,ground+height*.55,'photo_estimated_court_tree_trunk']});
+    if(index<trees.length)colliders.push({type:'cylinder',args:[x,z,.25,ground,ground+height*.55,'photo_estimated_court_tree_trunk']});
     reports.push({kind,root:[x,ground,z],height,positionSource:'photo-estimated, not OSM'});
   });
   if(!leaves.length&&!pineLeaves.length)return null;
@@ -100,6 +107,6 @@ export function buildEntranceShrineCourtTrees(root,features,surfaces,colliders){
   crowns.name='Fine cutout pine tiers and broadleaf crown sprays';crowns.castShadow=false;crowns.receiveShadow=true;crowns.computeBoundingSphere();group.add(crowns);
   const metadata={trees:reports,foliageInstances:leaves.length+pineLeaves.length,pineInstances:pineLeaves.length,woodInstances:wood.length,
     triangles:(leaves.length+pineLeaves.length)*(64*2+16)+wood.length*28,batches:3,
-    provenance:'Directly inspected IMG_6470_20210313: radial pine needles, irregular open crowns, grey textured trunks, broadleaf backdrop and bare mineral court. All roots, heights and botanical forms photo-estimated. Rear understory ground is obscured in this photo, so no new shrubs, gardens or lawn inferred. No mapped-tree claims, lights or elevation changes.'};
+    provenance:'IMG_6470_20210313 informs the shrine court. Gate-side pines, when present, use iqK2tg-TxbY 01:37. All roots, heights, tier spacing and botanical forms are inferred. No mapped-tree claims, lights or elevation changes.'};
   group.userData.provenance=metadata;root.add(group);return metadata;
 }

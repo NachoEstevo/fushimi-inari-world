@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {materialColor,vec3,vec4} from 'three/tsl';
 import {validSeason} from './season-palette.mjs?v=24';
 
-export function installSeasons(assembly,canopy){
+export function installSeasons(assembly,canopy,enqueue=fn=>fn()){
   const original=assembly.legacy.foliage[2].material,meshes=[];
   const maple=original.isMeshPhysicalMaterial?new THREE.MeshPhysicalNodeMaterial():new THREE.MeshStandardNodeMaterial();
   const Type=original.isMeshPhysicalMaterial?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
@@ -35,5 +35,5 @@ export function installSeasons(assembly,canopy){
     document.body.dataset.season=season;
     try{localStorage.setItem('inari-season',season);}catch{}
   };
-  select.value=saved;select.onchange=apply;apply();
+  select.value=saved;select.onchange=()=>enqueue(apply);apply();
 }

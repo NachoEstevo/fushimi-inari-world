@@ -14,6 +14,7 @@ export function toriiVariation(seed,index,wear=.38){
     depth:.94+noise(seed,index*7+3)*.12,
     yaw:(noise(seed,index*7+4)-.5)*.012,
     tint:.88+noise(seed,index*7+5)*.12,
+    pigment:noise(seed,index*7+6),
   };
 }
 export function spacedGateStations(length,{spacing=.57,minimum=.43,margin=.65,seed=91}={}){

@@ -1,9 +1,11 @@
+import {refineMainSanctuary} from './honden-refinements.mjs';
+import {refineGehaidenTimber} from './gehaiden-timber.mjs';
 import {refineGehaidenContextR96} from './gehaiden-context-r96.mjs?v=96-release';
 import {refineNaihaidenContextR96} from './naihaiden-context-r96.mjs?v=96-release';
 import {refineRomonPrecinctR96} from './romon-precinct-r96.mjs?v=96-release';
 import {refineHondenServiceEnvelopeR96} from './sanctuary-context-r96.mjs?v=96-release';
 import {refineRomonGehaidenR95Stages} from './romon-gehaiden-r95.mjs?v=95-release';
-import {refineHondenOpenEnclosure,refineNaihaidenArchitecture,refineNaihaidenPrayerFront} from './sanctuary-context-r95.mjs?v=95-release';
+import {refineHondenOpenEnclosure,refineNaihaidenArchitecture} from './sanctuary-context-r95.mjs?v=95-release';
 import {refineHondenRearVeranda} from './sanctuary-context-r94.mjs?v=94';
 import {refineRomonShrubs} from './entrance-refinements.mjs?v=86';
 import {refineRomonGold,refineRomonGables} from './precinct-details.mjs';
@@ -11,26 +13,26 @@ import {refineRomonWingStages} from './romon-wings.mjs?v=71';
 import {refineGehaidenStages} from './gehaiden-refinements.mjs?v=48';
 import {clearWestStairPodium} from './entrance-stair-clearance.mjs';
 import {refineRomonCurtain} from './romon-curtain.mjs';
+import {refinePrayerHall} from './naihaiden-facade.mjs';
 import {refineNaihaidenStages} from './naihaiden-refinements.mjs';
 
 // Shared by deferred visual loading and the authored floor-support bake.
 function* refinementStages(scene,id,materials,{diagnostics={},gehaidenLanternCleanupR96}={}){
     if(id==='honden'){diagnostics.hondenRearVeranda=JSON.stringify(refineHondenRearVeranda(scene,materials));yield 'rear-veranda';}
-    if(id==='naihaiden'){diagnostics.naihaidenDetail=JSON.stringify(yield* refineNaihaidenStages(scene,materials));yield 'naihaiden-detail';}
+    if(id==='naihaiden'){diagnostics.naihaidenDetail=JSON.stringify(yield* refineNaihaidenStages(scene,materials,{sourceOnly:true}));yield 'naihaiden-detail';}
     if(id==='gehaiden'){
       yield* refineGehaidenStages(scene,materials);
       diagnostics.gehaidenRails=String(scene.userData.gehaidenBalustradeRemovalCount??0);yield 'gehaiden-detail';
     }
     if(id==='honden'){diagnostics.hondenEnclosureR95=JSON.stringify(refineHondenOpenEnclosure(scene,materials));yield 'honden-enclosure';diagnostics.hondenEnvelopeR96=JSON.stringify(refineHondenServiceEnvelopeR96(scene,materials));yield 'honden-envelope';}
     if(id==='naihaiden'){diagnostics.naihaidenArchitectureR95=JSON.stringify(refineNaihaidenArchitecture(scene,materials));yield 'naihaiden-architecture';}
-    if(id==='naihaiden'){diagnostics.naihaidenFrontR95=JSON.stringify(refineNaihaidenPrayerFront(scene,materials));yield 'naihaiden-front';}
     if(id==='romon'||id==='gehaiden'){diagnostics[id+'ArchitectureR95']=JSON.stringify(yield* refineRomonGehaidenR95Stages(scene,id,materials));yield 'architecture-r95';}
     if(id==='gehaiden'&&gehaidenLanternCleanupR96){
       const {removedElements,...report}=gehaidenLanternCleanupR96.commit(scene.userData.romonGehaidenR95);
       diagnostics.gehaidenLanternCleanupR96=JSON.stringify(report);yield 'lantern-cleanup';
     }
     if(id==='gehaiden'){diagnostics.gehaidenContextR96=JSON.stringify(refineGehaidenContextR96(scene,materials));yield 'gehaiden-context';}
-    if(id==='naihaiden'){diagnostics.naihaidenContextR96=JSON.stringify(refineNaihaidenContextR96(scene,materials));yield 'naihaiden-context';}
+    if(id==='naihaiden'){diagnostics.naihaidenContextR96=JSON.stringify(refineNaihaidenContextR96(scene,materials,{offeringGrille:true}));yield 'naihaiden-context';}
     if(id==='romon'){
       // Export manifest: these two materials contain only T00 approach slabs.
       // Terrain + mapped path surfaces now own the outdoor floor; a rigid slab
@@ -52,6 +54,9 @@ function* refinementStages(scene,id,materials,{diagnostics={},gehaidenLanternCle
       for(const [tag,key] of Object.entries(tags))if(object.material.name.includes(tag)){object.material=materials[key==='flagstoneMat'?'precinctPaving':['romon','naihaiden','honden'].includes(id)&&key==='stoneMat'?'entryStoneMat':key];break;}
       yield 'material-mesh';
     }
+    if(id==='honden')diagnostics.hondenGallery=JSON.stringify(yield* refineMainSanctuary(scene,materials));
+    if(id==='naihaiden')diagnostics.naihaidenFacade=JSON.stringify(yield* refinePrayerHall(scene,materials));
+    if(id==='gehaiden')diagnostics.gehaidenTimber=JSON.stringify(yield* refineGehaidenTimber(scene,materials));
     if(id==='romon'){diagnostics.romonWings=JSON.stringify(yield* refineRomonWingStages(scene,materials));yield 'romon-wings';diagnostics.romonPrecinctR96=JSON.stringify(refineRomonPrecinctR96(scene,materials));yield 'romon-precinct';}
   return scene;
 }

@@ -47,12 +47,43 @@ export function makeKeihanStreetGroundMask(features){
  return {mask,segments,bounds,sourceIds:[...sourceIds,...pedestrianTraces.map(t=>t.id),...railTraces.map(t=>t.id)],shoulder,fade};
 }
 
+// The MLIT crossing photo and 00:14 of pzqrZKD0eR8 show hard shoulders,
+// not forest litter, between the west entrance, postal frontage and clinic.
+// Reuse the existing mineral attribute before the geometry is split. No
+// changes to the street distance shader, path admission or ground heights.
+export function finishCrossingShoulders(geometry,features){
+ const p=geometry.attributes.position,weight=geometry.attributes.entranceGround;
+ if(!weight||weight.count!==p?.count)return;
+ const clinic=features.buildings?.find(b=>b.id==='way/296201566')?.points;
+ const post=features.buildings?.find(b=>b.id==='way/295577531')?.points;
+ const avenue=features.paths?.find(b=>b.id==='way/105449711'&&b.tags?.surface==='asphalt')?.points[0];
+ const station=features.buildings?.find(b=>b.id==='way/626177632')?.points;
+ const gate=features.paths?.find(p=>p.id==='way/952687114')?.points;
+ if(!clinic?.[4]||!post?.[2]||!avenue)return;
+ if(Math.hypot(clinic[4][0]+345.648,clinic[4][2]+150.459,post[1][0]+320.525,
+   post[1][2]+129.286,avenue[0]+328.216,avenue[2]+134.385)>.03)return;
+ const band=(v,lo,hi)=>smooth(lo-.54,lo+.17,v)*(1-smooth(hi-.17,hi+.54,v));
+ const west=clinic[4][0],east=post[1][0],junction=avenue[2];
+ const approach=station?.[3]&&gate?.[1]&&Math.hypot(station[3][0]-gate[1][0],station[3][2]-gate[1][2])<.015;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i);if(x<west-1||x>east+5.4)continue;
+  const z=p.getZ(i);if(z< -179||z>post[2][2]+1)continue;
+  const shop=band(x,west,avenue[0])*band(z,clinic[4][2],junction);
+  const road=band(x,clinic[1][0],avenue[0]+3.32)*band(z,-178,junction);
+  const rail=band(x,east-.31,east+4.75)*band(z,post[1][2],post[2][2]);
+  const doorway=band(x,post[0][0],east)*band(z,junction,post[1][2]);
+  const ramp=approach?band(x,avenue[0]+2.64,station[1][0]+1.23)*band(z,station[0][2],gate[0][2]):0;
+  weight.setX(i,Math.max(weight.getX(i),shop,road,rail,doorway,ramp));
+ }
+}
+
 // Appearance on existing terrain only. Call after the entrance blend and
 // before spatialMeshes. Source street centre lines retain all their corners;
 // the two-metre mineral shoulder is inferred from the supplied street views.
 export function blendKeihanStreetGround(geometry,material,features){
  const layout=makeKeihanStreetGroundMask(features);
  if(!layout||!geometry.attributes?.position)return {built:false,reason:'Keihan street trace unavailable or changed'};
+ finishCrossingShoulders(geometry,features);
  const previous=material.onBeforeCompile,previousKey=material.customProgramCacheKey(),count=layout.segments.length;
  material.onBeforeCompile=shader=>{
   previous.call(material,shader);

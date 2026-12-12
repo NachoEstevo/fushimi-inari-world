@@ -26,6 +26,7 @@ import {panoramaVisible} from './panorama-policy.mjs';
 import {createViewingDistance} from './viewing-distance.mjs';
 import {installRendererTextureBindings} from './renderer-texture-bindings.mjs';
 import {createForestWildlife} from './forest-wildlife.mjs';
+import {createSceneDissolve} from './scene-dissolve.mjs';
 import {installWorldAppearance} from './world-appearance.mjs?v=usability-9';
 import {buildKeihanStationDetailPolish} from './keihan-station-detail-polish.mjs';
 import {createPublicWalkDomain} from './public-walk-domain.mjs?v=repair-20261025b';
@@ -189,7 +190,7 @@ try {
   // reflection cameras stay on layer 0; layer 1 contains shadow-only instances.
   if(assembly.shadowPartitions.size>0||assembly.inventory.yotsutsuji.sharedGateShadows>0)sun.shadow.camera.layers.enable(1);
   Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:200});
-  sun.shadow.normalBias=.04;sun.shadow.bias=-.0001;scene.add(sun.target);
+  sun.shadow.normalBias=.027;sun.shadow.bias=-.00007;sun.shadow.radius=.78;scene.add(sun.target);
   await startupCheckpoint('createSunShadowSchedule');
   const sunShadows=createSunShadowSchedule({sun,quality:'balanced'});
   const prepareTerrainClip=async(owner,input)=>{
@@ -199,7 +200,7 @@ try {
   const terrainGeo=new THREE.BufferGeometry();
   let pos=assembly.renderedTerrainPositions;
   for(const [label,owner] of [
-    ['pond',assembly.officePonds],['path',assembly.mitsuFrontageAprons],
+    ['pond',assembly.officePonds],['yashimaga',assembly.yashimaga],['path',assembly.mitsuFrontageAprons],
     ['mikoshiko',assembly.mikoshikoPrecinct],['shinsenjo',assembly.shinsenjoPrecinct],
     ['shinike',assembly.shinikeWater],['keihan',assembly.keihanApproach]
   ]){
@@ -208,6 +209,7 @@ try {
   }
   await startupCheckpoint('terrain attributes and UVs');
   telemetry.report('officePonds',assembly.officePonds);
+  telemetry.report('yashimaga',assembly.yashimaga);
   terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   terrainGeo.computeVertexNormals();
   const soil=textureStreaming.load('../assets/textures/nanobanana/surface_forest_soil_leaves.png');
@@ -342,7 +344,7 @@ try {
 
   const waterVertices=[];
   for(const w of features.water){
-    if(w.tags.natural!=='water'||w.points.length<4||assembly.officePonds.builtIds.includes(w.id)||assembly.shinikeWater.builtIds.includes(w.id))continue;
+    if(w.tags.natural!=='water'||w.points.length<4||assembly.officePonds.builtIds.includes(w.id)||assembly.yashimaga.builtIds.includes(w.id)||assembly.shinikeWater.builtIds.includes(w.id))continue;
     const ring=w.points.slice(0,-1),contour=ring.map(p=>new THREE.Vector2(p[0],p[2]));
     for(const triangle of THREE.ShapeUtils.triangulateShape(contour,[]))for(const j of triangle){
       const p=ring[j];waterVertices.push(p[0],ground(p[0],p[2])+.3,p[2]);
@@ -638,8 +640,8 @@ try {
     if(!node)return;
     const main=['mitsurugi','gozendani'].includes(id)?assembly.spatial.returning:assembly.spatial.main;
     let closest=0;for(let i=1;i<main.length;i++)if(Math.hypot(main[i][0]-node.point[0],main[i][2]-node.point[2])<Math.hypot(main[closest][0]-node.point[0],main[closest][2]-node.point[2]))closest=i;
-    const point=anchor.checkpoint??(id==='azumamaro_entry'?[16.91,assembly.surfaces.height(16.91,15.9),15.9]:id==='mitsurugi'?main[closest]:id==='yotsu'||id==='chaya_s'?[801.414,163.85,-213.322]:id==='chaya_n'?[809.642,171.7,-245.871]:node.point);
-    const target=anchor.lookAt??(['kojingamine','west_view'].includes(id)?[anchor.target[0]-1000,60,anchor.target[2]+650]:id==='yotsu'?[-800,60,-300]:['summit','ninomine','chaya_n','chaya_s','temizuya','reception','azumamaro_entry'].includes(id)?anchor.target:main[Math.min(closest+6,main.length-1)]);
+    const point=anchor.checkpoint??(id==='azumamaro_entry'?[16.91,assembly.surfaces.height(16.91,15.9),15.9]:id==='mitsurugi'?main[closest]:id==='yotsu'?[800.70,164.2,-217.96]:id==='chaya_s'?[799.4,164.11,-212.8]:id==='chaya_n'?[809.642,171.7,-245.871]:node.point);
+    const target=anchor.lookAt??(['kojingamine','west_view'].includes(id)?[anchor.target[0]-1000,60,anchor.target[2]+650]:id==='yotsu'?[735.70,169.2,-194.96]:['summit','ninomine','chaya_n','chaya_s','temizuya','reception','azumamaro_entry'].includes(id)?anchor.target:main[Math.min(closest+6,main.length-1)]);
     requestCheckpoint({id,label:anchor.label,point,target});
   }});
   const startGuided=$('walk').onclick;$('walk').onclick=()=>{if(!allowFastTravel||sectorPreparation?.busy)return;interruptArrival();walker.stop();startGuided();};
@@ -649,7 +651,15 @@ try {
   };
   $('panels').onclick=()=>{const hidden=document.body.classList.toggle('panels-hidden');$('panels').textContent=hidden?'Show panels':'Hide panels';};
   await startupCheckpoint('>path.at');
-  const routeLighting=installRouteLighting(scene,assembly.spatial.main,assembly.ground,{extraRoutes:[assembly.spatial.returning,...assembly.spatial.twins.map(path=>Array.from({length:81},(_,i)=>path.at(i/80).point))],extraEmitters:assembly.keihanFrontages.lightPositions??[],existingLights:assembly.legacy.lanternPointLights});
+  const routeLighting=installRouteLighting(scene,assembly.spatial.main,assembly.ground,{
+    extraRoutes:[assembly.spatial.returning,...assembly.spatial.twins.map(path=>Array.from({length:81},(_,i)=>path.at(i/80).point))],
+    extraEmitters:[...(assembly.keihanFrontages.lightPositions??[]),...(assembly.keihanFrontages.alleyEmitters??[]),
+      ...(assembly.keihanStreetContext.merchantEmitters??[]),...(assembly.keihanUrasando.merchantEmitters??[]),
+      ...(assembly.inariStationFrontage?.merchantEmitters??[]),...(assembly.inariStation?.merchantEmitters??[]),
+      ...(assembly.inventory.reception?.merchantEmitters??[]),...assembly.romonLamps.standing],
+    hangingEmitters:[...assembly.senbonEmitters,...assembly.teaHouses.emitters,...assembly.romonLamps.hanging,...assembly.gehaidenLamps,...assembly.naihaidenLamps,...assembly.hondenLamps],
+    lanternMaterial:assembly.legacy.materials.lanternGlowMat,existingLights:assembly.legacy.lanternPointLights
+  });
   telemetry.report('routeLighting',routeLighting.stats);
   const sunOffset=new THREE.Vector3();
   $('light').onchange=()=>{
@@ -657,9 +667,12 @@ try {
     const preset=LIGHT_PRESETS[mode]??LIGHT_PRESETS.day;
     sun.intensity=preset.sun;sun.color.set(preset.color);sunOffset.fromArray(preset.offset);
     hemi.intensity=preset.fill;hemi.color.set(preset.sky);hemi.groundColor.set(preset.ground);
-    sunShadows.invalidate();renderer.toneMappingExposure=preset.exposure;sky.setMode(mode);routeLighting.setMode(mode);viewingDistance.setTimeOfDay(mode);
+    sunShadows.invalidate();renderer.toneMappingExposure=preset.exposure;sky.setMode(mode);routeLighting.setMode(mode);viewingDistance.setTimeOfDay(mode);panorama.setMode(mode);
     assembly.inariStation?.setMode(mode);
+    assembly.inariStationFrontage?.setMode?.(mode);
+    assembly.inventory.reception?.setMode?.(mode);
     assembly.keihanStation?.setMode(mode);
+    assembly.teaHouses.setMode(mode);
     for(const water of waterControllers)water.setMode(mode);
   };$('light').onchange();
   const cityHorizon=await panorama.createHorizonPass({renderer,camera});
@@ -707,8 +720,16 @@ try {
   sunShafts.setQuality(quality.mode);sunShafts.setMode($('light').value);sunShafts.update(camera);
   const sunShaftReport=()=>({...sunShafts.stats,volumePass:quality.shaftVolumeStats,coverage:shaftCoverage});
   healthCamera=camera;healthShafts=()=>JSON.stringify(sunShaftReport());
+  const dissolve=createSceneDissolve(renderer.domElement,camera,()=>!shaftReducedMotion?.matches&&
+    !arrivalUI?.reducedMotion&&!showcase?.active&&!shadowRouteAudit?.active&&!qualityPending&&!sectorPreparation?.busy);
   const applyTimeOfDay=$('light').onchange;
-  $('light').onchange=()=>{appearance.updateBaseLighting(applyTimeOfDay);appearance.setTimeOfDay($('light').value);leafLight.setMode($('light').value);sunShafts.setMode($('light').value);sunShafts.update(camera);document.body.dataset.precinctLeafLight=JSON.stringify(leafLight.stats);};
+  function relight(){
+    const mode=$('light').value;
+    appearance.updateBaseLighting(applyTimeOfDay);appearance.setTimeOfDay(mode);
+    leafLight.setMode(mode);sunShafts.setMode(mode);sunShafts.update(camera);
+    document.body.dataset.precinctLeafLight=JSON.stringify(leafLight.stats);
+  }
+  $('light').onchange=()=>dissolve.enqueue(relight);
   await startupCheckpoint();
   const photo=installPhotoMode({renderer,scene,camera,walker,controls,allowDebugCamera,includeImage:true,isCameraOwned:()=>!!zen?.active||!!arrival?.active,getCaptureContext:()=>({mode:zen?.returning.cameraOwned||arrival?.active?'train':walker.mode,fov:camera.fov,weather:zen?.journey.snapshot().weather??'clear',light:$('light').value}),onCaptured:async details=>{journal?.recordPhoto(details);return await zen?.recordPhoto(details)??'';},render:()=>{sunShadows.invalidate();sunShadows.update(performance.now(),camera.position,sunOffset);quality.render();},overlays:()=>[routeLine,marker,landmarkGroup]});
   await startupCheckpoint('installCandleFlameInstances');
@@ -860,7 +881,10 @@ try {
   const lookLabel=document.createElement('label');lookLabel.htmlFor='creative-look';lookLabel.textContent='Visual atmosphere';
   const lookSelect=document.createElement('select');lookSelect.id='creative-look';lookSelect.innerHTML='<option value="natural">Natural</option><option value="sakura">Sakura · pink sunset</option><option value="soft-light">Soft light</option><option value="aozora">Aozora</option>';
   $('scene-settings').append(lookLabel,lookSelect);
-  lookSelect.onchange=()=>{appearance.setLook(lookSelect.value);sky.setLook(lookSelect.value);sunShafts.setLook(lookSelect.value);};
+  function changeLook(){
+    appearance.setLook(lookSelect.value);sky.setLook(lookSelect.value);sunShafts.setLook(lookSelect.value);
+  }
+  lookSelect.onchange=()=>dissolve.enqueue(changeLook);
   // Stable matrix-buffer capacities share r180 shaders across static cells.
   const instanceCapacity=instanceBufferNames?.enabled?padStaticInstanceMatrices([...assembly.staticBatches.meshes,...assembly.instancePrewarmEntries.map(entry=>entry.object),...assembly.forestChunks.map(entry=>entry.object),...assembly.staticBoundaryRoots],{onEligible:object=>staticShaderOwners.add(object)}):null;
   telemetry.report('instanceCapacity',instanceCapacity);
@@ -996,7 +1020,7 @@ try {
   if(renderBuildAudit)visitors.ready.then(()=>document.body.dataset.visitorsReadyAt=String(performance.now()),()=>document.body.dataset.visitorsReadyAt='failed');
   const wildlife=createForestWildlife(assembly);
   telemetry.report('forestWildlife',{count:wildlife.count});
-  installSeasons(assembly,canopy);
+  installSeasons(assembly,canopy,dissolve.enqueue);
   appearance.prepareFoliage();
   appearance.setTimeOfDay($('light').value);
   const shinikeWater=assembly.root.getObjectByName('Shin-ike flat olive-gray water R97');
@@ -1012,7 +1036,7 @@ try {
     }
     return pondKeyState.key;
   }
-  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
+  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
   telemetry.report('inventory',assembly.inventory);
   loadingStage('Preparing materials for the arrival…');
   await textureStreaming.prepare(scene,new THREE.Vector3().fromArray(assembly.keihanStation?.spec.arrival.interiorPose.position??[-355,32,-100]));
@@ -1232,6 +1256,7 @@ try {
     }else{
       if(movementFrameAudit?.active)gpuSample?.begin(time);
       try{renderWalkingFrame();}finally{gpuSample?.end();}
+      dissolve.afterRender();
     }
     showcase?.afterRender();const submitMs=performance.now()-submitStart;shadowRouteAudit?.afterRender(time,submitMs);recordRender(time,submitMs);
     // Frame diagnostics keep their audit cadence; ordinary visits skip them.

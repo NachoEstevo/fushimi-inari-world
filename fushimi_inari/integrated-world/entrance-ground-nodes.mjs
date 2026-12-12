@@ -1,5 +1,5 @@
 import {attribute,varying,texture,mix,normalView,materialColor,materialNormal} from 'three/tsl';
-import {makeEntranceGroundMask} from './entrance-ground.mjs';
+import {makeEntranceGroundFinish} from './entrance-ground.mjs';
 import {terrainXZ} from './courtyard-ground-nodes.mjs';
 export {makeEntranceGroundMask,makeNorthCourtGrade,makeAzumamaroCourtGrade} from './entrance-ground.mjs';
 
@@ -19,7 +19,7 @@ export async function blendEntranceGroundAsync(geometry,material,gravel,romon,fe
 }
 function* entranceGroundWork(geometry,material,gravel,romon,features){
  material.terrainGravelMap=gravel.map;
- const mask=makeEntranceGroundMask(romon,features),p=geometry.attributes.position,weights=new Float32Array(p.count),cache=new Map();
+ const mask=makeEntranceGroundFinish(romon,features),p=geometry.attributes.position,weights=new Float32Array(p.count),cache=new Map();
  for(let i=0;i<p.count;i++){
   if(i%256===0)yield;
   const x=p.getX(i),z=p.getZ(i);

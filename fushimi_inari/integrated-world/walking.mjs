@@ -1,3 +1,4 @@
+import {hasWalkingSurface} from './public-walk-domain.mjs';
 import {installPointerLook} from './pointer-look.mjs';
 import {flightDisplacement} from './flight-motion.mjs';
 import {createProximityInteractions,interactionInputBlocked} from './proximity-interaction.mjs?v=counter-reach-3';
@@ -16,18 +17,21 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
   const keys=new Set(),direction=new THREE.Vector3(),right=new THREE.Vector3();
   const panel=document.getElementById('interaction');
   const proximity=createProximityInteractions({targets:assembly.legacy?.interactables??[],camera});
+  const prompts=document.createElement('div');prompts.id='interaction-stack';
   const hint=document.createElement('div');hint.id='interaction-hint';hint.hidden=true;hint.setAttribute('role','status');
-  const hintKey=document.createElement('kbd'),hintText=document.createElement('span');hintKey.textContent='E';hint.append(hintKey,hintText);document.body.append(hint);
-  const feedback=document.createElement('div');feedback.id='interaction-feedback';feedback.hidden=true;feedback.setAttribute('role','status');document.body.append(feedback);
+  const hintKey=document.createElement('kbd'),hintText=document.createElement('span');hintKey.textContent='E';hint.append(hintKey,hintText);
+  const feedback=document.createElement('div');feedback.id='interaction-feedback';feedback.hidden=true;feedback.setAttribute('role','status');
+  prompts.append(feedback,hint);document.body.append(prompts);
   let feedbackUntil=0;
   const interactionParams=new URLSearchParams(location.search),interactionAudit=interactionParams.has('audit')||interactionParams.has('textureAudit');let lastInteractionAudit=0;
   const inputBlocked=(target,interaction=true)=>interactionInputBlocked({active,paused,flying:interaction&&flying,body:document.body,document,target});
   function updateInteraction(){
     const blocked=inputBlocked(document.activeElement),target=blocked?null:proximity.find(),data=target?.userData.interactable;
-    hint.hidden=!target;
+    if(hint.hidden===!!target)hint.hidden=!target;
     const hintClass=target?.userData.fieldNote?'field-note-hint':'';if(hint.className!==hintClass)hint.className=hintClass;
     if(data){const prompt=data.prompt??data.actions?.[0]?.label??'Interact';if(hintText.textContent!==prompt)hintText.textContent=prompt;}
-    feedback.hidden=blocked||performance.now()>feedbackUntil;
+    const hideFeedback=blocked||performance.now()>feedbackUntil;
+    if(feedback.hidden!==hideFeedback)feedback.hidden=hideFeedback;
     if(interactionAudit&&performance.now()-lastInteractionAudit>500){lastInteractionAudit=performance.now();document.body.dataset.nearbyInteraction=JSON.stringify({active,paused,flying,blocked,focus:document.activeElement?.tagName,target:target?.name,candidates:proximity.inspect()});}
   }
   const crosshair=document.getElementById('crosshair'),button=document.getElementById('freewalk');
@@ -68,7 +72,10 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
   function interact(){
     const result=proximity.run();if(!result)return;
     onInteraction(result.object,result.event);
-    panel.hidden=true;feedback.textContent=result.message;feedbackUntil=result.message?performance.now()+2600:0;feedback.hidden=!result.message;
+    // A modal already announces and describes its action. Prevent its opening
+    // message from resurfacing after a quick dismissal.
+    const message=document.querySelector('dialog[open]')?'':result.message;
+    panel.hidden=true;feedback.textContent=message;feedbackUntil=message?performance.now()+2600:0;feedback.hidden=!message;
     updateInteraction();
   }
   addEventListener('keydown',e=>{if(e.code==='Escape'&&!e.repeat)cancelInteraction?.();},true);
@@ -97,16 +104,20 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
     pause(value){paused=value;keys.clear();settle();if(value){cancelInteraction?.();pointerLook.release();hint.hidden=true;feedback.hidden=true;}},get active(){return active;},get paused(){return paused;},teleport(point,target){
     cancelInteraction?.();
     keys.clear();settle();pointerLook.release();panel.hidden=true;
-    const candidates=[];
-    for(let r=0;r<=2;r+=.25)for(let angle=0;angle<Math.PI*2;angle+=Math.PI/4){
+    // Check the same public paving as walking, including the sloped terrace
+    // and its stair cutout. Stop at the first supported, unobstructed point.
+    for(let r=0;r<=2;r+=.25)for(let i=0;i<(r===0?1:8);i++){
+      const angle=i*Math.PI/4;
       const x=point[0]+Math.cos(angle)*r,z=point[2]+Math.sin(angle)*r;
-      if(!(assembly.isWalkable?.(x,z)??assembly.surfaces.sample(x,z)))continue;
-      const y=assembly.walkHeight(x,z)+1.7,resolved=obstacles.resolvePlayer(x,y,z);
-      if(Math.hypot(resolved.x-x,resolved.z-z)<.05&&(!resolveMove||resolveMove([x,y,z],[x,y,z],.28)))candidates.push([x,y,z]);
+      if(!hasWalkingSurface(assembly,x,z))continue;
+      const y=assembly.walkHeight(x,z)+WALKING_EYE_HEIGHT,resolved=obstacles.resolvePlayer(x,y,z);
+      if(Math.hypot(resolved.x-x,resolved.z-z)>=.05)continue;
+      const candidate=[x,y,z];
+      if(resolveMove&&!resolveMove(candidate,candidate,.28))continue;
+      camera.position.set(x,y,z);camera.lookAt(target[0],y,target[2]);
+      start();return true;
     }
-    if(!candidates.length)return false;
-    camera.position.set(...candidates[0]);camera.lookAt(target[0],candidates[0][1],target[2]);
-    start();return true;
+    return false;
   },update(dt){
     updateInteraction();
     if(!active)return false;

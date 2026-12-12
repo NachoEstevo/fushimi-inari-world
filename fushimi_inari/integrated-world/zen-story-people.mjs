@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {SpatialCollisionWorld} from './collision.mjs';
 import {withinZenInteractionReach} from './zen-interaction-reach.mjs';
+import {animateAki} from './zen-story-people-motion.mjs';
+import {dressVisitor} from './visitor-wardrobe.mjs';
 import {FIELD_OBSERVATIONS} from './field-notes.mjs';
 
 export function planZenStorySites(assembly){
@@ -25,74 +27,132 @@ export function planZenStorySites(assembly){
 }
 
 const CONVERSATIONS={
- station:{title:'Aki',intro:'“I’m heading to Yotsutsuji. I want a photo of Kyoto for this postcard.”',choices:[['Which way?','“Through the torii, then uphill to Yotsutsuji. Look west for the rooftops.”'],['A good photo spot?','“Try one gate inside another on the way up. At Yotsutsuji, leave room for the hills.”']],farewell:'See you there.'},
- view:{title:'Aki',intro:'“Kyoto’s rooftops, then the hills. I’ll stop for tea at Suehiro-ya before heading back.”',choices:[['What should I frame?','“Face west. Keep the rooftops low, with the hills above. Leave a little sky.”'],['What if I already took one?','“Keep your favorite. A postcard only needs one view. Tea next?”']],farewell:'See you on the way down.'},
- return:{title:'Aki',intro:'“I’m taking the next train. The photo from Yotsutsuji is on my postcard.”',choices:[['Who is it for?','“My sister. She asked what Kyoto looks like from up there.”'],['Did you stop for tea?','“At Suehiro-ya, near the summit. I needed the rest.”']],farewell:'Have a good trip.'}
+ station:{title:'Aki',again:'“Still here! I’m choosing a setting for the light under those gates.”',followUp:['What are you looking for?','“That first patch of sun after the shade. It makes the next gate glow.”'],intro:'“I’m heading to Yotsutsuji. I want a photo of Kyoto for this postcard.”',choices:[['Which way?','“Through the torii, then uphill to Yotsutsuji. Look west for the rooftops.”'],['A good photo spot?','“Try one gate inside another on the way up. At Yotsutsuji, leave room for the hills.”']],farewell:'See you there.'},
+ view:{title:'Aki',again:'“I’ve taken three photos from here. Help me pick one for the postcard?”',
+  intro:'“Help me pick a photo before I go for tea at Suehiro-ya?”',
+  followUp:['Which one do you like?','“The rooftops fading into the hills. That one.”'],
+  choices:[
+   ['What should I frame?','“Face west. Keep the roofs low and leave some sky.”'],
+   ['Keep the rooftops.','“All those roofs! Let’s fill the card with them.”','roofs'],
+   ['Leave room for the hills.','“That light on the ridge! Let’s keep the sky.”','hills']
+  ],farewell:'See you on the way down.'},
+ return:{title:'Aki',again:'“I’ve left just enough room on the postcard for a few words.”',followUp:['What will you write?','“Next time, come with me. I know a place where you can see across Kyoto.”'],intro:'“I’m taking the next train. The photo from Yotsutsuji is on my postcard.”',choices:[['Who is it for?','“My sister. She asked what Kyoto looks like from up there.”'],['Did you stop for tea?','“At Suehiro-ya, near the summit. I needed the rest.”']],farewell:'Have a good trip.'}
+};
+
+const postcards={
+ roofs:'“I picked the rooftops for the postcard. I tried to count them and lost my place at fifty.”',
+ hills:'“I kept the hills on the postcard, just like you said. Look how much sky we got.”'
 };
 
 export function createAkiConversation(onAction=()=>{}){
- const met=new Set();let stage=null,responded=false,choices=[];
- return {open(site,extraChoices=[]){if(!CONVERSATIONS[site])return false;stage=site;choices=[...CONVERSATIONS[site].choices,...extraChoices];responded=false;return true;},
+ const met=new Set();
+ let stage=null,responded=false,choices=[],pending=null,postcard=null;
+ return {
+  open(site,extraChoices=[]){
+   const story=CONVERSATIONS[site];if(!story)return false;
+   stage=site;pending=null;responded=false;
+   choices=met.has(site)?[...extraChoices,story.followUp,...story.choices]:[...story.choices,...extraChoices];
+   return true;
+  },
   get choices(){return choices;},
-  respond(index){if(!stage||!Number.isInteger(index)||!choices[index])return false;responded=true;return true;},
+  get intro(){
+   if(stage==='return'&&postcard)return postcards[postcard];
+   return met.has(stage)?CONVERSATIONS[stage].again:CONVERSATIONS[stage]?.intro;
+  },
+  respond(index){
+   if(!stage||!Number.isInteger(index)||!choices[index])return false;
+   responded=true;pending=choices[index][2];return true;
+  },
   seedJourney(state={}){if(state.moments?.aki)met.add('station');if(state.photoPrompts?.['kyoto-view'])met.add('view');if(state.moments?.return)met.add('return');},
-  hasMet:site=>met.has(site),finish(){if(!stage||!responded||met.has(stage))return false;met.add(stage);onAction({type:`meet${stage}`,site:stage,completed:true});return true;}
+  hasMet:site=>met.has(site),
+  finish(){
+   if(!stage||!responded)return false;
+   // A framing choice belongs to this walk. It survives a second visit
+   // but neither cancels nor creates a saved encounter.
+   if(stage==='view'&&pending)postcard=pending;
+   if(stage==='return')postcard=null;
+   if(met.has(stage))return false;
+   met.add(stage);onAction({type:`meet${stage}`,site:stage,completed:true});return true;
+  }
  };
 }
 
 export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=()=>{},document:doc=globalThis.document}){
  const group=new THREE.Group();group.name='Aki · fictional fellow traveler';group.userData.zenMoment='aki';assembly.root.add(group);
- const sites=planZenStorySites(assembly),interactionRoots=[],ownedMaterials=[],ownedGeometry=[],skeletons=new Set(),conversation=createAkiConversation(onAction);
- let fieldChoices=[];
+ const sites=planZenStorySites(assembly),interactionRoots=[],ownedMaterials=new Set(),skeletons=new Set(),conversation=createAkiConversation(onAction);
+ let fieldChoices=[],opener=null;
  function syncJourney(state){
   conversation.seedJourney(state);
   fieldChoices=FIELD_OBSERVATIONS.filter(({id})=>state?.moments?.[id]).map(({share,reply})=>[share,reply]);
  }
  syncJourney(journey?.snapshot?.());const unsubscribe=journey?.subscribe?.(syncJourney);
- let disposed=false,blocked=false,time=0,stage=sites.station?'station':'view',dialogStage=null,answer=false,head=null,headRest=null,model=null;
+ let disposed=false,blocked=false,stage=sites.station?'station':'view',dialogStage=null,answer=false,motion=null,model=null;
  const stats={storyPeople:0,loadedModels:0,batches:0,triangles:0,assetRequests:0,sites:Object.keys(sites).filter(key=>sites[key]),positions:sites,fictional:true,get stage(){return stage;}};
  const dialog=doc?.createElement?.('dialog');
- if(dialog){dialog.id='zen-aki';dialog.className='zen-moment zen-conversation';dialog.setAttribute('aria-labelledby','zen-aki-title');dialog.innerHTML='<button class="zen-close" type="button" aria-label="Continue your walk">×</button><h2 id="zen-aki-title"></h2><p class="zen-aki-words" data-aki-words></p><div class="zen-aki-choices" data-aki-choices></div>';doc.body.append(dialog);}
+ if(dialog){dialog.id='zen-aki';dialog.className='zen-moment zen-conversation';dialog.setAttribute('aria-labelledby','zen-aki-title');dialog.innerHTML='<button class="zen-close" type="button" aria-label="Continue your walk">×</button><h2 id="zen-aki-title"></h2><p class="zen-aki-words" data-aki-words aria-live="polite"></p><div class="zen-aki-choices" data-aki-choices></div>';doc.body.append(dialog);}
  const $=selector=>dialog?.querySelector(selector);
  function close(){if(dialog?.open)dialog.close();dialogStage=null;}
- if(dialog){$('.zen-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('close',()=>{dialogStage=null;});}
+ if(dialog){$('.zen-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('close',()=>{
+   if(dialog.open)return;
+   dialogStage=null;
+   if(!disposed&&doc.activeElement===doc.body){
+    const focus=opener&&opener!==doc.body?opener:doc.querySelector?.('#world canvas');
+    focus?.focus?.({preventScroll:true});
+   }
+   opener=null;
+  });
+ }
  function render(){
   if(!dialog||!dialogStage)return;const story=CONVERSATIONS[dialogStage];$('#zen-aki-title').textContent=story.title;const choices=$('[data-aki-choices]');choices.replaceChildren();
-  if(!answer){$('[data-aki-words]').textContent=story.intro;for(const [index,[label,reply]]of conversation.choices.entries()){const b=doc.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{answer=conversation.respond(index);$('[data-aki-words]').textContent=reply;renderFarewell();};choices.append(b);}}
+  if(!answer){$('[data-aki-words]').textContent=conversation.intro;for(const [index,[label,reply]]of conversation.choices.entries()){const b=doc.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{answer=conversation.respond(index);motion?.react(dialogStage==='view'?'camera':'reply');$('[data-aki-words]').textContent=reply;renderFarewell();};choices.append(b);}}
   else renderFarewell();
  }
  function renderFarewell(){
   const choices=$('[data-aki-choices]');choices.replaceChildren();const b=doc.createElement('button');b.type='button';b.textContent=CONVERSATIONS[dialogStage].farewell;
-  b.onclick=()=>{conversation.finish();close();};choices.append(b);b.focus();
+  b.onclick=()=>{conversation.finish();motion?.react('wave');close();};choices.append(b);b.focus();
  }
  const action=()=>{
   if(disposed||blocked||!model||!dialog||dialog.open||!withinZenInteractionReach(camera,group))return 'Aki is nearby.';
-  dialogStage=stage;conversation.open(stage,stage==='return'?fieldChoices:[]);answer=false;render();dialog.showModal();$('[data-aki-choices] button')?.focus();return 'Talking with Aki.';
+  opener=doc.activeElement;
+  const face=group.getWorldPosition(new THREE.Vector3());
+  face.y+=1.54;face.project(camera);
+  dialog.setAttribute('data-side',face.x>.04?'left':'right');
+  dialog.setAttribute('data-edge',face.y<(stage==='view'?.285:0)?'top':'bottom');
+  dialog.setAttribute('data-site',stage);
+  dialogStage=stage;conversation.open(stage,stage==='return'?fieldChoices:[]);answer=false;motion?.react(conversation.hasMet(stage)?'again':'greet');render();dialog.showModal();$('[data-aki-choices] button')?.focus();return 'Talking with Aki.';
  };
  group.userData.interactable={language:'en',title:'Aki',proximity:true,reach:2.5,cooldownMs:900,get prompt(){return conversation.hasMet(stage)?'Talk with Aki again':'Talk with Aki';},directAction:action};
  if(sites[stage]){group.position.set(...sites[stage]);assembly.legacy.interactables.push(group);interactionRoots.push(group);}
  group.visible=false;
  const ready=Promise.resolve(visitors?.ready).then(()=>{
-  if(disposed)return;const source=visitors?.people?.find(p=>p.root?.children?.[0])?.root.children[0];if(!source){stats.loadError='Prepared visitor model unavailable';return;}
-  model=clone(source);model.name='Aki · shared prepared visitor model';group.add(model);
-  model.traverse(o=>{if(o.isSkinnedMesh)skeletons.add(o.skeleton);if(o.isMesh){stats.batches++;stats.triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;o.frustumCulled=false;}});
-  head=model.getObjectByName('Head');if(head?.isBone)headRest=head.quaternion.clone();else head=null;
-  // A small cloth satchel makes this recurring visitor recognizable without
-  // recoloring or disposing any geometry/material borrowed from the visitors.
-  const bagMaterial=new THREE.MeshStandardMaterial({color:'#58676b',roughness:1}),bagGeometry=new THREE.BoxGeometry(.20,.24,.085),strapGeometry=new THREE.TorusGeometry(.25,.010,5,24,Math.PI*1.25);ownedMaterials.push(bagMaterial);ownedGeometry.push(bagGeometry,strapGeometry);
-  const bag=new THREE.Mesh(bagGeometry,bagMaterial);bag.position.set(-.22,.88,.07);bag.rotation.z=-.10;
-  const strap=new THREE.Mesh(strapGeometry,bagMaterial);strap.position.set(-.02,1.20,.05);strap.rotation.z=.25;strap.scale.set(.8,1.2,1);group.add(bag,strap);
-  stats.loadedModels=1;stats.storyPeople=sites[stage]?1:0;stats.batches+=2;stats.triangles+=12+5*24*2;
+  if(disposed)return;
+  const person=visitors?.people?.find(p=>p.root?.children?.[0]);
+  if(!person){stats.loadError='Prepared visitor model unavailable';return;}
+  model=clone(person.root.children[0]);model.name='Aki · shared prepared visitor model';group.add(model);
+  dressVisitor(model,'aki',ownedMaterials);
+  model.traverse(o=>{
+   if(o.isSkinnedMesh)skeletons.add(o.skeleton);
+   if(!o.isMesh||!o.visible)return;
+   stats.batches++;stats.triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;o.frustumCulled=false;
+  });
+  if(person.idle)motion=animateAki(group,model,person.idle);
+  stats.loadedModels=1;stats.storyPeople=sites[stage]?1:0;
  }).catch(error=>{stats.loadError=error.message;});
  return {group,interactionRoots,stats,ready,get active(){return !!dialog?.open;},update(dt,now,{blocked:hold=false}={}){
-  if(disposed)return;time=now;blocked=hold;
+  if(disposed)return;blocked=hold;
   if(!dialogStage){
    const remote=camera.position.distanceToSquared(group.position)>2500;
    if(sites.view&&Math.hypot(camera.position.x-sites.view[0],camera.position.z-sites.view[2])<38&&(remote||sites[stage]===sites.view))stage='view';
    else if((conversation.hasMet('view')||fieldChoices.length)&&sites.return&&Math.hypot(camera.position.x-sites.return[0],camera.position.z-sites.return[2])<65&&(remote||sites[stage]===sites.return))stage=conversation.hasMet('station')||fieldChoices.length?'return':'station';
   }
   const p=sites[stage];if(!p||!model){group.visible=false;return;}group.position.set(...p);const d=camera.position.distanceToSquared(group.position);group.visible=d<3600;if(!group.visible||hold)return;
-  const yaw=Math.atan2(camera.position.x-p[0],camera.position.z-p[2]);group.rotation.y=THREE.MathUtils.damp(group.rotation.y,d<36?yaw:Math.PI*.8,4,Math.min(.1,dt));
-  if(head){head.quaternion.copy(headRest);head.rotateX(Math.sin(time*.8)*.018);head.rotateY(Math.sin(time*.4)*.05);}
- },dispose(){if(disposed)return;disposed=true;unsubscribe?.();close();dialog?.remove();const index=assembly.legacy.interactables.indexOf(group);if(index>=0)assembly.legacy.interactables.splice(index,1);group.removeFromParent();for(const skeleton of skeletons)skeleton.dispose();for(const g of ownedGeometry)g.dispose();for(const m of ownedMaterials)m.dispose();}};
+  motion?.update(dt,camera,stage,!!dialogStage);
+ },dispose(){
+  if(disposed)return;
+  disposed=true;unsubscribe?.();close();dialog?.remove();motion?.dispose();
+  const index=assembly.legacy.interactables.indexOf(group);if(index>=0)assembly.legacy.interactables.splice(index,1);
+  group.removeFromParent();
+  for(const skeleton of skeletons)skeleton.dispose();
+  for(const material of ownedMaterials)material.dispose();
+ }};
 }

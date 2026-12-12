@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as THREE from 'three';
+import {buildKeihanStation} from './keihan-station.mjs';
+import {buildKeihanStationDetailPolish} from './keihan-station-detail-polish.mjs';
+import {posterZ,wallX,wallYaw,platformRows,platformSeats} from './keihan-station-platform.mjs';
+
+const features=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url),'utf8'));
+const station=buildKeihanStation(new THREE.Group(),{},features,{height:()=>30.03});
+const detail=buildKeihanStationDetailPolish({keihanStation:station});
+const {spec,group}=station;
+group.updateMatrixWorld(true);
+
+function seenFrom(origin,destination){
+ const eye=new THREE.Vector3(...origin),direction=destination.clone().sub(eye).normalize();
+ return new THREE.Raycaster(eye,direction,0,24).intersectObject(group,true).find(h=>!h.object.material.transparent);
+}
+
+test('all edges of the exit and east entrance prints remain legible through the full detail layer',()=>{
+ const front=spec.arrival.platformPose.position;
+ for(const [name,origin]of [
+  ['出口  Exit  →',front],
+  ['SENBONINARI  千本いなり',[-301.48,spec.platformFloor+.84,-125.8]],
+  ['KEIHAN  京阪電車  伏見稲荷駅',[-301.48,spec.platformFloor+.84,-125.8]],
+  ['伏見稲荷  Fushimi-inari',[-302.6,spec.platformFloor+1.7,-155.73]]
+ ]){
+  const sign=group.getObjectByName(name),{width,height}=sign.geometry.parameters;
+  for(const u of [-.48,0,.48])for(const v of [-.46,0,.46]){
+   const point=sign.localToWorld(new THREE.Vector3(u*width,v*height,0));
+   assert.ok(seenFrom(origin,point)?.object===sign,name+' clear at '+u+', '+v);
+  }
+ }
+ for(const z of posterZ)for(const u of [-.54,0,.54])for(const y of [1.163,1.721,2.324]){
+  const point=new THREE.Vector3(wallX(z)-.157+u*Math.cos(wallYaw),spec.platformFloor+y,z-u*Math.sin(wallYaw));
+  assert.ok(seenFrom(front,point)?.object.material===station.passengerPrint,'all three cases clear the canopy uprights');
+ }
+});
+
+test('all four rows of platform seats offer the original support plane and a matching obstacle',()=>{
+ const rows=station.colliders.filter(c=>c.args.at(-1)==='keihan-platform-seats');
+ assert.equal(rows.length,4);assert.equal(platformRows.length*platformSeats.length,8);
+ for(const [z]of platformRows)for(const x of platformSeats){
+  assert.ok(rows.some(({args})=>Math.abs(args[0]-x)<=args[2]&&Math.abs(args[1]-z)<=args[3]));
+  const hit=seenFrom([x,spec.platformFloor+1.05,z],new THREE.Vector3(x,spec.platformFloor,z));
+  assert.ok(Math.abs(hit.point.y-spec.platformFloor-.54)<.0001);
+ }
+});
+
+test('ramp, opposite platform and station signage share seven nearby meshes, bounded geometry and no lights',()=>{
+ assert.equal(detail.group.userData.detailRadius,70);assert.equal(detail.stats.colliders,0);
+ const meshes=[];detail.group.traverse(o=>{assert.ok(!o.isLight);if(o.isMesh)meshes.push(o);});
+ assert.equal(meshes.length,7);assert.ok(meshes.some(m=>m.material===station.passengerPrint));
+ let triangles=0;
+ for(const mesh of meshes){
+  const g=mesh.geometry;triangles+=(g.index?.count??g.attributes.position.count)/3;
+  for(const attr of Object.values(g.attributes))assert.ok(attr.array.every(Number.isFinite));
+ }
+ assert.ok(triangles<11000,triangles+' nearby triangles');
+});
+
+test('both door leaves slide into opaque pockets on opening without appearing across the adjacent windows',()=>{
+ const {track,train}=spec;
+ for(const openness of [.42,1]){
+  station.setDoorOpen(openness);group.updateMatrixWorld(true);
+  for(const side of [-1,1])for(const u of [.95,2.28]){
+   const v=train.selectedV+side*(.66+.3*openness);
+   const [ox,oz]=track.local(u,v),[x,z]=track.local(train.carWidth/2,v),y=train.floor+1.66;
+   const hit=seenFrom([ox,y,oz],new THREE.Vector3(x,y,z));
+   assert.equal(hit?.object.parent,station.trainGroup,'the pocket is in front of the moving leaf');
+   assert.ok(hit.distance<.96);
+  }
+ }
+ station.setDoorOpen(0);group.updateMatrixWorld(true);
+});

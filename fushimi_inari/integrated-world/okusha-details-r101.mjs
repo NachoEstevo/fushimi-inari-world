@@ -31,17 +31,27 @@ export function buildOkushaDetailsR101(root,features,anchor,materials){
   const p=staticParts(worship),cx=plan.width/2;
   // Suspended vermilion gable ornament: attached to the existing king post,
   // distinct from the lower shimenawa and R95 straw pendants.
-  p.box(.105,.40,.09,cx,4.42,.23,red);
-  for(const [x,y,r] of [[0,4.18,.13],[-.15,4.26,.09],[.15,4.26,.09]]){
-    p.put(new THREE.CylinderGeometry(r,r,.075,10).rotateX(Math.PI/2).translate(cx+x,y,.25),red);
+  const profile=new THREE.Shape([
+    [-.286,.019],[0,.135],[.286,.019],[.104,-.131],[.096,-.206],[.168,-.224],
+    [.153,-.305],[.098,-.357],[0,-.387],[-.098,-.357],[-.153,-.305],[-.168,-.224],
+    [-.096,-.206],[-.104,-.131]
+  ].map(([x,y])=>new THREE.Vector2(x,y)));
+  const bracket=new THREE.ExtrudeGeometry(profile,{depth:.103,bevelEnabled:false});
+  p.put(bracket.translate(cx,4.383,.201),red);
+  // Raised flower boss and the pair of recessed pegs visible below it.
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3;
+    const petal=new THREE.CylinderGeometry(.022,.026,.031,6).rotateX(Math.PI/2);
+    p.put(petal.translate(cx+.044*Math.cos(a),4.392+.044*Math.sin(a),.319),gold);
   }
-  p.put(new THREE.CylinderGeometry(.065,.065,.085,6).rotateX(Math.PI/2).translate(cx,4.46,.28),gold);
+  p.put(new THREE.CylinderGeometry(.025,.025,.051,8).rotateX(Math.PI/2).translate(cx,4.392,.327),gold);
+  for(const x of [cx-.09,cx+.09])p.put(new THREE.CylinderGeometry(.018,.018,.016,7).rotateX(Math.PI/2).translate(x,4.103,.31),dark);
   // 2019 frontal photograph clearly resolves a three-scroll ridge terminal.
   // Rings intersect their shared pedestal and the existing ridge (top 4.94).
-  p.box(.28,.14,.16,cx,4.94,.24,dark);
-  for(const [x,y,r] of [[-.19,5.035,.105],[0,5.105,.12],[.19,5.035,.105]]){
-    p.put(new THREE.TorusGeometry(r,.027,5,12).translate(cx+x,y,.24),dark);
-    p.beam([cx+x,4.97,.24],[cx+x,y-r+.02,.24],.027,dark,.027,6);
+  p.box(.413,.275,.126,cx,4.945,.227,dark);
+  for(const sign of [-1,1])p.beam([cx,5.028,.298],[cx+sign*.221,4.862,.298],.021,dark,.023,6);
+  for(const [x,y,r] of [[-.16,5.092,.059],[0,5.15,.076],[.16,5.092,.059]]){
+    p.put(new THREE.TorusGeometry(r,.022,5,12).translate(cx+x,y,.24),dark);
   }
   // Official oblique photo: dark upper sanctuary side bays behind red bars.
   // These sit on the existing opaque side walls, never create an interior or

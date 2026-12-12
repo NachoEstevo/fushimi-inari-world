@@ -8,6 +8,7 @@ import {buildKeihanFrontages} from './keihan-frontages.mjs';
 import {buildKeihanUrasando} from './keihan-urasando.mjs';
 import {installKeihanStreetCommerce} from './keihan-street-commerce.mjs';
 import {buildKeihanStreetObservedDetails} from './keihan-street-observed-details.mjs';
+import {buildKeihanStation} from './keihan-station.mjs';
 import {buildKeihanStationDetailPolish} from './keihan-station-detail-polish.mjs';
 import {buildKeihanVideoMerchandise} from './keihan-video-merchandise.mjs';
 import {collectInstancePrewarmEntries} from './instance-prewarm-entries.mjs';
@@ -29,9 +30,12 @@ function fixture(){
  const surfaces=makePathSurfaces(features,(x,z)=>heightAt(terrain,x,z));
  const keihanFrontages=buildKeihanFrontages(root,features,surfaces,{},colliders);
  const keihanUrasando=buildKeihanUrasando(root,features,surfaces,{},colliders);
- const station=new THREE.Group();root.add(station);
+ // The platform fittings and ramp reuse the real station plan and prints.
+ // A bare group with a floor height would skip those batches.
+ const keihanStation=buildKeihanStation(root,{},features,surfaces);
+ assert.equal(keihanStation.built,true);
  const assembly={root,colliders,surfaces,legacy:{interactables:[]},keihanFrontages,keihanUrasando,
-  keihanStation:{built:true,group:station,spec:{platformFloor:31.039095}},
+  keihanStation,
   walkHeight:(x,z)=>keihanFrontages.surfaceHeight(x,z)??keihanUrasando.surfaceHeight(x,z)??surfaces.height(x,z)};
  const families=[installKeihanStreetCommerce(assembly),buildKeihanStreetObservedDetails(assembly),
   buildKeihanStationDetailPolish(assembly),buildKeihanVideoMerchandise(assembly)];
@@ -71,6 +75,10 @@ test('walking preparation compiles dormant late groups before their first activa
  const trayRoots=f.families[0].machines.flatMap(machine=>machine.can.children),trayMeshes=[];
  for(const variant of trayRoots)variant.traverse(object=>{if(object.isMesh)trayMeshes.push(object);});
  assert.equal(trayMeshes.length,48,'every prebuilt tray vessel includes its existing, now articulated cap or tab');
+ const hiddenTrays=new Set(trayMeshes);
+ for(const owner of f.owners)owner.traverse(o=>{
+  if(o.isMesh)assert.equal(compiledMeshes.has(o),!hiddenTrays.has(o),'each static detail is admitted and hidden trays stay separate');
+ });
  await compileSelectedVisuals(renderer,f.scene,trayRoots,camera,{includeHiddenRoots:true,reuseRenderScene:true,yieldWork:async()=>{},getLights:async()=>[]});
  assert.ok(trayMeshes.every(mesh=>compiledMeshes.has(mesh)),'every selectable tray variant is explicitly warmed, including hidden products');
  for(const owner of f.owners)assert.equal(owner.visible,false);for(const [o,parent]of parents)assert.equal(o.parent,parent);

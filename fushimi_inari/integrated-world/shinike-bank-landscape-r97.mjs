@@ -1,15 +1,62 @@
 import * as THREE from 'three';
 import {makeShoulderTriangleHeight} from './omotesando-shoulders-layout.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
-import {leafClusterMaterial} from './leaf-cluster.mjs';
+import {forestLeafMaterial,woodlandCrownGeometry} from './forest-leaves.mjs';
+import {insideRing as inside,segmentDistance as distance} from './forest-floor.mjs';
 const NAME='Shin-ike opposite bank layered woodland R97';
-const inside=(x,z,ring)=>{let yes=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;};
-const distance=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);};
 // Explicit opposite-bank arc, excluding the photographed open shrine/west shore.
 export function shinikeBankStationsR97(ring){const trees=[],shrubs=[];let along=0,nextTree=1.5,nextShrub=.7;for(let i=3;i<18;i++){const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;let nx=-dz/len,nz=dx/len;const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;if(inside(mx+nx*.1,mz+nz*.1,ring)){nx=-nx;nz=-nz;}for(const [list,key,step,setback]of [[trees,'tree',6.5,2.0],[shrubs,'shrub',3.2,1.35]]){let next=key==='tree'?nextTree:nextShrub;while(next<along+len){const t=(next-along)/len;list.push({point:[a[0]+dx*t+nx*setback,a[1]+dz*t+nz*setback],edge:i,station:next});next+=step;}if(key==='tree')nextTree=next;else nextShrub=next;}along+=len;}return{trees:trees.slice(0,18),shrubs:shrubs.slice(0,45)};}
-// Same deterministic volumetric cutout-spray construction as evergreen-canopy,
-// at a bounded 96-card density; material/texture are shared with existing forest.
-function crownGeometry(){const p=[],c=[],uv=[];let seed=9717;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);for(let i=0;i<96;i++){const a=rand()*Math.PI*2,r=Math.sqrt(rand()),y=(rand()-.5)*1.1*Math.sqrt(1-r*r),center=new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r),u=new THREE.Vector3(Math.cos(a+.6),(rand()-.5)*.9,Math.sin(a+.6)).normalize().multiplyScalar(.28+rand()*.13),v=new THREE.Vector3(-u.z,.025,u.x).normalize().multiplyScalar(.18+rand()*.06),corners=[center.clone().sub(u),center.clone().sub(v),center.clone().add(u),center.clone().add(v)],shade=.75+rand()*.4;for(const n of [0,1,2,0,2,3]){p.push(...corners[n].toArray());c.push(.16*shade,.30*shade,.095*shade);}uv.push(0,0,0,1,1,1,0,0,1,1,1,0);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;}
+function dampBank(root,waterLevel){
+ const bank=root.getObjectByName('Shin-ike bounded inward natural bank collar R97');
+ if(!bank)return;
+ const g=bank.geometry,p=g.attributes.position;
+ // The viewer assigns its streamed soil maps later. Bake colour variation
+ // into the existing collar so neither UV density nor support heights change.
+ const colors=new THREE.BufferAttribute(new Uint8Array(p.count*3),3,true);
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),z=p.getZ(i),h=p.getY(i)-waterLevel;
+  const dapple=Math.cos(x*.71+z*.39)*Math.sin(z*1.63+x*.32);
+  const wet=1-THREE.MathUtils.smoothstep(h,.08,.81+.18*dapple);
+  const moss=THREE.MathUtils.smoothstep(dapple+Math.sin(x*.96+z*1.66+h)*.38,-.75,.68);
+  const shade=(.85+dapple*.14)*(1-wet*.69);
+  colors.setXYZ(i,shade*(1-.69*moss),shade*(.87+.12*moss),shade*(.95-.44*moss));
+ }
+ g.setAttribute('color',colors);
+ bank.material.vertexColors=true;
+ return makeShoulderTriangleHeight(p.array);
+}
+// Both banks have dry, steeply sloping soil inside the original mapped ring.
+// Fit trailing foliage on the *rendered* dry shoulder, with no new tree
+// solids. Use the mature foliage batch so no additional draws are required.
+function cascadingGrowth(ring,soil,level,clearLand,put){
+ const growth=[];
+ if(!soil)return growth;
+ const middle=new THREE.Vector2();
+ for(const [x,z]of ring)middle.add(new THREE.Vector2(x,z));
+ middle.divideScalar(ring.length);
+ for(let edge=0;edge<18;edge++){
+  if(edge===1||edge===2)continue;
+  const a=ring[edge],b=ring[edge+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+  const near=edge===0;
+  for(let i=0,d=.4;d<length&&growth.length<90;i++,d+=near?.64:1.99+.36*Math.cos(13*d)){
+   const x=a[0]+dx*d/length,z=a[1]+dz*d/length;
+   if(near&&(x>540.4||x<533.3))continue;
+   const inward=new THREE.Vector2(middle.x-x,middle.y-z).normalize(),seed=d*8.19+edge*13.03;
+   const base=near?.33:i%2?.37:.69,minimum=level+(near?.036:.22);
+   const radius=near?.69+.12*Math.sin(seed):2.05+.61*Math.sin(seed);
+   let u,v,y;
+   for(let depth=base*(near?.85:4);depth>.04;depth*=.75){
+    u=x+inward.x*depth;v=z+inward.y*depth;y=soil(u,v);
+    if(y>minimum)break;
+   }
+   if(!(y>minimum)||!clearLand(u,v,radius*1.03))continue;
+   const h=near?.58+.16*Math.cos(seed):2.37+.83*Math.cos(seed);
+   put(1,u,y+h*.21,v,radius,h,.81*radius,seed);
+   growth.push({root:[u,y,v],edge});
+  }
+ }
+ return growth;
+}
 export function buildShinikeBankLandscapeR97(root,features,network,legacy,colliders,options={}){
  const old=root.getObjectByName(NAME);if(old)return old.userData;const water=options.water,source=options.terrainPositions,trunk=legacy.foliage?.[0];
  if(!water?.built||!water.ring||!source?.length||!trunk?.geometry||!trunk.material)return{built:false,reason:'Built Shin-ike owner, actual terrain triangles and source trunk required'};
@@ -17,13 +64,25 @@ export function buildShinikeBankLandscapeR97(root,features,network,legacy,collid
  const routes=(network.segments?.length?network.segments:features.paths.flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b,width:pathWidth(p.tags??{})})))).filter(s=>Math.max(s.a[0],s.b[0])+s.width>530&&Math.min(s.a[0],s.b[0])-s.width<585&&Math.max(s.a[2],s.b[2])+s.width> -162&&Math.min(s.a[2],s.b[2])-s.width< -62);
  const junctions=[];for(const segment of network.segments??[]){const p=segment.accessJunctionTriangles??[];for(let i=0;i<p.length;i+=9)junctions.push([[p[i],p[i+2]],[p[i+3],p[i+5]],[p[i+6],p[i+8]]]);}
  const roofs=features.buildings.map(b=>[Math.min(...b.points.map(p=>p[0]))-1.25,Math.max(...b.points.map(p=>p[0]))+1.25,Math.min(...b.points.map(p=>p[2]))-1.25,Math.max(...b.points.map(p=>p[2]))+1.25]);
- const clear=(x,z,r,waterRadius=r)=>!inside(x,z,ring)&&ring.every((a,i)=>distance(x,z,a,ring[(i+1)%ring.length])>=waterRadius+.08)&&!routes.some(s=>distance(x,z,[s.a[0],s.a[2]],[s.b[0],s.b[2]])<s.width/2+r+.2)&&!junctions.some(t=>inside(x,z,t)||t.some((a,i)=>distance(x,z,a,t[(i+1)%3])<r+.2))&&!roofs.some(b=>x>b[0]-r&&x<b[1]+r&&z>b[2]-r&&z<b[3]+r);
+ const clearLand=(x,z,r)=>!routes.some(s=>distance(x,z,[s.a[0],s.a[2]],[s.b[0],s.b[2]])<s.width/2+r+.2)&&!junctions.some(t=>inside(x,z,t)||t.some((a,i)=>distance(x,z,a,t[(i+1)%3])<r+.2))&&!roofs.some(b=>x>b[0]-r&&x<b[1]+r&&z>b[2]-r&&z<b[3]+r);
+ const clear=(x,z,r,waterRadius=r)=>!inside(x,z,ring)&&ring.every((a,i)=>distance(x,z,a,ring[(i+1)%ring.length])>=waterRadius+.08)&&clearLand(x,z,r);
  const occupied=(x,z,r)=>colliders.some(c=>{const a=c.args;if(c.type==='cylinder')return Math.hypot(x-a[0],z-a[1])<a[2]+r+.15;if(c.type!=='box')return false;const dx=x-a[0],dz=z-a[1],q=a[4]??0;return Math.abs(dx*Math.cos(q)-dz*Math.sin(q))<a[2]+r+.15&&Math.abs(dx*Math.sin(q)+dz*Math.cos(q))<a[3]+r+.15;});
- const crown=crownGeometry();crown.computeBoundingBox();
+ const soil=dampBank(root,water.waterLevel);
+ const crown=woodlandCrownGeometry();crown.computeBoundingBox();
  const lists=[[],[],[]],trees=[],growth=[],skipped=[],pending=[],dummy=new THREE.Object3D();const put=(list,x,y,z,sx,sy,sz,yaw)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();lists[list].push(dummy.matrix.clone());};
- for(const [i,station]of plan.trees.entries()){const[x,z]=station.point,y=sample(x,z),yaw=i*2.399;if(!Number.isFinite(y)||y<=water.waterLevel+.2||!clear(x,z,3.1,1.0)||occupied(x,z,1.0)){skipped.push({...station,kind:'tree',reason:'Unsupported/water/route/roof/prior solid'});continue;}const support=[[-.65,-.65],[-.65,.65],[.65,-.65],[.65,.65]].map(([dx,dz])=>sample(x+dx,z+dz));if(!support.every(Number.isFinite)||Math.max(...support)-Math.min(...support)>.85)continue;const bottom=Math.min(y,...support)-.2,scale=.95+(i%4)*.065;put(0,x,bottom,z,.72*scale,.92*scale,.72*scale,yaw);for(let layer=0;layer<3;layer++){const a=yaw+layer*2.4,cx=x+Math.cos(a)*.55,cz=z+Math.sin(a)*.55;put(1,cx,y+(6.2+layer*.75)*scale,cz,1.7*scale,2.25*scale,1.65*scale,a);}trees.push({root:[x,y,z],support,bottom,edge:station.edge,scale});pending.push({type:'cylinder',args:[x,z,.40*scale,bottom,y+8.8*scale,'shinike_bank_r97_tree']});}
- for(const [i,station]of plan.shrubs.entries()){const[x,z]=station.point,y=sample(x,z);if(!Number.isFinite(y)||y<=water.waterLevel+.15||!clear(x,z,.95)||occupied(x,z,.65))continue;const support=[[-.95,-.95],[-.95,.95],[.95,-.95],[.95,.95]].map(([dx,dz])=>sample(x+dx,z+dz));if(!support.every(Number.isFinite)||Math.max(...support)-Math.min(...support)>.85)continue;const lowBase=Math.min(y,...support)-.08;put(2,x,lowBase-crown.boundingBox.min.y*1.35,z,.65+(i%3)*.1,1.35,.65+(i%2)*.1,i*2.4);growth.push({root:[x,y,z],support,lowBase,edge:station.edge});}
- const group=new THREE.Group();group.name=NAME;const leaves=typeof document!=='undefined'?leafClusterMaterial():new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1}),assets=[[trunk.geometry,trunk.material],[crown,leaves],[crown,leaves]];let triangles=0;
- for(let k=0;k<3;k++){if(!lists[k].length)continue;const mesh=new THREE.InstancedMesh(...assets[k],lists[k].length);lists[k].forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.name=['Shin-ike bank source trunks R97','Shin-ike bank mature crowns R97','Shin-ike bank low growth R97'][k];mesh.castShadow=k!==2;mesh.receiveShadow=true;mesh.userData.nearForest=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();triangles+=(assets[k][0].index?.count??assets[k][0].attributes.position.count)/3*lists[k].length;group.add(mesh);}
- group.userData={built:group.children.length>0,seed:9717,trees,growth,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,source:'DSC_0009_20190202 actual opposite/side-bank dense woodland; P3600707_20190210 dense forest behind pond',limits:'Inferred bank stations/root/crown dimensions, not surveyed trees. All roots use actual rendered terrain; Dry roots exclude water; characteristic high crown overhang permitted. Conservative crown envelopes exclude routes/roofs, low growth checks actual footprint support. West shrine-facing shore left open. Existing tree solids suppress duplicates; no architecture, bank or water change.'};if(group.userData.built){root.add(group);colliders.push(...pending);}return group.userData;
+ for(const [i,station]of plan.trees.entries()){const[x,z]=station.point,y=sample(x,z),yaw=i*2.399;if(!Number.isFinite(y)||y<=water.waterLevel+.2||!clear(x,z,3.1,1.0)||occupied(x,z,1.0)){skipped.push({...station,kind:'tree',reason:'Unsupported/water/route/roof/prior solid'});continue;}const support=[[-.65,-.65],[-.65,.65],[.65,-.65],[.65,.65]].map(([dx,dz])=>sample(x+dx,z+dz));if(!support.every(Number.isFinite)||Math.max(...support)-Math.min(...support)>.85)continue;const bottom=Math.min(y,...support)-.2,scale=.95+(i%4)*.065;put(0,x,bottom,z,.72*scale,.92*scale,.72*scale,yaw);for(let layer=0;layer<3;layer++){const a=yaw+layer*2.4,cx=x+Math.cos(a)*.58,cz=z+Math.sin(a)*.58;
+   const sy=2.75+.42*Math.sin(a*5),width=2.27+.13*Math.cos(a*5.3);
+   put(1,cx,y+(3.39+layer*2.20+.44*Math.sin(a*13))*scale,cz,width,sy*scale,width*.96,a);}trees.push({root:[x,y,z],support,bottom,edge:station.edge,scale});pending.push({type:'cylinder',args:[x,z,.40*scale,bottom,y+8.8*scale,'shinike_bank_r97_tree']});}
+ for(const [i,station]of plan.shrubs.entries()){const[x,z]=station.point,y=sample(x,z);if(!Number.isFinite(y)||y<=water.waterLevel+.15||!clear(x,z,.95)||occupied(x,z,.65))continue;const support=[[-.95,-.95],[-.95,.95],[.95,-.95],[.95,.95]].map(([dx,dz])=>sample(x+dx,z+dz));if(!support.every(Number.isFinite)||Math.max(...support)-Math.min(...support)>.85)continue;const lowBase=Math.min(y,...support)-.08;const height=1.06+.51*Math.cos(i*2.13);
+   put(2,x,lowBase-crown.boundingBox.min.y*height,z,.95,height,.89,i*2.4);growth.push({root:[x,y,z],support,lowBase,edge:station.edge});}
+ const cascades=cascadingGrowth(ring,soil,water.waterLevel,clearLand,put);
+ const group=new THREE.Group();group.name=NAME;const leaves=forestLeafMaterial(),assets=[[trunk.geometry,trunk.material],[crown,leaves],[crown,leaves]];let triangles=0;
+ for(let k=0;k<3;k++){if(!lists[k].length)continue;const mesh=new THREE.InstancedMesh(...assets[k],lists[k].length);lists[k].forEach((m,i)=>{
+   mesh.setMatrixAt(i,m);
+   if(k){
+    const hue=Math.sin(i*7.13),light=.86+.21*Math.cos(i*.91);
+    mesh.setColorAt(i,new THREE.Color(light*(.98+.22*hue),light,light*(1-.18*hue)));
+   }
+  });mesh.name=['Shin-ike bank source trunks R97','Shin-ike bank mature crowns R97','Shin-ike bank low growth R97'][k];mesh.castShadow=k!==2;mesh.receiveShadow=true;mesh.userData.nearForest=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();triangles+=(assets[k][0].index?.count??assets[k][0].attributes.position.count)/3*lists[k].length;group.add(mesh);}
+ group.userData={built:group.children.length>0,seed:9717,trees,growth,cascades,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,source:'DSC_0009_20190202 actual opposite/side-bank dense woodland; P3600707_20190210 dense forest behind pond',limits:'Inferred bank stations/root/crown dimensions, not surveyed trees. Tree roots use rendered terrain. Cascading shrubs use exposed soil on the rendered collar. Foliage can overhang water. Conservative crown envelopes exclude routes/roofs, low growth checks actual footprint support. West shrine-facing shore left open except for low groundcover. Existing tree solids suppress duplicates; no architecture, bank profile or water level change.'};if(group.userData.built){root.add(group);colliders.push(...pending);}return group.userData;
 }

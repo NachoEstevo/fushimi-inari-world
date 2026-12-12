@@ -23,7 +23,10 @@ test('multiscale ripples use world coordinates after instance transforms and kee
   const m=createWaterAppearance({kind}),s=shader();m.onBeforeCompile(s);
   const a=m.userData.waterAppearance.uniforms.uWaWaveA.value,b=m.userData.waterAppearance.uniforms.uWaWaveB.value;
   const originalBound=a.z*Math.hypot(a.x,a.y)+b.z*Math.hypot(b.x,b.y);
-  const multiscaleBound=.40*(originalBound+1.7*a.z*Math.hypot(-.41,.67)+1.4*b.z*Math.hypot(.73,.29))+.30*a.z*Math.hypot(.53,-.37)+.07*b.z*Math.hypot(5.13,2.41);
+  const da=Math.hypot(a.x,a.y)+1.7*Math.hypot(-.41,.67),db=Math.hypot(b.x,b.y)+1.4*Math.hypot(.73,.29);
+  const crosswind=kind==='shinike'?.00148*(Math.hypot(7.61,-1.5)+1.7*da)+.00133*(Math.hypot(1.71,7.84)+1.85*db):0;
+  assert.equal(s.fragmentShader.includes('waE + 1.7 * waDa'),kind==='shinike');
+  const multiscaleBound=(kind==='shinike'?.23:.40)*(a.z*da+b.z*db)+.30*a.z*Math.hypot(.53,-.37)+.07*b.z*Math.hypot(5.13,2.41)+crosswind;
   assert.ok(multiscaleBound<originalBound,`${kind} maximum gradient stays calm`);
   assert.ok(s.vertexShader.indexOf('instanceMatrix * waWorldPosition')<s.vertexShader.indexOf('vWaWorldXZ = ( modelMatrix * waWorldPosition ).xz'));
   assert.ok(s.vertexShader.indexOf('batchingMatrix * waWorldPosition')<s.vertexShader.indexOf('instanceMatrix * waWorldPosition'));

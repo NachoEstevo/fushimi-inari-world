@@ -1,3 +1,4 @@
+import {basinCeiling} from './temizuya-textures.mjs';
 import * as THREE from 'three';
 
 const palettes={pond:{day:'#5a8171',gold:'#75846c',night:'#39555a'},lake:{day:'#4e7e87',gold:'#708b8d',night:'#314a58'},shinike:{day:'#4c563f',gold:'#67694b',night:'#383e34'}};
@@ -14,7 +15,7 @@ export function createWaterAppearance({kind='pond'}={}){
  // tint. Static scene environment ownership/capture stays with the caller.
  const Material=shinike?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
  const material=new Material({color:palettes[kind].day,roughness:roughnessForMode('day'),metalness:shinike?0:.08,emissive:0x000000,side:THREE.DoubleSide,...(shinike?{ior:1.333,specularIntensity:1,clearcoat:0,transmission:0,opacity:.62,transparent:true,depthWrite:false,forceSinglePass:true}: {})});
- const uniforms={uWaTime:{value:0},uWaStrength:{value:1},uWaWaveA:{value:new THREE.Vector4(...(shinike?[2.7,1.9,.014,.65]:kind==='pond'?[2.7,1.9,.008,.65]:[1.05,.73,.021,.48]))},uWaWaveB:{value:new THREE.Vector4(...(shinike?[-1.5,3.1,.009,-.43]:kind==='pond'?[-1.5,3.1,.005,-.43]:[-.61,1.31,.012,-.31]))}};
+ const uniforms={uWaTime:{value:0},uWaStrength:{value:1},uWaWaveA:{value:new THREE.Vector4(...(shinike?[1.25,3.14,.014,.65]:kind==='pond'?[2.7,1.9,.008,.65]:[1.05,.73,.021,.48]))},uWaWaveB:{value:new THREE.Vector4(...(shinike?[3.66,-1.52,.009,-.43]:kind==='pond'?[-1.5,3.1,.005,-.43]:[-.61,1.31,.012,-.31]))}};
  let mode='day';
  material.userData.waterAppearance={kind,uniforms,get mode(){return mode;},update(seconds){if(!Number.isFinite(seconds)||seconds<0)throw new RangeError('Water time must be finite nonnegative elapsed seconds');uniforms.uWaTime.value=seconds;},setMode(value){if(!palettes[kind][value])throw new RangeError('Water mode must be day, gold or night');mode=value;material.color.set(palettes[kind][value]);material.roughness=roughnessForMode(value);uniforms.uWaStrength.value=value==='night'?.78:1;}};
  material.customProgramCacheKey=()=> 'water-appearance-r100-pond-optics-v5';
@@ -67,11 +68,18 @@ export function createWaterAppearance({kind='pond'}={}){
     #include <opaque_fragment>`);
   }
   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-   vec2 waSlope = uWaStrength * (
-    0.40 * uWaWaveA.z * ( uWaWaveA.xy + 1.7 * vec2( -0.41, 0.67 ) * cos( waWarpA ) ) * cos( waPhaseA )
-    + 0.40 * uWaWaveB.z * ( uWaWaveB.xy + 1.4 * vec2( 0.73, 0.29 ) * cos( waWarpB ) ) * cos( waPhaseB )
+   vec2 waDa = ( uWaWaveA.xy + 1.7 * vec2( -0.41, 0.67 ) * cos( waWarpA ) ) * cos( waPhaseA );
+   vec2 waDb = ( uWaWaveB.xy + 1.4 * vec2( 0.73, 0.29 ) * cos( waWarpB ) ) * cos( waPhaseB );
+   vec2 waSlope = ${shinike?'0.23':'0.40'} * ( uWaWaveA.z * waDa + uWaWaveB.z * waDb )
     + 0.30 * uWaWaveA.z * vec2( 0.53, -0.37 ) * cos( waPhaseC )
-    + 0.07 * uWaWaveB.z * vec2( 5.13, 2.41 ) * cos( waPhaseD ) );
+    + 0.07 * uWaWaveB.z * vec2( 5.13, 2.41 ) * cos( waPhaseD );
+   ${shinike?`
+   vec2 waE = vec2( 7.61, -1.5 ), waF = vec2( 1.71, 7.84 );
+   float waPe = dot( vWaWorldXZ, waE ) + uWaTime * 1.33 + 1.7 * sin( waPhaseA );
+   float waPf = dot( vWaWorldXZ, waF ) - uWaTime * 1.81 + 1.85 * sin( waPhaseB );
+   waSlope += ( waE + 1.7 * waDa ) * cos( waPe ) * .00148 + ( waF + 1.85 * waDb ) * cos( waPf ) * .00133;
+   `:''}
+   waSlope *= uWaStrength;
    // Three's normal is view-space here. Transform the world-space analytic
    // gradient first, then project it onto this surface's actual tangent plane.
    vec3 waViewSlope = mat3( viewMatrix ) * vec3( waSlope.x, 0.0, waSlope.y );
@@ -81,26 +89,34 @@ export function createWaterAppearance({kind='pond'}={}){
  return material;
 }
 
-export function createBasinWaterAppearance(environment){
-    const material=new THREE.MeshStandardMaterial({color:'#27372e',metalness:.15,roughness:.12,envMap:environment,envMapIntensity:1.25});
-    const waterTime={value:0};
-    material.userData.waterAppearance={
-      update(seconds){waterTime.value=seconds;},
-      setMode(mode){material.envMapIntensity=mode==='night'?.08:mode==='gold'?.85:1.25;}
-    };
-    material.customProgramCacheKey=()=> 'temizuya-water-r86';
-    material.onBeforeCompile=shader=>{
-      shader.uniforms.waterTime=waterTime;
-      shader.vertexShader='varying vec2 basinUv;\nuniform float waterTime;\n'+shader.vertexShader;
-      shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal.x+=.08*cos(position.x*31.0+waterTime*2.0);objectNormal.y+=.07*sin(position.y*24.0-waterTime*1.6);');
-      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbasinUv=position.xy;transformed.z+=.003*sin(position.x*31.0+waterTime*2.0)*cos(position.y*24.0-waterTime*1.6);');
-      shader.fragmentShader='varying vec2 basinUv;\nuniform float waterTime;\n'+shader.fragmentShader;
-      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
-        vec2 delta=basinUv-vec2(.68,.17);
-        float dist=length(delta);
-        vec2 ripple=normalize(delta+vec2(.0001))*cos(dist*95.0-waterTime*4.0)*exp(-dist*2.2)*.16;
-        ripple+=vec2(cos(basinUv.x*43.0+waterTime*1.5),sin(basinUv.y*37.0-waterTime))*.045;
-        normal=normalize(normal+vec3(ripple,0.0));`);
-    };
-    return material;
+export function createBasinWaterAppearance(environment,{impact=[.68,.11],wood=false}={}){
+ const material=new THREE.MeshStandardMaterial({color:'#325249',metalness:.08,roughness:.13,envMap:environment,envMapIntensity:1.25});
+ const waterTime={value:0},waterLight={value:1.25},waterCeiling={value:basinCeiling(wood)},waterImpact={value:new THREE.Vector2(...impact)};
+ material.userData.waterAppearance={update(seconds){waterTime.value=seconds;},setMode(mode){waterLight.value=material.envMapIntensity=mode==='night'?.08:mode==='gold'?.85:1.25;}};
+ material.customProgramCacheKey=()=> 'temizuya-water-r2';
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,{waterTime,waterLight,waterCeiling,waterImpact});
+  const varying='varying vec3 basinPos, basinView, basinNormal;\nuniform float waterTime;\n';
+  shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    basinPos=position;
+    basinNormal=normal;
+    basinView=vec3(vec4(-(modelViewMatrix*vec4(position,1.0)).xyz,0.0)*modelViewMatrix);
+    if(position.z<=.005)transformed.z+=.0016*sin(position.x*31.0+waterTime*2.0)*cos(position.y*24.0-waterTime*1.6);`);
+  shader.fragmentShader=varying+'uniform vec2 waterImpact;uniform float waterLight;uniform sampler2D waterCeiling;uniform mat4 modelViewMatrix;\n'+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+    vec2 delta=basinPos.xy-waterImpact;
+    float dist=length(delta);
+    float ring=cos(dist*94.0-waterTime*7.0)*exp(-dist*3.25);
+    float waveY=sin(basinPos.y*24.0-waterTime*1.6);
+    vec2 ripple=normalize(delta+vec2(.0001))*ring*.128+vec2(cos(basinPos.x*31.0+waterTime*2.0+waveY),waveY)*.047;
+    bool stream=basinPos.z>.005;
+    vec3 basinN=stream?normalize(basinNormal):normalize(vec3(ripple,1.0));
+    normal=normalize(mat3(modelViewMatrix)*basinN);
+    vec3 ray=reflect(-normalize(basinView),basinN);
+    vec2 roofUv=(ray.xy/max(.12,ray.z)+basinPos.xy*.55)*.081+.5;
+    float grazing=pow(1.0-clamp(dot(normalize(basinView),basinN),0.0,1.0),3.0);
+    float spray=stream?.78+.22*sin(basinPos.z*160.0+waterTime*22.0):exp(-dist*47.0)*(.64+.36*ring);
+    totalEmissiveRadiance+=waterLight*(texture2D(waterCeiling,roofUv).rgb*(.063+.22*grazing)+vec3(.32,.43,.43)*spray);`);
+ };
+ return material;
 }

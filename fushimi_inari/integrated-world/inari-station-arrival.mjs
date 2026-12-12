@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {ticketHallSign,ticketHallTrim} from './inari-street-hall.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {createInariStationArrivalSpec,inariStationSurfaceHeight} from './inari-station-arrival-spec.mjs';
 import {subtractConvex} from './entrance-area-surfaces-layout.mjs';
@@ -67,12 +68,8 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  for(const side of [-1,1]){
   p.sheet([0,b.roofRidge,-end,side*roofHalf,b.roofEave,-end,0,b.roofRidge,end,0,b.roofRidge,end,side*roofHalf,b.roofEave,-end,side*roofHalf,b.roofEave,end],palette.roof);
   p.box(.17,.18,2*end,side*roofHalf,b.roofEave-.06,0,palette.fascia);
-  for(let j=0;j<=Math.floor(2*end/.38);j++){const v=-end+j*.38;p.beam([0,b.roofRidge+.025,v],[side*roofHalf,b.roofEave+.025,v],.035,palette.roof,.035,6);}
-  // Shallow cross-course joints break the continuous ribs into tiled courses.
-  for(let u=.34;u<roofHalf;u+=.34){const y=b.roofRidge+(b.roofEave-b.roofRidge)*u/roofHalf+.022;p.beam([side*u,y,-end],[side*u,y,end],.014,palette.roof,.014,5);}
  }
  p.box(.32,.18,2*end,0,b.roofRidge+.07,0,palette.roof);
- for(const side of [-1,1])p.sheet([-w/2,3.9,side*d/2,w/2,3.9,side*d/2,0,5.12,side*d/2],palette.cream);
  // Townphoto2016: aluminum-framed side windows and upper transoms, with a
  // vermilion lower rail. These shallow facade inserts leave the center open.
  for(const side of [-1,1]){
@@ -91,8 +88,7 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  const canopyBack=w/2-.10,canopyFront=w/2+1.16,canopyTop=3.15,canopyEave=2.90;
  p.sheet([canopyBack,canopyTop,-3.3,canopyFront,canopyEave,-3.3,canopyBack,canopyTop,3.3,canopyBack,canopyTop,3.3,canopyFront,canopyEave,-3.3,canopyFront,canopyEave,3.3],palette.roof);
  p.box(.14,.13,6.7,canopyFront,canopyEave-.045,0,palette.fascia);
- for(let v=-3.3;v<=3.31;v+=.30)p.beam([canopyBack,canopyTop+.025,v],[canopyFront,canopyEave+.025,v],.035,palette.roof,.035,6);
- for(let u=.30;u<canopyFront-canopyBack;u+=.30){const x=canopyBack+u,y=canopyTop+(canopyEave-canopyTop)*u/(canopyFront-canopyBack)+.02;p.beam([x,y,-3.3],[x,y,3.3],.014,palette.roof,.014,5);}
+ ticketHallTrim(root,p,b,palette);
  // Four gate housings leave usable 0.9m lanes. Route uses v=0 central lane.
  for(const v of [-2.25,-.75,.75,2.25]){p.box(1.55,.92,.42,.15,.46,v,palette.metal);p.box(.55,.045,.40,.40,.94,v,palette.dark);p.box(.20,.05,.36,.55,.98,v,palette.green);const q=spec.local(.15,v);addCollider(...q,1.55,.42,spec.frame.yaw,spec.publicFloor,spec.publicFloor+.96,'inari-ticket-gate');}
  // Gate2019: cylindrical vermilion supports, red headers and exposed gray
@@ -126,10 +122,10 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  // descending risers need solids; another top here would be coplanar.
  for(let i=0;i<6;i++){const top=.90-(i+1)*.15,run=stairLength/6;p.box(run,Math.max(.10,top+.20),2.7,stairStart+(i+.5)*run,(top-.20)/2,0,palette.floor);}
  for(const side of [-1,1]){for(const u of [-9.1,-7,-4.3])p.box(.07,1,.07,u,.95+(u<-8.8?.90:Math.max(0,.90-(u+8.8)/4.6*.90)),side*1.48,palette.metal);p.beam([-9.1,1.9,side*1.48],[-4.2,1,side*1.48],.035,palette.metal,.035,8);}
- const stationSign=signMaterial('JR  稲荷駅  Inari'),exitSign=signMaterial('出口  Exit  →','#d9b533','#202720');
- const sign=new THREE.Mesh(new THREE.BoxGeometry(.10,.65,4.8),stationSign);sign.position.set(w/2+.18,3.35,0);sign.name='JR Inari station sign';building.add(sign);
+ const sign=ticketHallSign(w),stationSign=sign.material,exitSign=signMaterial('出口  Exit  →','#d9b533','#202720');
+ building.add(sign);
  const exit=new THREE.Mesh(new THREE.BoxGeometry(.08,.48,3.3),exitSign);exit.position.set(-1.3,2.65,0);exit.name='Exit sign above actual gate opening';building.add(exit);
- p.box(2.8,.07,.18,0,2.8,0,palette.light);
+ p.box(2.8,.07,.18,0,3.353,0,palette.light);
  const buildingStats=p.flush();
 
  // Platform footprints are mapped polygons, independently of the hall heading.
@@ -240,6 +236,8 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  const routePoints=[spec.train.doorPosition,spec.route.platformDoor,spec.route.stairTop,spec.route.stairBottom,spec.route.gate,spec.route.exit];
  const doorCenter=railLocal(spec.train.carWidth/2,selectedV),closedDoorCollider={type:'box',args:[...doorCenter,.07,.65,railYaw,spec.train.floor,spec.train.floor+2.4,'inari-closed-train-door']};
  const api={built:true,group,trainGroup,thresholdGroup:threshold,sign,spec,colliders,closedDoorCollider,landmarks,routePoints,foundationBottom,builtIds:[spec.sourceFeature,spec.platform1.id,spec.platform2.id],setDoorOpen,setTrainOffset,setMode,surfaceHeight,sampleHeight:surfaceHeight,stats:{building:buildingStats,platform:platformStats,rail:railStats,train:trainStats},update(snapshot){setDoorOpen(snapshot.doorOpen??0);if(snapshot.trainOffset)setTrainOffset(snapshot.trainOffset);}};
+ const [canopyX,canopyZ]=spec.local(w/2+.77,0);
+ api.merchantEmitters=[[canopyX,spec.publicFloor+2.51,canopyZ]];
  group.userData={built:true,revision:spec.revision,sourceFeature:spec.sourceFeature,provenance:spec.provenance,stats:api.stats};Object.defineProperty(group.userData,'api',{value:api,enumerable:false});
  setDoorOpen(0);root.add(group);return api;
 }

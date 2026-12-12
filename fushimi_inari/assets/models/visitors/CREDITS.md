@@ -1,6 +1,7 @@
 # Visitor models
 
-Author: Quaternius. Pack: Ultimate Animated Character Pack (November 2019).
+The base skeletons and Idle clips come from Quaternius, Ultimate Animated
+Character Pack (November 2019).
 License: CC0 1.0, as published by the author on OpenGameArt.
 
 - Source and license: https://opengameart.org/content/animated-characters-pack
@@ -9,16 +10,28 @@ License: CC0 1.0, as published by the author on OpenGameArt.
 - License text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
 
 Selected sources: Casual_Male.blend, Casual_Female.blend, Kimono_Female.blend.
-Adaptations: smaller head mesh, skin/hair/face/clothing materials, GLB conversion
-with the original Idle skeletal animation. World instances use different heights
-and animation phases. These stylized figures do not depict actual shrine staff.
 
-Rebuild with `fushimi_inari/scripts/export_visitors.py` using Blender 5.2 with
-`--disable-autoexec`. Only the selected GLBs are shipped; the source archive is
-kept in ignored local outputs. Export limits weights to four influences per vertex.
-Unused finger tracks from the source action do not have corresponding bones and
-are omitted by the exporter; the exported body rig has 69 animation channels.
+The visible characters are original designs for this viewer. The visitor
+exporter sculpts indexed meshes, colors and skin weights over the adapted CC0
+armatures. It keeps the 69 original body animation channels, fits the legs and
+adds facial controls, eyewear and travel accessories. The runtime varies
+wardrobe, stride, gaze, blink, expression and gestures per person. The reception
+attendant uses the ivory and red robe with a two-bone reach for the commemorative
+stamp. The characters and dress are interpretive. They do not depict actual
+shrine staff or document a ritual.
 
-The reception instance reuses Kimono_Female with ivory/red materials, smaller hands
-and a procedural two-bone reach layered over Idle for the commemorative stamp.
-This wardrobe and gesture are interpretive, not a surveyed staff uniform or ritual.
+## Rebuilding
+
+From the repository root, run `node fushimi_inari/scripts/visitors/export.mjs`.
+It reads the rig and Idle clip from each shipped file and replaces its rendered
+geometry. Optional arguments are the input and output directories, in that
+order. Both directories must already exist. No Blender installation is needed
+to rebuild the meshes from the shipped rigs.
+
+To start from the selected source files, use Blender 5.2 with
+`--disable-autoexec` and `fushimi_inari/scripts/export_visitors.py`. Pass
+the directory of extracted .blend files and an intermediate output directory
+after `--`. This first stage limits weights to four influences per vertex and
+omits finger tracks without corresponding bones. Then run the Node exporter
+using the intermediate directory as input and this directory as output. Only
+the three resulting GLBs are shipped with the viewer.

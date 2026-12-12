@@ -24,10 +24,13 @@ export function blendCourtyardGround(material,gravel,romon){
  const base=material.colorNode??materialColor;
  const fleck=dot(base.rgb,vec3(.299,.587,.114));
  const patch=float(.5).add(sin(terrainXZ.x.mul(.17).add(sin(terrainXZ.y.mul(.11)))).mul(sin(terrainXZ.y.mul(.19))).mul(.5));
- const greens=mix(vec3(.055,.12,.024),vec3(.12,.21,.043),patch).mul(fleck.mul(2.5).add(.65));
  const grassPatch=noise(terrainXZ.mul(.37)).mul(.65).add(noise(terrainXZ.mul(1.13)).mul(.35));
+ // Broken banks of moss over the original cedar litter. Reuse the precinct
+ // noise and soil sample; keep the fine needle/stone contrast on the slopes.
+ const moss=patch.mul(.48).add(grassPatch.mul(.95)).sub(.20).saturate();
+ const greens=mix(vec3(.03,.039,.021),vec3(.099,.15,.039),moss).mul(fleck.mul(10).add(.28));
  const precinct=mix(vec3(.075,.145,.033),vec3(.17,.255,.073),grassPatch).mul(noise(terrainXZ.mul(24)).mul(.23).add(.87));
- material.colorNode=mix(mix(mix(base.rgb,greens,cover.mul(.88)),precinct,grass),texture(gravel.map,terrainXZ.div(1.5)).rgb,court);
+ material.colorNode=mix(mix(mix(base.rgb,greens,cover.mul(.66)),precinct,grass),texture(gravel.map,terrainXZ.div(1.5)).rgb,court);
  material.normalNode=mix(material.normalNode??materialNormal,normalView,max(court,grass.mul(.9))).normalize();
  material.needsUpdate=true;
 }

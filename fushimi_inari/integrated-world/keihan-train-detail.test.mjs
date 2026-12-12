@@ -21,13 +21,21 @@ test('shared service atlas preserves explicit inferred provenance and panel UVs'
 });
 
 test('close carriage seating retains vestibule clearance and far car detail stays bounded',()=>{
- const spec={train:{carWidth:2.792,carLength:18.7,selectedCar:0,doorOffsets:[-6.2,0,6.2]}},boxes=[];
+ const spec={train:{carWidth:2.792,carLength:18.7,selectedCar:0,doorOffsets:[-6.2,0,6.2]}},boxes=[],seatBounds=[];
  const p=Object.fromEntries(['dark','metal','cream','seat','yellow'].map(k=>[k,k]));
- let triangles=0;const parts={box:(w,h,d,x,y,z,material)=>{boxes.push({w,h,d,x,y,z,material});triangles+=12;},beam:()=>{triangles+=24;},put:g=>{triangles+=(g.index?.count??g.attributes.position.count)/3;g.dispose();}};
+ let triangles=0;const parts={box:(w,h,d,x,y,z,material)=>{boxes.push({w,h,d,x,y,z,material});triangles+=12;},beam:()=>{triangles+=24;},put:(g,material)=>{
+  if(material==='seat'){
+   g.computeBoundingBox();const b=g.boundingBox;
+   if(b.min.y>.38&&b.max.y<1.1)seatBounds.push(b.clone());
+   const uv=g.attributes.uv;assert.ok(uv.array.every(value=>value>=0&&value<=1));
+  }
+  triangles+=(g.index?.count??g.attributes.position.count)/3;g.dispose();
+ }};
  const close=detailKeihanCar(parts,spec,p,0,0),closeTriangles=triangles;
  assert.ok(close.seats>30);assert.equal(close.dividers,16);assert.ok(close.windows>8);
- for(const b of boxes.filter(b=>b.material==='seat'))for(const door of spec.train.doorOffsets)
-  assert.ok(Math.abs(b.z-door)-b.d/2>=.65,'seat stays outside clear vestibule');
+ assert.equal(seatBounds.length,close.seats*2,'each seat includes a shaped cushion and a back');
+ for(const b of seatBounds)for(const door of spec.train.doorOffsets)
+  assert.ok(b.max.z<=door-.65||b.min.z>=door+.65,'seat stays outside clear vestibule');
  boxes.length=0;const far=detailKeihanCar(parts,spec,p,1,19);
  assert.equal(far.seats,0);assert.equal(far.dividers,0);assert.ok(triangles-closeTriangles<closeTriangles/3);
  assert.ok(boxes.every(b=>[b.w,b.h,b.d,b.x,b.y,b.z].every(Number.isFinite)));

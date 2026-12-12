@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import {KEIHAN_SEATING as seatLayout,keihanCarSeatSpans} from './keihan-seat-layout.mjs';
+import {carriageFinish} from './keihan-train-finishes.mjs';
+import {carriageInterior,carriageBay,carriageSeat} from './keihan-train-interior.mjs';
+import {keihanCarSeatSpans} from './keihan-seat-layout.mjs';
 
 export function keihanServiceMaterial(){
  const m=new THREE.MeshStandardMaterial({color:'#eff2d9',roughness:.38,metalness:.12,emissive:'#ffffff',emissiveIntensity:.7,toneMapped:false});
@@ -29,32 +31,24 @@ export function keihanDisplayPlane(parts,material,{x,y,z,width,height,side=0,ide
 export function detailKeihanCar(parts,spec,p,carIndex,center){
  const {carWidth:W,carLength:L}=spec.train,selected=carIndex===spec.train.selectedCar;
  const spans=keihanCarSeatSpans(spec.train,center,selected);
+ if(selected)carriageInterior(parts,p,spec.train,center);
  let seats=0,dividers=0,windows=0;
  for(const side of [-1,1]){
   // A recessed sill and upper rubber gasket give glazing a real section.
-  for(const {lo,hi,span,mid,pitch,seats:centers}of spans){
-   if(selected)for(const y of [1.32,2.38])parts.box(.095,.035,span-.14,side*(W/2+.012),y,center+mid,p.dark);
+  for(const bay of spans){
+   const {lo,span,mid,pitch,seats:centers}=bay;
+   for(const y of [1.314,2.385]){
+    if(selected)parts.box(.095,.038,span-.14,side*(W/2+.012),y,center+mid,p.dark);
+    else carriageSide(parts,.095,.038,span-.14,side*(W/2+.012),y,center+mid,p.dark);
+   }
    if(selected)parts.box(.13,.035,span-.16,side*(W/2-.025),1.29,center+mid,p.metal);
    const panes=Math.max(1,Math.round((span-.16)/1.35));
-   for(let k=1;k<panes;k++)parts.box(.095,1.08,.045,side*(W/2+.012),1.85,center+lo+.08+(span-.16)*k/panes,p.dark);
+   for(let k=1;k<panes;k++)carriageSide(parts,.095,1.08,.045,side*(W/2+.012),1.85,center+lo+.08+(span-.16)*k/panes,p.dark,true);
    windows+=panes;
    if(!selected||span<=1)continue;
-   // Individual cushions/backrests share their exact support layout with
-   // the return camera; this extraction does not alter emitted geometry.
-   for(const z of centers){
-    parts.box(seatLayout.cushionWidth,seatLayout.cushionHeight,pitch-seatLayout.cushionGap,side*seatLayout.cushionX,seatLayout.cushionY,z,p.seat);
-    const back=new THREE.BoxGeometry(seatLayout.backWidth,seatLayout.backHeight,pitch-seatLayout.cushionGap);
-    back.rotateZ(-side*seatLayout.backTilt);back.translate(side*seatLayout.backX,seatLayout.backY,z);parts.put(back,p.seat);seats++;
-    parts.box(seatLayout.capWidth,seatLayout.capHeight,pitch-seatLayout.capGap,side*seatLayout.capX,seatLayout.capY,z,p.seat);
-   }
-   parts.box(.12,.17,span-.38,side*1.19,.27,center+mid,p.metal);
-   for(const end of [lo+.10,hi-.10]){
-    parts.box(.56,.83,.045,side*1.00,.76,center+end,p.cream);
-    parts.beam([side*.73,.36,center+end],[side*.73,1.24,center+end],.018,p.metal,.018,6);dividers++;
-   }
-   // Three linked segments suggest the slightly bowed standing handrail.
-   for(const [a,b] of [[[side*.74,.54],[side*.66,1.12]],[[side*.66,1.12],[side*.72,1.85]],[[side*.72,1.85],[side*.72,2.51]]])
-    parts.beam([a[0],a[1],center+mid],[b[0],b[1],center+mid],.018,p.metal,.018,6);
+   for(const z of centers)carriageSeat(parts,p.seat,side,pitch,z);
+   seats+=centers.length;
+   carriageBay(parts,p,side,bay,center);dividers+=2;
   }
   for(const v of spec.train.doorOffsets){
    parts.box(.32,.012,1.28,side*(W/2-.13),.012,center+v,p.yellow);
@@ -63,8 +57,26 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
   // Recessed panel joints and a stainless kick rail catch light differently
   // from painted bodywork, using the existing metal material batch.
   parts.box(.018,.045,L-.12,side*(W/2+.041),.11,center,p.metal);
+  // Each horizontal reveal catches the station probe at a different angle.
+  parts.box(.031,.026,L-.126,side*(W/2+.041),2.88,center,p.metal);
+  if(selected){
+   for(const {span,mid}of spans){
+    parts.box(.014,.018,span-.075,side*(W/2+.045),1.075,center+mid,p.metal);
+   }
+   for(const door of spec.train.doorOffsets){
+    const z=center+door;
+    for(const edge of [-1,1]){
+     const x=side*(W/2+.054),v=z+.651*edge;
+     doorPocket(parts,p,side,W,z,edge);
+     parts.box(.022,2.389,.026,x,1.199,v,p.dark);
+     parts.box(.025,2.375,.024,x,1.205,v+edge*.026,p.metal);
+     parts.box(.015,.019,.173,x+side*.018,.241,v+edge*.148,p.yellow);
+    }
+    parts.box(.103,.045,1.361,side*(W/2+.042),2.409,z,p.metal);
+   }
+  }
   if(p.service){
-   keihanDisplayPlane(parts,p.service,{x:side*(W/2+.047),y:2.77,z:center,width:1.04,height:.25,side});
+   keihanDisplayPlane(parts,p.service,{x:side*(W/2+.047),y:2.717,z:center,width:1.173,height:.27,side});
    if(selected)keihanDisplayPlane(parts,p.service,{x:side*(W/2+.047),y:1.13,z:center+spec.train.doorOffsets[0]+.94,width:.32,height:.16,side,identity:true});
    if(selected)for(const v of spec.train.doorOffsets)keihanDisplayPlane(parts,p.service,{x:side*(W/2-.108),y:2.52,z:center+v,width:.71,height:.09,side:-side});
   }
@@ -72,7 +84,8 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
  // Two compact air-conditioning housings, rather than a featureless roof slab.
  for(const v of [-4.5,4.5]){
   parts.box(1.68,.22,2.85,0,3.40,center+v,p.metal);
-  for(let k=-2;k<=2;k++)parts.box(1.48,.014,.055,0,3.518,center+v+k*.48,p.dark);
+  const grille=new THREE.PlaneGeometry(1.48,2.57).rotateX(-Math.PI/2).translate(0,3.513,center+v);
+  carriageFinish(parts,p.seat,'grille',grille);
  }
  if(selected)for(const bogie of [-6,6])for(const side of [-1,1])for(const axle of [-.65,.65]){
   const wheel=new THREE.CylinderGeometry(.33,.33,.13,12);wheel.rotateZ(Math.PI/2);wheel.translate(side*.91,-.54,center+bogie+axle);parts.put(wheel,p.dark);
@@ -80,12 +93,47 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
  return {seats,dividers,windows};
 }
 
+// A pocket between the door and the main window hides each sliding leaf
+// without altering its distance or the clear opening in the boarding plan.
+function doorPocket(parts,p,side,W,z,edge){
+ const at=z+edge*.997;
+ const outer=new THREE.PlaneGeometry(.69,1.32).rotateY(side*Math.PI/2);
+ parts.put(outer.translate(side*(W/2+.064),1.74,at),p.cream);
+ const lower=new THREE.PlaneGeometry(.69,1.08).rotateY(side*Math.PI/2);
+ parts.put(lower.translate(side*(W/2+.064),.54,at),p.green);
+ const lining=new THREE.PlaneGeometry(.69,2.395).rotateY(-side*Math.PI/2);
+ parts.put(lining.translate(side*(W/2-.096),1.198,at),p.cream);
+ parts.box(.172,1.092,.042,side*(W/2-.015),1.85,z+edge*1.348,p.dark);
+ if(edge<0){
+  const art=new THREE.PlaneGeometry(.487,.221).rotateY(-side*Math.PI/2);
+  carriageFinish(parts,p.seat,'water',art.translate(side*(W/2-.105),1.74,at));
+ }
+}
+
 // Uses the leaf-local box callback, so seals and interior panels follow motion.
-export function detailKeihanDoor(box,p,side){
+export function detailKeihanDoor(box,p,side,half=1){
  for(const edge of [-1,1])box(.081,.94,.018,0,1.66,edge*.245,p.dark);
  for(const y of [1.20,2.12])box(.081,.025,.51,0,y,0,p.dark);
  box(.018,1.14,.59,-side*.045,.61,0,p.metal);
  box(.02,.26,.59,-side*.045,2.25,0,p.metal);
- box(.085,2.36,.016,0,1.18,0.319,p.dark);
- box(.018,.13,.055,-side*.058,.96,.23,p.dark);
+ box(.085,2.398,.018,0,1.199,-half*.319,p.dark);
+ box(.014,2.353,.032,-side*.059,1.201,-half*.286,p.yellow);
+ box(.01,.086,.599,-side*.058,.099,0,p.dark);
+ box(.018,.13,.055,-side*.058,.96,half*.222,p.dark);
+}
+
+// Glazing already renders both sides. A single pane avoids double tinting
+// and redundant faces hidden inside the window gasket.
+export function carriageWindow(parts,side,x,y,z,width,height,glass){
+ const pane=new THREE.PlaneGeometry(width,height);
+ pane.rotateY(side*Math.PI/2).translate(x,y,z);carriageFinish(parts,glass,'glazing',pane);
+}
+
+// Flush side panels share their top and bottom edges with the adjoining
+// floor, roof and waist band. Keep the end reveals at the opening doors.
+export function carriageSide(parts,depth,height,length,x,y,z,material,ends=false){
+ const panel=new THREE.BoxGeometry(depth,height,length);
+ const indices=panel.index.array;
+ panel.setIndex(new THREE.BufferAttribute(ends?new Uint16Array([...indices.slice(0,12),...indices.slice(24)]):indices.slice(0,12),1));
+ panel.translate(x,y,z);parts.put(panel,material);
 }

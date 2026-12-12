@@ -30,7 +30,7 @@ export function refineNaihaiden(scene,materials={}){
   const stages=refineNaihaidenStages(scene,materials);let step;do{step=stages.next();}while(!step.done);return step.value;
 }
 
-export function* refineNaihaidenStages(scene,materials={}){
+export function* refineNaihaidenStages(scene,materials={},{sourceOnly=false}={}){
   if(scene.userData.naihaidenRefinement)return scene.userData.naihaidenRefinement;
   const meshes=[];scene.traverse(o=>{if(o.isMesh)meshes.push(o);});
   const rope=meshes.find(m=>m.material?.name==='MAT_Straw_Shimenawa'),white=meshes.find(m=>m.material?.name==='MAT_White_Shikku_Plaster');
@@ -47,6 +47,16 @@ export function* refineNaihaidenStages(scene,materials={}){
   // Sixteen bevelled boxes x108 triangles is the complete production signature.
   // A topology change must not partially strip some other structural member.
   if(exposedRafters.removed!==1728){exposedRafters.geometry?.dispose();exposedRafters.geometry=null;exposedRafters.removed=0;}
+  // The integrated replacement owns the curved fascia, brackets, shide
+  // and rope after the roof has been registered. The standalone preview
+  // still builds them below, on the original export profile.
+  if(sourceOnly){
+    white.geometry=paper.geometry;rope.removeFromParent();
+    if(plaque.geometry)goldSource.geometry=plaque.geometry;
+    if(exposedRafters.geometry)redSource.geometry=exposedRafters.geometry;
+    return {paperTrianglesRemoved:paper.removed,goldPlaqueTrianglesRemoved:plaque.removed,
+      exposedRafterTrianglesRemoved:exposedRafters.removed};
+  }
   const group=new THREE.Group();group.name='Naihaiden photo-backed curved soffit and prayer facade';
   const red=materials.vermilionMat??new THREE.MeshStandardMaterial({color:'#bb3820',roughness:.71});
   const pale=new THREE.MeshStandardMaterial({color:'#e5dfd1',roughness:.95,side:THREE.DoubleSide});

@@ -23,7 +23,7 @@ export function cityHorizonDepthGate(camera,fog){
 
 // A second view of only mapped city facades, never a second render of the world.
 // Linear colour joins the existing post chain before its single output transform.
-export function createCityHorizonPass({renderer,worldScene,root,camera}){
+export function createCityHorizonPass({renderer,worldScene,root,camera,releaseBasin}){
  const parent=root.parent,horizonScene=new THREE.Scene(),horizonCamera=new THREE.PerspectiveCamera();
  horizonScene.name='Isolated mapped city horizon';horizonScene.add(root);
  horizonScene.fog=new THREE.Fog(worldScene.fog?.color??'#d7e6e7',600,CITY_HORIZON_FAR);
@@ -31,6 +31,7 @@ export function createCityHorizonPass({renderer,worldScene,root,camera}){
  target.texture.name='Bounded city horizon';
  const frustum=new THREE.Frustum(),projectionView=new THREE.Matrix4(),drawingSize=new THREE.Vector2();
  const lastWorld=new THREE.Matrix4(),lastProjection=new THREE.Matrix4(),lastFog=new THREE.Color();
+ const facadeLight=new THREE.Color(),eveningFill=new THREE.Color('#916d89');
  const active=uniform(0),depthCutoff=uniform(1),depthDirection=uniform(1),sample=texture(target.texture),replacements=new Map(),bindings=[],boundMeshes=new WeakSet();
  let disposed=false,initialized=false,cached=false,structure=null,lastStructure=null,lastFar=null,lastFogPresent=false,preparing=null,preparedStructure=null;
  const stats={active:false,width:1,height:1,maxPixels:CITY_HORIZON_MAX_PIXELS,far:CITY_HORIZON_FAR,renders:0,cachedFrames:0,bindings:0};
@@ -38,7 +39,7 @@ export function createCityHorizonPass({renderer,worldScene,root,camera}){
  function bindMaterials(){
   stats.bindings++;
   root.traverse(object=>{
-   if(!object.isMesh||boundMeshes.has(object))return;
+   if(!object.isMesh||object.userData.kyotoBasin||boundMeshes.has(object))return;
    const original=object.material;
    if(!replacements.has(original))replacements.set(original,new THREE.MeshBasicMaterial({
     color:original.color,map:original.map,vertexColors:original.vertexColors,side:original.side,
@@ -87,9 +88,14 @@ export function createCityHorizonPass({renderer,worldScene,root,camera}){
   stats.coordinateSystem=horizonCamera.coordinateSystem;
   if(worldScene.fog?.color){
    horizonScene.fog.color.copy(worldScene.fog.color);
-   // The unlit distant facade pass still follows daylight energy and tint.
-   // Night must not expose a daytime city or invent illuminated windows.
-   if(fogChanged||structureChanged)for(const [original,material]of replacements)material.color.copy(original.color).multiply(worldScene.fog.color);
+   // The roofs look up into cool skylight. Only a fraction of the light
+   // scattering in the warm western haze strikes the distant facades.
+   if(fogChanged||structureChanged){
+    const fog=worldScene.fog.color;
+    const sunset=THREE.MathUtils.smoothstep(fog.r-fog.b,.12,.5);
+    facadeLight.copy(fog).multiplyScalar(.8).lerp(eveningFill,.83*sunset);
+    for(const [original,material]of replacements)material.color.copy(original.color).multiply(facadeLight);
+   }
   }else if(fogChanged)for(const [original,material]of replacements)material.color.copy(original.color);
   const previous={target:renderer.getRenderTarget(),face:renderer.getActiveCubeFace(),mip:renderer.getActiveMipmapLevel(),
    autoClear:renderer.autoClear,color:renderer.getClearColor(new THREE.Color()),alpha:renderer.getClearAlpha(),
@@ -146,6 +152,7 @@ export function createCityHorizonPass({renderer,worldScene,root,camera}){
  },dispose(){
   if(disposed)return;disposed=true;active.value=0;stats.active=false;
   for(const {object,original,material}of bindings)if(object.material===material)object.material=original;
+  releaseBasin?.();
   for(const material of replacements.values())material.dispose();target.dispose();
   if(root.parent===horizonScene){horizonScene.remove(root);parent?.add(root);}
  }};

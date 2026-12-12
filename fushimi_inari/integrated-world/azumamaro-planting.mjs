@@ -89,7 +89,7 @@ export function buildAzumamaroPlanting(root,features,surfaces,materials,collider
     dummy.position.set(x,surfaces.terrainHeight(x,z)+h,z);
     dummy.rotation.set((i%3===0?Math.PI*.5:.2)+Math.sin(i)*.3,i*1.71,Math.cos(i)*.2);
     dummy.scale.set(.24+(i%4)*.025,.19+(i%5)*.02,1);dummy.updateMatrix();
-    hedge.setMatrixAt(i,dummy.matrix);hedge.setColorAt(i,color.setHSL(.25,.06,.64+(i%5)*.035));
+    hedge.setMatrixAt(i,dummy.matrix);hedge.setColorAt(i,color.setHSL(.246,.43,.185+(i%5)*.028));
   }
   hedge.name='Low clipped hedge with individual evergreen leaves';hedge.castShadow=false;hedge.receiveShadow=true;group.add(hedge);
   for(const [x,z,top] of [[-1.28,-.35,2.42],[1.35,-.18,2.55],[.13,.65,2.2]]){

@@ -1,10 +1,20 @@
 import * as THREE from 'three/webgpu';
 import {SUN_DIRECTIONS} from './atmosphere-profile.mjs';
-import {Fn,If,float,vec4,uniform,texture,positionWorld,normalWorldGeometry,materialColor,dot,smoothstep} from 'three/tsl';
+import {Fn,If,float,vec4,uniform,texture,positionWorld,positionView,normalWorldGeometry,materialColor,dot,smoothstep,mix} from 'three/tsl';
 
 const MODES=Object.fromEntries(Object.entries(SUN_DIRECTIONS).map(([mode,[x,y,z]])=>[mode,[x/y,z/y]]));
 const validBounds=box=>box?.isBox3&&!box.isEmpty()&&[...box.min,...box.max].every(Number.isFinite);
 const boxOf=value=>value?.bounds??value;
+
+// The mask atlas records where the ray meets y=0. At 3.49° that coordinate
+// runs over sixteen metres per vertical metre, stretching leaf shadows into
+// stripes on posts. Tilt the silhouette plane with the light. These are the
+// three coefficients of the symmetric 2x2 map from ground to light space.
+export function leafPlane(sun){
+  const {x,y,z}=sun;
+  const s=1/(1+y);
+  return new THREE.Vector3(1-x*x*s,-x*z*s,1-z*z*s);
+}
 
 // Snapshot only the caller's already-known foliage/roof meshes. Instances are
 // kept separate: a forest batch's aggregate box would shade the empty court.
@@ -96,6 +106,7 @@ export function installPrecinctLeafLight({canopies=[],roofs=[],materials=[]}={},
   const crowns=canopies.map(boxOf).filter(validBounds).map(b=>b.clone());
   const covers=roofs.map(boxOf).filter(validBounds).map(b=>b.clone());
   const pixels=new Uint8Array(size*size*4),alpha=leafPattern(size);
+  const mean=alpha.reduce((sum,a)=>sum+a,0)/(255*alpha.length);
   for(let i=0;i<alpha.length;i++)pixels[i*4+3]=alpha[i];
   const atlas=new THREE.DataTexture(pixels,size,size,THREE.RGBAFormat);
   atlas.name='Bounded precinct canopy and artistic leaf silhouette';
@@ -104,6 +115,7 @@ export function installPrecinctLeafLight({canopies=[],roofs=[],materials=[]}={},
   // Height and roof IDs must not bleed through downsampled mip levels.
   atlas.generateMipmaps=false;
   const amount=uniform(0),slope=uniform(new THREE.Vector2()),sun=uniform(new THREE.Vector3());
+  const plane=uniform(new THREE.Vector3());
   const extent=uniform(new THREE.Vector4()),height=uniform(new THREE.Vector2());
   const attached=new Map();let disposed=false,buildMs=0,rebuilds=0,bounds=null;
   const projected=box=>{
@@ -113,6 +125,7 @@ export function installPrecinctLeafLight({canopies=[],roofs=[],materials=[]}={},
   };
   function rebuild(){
     const start=performance.now(),[sx,sz]=MODES[mode];slope.value.set(sx,sz);sun.value.set(sx,1,sz).normalize();
+    plane.value.copy(leafPlane(sun.value));
     for(let i=0;i<pixels.length;i+=4)pixels[i]=pixels[i+1]=pixels[i+2]=0;
     const patches=crowns.map(projected),roofPatches=covers.map(projected);
     const all=[...crowns,...covers];
@@ -150,7 +163,9 @@ export function installPrecinctLeafLight({canopies=[],roofs=[],materials=[]}={},
       const sheltered=field.b.greaterThan(0).and(encodedY.lessThan(field.b.sub(.006)));
       If(sheltered.not(),()=>{
         const facing=smoothstep(-.05,.55,dot(normalWorldGeometry,sun));
-        shade.assign(field.r.mul(texture(atlas,q.mul(leafScale)).a).mul(belowCrown).mul(facing).mul(amount));
+        const maskUV=q.mul(plane.xz).add(q.yx.mul(plane.y)).mul(leafScale);
+        const mask=mix(texture(atlas,maskUV).a,mean,smoothstep(26,58,positionView.z.negate()));
+        shade.assign(field.r.mul(mask).mul(belowCrown).mul(facing).mul(amount));
       });
     });
     return float(1).sub(shade);

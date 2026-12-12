@@ -1,3 +1,4 @@
+import {insideRing} from './forest-floor.mjs';
 import {trailShopFront} from './trail-shop-frontages.mjs';
 
 // The wide photographs show open paving along these counters. The stone
@@ -31,4 +32,26 @@ export function trailShopLaneExclusion(features){
   }
   return null;
  };
+}
+
+// In world coordinates, before partitionInstances drops singular matrices.
+// These decorative bamboo pairs have no tree collider. Keep mismatched
+// crowns and neighbouring valley trees untouched.
+export function clearHyoteiBamboo(legacy,features){
+ const building=features.buildings.find(b=>b.id==='way/301527780');
+ const culms=legacy.foliage?.[4],leaves=legacy.foliage?.[5];
+ const removed=[];
+ if(!trailShopFront(building)||!culms||!leaves)return {removed};
+ const ring=building.points.map(([x,,z])=>[x,z]);
+ const stems=culms.instanceMatrix.array,sprays=leaves.instanceMatrix.array;
+ for(let i=0;i<Math.min(culms.count,leaves.count);i++){
+  const k=i*16,x=stems[k+12],z=stems[k+14];
+  if(!insideRing(x,z,ring)||Math.hypot(x-sprays[k+12],z-sprays[k+14])>.001)continue;
+  for(const mesh of [culms,leaves]){
+   mesh.instanceMatrix.array.fill(0,k,k+15);
+   mesh.instanceMatrix.needsUpdate=true;
+  }
+  removed.push({index:i,x,z});
+ }
+ return {removed};
 }

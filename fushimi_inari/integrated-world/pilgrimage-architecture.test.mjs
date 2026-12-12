@@ -127,3 +127,18 @@ test('the copied summit-ascent terrace leaves no pick, candle or solid on the st
  assert.deepEqual(legacy.interactables,[live]);assert.deepEqual(legacy.flickeringCandleMeshes,[live]);
  assert.equal(clearIllustrativeSummitWayside(root,legacy,colliders),null);
 });
+
+test('Iseya keeps its pulled doors behind the bay, within existing opaque finish batches',()=>{
+  const building=byId(iseyaId),shrine=byId('way/626313742'),ring=building.points.slice(0,-1);
+  const points=[],detail=appendIseya({building,buildings:[building,shrine],ring,ground,
+    append:(kind,p,uv,tint)=>points.push({kind,p,uv,tint})});
+  const a=ring[detail.edge],b=ring[detail.edge+1];
+  const depth=({p})=>((p[2]-a[2])*(b[0]-a[0])-(p[0]-a[0])*(b[2]-a[2]))/detail.facadeWidth;
+  const panes=points.filter(v=>v.kind==='glazing').map(depth);
+  assert.ok(Math.min(...panes)>.1&&Math.max(...panes)-Math.min(...panes)>.21);
+  const rail=points.filter(v=>v.kind==='mineral'&&Math.abs(depth(v)-.235)<.001);
+  assert.ok(rail.length>0&&rail.every(v=>depth(v)>.2&&v.p[1]>detail.frontFloor+.9));
+  assert.ok(points.length/3<800);
+  const kinds=new Set(['timber','mineral','glazing','roof','iseya-sign','shop-print']);
+  assert.ok(points.every(v=>kinds.has(v.kind)&&(!v.tint||v.tint.every(x=>x>=0&&x<=255))));
+});

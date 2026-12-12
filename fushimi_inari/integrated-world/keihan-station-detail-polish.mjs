@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import {paintStationArt} from './keihan-station-art.mjs';
+import {addStationFittings} from './keihan-station-fittings.mjs';
+import {wallX,wallYaw} from './keihan-station-platform.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 
 const OWNER='Keihan station directional detail';
@@ -14,11 +17,21 @@ export const KEIHAN_DETAIL_BOARDS=Object.freeze([
 function atlas(){
  if(!globalThis.document?.createElement)return null;
  const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=768;const c=canvas.getContext('2d');if(!c)return null;
+ c.save();c.scale(.75,.75);
  for(const [i,b]of KEIHAN_DETAIL_BOARDS.entries()){
   const y=i*256;c.fillStyle='#f1f0e8';c.fillRect(0,y,1536,256);c.fillStyle='#234a40';c.fillRect(0,y,240,256);c.fillRect(240,y+235,1296,21);
   c.textAlign='center';c.textBaseline='middle';c.fillStyle='#ffffff';c.font=`bold ${i===2?57:144}px sans-serif`;c.fillText(b.number,120,y+126,224);
-  c.textAlign='left';c.fillStyle='#293a35';c.font='bold 65px sans-serif';c.fillText(b.title,280,y+62,1216);c.font='43px sans-serif';c.fillText(b.subtitle,280,y+139,1216);c.fillStyle='#59645e';c.font='30px sans-serif';c.fillText(b.footer,280,y+202,1216);
+  c.textAlign='left';c.fillStyle='#293a35';
+  if(b.id==='identity'){
+   c.font='bold 121px sans-serif';c.fillText(b.title,281,y+93,525);
+   c.font='47px sans-serif';c.fillText('ふしみいなり',364,y+188,413);
+   c.font='bold 82px sans-serif';c.fillText(b.subtitle,847,y+98,651);
+   c.font='39px sans-serif';c.fillText(b.footer,854,y+181,626);
+   continue;
+  }
+  c.font='bold 65px sans-serif';c.fillText(b.title,280,y+62,1216);c.font='43px sans-serif';c.fillText(b.subtitle,280,y+139,1216);c.fillStyle='#59645e';c.font='30px sans-serif';c.fillText(b.footer,280,y+202,1216);
  }
+ c.restore();paintStationArt(c);
  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;return map;
 }
 
@@ -32,9 +45,10 @@ export function buildKeihanStationDetailPolish(assembly){
  const floor=station.spec.platformFloor,records=[];
  function board(index,position,yaw,width,height,suspended=false){
   const g=new THREE.Group();g.name=`Keihan ${KEIHAN_DETAIL_BOARDS[index].id} sign`;g.position.set(...position);g.rotation.y=yaw;group.add(g);
-  const backing=new THREE.Mesh(new THREE.BoxGeometry(width+.07,height+.07,.075),frame);g.add(backing);
+  const backing=new THREE.BoxGeometry(width+.07,height+.07,.075);
+  parts.put(backing.rotateY(yaw).translate(...position),frame);
   const geometry=new THREE.PlaneGeometry(width,height),uv=geometry.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setY(i,(uv.getY(i)+2-index)/3);
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*.75,(uv.getY(i)+3-index)/4);
   const face=new THREE.Mesh(geometry,print);face.position.z=.041;g.add(face);
   if(suspended)for(const side of [-1,1])parts.box(.025,.35,.025,position[0]+side*width*.37,position[1]+height/2+.175,position[2],frame);
   records.push({id:KEIHAN_DETAIL_BOARDS[index].id,position:[...position],yaw,width,height,source:KEIHAN_DETAIL_SOURCE,placement:'inferred inside existing canopy / wall envelope'});
@@ -43,9 +57,12 @@ export function buildKeihanStationDetailPolish(assembly){
  // remain owned entirely by keihan-station.mjs.
  board(0,[-302.5,floor+2.70,-176],Math.PI,3.45,3.45/6,true);
  board(1,[-319.0,floor+2.70,-176],0,3.25,3.25/6,true);
- const z=-188,x=-299.854+(z+152.04)/(-49.215)*1.514;
- board(2,[x-.205,floor+1.94,z],-Math.PI/2,2.55,2.55/6);
- const stats=parts.flush();station.group.add(group);
+ const z=-188;
+ board(2,[wallX(z)-.205,floor+1.94,z],wallYaw,2.55,2.55/6);
+ const fittings=station.spec.gate?.rampHead&&station.spec.publicExit?addStationFittings(parts,map,station):null;
+ const stats=parts.flush();
+ if(fittings)for(const child of group.children)if(child.material===fittings.graphics||child.material===fittings.enamel)child.castShadow=false;
+ station.group.add(group);
  const report={built:true,group,detailGroups:[group],records,stats:{...stats,signFaces:3,atlasTextures:map?1:0,colliders:0},provenance:'Official Keihan KH34 plan, current 2026-04-01, establishes platform directions. Original sign graphics and inferred dimensions; no timetable or new facility claims.'};
  Object.defineProperty(group.userData,'report',{value:report});return report;
 }

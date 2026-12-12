@@ -47,3 +47,34 @@ test('dispose restores ownership and stops updates',()=>{
  schedule.dispose();schedule.dispose();assert.equal(sun.shadow.autoUpdate,true);
  assert.equal(sun.shadow.needsUpdate,true);assert.equal(schedule.update(0,position,offset),false);
 });
+
+for(const offset of [[-45,65,35],[-65,4.5,35],[-72,25,21]]){
+ test('stationary architecture stays on the same texel grid for rays '+offset,()=>{
+  const sun=new THREE.DirectionalLight(),shadow=sun.shadow;
+  Object.assign(shadow.camera,{left:-40,right:40,bottom:-40,top:40,near:1,far:200});
+  shadow.mapSize.set(2048,1024);
+  const schedule=createSunShadowSchedule({sun});
+  const position=new THREE.Vector3(800,164,-215),direction=new THREE.Vector3(...offset);
+  const fixed=new THREE.Vector3(791,166,-216),clip=new THREE.Vector3();
+  function project(t){
+    assert.equal(schedule.update(t,position,direction),true);
+    sun.target.updateMatrixWorld();sun.updateMatrixWorld();shadow.updateMatrices(sun);
+    shadow.needsUpdate=false;
+    clip.copy(fixed).project(shadow.camera);
+    return [(clip.x+1)*1024,(clip.y+1)*512];
+  }
+  const start=project(0);
+  for(let i=1;i<55;i++){
+    position.x-=.123;position.z+=.035;position.y+=.018;
+    const at=project(i*75);
+    for(const [axis,value]of at.entries()){
+      const delta=value-start[axis];
+      assert.ok(Math.abs(delta-Math.round(delta))<1e-7);
+    }
+    assert.ok(Math.abs(shadow.camera.left+40)<=40/2048+1e-8);
+    assert.ok(Math.abs(shadow.camera.top-40)<=40/1024+1e-8);
+  }
+  schedule.dispose();
+  assert.equal(shadow.camera.left,-40);assert.equal(shadow.camera.top,40);
+ });
+}

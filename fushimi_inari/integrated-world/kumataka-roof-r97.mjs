@@ -26,6 +26,8 @@ export function buildKumatakaRoofR97(root){
   const roof=named('848983'),wood=named('494536'),dark=named('242923');
   if(roof.length!==1||wood.length!==1||dark.length!==1||roof[0].material.metalness!==.22)return null;
   const filtered=[wood[0],dark[0]].map(o=>lowerTriangles(o.geometry));if(filtered.some(g=>!g))return null;
+  // Resolve the original material keys before tinting the shared cedar maps.
+  if(wood[0].material.map)wood[0].material.color.set('#d8b59b');
   const group=new THREE.Group();group.name='Kumataka continuous swept roof R97';
   const p=staticParts(group),metal=roof[0].material.clone(),timber=wood[0].material.clone();metal.side=timber.side=THREE.DoubleSide;
   const back=-8.8,front=-2.8,half=3.4,segments=20;

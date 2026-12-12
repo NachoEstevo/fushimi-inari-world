@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {okushaWorshipFittings} from './okusha-worship.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {okushaArchitecturePlan} from './okusha-architecture.mjs';
 
@@ -49,17 +50,7 @@ export function buildSenbonRestR95(root,features,anchor,materials){
   }
   const frontStats=p.flush();
   const fitting=new THREE.Group();fitting.position.set(...hall.origin);fitting.rotation.y=hall.yaw;group.add(fitting);
-  const q=staticParts(fitting),straw=new THREE.MeshStandardMaterial({color:'#ad9367',roughness:1});
-  // Long straw pendants are plainly visible below the pavilion's shimenawa.
-  // Keep the central walking opening and the previously registered hall intact.
-  for(const fraction of [.34,.50,.66]){
-    const x=hall.width*fraction;
-    q.beam([x,2.98,.08],[x,2.26,.08],.045,straw,.035,8);
-    for(let i=0;i<11;i++){
-      const angle=i*Math.PI*2/11,r=.10;
-      q.beam([x,2.50,.08],[x+Math.sin(angle)*r,2.07+(i%3)*.025,.08+Math.cos(angle)*r],.011,straw,.005,5);
-    }
-  }
-  const fittingStats=q.flush();root.add(group);
+  const fittingStats=okushaWorshipFittings(fitting,materials,hall.width);
+  root.add(group);
   return {group,receptionReplaced:removal.length,frontage:frontStats,worshipFittings:fittingStats,features:4};
 }

@@ -24,7 +24,7 @@ export function installJourneyJournal({camera,assembly,walker,controls,isBlocked
     return {point,target:id==='yotsu'?[-800,60,-300]:[point[0]-1000,60,point[2]+650]};
   }).filter(Boolean);
   const noticed=new Set();
-  let page=0,last=-Infinity,signature='',wasControlsEnabled=false,noticeUntil=0;
+  let readyNotice=null,page=0,last=-Infinity,signature='',wasControlsEnabled=false,noticeUntil=0;
   const context=()=>({position:[camera.position.x,camera.position.y,camera.position.z],locations,blocked:isBlocked()||document.hidden});
   function render(force=false){
     const state=progress.snapshot(),current=context(),available=progress.available(current),distance=book.open?journalStampDistance(JOURNEY_STAMPS[page].id,current):null;
@@ -38,7 +38,7 @@ export function installJourneyJournal({camera,assembly,walker,controls,isBlocked
     $('journal-number').textContent=`PAGE ${String(page+1).padStart(2,'0')} / 05`;
     $('journal-place').textContent=stamp.place;$('journal-note').textContent=earned?stamp.note:stamp.hint;
     $('journal-stamp-title').textContent=stamp.title;$('journal-seal').innerHTML=journeySeal(page);$('journal-seal').classList.toggle('is-earned',earned);
-    $('journal-state').textContent=earned?'Collected · a mark from your journey.':ready?'You are here. Leave a mark on this page.':!state.stamps.departure&&page!==0?'Begin with the first page near the station.':distance===null?'This page is waiting along the trail.':`About ${Math.max(10,roundedDistance)} m away, straight-line distance. Follow the paths to reach it.`;
+    $('journal-state').textContent=earned?'Collected · a mark from your journey.':ready?'You are here. Leave a mark on this page.':!state.stamps.departure&&page!==0?'Begin at the station or on the main shrine approach.':distance===null?'This page is waiting along the trail.':`About ${Math.max(10,roundedDistance)} m away, straight-line distance. Follow the paths to reach it.`;
     $('journal-collect').hidden=earned;$('journal-collect').disabled=!ready;
     $('journal-prev').disabled=page===0;$('journal-next').disabled=page===4;
     for(const tab of book.querySelectorAll('[data-page]')){const i=Number(tab.dataset.page);tab.setAttribute('aria-current',i===page?'page':'false');tab.classList.toggle('is-earned',!!state.stamps[JOURNEY_STAMPS[i].id]);}
@@ -70,9 +70,20 @@ export function installJourneyJournal({camera,assembly,walker,controls,isBlocked
   const onStorage=event=>{if(event.key===JOURNAL_KEY){progress.sync(event.newValue);render();}};
   window.addEventListener('keydown',onKey);window.addEventListener('storage',onStorage);
   render();
-  function announce(discovery){toast.textContent=`Journal · ${discovery.title}`;toast.hidden=false;noticeUntil=performance.now()+2800;render();}
-  return {open,get active(){return book.open;},update(time){if(time-last<500)return;last=time;render();if(!toast.hidden&&time>noticeUntil)toast.hidden=true;
-      if(!book.open&&toast.hidden){const ready=progress.available(context()).find(id=>!noticed.has(id));if(ready){noticed.add(ready);const stamp=JOURNEY_STAMPS.find(s=>s.id===ready);toast.textContent=`${stamp.place} · seal available — press J`;toast.hidden=false;noticeUntil=time+2800;}}
+  function announce(discovery){readyNotice=null;toast.textContent=`Journal · ${discovery.title}`;toast.hidden=false;noticeUntil=performance.now()+2800;render();}
+  return {open,get active(){return book.open;},update(time){
+      if(time-last<500)return;
+      last=time;render();
+      const available=progress.available(context());
+      if(!toast.hidden&&(time>noticeUntil||book.open||(readyNotice&&!available.includes(readyNotice))))toast.hidden=true;
+      if(book.open||!toast.hidden)return;
+      const ready=available.find(id=>!noticed.has(id));
+      if(!ready)return;
+      noticed.add(ready);readyNotice=ready;
+      const stamp=JOURNEY_STAMPS.find(s=>s.id===ready);
+      const action=globalThis.matchMedia?.('(pointer: coarse)').matches?'open your journal':'press J';
+      toast.textContent=`${stamp.place} · seal available — ${action}`;
+      toast.hidden=false;noticeUntil=time+2800;
     },
     recordInteraction(object){
       if(context().blocked)return;

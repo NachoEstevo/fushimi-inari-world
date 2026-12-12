@@ -21,7 +21,7 @@ import {planFieldNoteSites} from './zen-field-notes.mjs';
 // Connect optional activities through explicit completions. Existing walking,
 // journal and route owners retain their responsibilities and their data.
 export function installZenExperience({scene,camera,cameraElement,walker,controls,assembly,shop,visitors,streetCommerce,audio,onPhoto,openJournal,onIntention,onTimeOfDay,getTimeOfDay,getQuality,audit=false,getBlocked=()=>false}){
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./zen-experience.css?v=living-nov05-1',import.meta.url).href;document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./zen-experience.css?v=prompts-2',import.meta.url).href;document.head.append(style);
  let storage=null;try{storage=localStorage;}catch{}
  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  const fieldNoteSites=planFieldNoteSites(assembly);
@@ -36,7 +36,8 @@ export function installZenExperience({scene,camera,cameraElement,walker,controls
  const drink=createZenHeldDrink({scene,camera,commerce:streetCommerce,onOpen:event=>commerceSound({type:'drink.open',position:camera.position.toArray(),...event}),onConsume:event=>commerceSound({type:'drink.sip',position:camera.position.toArray(),...event})});
  const direction=new THREE.Vector3();
  const context=()=>({position:camera.position.toArray(),direction:camera.getWorldDirection(direction).toArray(),mode:walker.mode,fov:camera.fov,weather:journeyState.weather,light:getTimeOfDay(),createdAt:Date.now()});
- const notice=document.createElement('p');notice.id='zen-experience-notice';notice.className='zen-experience-notice';notice.hidden=true;notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');document.body.append(notice);let noticeUntil=0;
+ const prompts=document.getElementById('interaction-stack')??document.body;
+ const notice=document.createElement('p');notice.id='zen-experience-notice';notice.className='zen-experience-notice';notice.hidden=true;notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');prompts.append(notice);let noticeUntil=0;
  const announce=text=>{notice.textContent=text;notice.hidden=false;noticeUntil=performance.now()+4200;};
  function applyTime(mode){if(getTimeOfDay()===mode)return;onTimeOfDay(mode);lastMode=mode;}
  const returning=createZenReturnTrain({station:assembly.keihanStation??assembly.inariStation,camera,walker,controls,reducedMotion:()=>reducedMotion.matches,
@@ -86,7 +87,7 @@ export function installZenExperience({scene,camera,cameraElement,walker,controls
  umbrella.onclick=toggleUmbrella;
  const label=document.createElement('label'),day=document.createElement('input');day.type='checkbox';day.checked=autoDay;day.onchange=()=>{autoDay=day.checked;};label.append(day,document.createTextNode(' Follow the afternoon'));
  extras.append(umbrella,label);document.getElementById('zen-visit').querySelector('.zen-weather').after(extras);
- const interactButton=document.createElement('button');interactButton.id='zen-interact';interactButton.type='button';interactButton.hidden=true;interactButton.onclick=()=>{interactButton.blur();walker.interact();};document.body.append(interactButton);
+ const interactButton=document.createElement('button');interactButton.id='zen-interact';interactButton.type='button';interactButton.hidden=true;interactButton.onclick=()=>{interactButton.blur();walker.interact();};prompts.append(interactButton);
  const departure=document.createElement('section');departure.id='zen-departure';departure.hidden=true;departure.setAttribute('aria-label','Return train journey');
  const departureText=document.createElement('p'),cancel=document.createElement('button'),skip=document.createElement('button');cancel.textContent='Stay';skip.textContent='Skip';departure.append(departureText,cancel,skip);document.body.append(departure);
  cancel.onclick=()=>{if(!getBlocked())returning.cancel();};skip.onclick=()=>returning.skip({paused:getBlocked()});

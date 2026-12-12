@@ -1,3 +1,4 @@
+import {lanternSeats,buildGehaidenLantern} from './gehaiden-lanterns.mjs';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {removeSourceBoxesStages} from './source-component-boxes.mjs';
@@ -90,22 +91,31 @@ export function* refineRomonGehaidenR95Stages(scene,zone,materials={}){
   };
   for(let i=0;i<5;i++)for(const z of [-15.68,-9.32]){yield* panel(-4+i*2,z,1.82,z<-12.5?Math.PI:0);yield 'architectural-panel';}
   for(let i=0;i<3;i++)for(const x of [-4.98,4.98]){yield* panel(x,-12.5+(-2.13+i*2.13),1.92,x<0?-Math.PI/2:Math.PI/2);yield 'architectural-panel';}
-  // Source guide resolves 4 west + 2 south + 4 east + 2 north. Positions
-  // follow the existing building frame; only distribution is source-supported.
-  const lantern=function*(x,z){
-   box(.018,1.05,.018,x,6.10,z,dark);box(.43,.055,.43,x,5.55,z,dark);box(.30,.055,.30,x,5.12,z,dark);
-   const roof=new THREE.ConeGeometry(.34,.13,4).rotateY(Math.PI/4).translate(x,5.63,z);add(roof,dark);
-   for(const dx of [-.145,.145])for(const dz of [-.145,.145])box(.026,.39,.026,x+dx,5.335,z+dz,dark);
-   // Pierced lattice faces have real holes, no emitting solid paper cylinder.
-   for(const side of [-1,1]){for(let k=0;k<5;k++){
-    box(.014,.34,.014,x-.112+k*.056,5.335,z+side*.15,dark);box(.014,.014,.30,x+side*.15,5.20+k*.067,z,dark);
-    box(.30,.014,.014,x,5.20+k*.067,z+side*.15,dark);box(.014,.34,.014,x+side*.15,5.335,z-.112+k*.056,dark);
+  // A live precinct supplies the same dimmable paper as Rōmon. Keep the
+  // unlit, open-sided R95 assembly for the standalone architecture export.
+  if(materials.lanternGlowMat){
+   dark.name='Gehaiden · pierced iron and blind weights';
+   dark.side=THREE.DoubleSide;dark.color.set('#575456');dark.metalness=.22;
+   for(const seat of lanternSeats){
+    buildGehaidenLantern(b,seat,dark,materials.lanternGlowMat);
+    lanterns++;yield 'architectural-lantern';
    }
-   yield 'architectural-lantern-lattice';}
-   lanterns++;
-  };
-  for(const z of [-16.15,-8.85])for(const x of [-4.2,-1.4,1.4,4.2]){yield* lantern(x,z);yield 'architectural-lantern';}
-  for(const x of [-5.55,5.55])for(const z of [-14.15,-10.85]){yield* lantern(x,z);yield 'architectural-lantern';}
+  }else{
+   const lantern=function*(x,z){
+    box(.018,1.05,.018,x,6.10,z,dark);box(.43,.055,.43,x,5.55,z,dark);box(.30,.055,.30,x,5.12,z,dark);
+    const roof=new THREE.ConeGeometry(.34,.13,4).rotateY(Math.PI/4).translate(x,5.63,z);add(roof,dark);
+    for(const dx of [-.145,.145])for(const dz of [-.145,.145])box(.026,.39,.026,x+dx,5.335,z+dz,dark);
+    // Pierced lattice faces have real holes, no emitting solid paper cylinder.
+    for(const side of [-1,1]){for(let k=0;k<5;k++){
+     box(.014,.34,.014,x-.112+k*.056,5.335,z+side*.15,dark);box(.014,.014,.30,x+side*.15,5.20+k*.067,z,dark);
+     box(.30,.014,.014,x,5.20+k*.067,z+side*.15,dark);box(.014,.34,.014,x+side*.15,5.335,z-.112+k*.056,dark);
+    }
+    yield 'architectural-lantern-lattice';}
+    lanterns++;
+   };
+   for(const z of [-16.15,-8.85])for(const x of [-4.2,-1.4,1.4,4.2]){yield* lantern(x,z);yield 'architectural-lantern';}
+   for(const x of [-5.55,5.55])for(const z of [-14.15,-10.85]){yield* lantern(x,z);yield 'architectural-lantern';}
+  }
  }
  yield 'architectural-timber';
  const roofRepair=yield* refineCentralIrimoyaR95Stages(scene,zone,materials);

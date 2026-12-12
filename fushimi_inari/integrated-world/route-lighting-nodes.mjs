@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {routeLanternFrame} from './route-lantern.mjs';
+import {createRouteLightPool} from './route-light-pool.mjs';
 import {SUN_DIRECTIONS,GOLDEN_ATMOSPHERE} from './atmosphere-profile.mjs';
 import {float,vec3,uv,exp,smoothstep,uniform,instancedBufferAttribute,positionView,screenDPR} from 'three/tsl';
 
@@ -40,16 +42,22 @@ export function selectNearestRouteEmitters(emitters,position,nearest,distances){
  return nearest;
 }
 
-export function installRouteLighting(scene,route,ground,{extraRoutes=[],existingLights=[],extraEmitters=[]}={}){
+export function installRouteLighting(scene,route,ground,{extraRoutes=[],existingLights=[],extraEmitters=[],hangingEmitters=[],lanternMaterial=null}={}){
  const positions=routeLightPositions(route,ground);
  for(const extra of extraRoutes)for(const p of routeLightPositions(extra,ground,20))if(positions.every(q=>Math.hypot(p[0]-q[0],p[2]-q[2])>12))positions.push(p);
  const emitters=[...positions.map(([x,y,z])=>[x,y+.9,z]),...extraEmitters];
  for(const light of existingLights){const p=light.getWorldPosition(new THREE.Vector3());emitters.push(p.toArray());light.visible=false;light.intensity=0;}
+ // Small paper lamps sit only a few centimetres from the painted timber.
+ // Use a much lower output than the markers out on the open trail.
+ const hangingStart=emitters.length;
+ emitters.push(...hangingEmitters);
+ const gains=new Float64Array(emitters.length).fill(1);
+ gains.fill(.095,hangingStart);
  const group=new THREE.Group();group.name='Interpretive trail light markers';scene.add(group);
- const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.82,.13),new THREE.MeshStandardMaterial({color:0x353c36,roughness:.85}),positions.length);
+ const posts=new THREE.InstancedMesh(routeLanternFrame(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72}),positions.length);
  const glowMaterial=new THREE.MeshBasicMaterial({color:0xffca80,toneMapped:false});
- const heads=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.18,.16),glowMaterial,positions.length),matrix=new THREE.Matrix4();
- positions.forEach(([x,y,z],i)=>{posts.setMatrixAt(i,matrix.makeTranslation(x,y+.29,z));heads.setMatrixAt(i,matrix.makeTranslation(x,y+.77,z));});
+ const heads=new THREE.InstancedMesh(new THREE.BoxGeometry(.145,.17,.145),glowMaterial,positions.length),matrix=new THREE.Matrix4();
+ positions.forEach(([x,y,z],i)=>{posts.setMatrixAt(i,matrix.makeTranslation(x,y,z));heads.setMatrixAt(i,matrix.makeTranslation(x,y+.77,z));});
  group.add(posts,heads);
  const strength=uniform(0),radius=uv().sub(.5).length();
  const haloMaterial=new THREE.PointsNodeMaterial({transparent:true,depthWrite:false,
@@ -64,10 +72,24 @@ export function installRouteLighting(scene,route,ground,{extraRoutes=[],existing
  halos.frustumCulled=false;group.add(halos);
  const lights=Array.from({length:3},()=>{const light=new THREE.PointLight(0xffbc72,0,11,2);scene.add(light);return light;});
  const nearest=new Int32Array(3),distances=new Float64Array(3);
+ const pool=createRouteLightPool(lights,emitters,gains);
  let preset=LIGHT_PRESETS.day,elapsed=1;
- return {positions,stats:{markers:positions.length,draws:3,dynamicLights:3,shadows:0},setMode(mode){preset=LIGHT_PRESETS[mode]??LIGHT_PRESETS.day;glowMaterial.color.set(preset.glow?0xffca80:0xb9b6a1);strength.value=preset.glow;halos.visible=preset.glow>0;for(const light of lights)light.intensity=0;elapsed=1;},update(camera,dt){
-  if(!preset.power)return;elapsed+=dt;if(elapsed<.25)return;elapsed=0;
-  selectNearestRouteEmitters(emitters,camera.position,nearest,distances);
-  for(let i=0;i<3;i++){const light=lights[i],index=nearest[i];light.intensity=index>=0?preset.power*Math.max(0,Math.min(1,(625-distances[i])/225)):0;if(index>=0)light.position.fromArray(emitters[index]);}
- }};
+ function setMode(mode){
+  preset=LIGHT_PRESETS[mode]??LIGHT_PRESETS.day;
+  if(lanternMaterial)lanternMaterial.emissiveIntensity=.035+1.95*preset.glow;
+  glowMaterial.color.set(preset.glow?0xffca80:0xb9b6a1);
+  strength.value=preset.glow;halos.visible=preset.glow>0;
+  pool.reset();elapsed=1;
+ }
+ function update(camera,dt){
+  if(!preset.power)return;
+  elapsed+=dt;
+  if(elapsed>=.25){
+   elapsed=0;
+   selectNearestRouteEmitters(emitters,camera.position,nearest,distances);
+   pool.assign(camera.position,nearest,distances,preset.power);
+  }
+  pool.fade(dt,preset.power);
+ }
+ return {positions,stats:{markers:positions.length,draws:3,dynamicLights:3,shadows:0},setMode,update};
 }

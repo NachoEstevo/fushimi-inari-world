@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {loadKyotoBasin} from './kyoto-basin.mjs';
 import {panoramaVisible,panoramaBuildingCandidates,outlooks} from './panorama-policy.mjs';
 
 export const CITY_PANORAMA_MAX_TRIANGLES=24000;
@@ -29,6 +30,7 @@ export function installCityPanorama(scene,features,ground,excludes,{yieldWork,no
   const prewarmBounds=new THREE.Sphere().setFromPoints(outlooks.map(point=>new THREE.Vector3(...point)));
   let built=false,count=0,triangles=0,pending=null,automaticAttempted=false,wanted=false;
   const stats={status:'idle',built:false,buildings:0,triangles:0,cpuMs:0,maxSliceMs:0,yields:0,error:null,stage:'idle',cpuByStage:{},maxSliceByStage:{}};
+  let basin=null,mode='day';
   const report=()=>{document.body.dataset.panoramaDetail=JSON.stringify({active:root.visible,...stats});};
   async function build(){
     let sliceStart=now(),lastReport=-Infinity,texture,material,staged;
@@ -137,6 +139,18 @@ export function installCityPanorama(scene,features,ground,excludes,{yieldWork,no
       geometry.boundingSphere=new THREE.Sphere(center,Math.sqrt(radius2));
       await checkpoint();
     }
+    // Request the distant plate only when the outlook is admitted. Missing
+    // optional artwork never prevents the mapped skyline from appearing.
+    await checkpoint();stats.stage='basin';
+    try{
+      basin=await loadKyotoBasin();
+      if(basin){
+        basin.setMode(mode);staged.add(basin.mesh);
+        stats.basinTriangles=basin.mesh.geometry.index.count/3;
+        stats.basin='ready';
+      }
+    }catch(error){stats.basin='unavailable';stats.basinError=String(error.message??error);}
+    sliceStart=now();
     // The only scene mutation is the complete, budgeted result. No partial city
     // or incomplete shells become visible while preparation yields.
     root.add(staged);root.userData.panoramaGeometryVersion=(root.userData.panoramaGeometryVersion??0)+1;
@@ -145,6 +159,7 @@ export function installCityPanorama(scene,features,ground,excludes,{yieldWork,no
     const elapsed=now()-sliceStart;stats.cpuMs+=elapsed;stats.maxSliceMs=Math.max(stats.maxSliceMs,elapsed);stats.cpuByStage[stats.stage]=(stats.cpuByStage[stats.stage]??0)+elapsed;stats.maxSliceByStage[stats.stage]=Math.max(stats.maxSliceByStage[stats.stage]??0,elapsed);stats.stage='ready';report();
     return root;
     }catch(error){
+      basin?.dispose();basin=null;
       if(staged?.parent===root)root.remove(staged);
       staged?.traverse(object=>object.geometry?.dispose());material?.dispose();texture?.dispose();
       built=false;count=0;triangles=0;
@@ -159,12 +174,13 @@ export function installCityPanorama(scene,features,ground,excludes,{yieldWork,no
   }
 
   let horizonPass=null;
-  return {prepare,stats,group:root,prewarmBounds,createHorizonPass({renderer,camera}){
-    return horizonPass??=import('./city-horizon-pass.mjs').then(({createCityHorizonPass})=>createCityHorizonPass({renderer,worldScene:scene,root,camera}));
+  return {prepare,stats,group:root,prewarmBounds,setMode(value){mode=value;basin?.setMode(value);},createHorizonPass({renderer,camera}){
+    return horizonPass??=import('./city-horizon-pass.mjs').then(({createCityHorizonPass})=>createCityHorizonPass({renderer,worldScene:scene,root,camera,releaseBasin(){basin?.dispose();basin=null;}}));
   },update(camera,enabled){
     wanted=panoramaVisible(camera.position,wanted,enabled);
     if(wanted&&!built&&!automaticAttempted){automaticAttempted=true;prepare().catch(()=>{});}
     const active=wanted&&built;
+    if(active&&basin)basin.mesh.position.copy(camera.position);
     if(root.visible!==active||!document.body.dataset.panoramaDetail){root.visible=active;report();}
     else root.visible=active;
   }};

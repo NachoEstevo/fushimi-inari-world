@@ -1,3 +1,4 @@
+import {hondenLampLocations} from './honden-gallery.mjs';
 import {createArchitecturalSurfaceLibrary} from './architectural-surface-library.mjs';
 import {buildKandakaraShrine} from './kandakara-shrine.mjs';
 import {buildTakeyaKeepsakes} from './takeya-keepsakes.mjs';
@@ -8,7 +9,7 @@ import {findVotiveWaxToRetain} from './candle-flame-instances.mjs';
 import {createPublicFloorQuery,createPublicGravelSupport} from './public-walk-domain.mjs?v=repair-20261025b';
 import {refineGozendani} from './gozendani-prayer-hall.mjs';
 import {buildOmatsuAltar} from './omatsu-altar.mjs';
-import {trailShopLaneExclusion} from './trail-shop-lanes.mjs';
+import {trailShopLaneExclusion,clearHyoteiBamboo} from './trail-shop-lanes.mjs';
 import {iseyaShopLane} from './iseya-frontage.mjs';
 import {clearIseyaTerrace,clearIllustrativeSummitWayside,buildKumatakaStoneTerrace} from './pilgrimage-terraces.mjs';
 import {registerMitsurugi} from './mitsurugi-registration.mjs';
@@ -19,9 +20,21 @@ import {buildYakurikiTrailContext} from './yakuriki-trail-context.mjs';
 import {textureStreaming} from './texture-streaming.mjs?v=repair-20261025b';
 import {createDeferredShrineBuildings,yieldShrineWork} from './deferred-shrine-buildings.mjs';
 import {refineShrineBuildingAsync} from './shrine-building-refinements.mjs';
+import {replaceRomonKitsune} from './romon-kitsune.mjs';
+import {refineRomonGate} from './romon-gate.mjs';
+import {naihaidenLampLocations} from './naihaiden-context-r96.mjs?v=96-release';
+import {gehaidenLampLocations} from './gehaiden-lanterns.mjs';
+import {romonLampLocations} from './romon-lanterns.mjs';
 import {loadCompressedGLB} from './compressed-glb.mjs';
+import {refineCourtLanterns} from './court-lanterns.mjs';
+import {registerHondenPerimeter} from './honden-perimeter.mjs';
+import {preparePrayerFront} from './naihaiden-offerings.mjs';
+import {retireIllustrativeGates,buildPrayerApproach,prayerStairBed} from './sanctuary-access.mjs';
+import {compactShrineBuffers} from './shrine-buffer-trim.mjs';
+import {applyShrineAmbient,loadShrineAmbient} from './shrine-ambient.mjs';
 import {buildOkushaReceptionDisplay} from './okusha-reception-display.mjs';
 import {buildOkushaExitFlanks} from './okusha-exit-flanks.mjs';
+import {buildOkushaHillside} from './okusha-hillside.mjs';
 import {buildOkushaNorthBoundaryR103} from './okusha-north-boundary-r103.mjs';
 import {batchStaticScene} from './spatial-static-batches.mjs';
 import {createInariStationArrivalSpec} from './inari-station-arrival-spec.mjs';
@@ -56,6 +69,8 @@ import {buildOmotesandoContextR96} from './omotesando-context-r96.mjs?v=96-relea
 import {buildUpperAccessR96} from './upper-access-r96.mjs?v=96-release';
 import {buildSenbonRestR96} from './senbon-rest-r96.mjs?v=96-release';
 import {buildYotsutsujiContextR96} from './yotsutsuji-context-r96.mjs?v=96-release';
+import {teaHouseGlazing} from './tea-house-glazing.mjs';
+import {fitTeaHouseProps} from './tea-house-fittings.mjs';
 import {buildMappedChojaR95,clearMisplacedSanctuaryProxiesR95} from './sanctuary-proxy-repair-r95.mjs?v=95-release';
 import {buildOkumiyaStairLanternsR95} from './okumiya-stair-lanterns-r95.mjs?v=95-release';
 import {buildGondenServiceR95} from './gonden-service-r95.mjs?v=95-release';
@@ -74,6 +89,8 @@ import {buildHondenRearBoundaryAsync} from './honden-rear-boundary.mjs?v=93-rele
 import {buildTamayamaSouthShinmesha} from './tamayama-south-shinmesha.mjs?v=91-final';
 import {integratedTerrainTrianglesAsync} from './terrain-triangles.mjs?v=99-release';
 import {buildMikoshikoDetailsR99} from './mikoshiko-details-r99.mjs?v=99-release';
+import {makeSouthernCourtGrade} from './southern-court-grade.mjs';
+import {buildShinsenjoPrecinct} from './shinsenjo-precinct.mjs';
 import {shinsenjoNorthCourtTerrainDetailR99,buildShinsenjoNorthCourtR99} from './shinsenjo-north-court-r99.mjs?v=99-release';
 import {buildTamayamaStairLandscape} from './tamayama-stair-landscape.mjs?v=91-dense';
 import {buildTamayamaContinuationTorii} from './tamayama-continuation-torii.mjs?v=mountain-walk-2';
@@ -85,6 +102,8 @@ import {buildNosatsushoPavilion} from './nosatsusho-pavilion.mjs';
 import {buildApproachContextR87} from './approach-context-r87.mjs';
 import {buildSanctuaryContextR87} from './sanctuary-context-r87.mjs';
 import {refineMountainContextR87} from './mountain-context-r87.mjs';
+import {buildYashimagaPond} from './yashimaga-pond.mjs';
+import {buildOchayaPrecinct} from './ochaya-precinct.mjs';
 import {buildOfficePondSurfaces} from './office-pond-surfaces.mjs?v=86';
 import {buildOfficeGardenBanks} from './office-garden-banks.mjs?v=84';
 import {buildPrecinctNorthContext} from './precinct-north-context.mjs?v=84';
@@ -102,6 +121,7 @@ import {buildInariLampHut} from './inari-lamp-hut.mjs';
 import {buildDenboikeWorshipCourts} from './denboike-worship-courts.mjs';
 import {createBuildingExclusion} from './precinct-proxy-policy.mjs';
 import {buildNorthCourtBuildings,northCourtBuildingIds} from './north-court-buildings.mjs?v=49b';
+import {buildNorthCourtAnnexes} from './north-court-annexes.mjs';
 import {buildNorthCourtPlanting} from './north-court-planting.mjs?v=51';
 import {buildEntranceSidePlanting} from './entrance-side-planting.mjs?v=52';
 import {buildOmotesandoShoulders} from './omotesando-shoulders.mjs?v=95-release';
@@ -155,8 +175,11 @@ import {collectInstancePrewarmEntries} from './instance-prewarm-entries.mjs';
 import {refineIchinomine} from './ichinomine-refinements.mjs';
 import {refineShrineFinishes} from './shrine-finishes.mjs?v=15';
 import {fineGranite,courtyardGravel,precinctPaving} from './surface-materials.mjs?v=16';
+import {senbonRoadbed} from './senbon-fork.mjs';
+import {alignSenbonThreshold} from './senbon-threshold.mjs';
 import {refineSenbonSakaki} from './senbon-sakaki.mjs';
 import {entryHeight} from './entry-profile.mjs';
+import {buildRomonStairs} from './romon-stairs.mjs';
 import {precinctLevel,lowerCourtBlend,sanctuaryCourtBlend} from './precinct-grade.mjs?v=25e';
 import {buildSanctuaryLanding,buildSanctuaryApproaches} from './sanctuary-landing.mjs?v=96-release';
 import {separatedTemizuya,westStairHeight,westLandingTransition} from './entrance-layout.mjs';
@@ -164,8 +187,9 @@ import {buildRomonCourtSideDetails} from './romon-court-side-details.mjs?v=70';
 import {buildAzumamaroHouses,azumamaroHouseIds} from './azumamaro-houses.mjs?v=47';
 import {buildAzumamaroCourtDetails} from './azumamaro-court-details.mjs?v=47';
 import {buildAzumamaroContext,azumamaroContextIds} from './azumamaro-context.mjs?v=46';
+import {buildAzumamaroAnnexes} from './azumamaro-annexes.mjs';
 import {buildAzumamaroPlanting} from './azumamaro-planting.mjs?v=44c';
-import {makeAzumamaroCourtGrade,makeNorthCourtGrade} from './entrance-ground.mjs?v=49';
+import {azumamaroLaneDetail,makeAzumamaroCourtGrade,makeNorthCourtGrade} from './entrance-ground.mjs?v=49';
 import {clearAzumamaroLegacySugi} from './azumamaro-legacy-clearance.mjs?v=45b';
 import {buildAzumamaroSignage} from './azumamaro-signage.mjs?v=43';
 import {buildRomonSurroundingsR72} from './romon-surroundings-r72.mjs';
@@ -210,7 +234,9 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   Object.defineProperty(legacy.materials,'architecturalSurfaceLibrary',{value:architecturalSurfaces});
   addEventListener('pagehide',event=>{if(!event.persisted)architecturalSurfaces.dispose();});
   const gehaidenLanternCleanupR96=prepareGehaidenLanternCleanupR96(legacy);
+  const offeringGrille=preparePrayerFront(legacy);
   legacy.materials.entryStoneMat=fineGranite();
+  telemetry.report('courtLanterns',refineCourtLanterns(legacy));
   legacy.materials.gravelMat.copy(courtyardGravel());
   legacy.materials.precinctPaving=precinctPaving();
   legacy.materials.precinctCobbles=precinctPaving(true);
@@ -220,6 +246,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const pathDistance=pathClearance(features.paths);
   const root=new THREE.Group();root.name='Preserved original architecture';scene.add(root);
   const {anchors,byId}=spatial, v=new THREE.Vector3();
+  const southernCourt=makeSouthernCourtGrade(features,byId.romon);
   const northCourtGrade=makeNorthCourtGrade(byId.romon,features);
   const azumamaroCourtGrade=makeAzumamaroCourtGrade(byId.romon,features,(x,z)=>heightAt(terrain,x,z));
   // Keep the original benches, lanterns and noren beside the mapped storefronts.
@@ -380,7 +407,8 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     const connected=lowerCourtBlend(ex,ez,courtyard,byId.romon.target[1]);
     const [nx,nz]=rotateXZ(x-byId.naihaiden.target[0],z-byId.naihaiden.target[2],-byId.naihaiden.yaw);
     const upper=sanctuaryCourtBlend(nx+byId.naihaiden.source[0],nz+byId.naihaiden.source[2],connected,datum);
-    return northCourtGrade(x,z,azumamaroCourtGrade(x,z,okushaCourtGrade(x,z,datum+westLandingTransition(ex,ez,upper-datum),byId.okusha.target[1])));
+    const height=northCourtGrade(x,z,azumamaroCourtGrade(x,z,okushaCourtGrade(x,z,datum+westLandingTransition(ex,ez,upper-datum),byId.okusha.target[1])));
+    return southernCourt?.height(x,z,height)??height;
   }
   let kumatakaRefinement=null,okumiyaRefinement=null,ichinomineRefinement=null,temizuyaWetStone=null;
   function moveObject(object){
@@ -432,17 +460,6 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
       const m=new THREE.Matrix4(),position=new THREE.Vector3();
       for(let i=0;i<object.count;i++){
         object.getMatrixAt(i,m);position.setFromMatrixPosition(m);
-        if(legacy.toriiMeshes.includes(object)){
-          if(position.z<-43){
-            object.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0));continue;
-          }
-          const s=nearest(legacy.trailLookup,position.x,position.z);
-          const side=(position.x-s.pt.x)*s.right.x+(position.z-s.pt.z)*s.right.z;
-          if(s.u>=.144&&s.u<=.256&&Math.abs(side)>1&&Math.abs(side)<3.6){
-            // Rebuilt below at meter spacing on the two real paths.
-            object.setMatrixAt(i,new THREE.Matrix4().makeScale(0,0,0));continue;
-          }
-        }
         const f=frame(position.toArray(),object.userData.zone,legacy.foliage.includes(object)?4.5:0);
         m.premultiply(matrix(f));object.setMatrixAt(i,m);
       }
@@ -459,12 +476,15 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   }
   const originalStats={roots:legacy.scene.children.length,meshes:0,instances:0};
   legacy.scene.traverse(o=>{if(o.isMesh)originalStats.meshes++;if(o.isInstancedMesh)originalStats.instances+=o.count;});
+  telemetry.report('supersededGateLayout',retireIllustrativeGates(legacy));
   for(const object of [...legacy.scene.children])moveObject(object);
   callbacks.progress?.('Adapting paving, stairs and torii to the trails…');
   const surfaces=makePathSurfaces(tamayamaAccessFeatures(features),ground),twinColliders=[];
+  surfaces.terrainHeight=senbonRoadbed(surfaces);
   surfaces.terrainHeight=okumiyaTerrainGrade(surfaces);
   surfaces.terrainHeight=sanctuaryTerrainSupport(surfaces);
   surfaces.terrainHeight=tamayamaAccessTerrain(surfaces,features);
+  surfaces.terrainHeight=prayerStairBed(byId.naihaiden,surfaces.terrainHeight);
   surfaces.edgeCovered=okumiyaLandingEdges(surfaces,features);
   await checkpoint('refineTamayamaOkumiyaAccess');
   const nearPrecinctAccess=refineTamayamaOkumiyaAccess(surfaces,features);
@@ -484,7 +504,8 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   }
   const senbonStart=root.children.length;
   await checkpoint('buildSenbon');
-  const senbon=buildSenbon(root,legacy,spatial,surfaces.height,twinColliders);
+  const senbonEmitters=[];
+  const senbon=buildSenbon(root,legacy,spatial,surfaces.height,twinColliders,senbonEmitters);
   const toriiPrewarmRoots=root.children.slice(senbonStart).filter(object=>object.isInstancedMesh);
 
   // Architectural visuals stream independently of permanent physical owners.
@@ -497,12 +518,34 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   }
   root.add(shrineFloors);
   await checkpoint('createDeferredShrineBuildings');
+  const romonLamps=romonLampLocations(matrix(byId.romon));
+  const gehaidenLamps=gehaidenLampLocations(matrix(byId.gehaiden));
+  const naihaidenLamps=naihaidenLampLocations(matrix(byId.naihaiden));
+  const hondenLamps=hondenLampLocations(matrix(byId.honden));
   const deferredBuildings=createDeferredShrineBuildings({anchor:byId.romon.target,
     prefetch:async (id,timing)=>{
+      // Fetch the small light field alongside the GLB. A slow or missing
+      // optional file must not hold up these serially prepared buildings.
+      const ambient=loadShrineAmbient(id);
       const gltf=await loadCompressedGLB(`${id}.glb`,{timing});
       await yieldShrineWork();let start=performance.now();
       await refineShrineBuildingAsync(gltf.scene,id,legacy.materials,{diagnostics:telemetry.enabled?document.body.dataset:{},gehaidenLanternCleanupR96,timing:(name,ms)=>timing('refine:'+name,ms)});
+      if(id==='romon'){
+        telemetry.report('romonKitsune',replaceRomonKitsune(gltf.scene));
+        await yieldShrineWork();
+        telemetry.report('romonGate',await refineRomonGate(gltf.scene,legacy.materials,yieldShrineWork));
+      }
       timing('refine',performance.now()-start);
+      await yieldShrineWork();
+      start=performance.now();
+      const removed=compactShrineBuffers(gltf.scene);
+      timing('compact',performance.now()-start);
+      await yieldShrineWork();
+      const shade=await Promise.race([ambient,yieldShrineWork()]);
+      start=performance.now();
+      const shaded=applyShrineAmbient(gltf.scene,legacy.materials,shade);
+      timing('ambient',performance.now()-start);
+      telemetry.report(id+'Ambient',{vertices:shaded,removed});
       gltf.scene.applyMatrix4(matrix(byId[id]));gltf.scene.updateMatrixWorld(true);
       await yieldShrineWork();start=performance.now();
       batchStaticScene(gltf.scene);timing('batch',performance.now()-start);
@@ -517,26 +560,13 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
       root.add(scene);scene.updateMatrixWorld(true);
       return scene;
     },report:value=>{telemetry.report('deferredBuildings',value);}});
-  const entrySteps=new THREE.Group();entrySteps.name='Romon podium approach adapter';
-  for(const flight of [{count:11,width:9.2,start:6.5,end:3.4,bottom:0,rise:2.1},{count:4,width:3.6,start:-5,end:-3.4,bottom:1.6,rise:.5}]){
-    const depth=Math.abs(flight.end-flight.start)/flight.count;
-    for(let i=0;i<flight.count;i++){
-      const height=flight.rise*(i+1)/flight.count;
-      const step=new THREE.Mesh(new THREE.BoxGeometry(flight.width,height,depth+.015),legacy.materials.entryStoneMat);
-      step.position.set(0,flight.bottom+height/2,flight.start+(flight.end-flight.start)*(i+.5)/flight.count);
-      step.receiveShadow=true;entrySteps.add(step);
-    }
-  }
-  entrySteps.applyMatrix4(matrix(byId.romon));root.add(entrySteps);
+  const entrySteps=buildRomonStairs(byId.romon,surfaces,legacy.materials);
+  entrySteps.group.applyMatrix4(matrix(byId.romon));root.add(entrySteps.group);
+  telemetry.report('romonStairs',{adapted:entrySteps.adapted,edges:entrySteps.colliders.length});
   // Transform original physical obstacles with the same zone/route rules as their meshes.
   const colliders=legacy.colliders.filter(c=>c.args.at(-1)!=='kaguraden'&&!isUnsupportedEntranceCollider(c)).map(c=>{
     if(['yotsutsuji_rail','chaya'].includes(c.args.at(-1)))return null;
     const args=[...c.args],x=args[0],z=args[1];
-    if(args.at(-1)==='torii'){
-      if(z<-43)return null;
-      const s=nearest(legacy.trailLookup,x,z);
-      if(s.u>=.144&&s.u<=.256)return null;
-    }
     const tag=args.at(-1);
     if(tag==='okumiya'&&c.type==='box')args[4]-=Math.PI/2+.06;
     const named={gonden:'gonden',tamayama_inari:'tamayama',byakkosha:'byakko',okumiya:'okumiya',gozendani:'gozendani'};
@@ -550,6 +580,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     if(c.type==='box')args[4]=(args[4]??0)+f.yaw;
     return {type:c.type,args};
   }).filter(Boolean);
+  colliders.push(...entrySteps.colliders);
   if(ichinomineRefinement)colliders.push(...ichinomineRefinement.getColliders());
   telemetry.text('azumamaroTreesCleared',clearAzumamaroLegacySugi(legacy,features,colliders));
   telemetry.report('gozendaniPrayerHall',refineGozendani(root,features,surfaces,legacy,colliders));
@@ -565,12 +596,13 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('buildMappedRoofCanopies');
   const mappedRoofCanopies=buildMappedRoofCanopies(root,features,surfaces,legacy.materials,colliders);
   telemetry.report('mappedRoofCanopies',mappedRoofCanopies);
+  senbon.threshold=alignSenbonThreshold(root,surfaces,colliders);
   colliders.push(...twinColliders);
   await checkpoint('buildOmotesandoArrivalR94');
   const omotesandoArrival=buildOmotesandoArrivalR94(root,features,surfaces);
   telemetry.report('omotesandoArrival',omotesandoArrival);
   callbacks.progress?.('Shaping the mountain…');await yieldWork();
-  const renderedTerrainPositions=await integratedTerrainTrianglesAsync(terrain,anchors,pathDistance,surfaces.terrainHeight,{detailBounds:shinsenjoNorthCourtTerrainDetailR99(features),yieldWork,cacheHeights:true});
+  const renderedTerrainPositions=await integratedTerrainTrianglesAsync(terrain,anchors,pathDistance,surfaces.terrainHeight,{detailBounds:shinsenjoNorthCourtTerrainDetailR99(features).concat(southernCourt?[southernCourt.bounds]:[],azumamaroLaneDetail(features)),yieldWork,cacheHeights:true});
   callbacks.progress?.('Preparing mountain landmarks…');await yieldWork();
   await checkpoint('buildTamayamaCompound');
   const tamayamaCompound=buildTamayamaCompound(root,features,surfaces,legacy.materials,colliders);
@@ -585,6 +617,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   telemetry.report('nearPrecinctMineralCourts',buildNearPrecinctMineralCourts(root,features,surfaces,legacy.materials));
   await checkpoint('buildOfficePondSurfaces');
   const officePonds=buildOfficePondSurfaces(root,features,surfaces,legacy.materials);
+  const yashimaga=buildYashimagaPond(root,features,surfaces,legacy.materials,renderedTerrainPositions);
   await checkpoint('buildNosatsushoPavilion');
   const nosatsushoPavilion=buildNosatsushoPavilion(root,features,surfaces,legacy.materials,colliders);
   telemetry.report('nosatsushoPavilion',nosatsushoPavilion);
@@ -625,10 +658,12 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const mikoshiko=buildMikoshikoPrecinct(root,legacy.materials,features,surfaces,colliders,{terrainPositions:renderedTerrainPositions});
   await checkpoint('buildMikoshikoDetailsR99');
   telemetry.report('mikoshikoDetailsR99',buildMikoshikoDetailsR99(root,features));
-  // Full-ring terrain rises above the sourced facade; preserve legacy context
-  // until service-floor/east-bank registration is resolved (R93 native review).
-  const shinsenjo={built:false,builtIds:[],reason:'Pending registered floor and terrain levels: southeast ground exceeds proposed roof'};
-  telemetry.report('rearPrecinctTreeClearance',clearRearPrecinctLegacyTrees(legacy,features,colliders,[...(mikoshiko.builtIds??[]),...(shinsenjo.builtIds??[])]));
+  await checkpoint('buildOchayaPrecinct');
+  const ochaya=buildOchayaPrecinct(root,features,surfaces,legacy.materials,renderedTerrainPositions);
+  telemetry.report('ochayaPrecinct',ochaya);
+  await checkpoint('buildShinsenjoPrecinct');
+  const shinsenjo=southernCourt?buildShinsenjoPrecinct(root,legacy.materials,features,surfaces,colliders,
+    {terrainPositions:renderedTerrainPositions,registered:true}):{built:false,builtIds:[]};
   telemetry.report('mikoshikoPrecinct',mikoshiko);
   telemetry.report('shinsenjoPrecinct',shinsenjo);
   await checkpoint('buildHondenRearBoundaryAsync');
@@ -654,6 +689,8 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   legacy.interactables=legacy.interactables.filter(o=>!o.userData.legacyShrineConflictRemoved);
   legacy.flickeringCandleMeshes=legacy.flickeringCandleMeshes.filter(o=>!o.userData.legacyShrineConflictRemoved);
   telemetry.report('byakkoDetails',seatByakkoDetails(root,surfaces,colliders));
+  buildPrayerApproach(root,byId.naihaiden,legacy.materials,colliders);
+  registerHondenPerimeter(byId.honden,colliders);
   buildSanctuaryLanding(root,byId.naihaiden,legacy.materials,colliders);
   buildSanctuaryApproaches(root,features,surfaces,legacy.materials);
   buildRomonCourtSideDetails(root,byId.romon,legacy.materials);
@@ -723,12 +760,15 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     anchors.push(a);byId[a.id]=a;
   }
   await checkpoint('buildYotsutsuji');
-  const yotsutsuji=buildYotsutsuji(root,legacy,features,ground,colliders,surfaces);
+  const glazing=teaHouseGlazing();
+  const yotsutsuji=buildYotsutsuji(root,legacy,features,ground,colliders,surfaces,{glazing,terrainPositions:renderedTerrainPositions});
+  const teaHouseProps=fitTeaHouseProps(root,legacy,ground,renderedTerrainPositions,colliders);
+  telemetry.report('teaHouseProps',teaHouseProps);
   await checkpoint('buildYotsutsujiContextR95');
   const yotsutsujiContextR95=buildYotsutsujiContextR95(root,features,legacy.materials);
   telemetry.report('yotsutsujiContextR95',yotsutsujiContextR95);
   await checkpoint('buildYotsutsujiContextR96');
-  telemetry.report('yotsutsujiContextR96',buildYotsutsujiContextR96(root,features,ground,surfaces));
+  telemetry.report('yotsutsujiContextR96',buildYotsutsujiContextR96(root,features,ground,surfaces,{terrainPositions:renderedTerrainPositions,materials:legacy.materials,glazing}));
   await checkpoint('buildOsugiShrine');
   telemetry.report('osugiShrine',buildOsugiShrine(root,features,surfaces,legacy.materials,colliders));
   await checkpoint('buildAinomine');
@@ -760,6 +800,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('buildMountainTorii');
   const excludeShopLane=iseyaShopLane(features,ainomine?.plan);
   const excludeTrailCounter=trailShopLaneExclusion(features);
+  telemetry.report('hyoteiBamboo',clearHyoteiBamboo(legacy,features));
   const mountainTorii=buildMountainTorii(root,legacy,spatial,surfaces,colliders,{terrainPositions:renderedTerrainPositions,excludeGate:gate=>ainomine?.excludeGate?.(gate)||excludeShopLane?.(gate)||excludeTrailCounter(gate)||mitsutsujiFrontages.excludeGate?.(gate)||excludeDistanceStone(gate)});
   const mountainDrawRoots=root.children.slice(mountainDrawStart).filter(object=>object.isInstancedMesh);
   await checkpoint('buildReception');
@@ -769,8 +810,15 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const courtDetails=buildAzumamaroCourtDetails(root,features,surfaces,legacy.materials,colliders);
   telemetry.report('azumamaroCourtDetails',courtDetails);
   buildNorthCourtBuildings(root,features,surfaces,legacy.materials,colliders);
+  const northCourtAnnexes=buildNorthCourtAnnexes(root,features,surfaces,legacy.materials,colliders);
+  telemetry.report('northCourtAnnexes',northCourtAnnexes);
   buildNorthCourtPlanting(root,features,surfaces,legacy.materials,colliders);
-  buildAzumamaroContext(root,features,surfaces,legacy.materials,colliders);
+  const azumamaroContextGroups=buildAzumamaroContext(root,features,surfaces,legacy.materials,colliders,
+    {terrainPositions:renderedTerrainPositions});
+  telemetry.report('rearPrecinctTreeClearance',clearRearPrecinctLegacyTrees(legacy,features,colliders,
+    [...(mikoshiko.builtIds??[]),...(shinsenjo.builtIds??[]),...azumamaroContextGroups.map(g=>g.userData.sourceFeature)]));
+  const azumamaroAnnexes=buildAzumamaroAnnexes(root,features,surfaces,legacy.materials,colliders);
+  telemetry.report('azumamaroAnnexes',azumamaroAnnexes);
   buildAzumamaroPlanting(root,features,surfaces,legacy.materials,colliders);
   if(reception){const a={id:'reception',label:'Shrine reception',target:[30,ground(30,-16.4),-16.4],radius:0};anchors.push(a);byId.reception=a;}
   // Existing mapped outlooks: checkpoints use their connected trail nodes.
@@ -798,7 +846,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   telemetry.report('shinikeVegetationR97',shinikeVegetation);
   const extendedForestStart=root.children.length;
   callbacks.progress?.('Growing the forest…');await yieldWork();
-  const forest=await extendForestAsync(root,legacy,features,anchors,ground,pathDistance,colliders,{yieldWork});
+  const forest=await extendForestAsync(root,legacy,features,anchors,ground,pathDistance,colliders,{yieldWork,terrainPositions:renderedTerrainPositions});
   callbacks.progress?.('Preparing the shrine paths…');await yieldWork();
   const extendedForestRoots=root.children.slice(extendedForestStart);
   await checkpoint('buildShinikeBankLandscapeR97');
@@ -824,7 +872,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   telemetry.report('omotesandoContextR96',buildOmotesandoContextR96(root,features,surfaces,legacy.materials,colliders));
   const pathMarginRoots=[];
   await checkpoint('>pathMarginRoots.push');
-  const margins=buildPathMargins(root,surfaces,ground,features,anchors,{onStaticRoot:group=>pathMarginRoots.push(group)});
+  const margins=buildPathMargins(root,surfaces,ground,features,anchors,{terrainPositions:renderedTerrainPositions,stoneMaterial:legacy.materials.stoneMat,onStaticRoot:group=>pathMarginRoots.push(group)});
   telemetry.report('pathMarginCull',{enabled:!!callbacks.cullPathMargins,roots:pathMarginRoots.length});
   await checkpoint('buildOkushaCourt');
   const okushaCourt=buildOkushaCourt(root,features,byId.okusha,legacy.materials,colliders,surfaces);
@@ -841,10 +889,10 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   telemetry.report('okushaBoundaryR96',restBoundaryR96?(({group,...report})=>report)(restBoundaryR96):null);
   telemetry.report('okushaArchitecture',okushaCourt??null);
   const terraces=supportTerraces(root,legacy,ground);
-  const precinctLife=installPrecinctLife(root,legacy,callbacks);
+  const precinctLife=installPrecinctLife(root,legacy,callbacks,offeringGrille);
   const forestSubcells={mode:'selective-shadow-only',minTriangles:50000,size:forestSubcellSize,mountainDrawCellSize:80,mountainShadowCellSize:forestSubcellSize?32:80,originalMeshCount:0,chunks:0,instances:0},legacyPartitionRoots=[];
   const staticInstanceRoots=[...mountainDrawRoots,...extendedForestRoots];
-  for(const mesh of [...legacy.foliage,...legacy.toriiMeshes]){
+  for(const mesh of legacy.foliage){
     if(!mesh.parent)continue;
     const parent=mesh.parent;mesh.updateMatrix();
     const bambooKind=mesh===legacy.foliage[4]?'culms':mesh===legacy.foliage[5]?'leaves':null;
@@ -853,7 +901,6 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     else if([legacy.foliage[1],legacy.foliage[2]].includes(mesh))preservedForestLOD(chunks,mesh===legacy.foliage[2]);
     else if(legacy.foliage.includes(mesh))for(const child of chunks.children)child.userData.nearForest=true;
     legacyPartitionRoots.push(chunks);
-    if(legacy.toriiMeshes.includes(mesh))toriiPrewarmRoots.push(chunks);
     staticInstanceRoots.push(chunks);parent.add(chunks);mesh.removeFromParent();
   }
   await checkpoint('buildShinsenjoNorthCourtR99');
@@ -883,7 +930,10 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     }catch(error){candidate?.group?.removeFromParent();route?.group?.removeFromParent();keihanRail?.group?.removeFromParent();keihanRail=null;candidate=null;route=null;inariBuildError=error.message;}
     if(candidate?.built&&route?.built){
       const sign=stationSigns[0],replacement=candidate.sign;
-      replacement.parent.add(sign);sign.position.copy(replacement.position);sign.rotation.set(0,Math.PI/2,0);sign.scale.set(1,1,1);
+      replacement.parent.add(sign);sign.position.copy(replacement.position);
+      sign.rotation.copy(replacement.rotation);sign.scale.copy(replacement.scale);
+      sign.geometry=replacement.geometry;
+      sign.material.map=replacement.material.map??sign.material.map;
       replacement.removeFromParent();candidate.sign=sign;
       const stationMode=candidate.setMode;sign.material.emissive.set('#ffffff');sign.material.emissiveMap=sign.material.map;
       candidate.setMode=mode=>{stationMode(mode);sign.material.emissiveIntensity=mode==='night'?.45:.08;};candidate.setMode('day');
@@ -925,7 +975,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const kandakaraShrine=buildKandakaraShrine(root,features,surfaces,legacy.materials);
   telemetry.report('kandakaraShrine',kandakaraShrine);
   await checkpoint('buildOmatsuAltar');
-  const omatsuAltar=buildOmatsuAltar(root,features,surfaces,legacy.materials,colliders);
+  const omatsuAltar=buildOmatsuAltar(root,features,surfaces,legacy.materials,colliders,{terrainPositions:renderedTerrainPositions});
   telemetry.report('omatsuAltar',omatsuAltar);
   // Batch static detail by material after placement. Interactive objects and
   // animated candle flames retain their original identity and callbacks.
@@ -954,6 +1004,8 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('buildOkushaNorthBoundaryR103');
   const okushaNorthBoundary=buildOkushaNorthBoundaryR103(root,features,legacy.materials,colliders,{terrainPositions:renderedTerrainPositions,walkHeight});
   telemetry.report('okushaNorthBoundaryR103',okushaNorthBoundary?(({group,...report})=>report)(okushaNorthBoundary):null);
+  const okushaHillside=buildOkushaHillside(root,features,surfaces,legacy.materials,renderedTerrainPositions);
+  telemetry.report('okushaHillside',okushaHillside);
   await checkpoint('buildOkushaExitFlanks');
   telemetry.report('okushaExitFlanks',buildOkushaExitFlanks(root,legacy.materials,surfaces.terrainHeight,surfaces,colliders));
   await checkpoint('buildOkushaMappedSheltersR102');
@@ -1040,21 +1092,21 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('registeredZenShelters');
   const zenShelters=registeredZenShelters({features,colliders,mitsurugi:mappedRoofCanopies,okusha:okushaMappedSheltersR102,yotsutsuji:yotsutsujiContextR95});
   const buildingOwners = [
-    kandakaraShrine, yakurikiTrail, mitsurugiCafe, mappedRoofCanopies,
+    kandakaraShrine, yakurikiTrail, mitsurugiCafe, mappedRoofCanopies, azumamaroAnnexes,
     keihanUrasando, keihanStreetContext, keihanStation, keihanFrontages,
-    inariStationFrontage, inariStation, inariStationRoute, okushaMappedSheltersR102,
+    inariStationFrontage, inariStation, inariStationRoute, okushaMappedSheltersR102, okushaHillside,
     kumatakaRegistrationR97, restBoundaryR96, shinkosuiWellR96, mappedChojaR95,
-    okumiyaStairLanternsR95, mikoshiko, shinsenjo, southShinmesha, takeyaFrontage,
-    mitsutsujiFrontages, nosatsushoPavilion, precinctNorthContext, nearPrecinctShrineRow,
-    entranceNeighborhood, tamayamaAuxiliaries, denboikeCourts, inariLampHut, teichoan
+    okumiyaStairLanternsR95, mikoshiko, shinsenjo, ochaya, southShinmesha, takeyaFrontage,
+    mitsutsujiFrontages, nosatsushoPavilion, precinctNorthContext, nearPrecinctShrineRow, northCourtAnnexes,
+    entranceNeighborhood, tamayamaAuxiliaries, denboikeCourts, inariLampHut, teichoan, yashimaga.buildings
   ];
   const excludesBuilding = createBuildingExclusion([
     ...buildingOwners.map(owner => owner?.builtIds),
     northCourtBuildingIds, azumamaroContextIds, azumamaroHouseIds,
     ['way/301527739', 'way/301527730', 'way/105449708'],
     stationPlacement.placed ? [mappedStationId] : [], omatsuAltar ? [omatsuAltar.osm] : [],
-    teaHouses.map(shop => shop.id)
+    teaHouses.map(shop => shop.id), yotsutsuji.westBuilding?[yotsutsuji.westBuilding.id]:[]
   ], anchors);
-  return {root,architecturalSurfaces,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanApproach,keihanFrontages,keihanStreetContext,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(keihanStation?.surfaceHeight(x,z)??keihanApproach?.surfaceHeight(x,z)??keihanFrontages?.surfaceHeight?.(x,z)??keihanUrasando?.surfaceHeight?.(x,z)??inariStation?.surfaceHeight(x,z)??inariStationRoute?.surfaceHeight(x,z)??inariStationFrontage?.surfaceHeight?.(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
+  return {root,architecturalSurfaces,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanApproach,keihanFrontages,keihanStreetContext,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(keihanStation?.surfaceHeight(x,z)??keihanApproach?.surfaceHeight(x,z)??keihanFrontages?.surfaceHeight?.(x,z)??keihanUrasando?.surfaceHeight?.(x,z)??inariStation?.surfaceHeight(x,z)??inariStationRoute?.surfaceHeight(x,z)??inariStationFrontage?.surfaceHeight?.(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
     excludesBuilding};
 }

@@ -11,12 +11,18 @@ function edgeDistance(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.m
 function geometry(positions,uv=[]){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;}
 
 // No terrain/walking sampler changes. clipTerrain replaces only rendered
-// triangles inside these two mapped polygons and seats liners on their exact
+// triangles inside the mapped pond polygons and seats liners on their exact
 // retained terrain edges, so a coarse DEM cannot poke through the water.
 export function buildOfficePondSurfaces(root,features,network,materials={}){
- const existing=root.getObjectByName(NAME);if(existing)return existing.userData;
+ return buildMappedPondSurfaces(root,features,network,materials,{ids:officePondSurfaceIds,name:NAME});
+}
+
+// Shared by the two office garden ponds and Yashimaga. They retain separate
+// mesh, clipping and animation ownership.
+export function buildMappedPondSurfaces(root,features,network,materials,{ids,name,caption='Office pond',onShoreline}){
+ const existing=root.getObjectByName(name);if(existing)return existing.userData;
  const plans=[];
- for(const id of officePondSurfaceIds){
+ for(const id of ids){
   const source=features.water?.find(w=>w.id===id);if(!source)continue;
   const ring=source.points.filter((p,i,a)=>i===0||p[0]!==a[0][0]||p[2]!==a[0][2]).map(p=>[p[0],p[2]]);
   if(ring.length<3||ring.some(p=>!p.every(Number.isFinite)))continue;
@@ -25,10 +31,10 @@ export function buildOfficePondSurfaces(root,features,network,materials={}){
   const contour=ring.map(p=>new THREE.Vector2(...p)),triangles=THREE.ShapeUtils.triangulateShape(contour,[]).map(t=>t.map(i=>ring[i]));
   plans.push({id,ring,triangles,cuts:triangles.map(p=>({ring:p,bounds:bounds(p)})),bounds:bounds(ring),waterLevel:Math.min(...samples)-.04});
  }
- const group=new THREE.Group();group.name=NAME;
+ const group=new THREE.Group();group.name=name;
  const waterMaterial=createWaterAppearance({kind:'pond'});
  const basinMaterial=materials.stoneMat?.clone()??new THREE.MeshStandardMaterial({color:'#737267',roughness:.98});basinMaterial.side=THREE.DoubleSide;
- const water=new THREE.Mesh(geometry([]),waterMaterial),basin=new THREE.Mesh(geometry([]),basinMaterial);water.name='Office pond level water';basin.name='Office pond basin and shoreline liner';water.receiveShadow=basin.receiveShadow=true;basin.castShadow=true;group.add(water,basin);
+ const water=new THREE.Mesh(geometry([]),waterMaterial),basin=new THREE.Mesh(geometry([]),basinMaterial);water.name=caption+' level water';basin.name=caption+' basin and shoreline liner';water.receiveShadow=basin.receiveShadow=true;basin.castShadow=true;group.add(water,basin);
  const record={builtIds:plans.map(p=>p.id),ponds:plans.map(p=>({id:p.id,ring:p.ring,waterLevel:p.waterLevel,bedLevel:p.waterLevel-.35})),materialBatches:2,linerFinish:materials.stoneMat?'Existing stone material clone with metre-scale wall UVs':'Neutral stone fallback',terrainOffset:-.06,walkingUnchanged:true,shorelineSegments:0,
   provenance:'Exact mapped office pond polygons; horizontal water and bounded basin are inferred from Obayashi and Kyoto-GA garden photographs, not measured depths or surveyed water levels.',
   limits:'Levels conservatively below lowest rendered shoreline. Outside terrain, bank meshes, paths and building grades unchanged. No islands or public pond walking surface introduced.'};
@@ -36,8 +42,13 @@ export function buildOfficePondSurfaces(root,features,network,materials={}){
  function rebuild(){
   const waterPositions=[],basinPositions=[],waterUV=[],basinUV=[];
   for(const p of plans){const data=record.ponds.find(r=>r.id===p.id);for(const source of p.triangles){const triangle=polygonArea(source)>0?[source[0],source[2],source[1]]:source;for(const [x,z]of triangle){waterPositions.push(x,data.waterLevel,z);basinPositions.push(x,data.bedLevel,z);waterUV.push(x,z);basinUV.push(x,z);}}}
+  water.geometry.dispose();water.geometry=geometry(waterPositions,waterUV);
+  if(shoreline.length&&onShoreline){
+   onShoreline({record,shoreline,water,basin,group});
+   return;
+  }
   for(const edge of shoreline){const bed=record.ponds.find(p=>p.id===edge.id).bedLevel,a=edge.a,b=edge.b,length=Math.hypot(b[0]-a[0],b[2]-a[2]),ux=(b[0]-a[0])/length,uz=(b[2]-a[2])/length,u=a[0]*ux+a[2]*uz;for(const p of [a,[a[0],bed,a[2]],b,b,[a[0],bed,a[2]],[b[0],bed,b[2]]])basinPositions.push(...p);basinUV.push(u,a[1]-bed,u,0,u+length,b[1]-bed,u+length,b[1]-bed,u,0,u+length,0);}
-  water.geometry.dispose();water.geometry=geometry(waterPositions,waterUV);basin.geometry.dispose();basin.geometry=geometry(basinPositions,basinUV);
+  basin.geometry.dispose();basin.geometry=geometry(basinPositions,basinUV);
  }
  function* clipTerrainWork(vertices){
   if(vertices.length%9||!vertices.every(Number.isFinite))throw Error('Office pond terrain requires finite triangle positions');
@@ -66,7 +77,8 @@ export function buildOfficePondSurfaces(root,features,network,materials={}){
   }
   shoreline=[...edges.values()];record.shorelineSegments=shoreline.length;
   for(const p of record.ponds){const levels=shoreline.filter(e=>e.id===p.id).flatMap(e=>[e.a[1],e.b[1]]);if(levels.length){p.waterLevel=Math.min(p.waterLevel,Math.min(...levels)-.04);p.minRenderedRim=Math.min(...levels);p.maxRenderedRim=Math.max(...levels);p.maxExposedLinerHeight=p.maxRenderedRim-p.waterLevel;}p.bedLevel=p.waterLevel-.35;}
-  rebuild();return output;
+  rebuild();
+  return output;
  }
  record.clipTerrain=vertices=>{
   const work=clipTerrainWork(vertices);let step=work.next();while(!step.done)step=work.next();return step.value;

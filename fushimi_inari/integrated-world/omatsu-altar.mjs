@@ -1,9 +1,13 @@
 import * as THREE from 'three';
-import {curvedLintel,simpleOfferingTorii,staticParts} from './mountain-landmarks-geometry.mjs';
+import {curvedLintel,staticParts} from './mountain-landmarks-geometry.mjs';
+import {forestFloor} from './forest-floor.mjs';
+import {omatsuGuardian} from './omatsu-guardian.mjs';
+import {gourd,omatsuInscriptions,omatsuOffering,omatsuShrub} from './omatsu-offerings.mjs';
 
 export const omatsuAltarId='way/626342326';
 const name='Ōmatsu Ōkami · gourd stone';
-const sources=['https://livingkyo.com/2145/','https://avantdoublier.blogspot.com/2016/04/blog-post_19.html'];
+const sources=['https://livingkyo.com/2145/','https://avantdoublier.blogspot.com/2016/04/blog-post_19.html',
+ 'https://ameblo.jp/osaka-no-ossan-no-blog/entry-12612956488.html','https://hayabusa8823.hatenablog.com/entry/2021/02/09/070000'];
 
 // Front and side photographs place the gourd above the offerings between
 // two bibbed foxes, beyond a stone myōjin gate. The footprint and approach
@@ -40,139 +44,132 @@ function registration(features,surfaces){
  return {center,yaw,world,grade,floor,road};
 }
 
-function gourd(parts,stone,ink){
- // One continuous profile: broad foot, pinched shoulder, smaller round
- // upper bulb and short stopper. The waist binding is carved into the stone.
- const profile=[
-  [0,1.07],[.19,1.07],[.30,1.12],[.36,1.24],[.365,1.35],
-  [.33,1.46],[.26,1.55],[.17,1.60],[.168,1.64],[.20,1.66],
-  [.167,1.69],[.209,1.73],[.25,1.81],[.264,1.92],[.242,2.02],
-  [.182,2.10],[.092,2.15],[.062,2.155],[.065,2.23],[.048,2.26],[0,2.27]
- ];
- const geometry=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),24);
- const p=geometry.attributes.position;
+// Reuse the approach's grain at a coarser scale on the exposed hillside.
+// Increase mineral contrast once. No pixel readback or extra remote texture.
+function altarGranite(source){
+ if(!source?.image?.getContext||typeof document==='undefined')return source;
+ const canvas=document.createElement('canvas');
+ canvas.width=source.image.width;canvas.height=source.image.height;
+ const ctx=canvas.getContext('2d');if(!ctx)return source;
+ ctx.filter='contrast(260%) brightness(86%)';
+ ctx.drawImage(source.image,0,0);
+ const map=new THREE.CanvasTexture(canvas);
+ map.colorSpace=source.colorSpace;map.wrapS=source.wrapS;map.wrapT=source.wrapT;map.anisotropy=4;
+ map.repeat.set(.58,.84);
+ return map;
+}
+
+// Soiling concentrates along the uphill joints and under the caps.
+function weatherStone(geometry){
+ const {position:p,normal:n}=geometry.attributes,colors=[];
  for(let i=0;i<p.count;i++){
-  const y=p.getY(i),s=1+.018*Math.sin(y*8+p.getX(i)*12);
-  p.setXYZ(i,p.getX(i)*s+.024*(y-1.58),y,p.getZ(i)*s*.91-.73);
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  const stain=.5+.5*Math.sin(x*18+y*4+z*3)*Math.cos(y*9+x*4);
+  const moss=stain*THREE.MathUtils.clamp(1.2-y-.28*z,0,1);
+  const light=.79+.28*stain-.13*moss+.10*n.getY(i);
+  colors.push(light*(1-.26*moss),light*(1-.073*moss),light*(1-.40*moss));
  }
- if(ink){
-  // Copy the actual front facets so the four carved characters follow both
-  // bulbs and the narrow belt; a flat decal would detach at oblique angles.
-  const vertices=[],uv=[],raw=geometry.attributes.uv,index=geometry.index;
-  for(let t=0;t<index.count;t+=3){
-   const ids=[index.getX(t),index.getX(t+1),index.getX(t+2)];
-   const turns=ids.map(i=>raw.getX(i)>.5?raw.getX(i)-1:raw.getX(i));
-   if(turns.some(v=>Math.abs(v)>2/24+.00001))continue;
-   for(let j=0;j<3;j++){
-    const i=ids[j],a=turns[j]*2*Math.PI;
-    vertices.push(p.getX(i)+.0015*Math.sin(a),p.getY(i),p.getZ(i)+.0015*Math.cos(a));
-    uv.push(.75+turns[j]*2.88,.01+.98*(p.getY(i)-1.07)/1.20);
-   }
-  }
-  const face=new THREE.BufferGeometry();face.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  face.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));face.computeVertexNormals();parts.put(face,ink,false);
- }
- parts.put(geometry,stone);
+ geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
 }
 
-function fox(parts,side,stone,red,dark){
- const x=side*.86,z=.03,seat=.73;
- function oval(u,y,v,rx,ry,rz,angle=0,mat=stone){
-  const g=new THREE.SphereGeometry(1,9,6).scale(rx,ry,rz).rotateX(angle);
-  parts.put(g.translate(x+u,seat+y,z+v),mat);
- }
- oval(0,.22,-.02,.108,.215,.153,-.22);
- oval(0,.36,.036,.083,.183,.083,.13);
- for(const s of [-1,1]){
-  parts.beam([x+s*.054,seat+.035,z+.114],[x+s*.059,seat+.30,z+.073],.025,stone,.032,7);
-  oval(s*.052,.032,.126,.037,.025,.058);
- }
- oval(0,.48,.07,.080,.084,.087,.22);
- oval(0,.468,.154,.055,.044,.081,.12);
- oval(0,.478,.218,.027,.02,.02,0,dark);
- for(const s of [-1,1]){
-  const ear=new THREE.ConeGeometry(.044,.117,4).scale(.86,1,1).rotateZ(-s*.17);
-  parts.put(ear.translate(x+s*.048,seat+.568,z+.045),stone);
-  oval(s*.056,.501,.122,.012,.008,.012,0,dark);
- }
- const tail=new THREE.CatmullRomCurve3([[x+side*.060,seat+.10,z-.077],[x+side*.13,seat+.14,z-.19],
-  [x+side*.12,seat+.28,z-.23],[x+side*.09,seat+.39,z-.18]].map(v=>new THREE.Vector3(...v)));
- parts.put(new THREE.TubeGeometry(tail,8,.041,6,false),stone);
- // Folded cloth projects from the chest, with a pointed lower corner.
- const l=[x-.084,seat+.421,z+.128],r=[x+.084,seat+.421,z+.128],tip=[x+.012,seat+.222,z+.156];
- const fold=[x,seat+.37,z+.165];
- parts.sheet([...l,...tip,...fold,...fold,...tip,...r,...l,...fold,...r],red);
-}
-
-function lettering(){
- if(typeof document==='undefined')return null;
- const canvas=document.createElement('canvas');canvas.width=128;canvas.height=192;
- const ctx=canvas.getContext('2d');if(!ctx)return;
- ctx.fillStyle='#332c23';ctx.fillRect(0,0,64,192);
- ctx.strokeStyle='#987c45';ctx.lineWidth=2;ctx.strokeRect(3,4,58,184);
- ctx.fillStyle='#c3a161';ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='36px serif';
- [...'大松大神'].forEach((letter,i)=>ctx.fillText(letter,32,29+44*i));
- ctx.font='bold 29px serif';
- for(const [i,letter] of [...'大松大神'].entries()){
-  const y=34+i*43;
-  ctx.fillStyle='#b5b09e';ctx.fillText(letter,97,y+1);
-  ctx.fillStyle='#4b4a40';ctx.fillText(letter,96,y);
- }
- const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
- return new THREE.MeshStandardMaterial({map,roughness:.94,alphaTest:.36});
-}
-
-export function buildOmatsuAltar(root,features,surfaces,materials,colliders){
+export function buildOmatsuAltar(root,features,surfaces,materials,colliders,{terrainPositions}={}){
  const old=root.getObjectByName(name);if(old)return old.userData;
  const plan=registration(features,surfaces);
- const stone=materials.entryStoneMat,red=materials.vermilionMat,dark=materials.blackNemakiMat;
- if(!plan||!stone||!red||!dark)return null;
+ const red=materials.vermilionMat,dark=materials.blackNemakiMat;
+ if(!plan||!materials.entryStoneMat||!red||!dark)return null;
  // The stock ishigaki wall material prints joints and moss at wall scale,
  // much too large for a carved guardian. Share the gate's fine granite maps.
- const rough=stone.clone();rough.color.set('#969585');rough.roughness=.96;
- const ink=lettering();
+ const stone=materials.entryStoneMat.clone();stone.color.set('#f2edde');stone.vertexColors=true;
+ stone.map=altarGranite(stone.map);
+ const rough=stone.clone();rough.color.set('#c2b9a8');rough.roughness=.96;
+ const ink=omatsuInscriptions();
  const {world,grade,yaw,floor,center,road}=plan;
+ const terrain=forestFloor(terrainPositions,surfaces.terrainHeight??surfaces.height);
+ const support=(u,v)=>(terrain(...world(u,v))??grade(u,v))-floor;
  const group=new THREE.Group();group.name=name;group.position.set(center[0],floor,center[1]);group.rotation.y=yaw;
  const parts=staticParts(group),solids=[];
  function course(x,z,w,d,top,mat,solid=false){
-  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>grade(x+u*w/2,z+v*d/2)-floor);
-  const bottom=Math.min(top-.12,...corners)-.035;
-  parts.box(w,top-bottom,d,x,(top+bottom)/2,z,mat);
+  // Only the visible skirt follows the rendered triangles. Keep the old
+  // analytical collider bounds, including their downhill clearance.
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[x+u*w/2,z+v*d/2]);
+  const bottom=Math.min(top-.12,...corners.map(([u,v])=>grade(u,v)-floor))-.035;
+  const bed=Math.min(bottom,...corners.map(([u,v])=>support(u,v)-.055));
+  parts.box(w,top-bed,d,x,(top+bed)/2,z,mat);
   if(solid){const [wx,wz]=world(x,z);solids.push({type:'box',args:[wx,wz,w/2,d/2,yaw,floor+bottom,floor+top,'omatsu_altar']});}
  }
  // Split joints and setback ledges are visible between the orange offerings.
  for(const [z,w,d,top] of [[-.32,2.18,1.83,.38],[-.57,2.03,1.31,.70],[-.79,1.88,.84,1.07]]){
   course(0,z,w,d,top,rough,true);
+  parts.box(w+.018,.039,d+.014,0,top-.046,z,rough);
   for(const side of [-1,1])parts.box(w/2-.006,.092,d+.02,side*w/4,top+.022,z,stone);
  }
  gourd(parts,stone,ink);
  for(const side of [-1,1]){
-  course(side*.86,.03,.45,.52,.716,stone,true);fox(parts,side,rough,red,dark);
+  course(side*.86,.03,.45,.52,.716,stone,true);
+  parts.box(.334,.08,.48,side*.804,.747,.03,rough);
+  omatsuGuardian(parts,side,rough,red,dark,ink);
   // Low flanking blocks bed into the hillside, below the rear altar.
   for(let i=0;i<4;i++)course(side*1.16,-1.19+i*.47,.217,.46,1.01-i*.16,rough,true);
  }
- for(const [v,y,count,scale] of [[-.59,1.136,4,1.28],[-.19,.766,3,1.31],[.32,.446,2,1.23]]){
-  for(let i=0;i<count;i++)simpleOfferingTorii(parts,(i-(count-1)/2)*.44,y,v,scale,red,dark);
+ for(const [v,y,heights] of [[-.425,1.138,[.345,.52,.45,.409]],[-.015,.768,[.44,.55,.385]],[.446,.448,[.412,.357]]]){
+  for(const [i,h] of heights.entries()){
+   const x=(i-(heights.length-1)/2)*.441;
+   omatsuOffering(parts,x,y,v-.043*(i%2),.186+.67*h,h,red,dark,ink);
+  }
+ }
+ course(0,.802,1.25,.41,.069,rough);
+ course(0,1.172,1.32,.337,-.082,stone);
+ for(const side of [-1,1]){
+  parts.box(.622,.057,.416,side*.315,.087,.802,stone);
+  parts.box(.654,.06,.347,side*.33,-.062,1.172,stone);
  }
  course(0,.55,.57,.41,.15,rough,true);
  parts.box(.43,.232,.26,0,.266,.54,rough);parts.box(.46,.030,.29,0,.391,.54,stone);
  parts.box(.34,.126,.014,0,.274,.677,dark);
- for(const y of [.231,.264,.297])parts.box(.31,.017,.02,0,y,.685,rough);
+ for(const y of [.232,.283,.337])parts.box(.33,.012,.02,0,y,.685,rough);
+ for(let i=-2;i<=2;i++)parts.box(.011,.115,.016,i*.057,.272,.69,rough);
+ parts.box(.47,.022,.307,0,.411,.559,dark);
+ // Incense stand on the right and clipped evergreen on the left of
+ // the gate, visible from the lane in the front and side photographs.
+ parts.beam([.48,.106,.702],[.48,.454,.702],.022,dark,.017,8);
+ parts.beam([.48,.448,.702],[.48,.487,.702],.056,rough,.133,12);
+ parts.beam([.48,.486,.702],[.48,.499,.702],.138,dark,.138,12);
+ if(ink)omatsuShrub(parts,support(-1.055,.632),ink,dark);
  for(const side of [-1,1]){
   const x=side*.86,z=.99,foot=grade(x,z)-floor-.06;
-  parts.beam([x,foot,z],[side*.79,2.025,z],.112,stone,.099,12);
+  const seat=support(x,z)+.097;
+  course(x,z,.314,.315,seat,rough);
+  parts.beam([x,seat-.026,z],[x,seat+.044,z],.139,stone,.124,12);
+  // Follow the full circumference with one UV seam. Box projection
+  // stretches the granite vertically along a sloping round pillar.
+  const start=seat+.025,shaft=new THREE.CylinderGeometry(.099,.112,2.065-start,14);
+  const {position,uv}=shaft.attributes;
+  shaft.translate(x,(start+2.065)/2,z);
+  for(let i=0;i<position.count;i++){
+   const t=(position.getY(i)-start)/(2.065-start);
+   position.setX(i,position.getX(i)-side*t*.07);
+   uv.setXY(i,uv.getX(i)*.47,position.getY(i)*1.14);
+  }
+  shaft.computeVertexNormals();parts.put(shaft,stone,false);
   const [wx,wz]=world(x,z);solids.push({type:'cylinder',args:[wx,wz,.121,floor+foot,floor+2.14,'omatsu_stone_gate']});
  }
  curvedLintel(parts,2.43,.112,.213,0,2.146,.99,stone,.104);
  curvedLintel(parts,2.29,.063,.185,0,2.060,.99,rough,.071);
  parts.box(2.18,.118,.146,0,1.788,.99,stone);
  parts.box(.267,.49,.093,0,1.986,1.123,dark);
+ parts.box(.36,.034,.194,0,2.243,1.126,rough);
+ parts.box(.318,.033,.117,0,1.742,1.123,dark);
+ for(const side of [-1,1]){
+  for(const y of [1.81,2.154])parts.box(.046,.063,.078,side*.14,y,1.125,rough);
+ }
  if(ink){
   const sign=new THREE.PlaneGeometry(.235,.45).translate(0,1.985,1.174),uv=sign.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.49);
+  for(let i=0;i<uv.count;i++)uv.setXY(i,.004+uv.getX(i)*.311,.306+.69*uv.getY(i));
   parts.put(sign,ink,false);
  }
- const stats=parts.flush();group.userData={osm:omatsuAltarId,sources,center:group.position.toArray(),
+ const stats=parts.flush();
+ for(const mesh of group.children)if(mesh.material===stone||mesh.material===rough)weatherStone(mesh.geometry);
+ group.userData={osm:omatsuAltarId,sources,center:group.position.toArray(),
   road,gateYaw:yaw,offerings:9,guardians:2,dimensionsInferred:true,...stats};
  root.add(group);colliders.push(...solids);return group.userData;
 }

@@ -3,7 +3,7 @@
 export const SUN_DIRECTIONS=Object.freeze({
  day:Object.freeze([-45,65,35]),
  gold:Object.freeze([-65,4.5,35]),
- night:Object.freeze([-45,65,35])
+ night:Object.freeze([-72,25,21])
 });
 
 export const GOLDEN_ATMOSPHERE=Object.freeze({

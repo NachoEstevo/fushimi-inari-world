@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {SUN_DIRECTIONS,GOLDEN_ATMOSPHERE} from './atmosphere-profile.mjs';
 import {normalizeVisualLook} from './visual-look.mjs';
+import {cloudScattering,loadSkyScatter,paintSkyLight} from './sky-scattering.mjs';
 import {createPaintedClouds} from './aozora-clouds.mjs';
 import {HORIZON_COLORS,HAZE_COLORS} from './viewing-distance.mjs';
 import {float,vec3,mix,sin,exp,smoothstep,uv,uniform,instancedBufferAttribute,varying,screenDPR} from 'three/tsl';
@@ -52,22 +53,25 @@ export function installSky(scene,camera){
   const cloudCanvas=document.createElement('canvas');cloudCanvas.width=2048;cloudCanvas.height=1024;
   const cloudCtx=cloudCanvas.getContext('2d'),cloudTexture=new THREE.CanvasTexture(cloudCanvas);
   cloudTexture.colorSpace=THREE.SRGBColorSpace;
-  const cloudMaterial=new THREE.MeshBasicMaterial({map:cloudTexture,side:THREE.BackSide,transparent:true,depthWrite:false,toneMapped:false,fog:false});
+  const scatter=cloudScattering(cloudTexture),cloudMaterial=scatter.material;
+  let volume=null,volumeStatus='loading';
   const clouds=new THREE.Mesh(new THREE.SphereGeometry(5800,48,24),cloudMaterial);
   clouds.name='Drifting sky clouds';clouds.frustumCulled=false;clouds.renderOrder=-95;scene.add(clouds);
   const sunRadius=uv().sub(.5).length();
   const sunCore=float(1).sub(smoothstep(SUN_CORE_RADIUS_UV-.006,SUN_CORE_RADIUS_UV+.005,sunRadius));
   const spriteHaloStrength=uniform(1);
-  const sunHalo=exp(sunRadius.mul(sunRadius).mul(-24)).mul(.25).mul(spriteHaloStrength);
+  const sunHalo=exp(sunRadius.mul(sunRadius).mul(-25)).mul(.17).mul(spriteHaloStrength);
   const sunMaterial=new THREE.SpriteNodeMaterial({transparent:true,depthWrite:false,toneMapped:false,fog:false});
   const sunTint=uniform(new THREE.Color('#fff4d0')),sunCenter=uniform(new THREE.Color('#fff9e6'));
   const gradientRange=uniform(new THREE.Vector2(.015,.115));
   const baseTint=new THREE.Color(),baseCenter=new THREE.Color();
-  // The post halo also reaches the limb. Give the billboard its own red edge
-  // and a brighter amber centre underneath, still depth-tested at each pixel.
+  // A warm emitting surface extends to the limb. A broad tint gradient alone
+  // can make the edge much darker than the surrounding illuminated air.
   const sunsetLimb=new THREE.Color('#ed2919'),sunsetCenter=new THREE.Color(1.9,1,.24);
-  sunMaterial.colorNode=mix(sunTint,sunCenter,float(1).sub(smoothstep(gradientRange.x,gradientRange.y,sunRadius)));
-  sunMaterial.opacityNode=sunCore.add(sunHalo).mul(float(1).sub(smoothstep(.4,.5,sunRadius)));
+  const discLight=mix(sunTint,sunCenter,float(1).sub(smoothstep(gradientRange.x,gradientRange.y,sunRadius)));
+  const emission=vec3(2.55,2.27,1.45).mul(sunCore);
+  sunMaterial.colorNode=discLight.add(emission);
+  sunMaterial.opacityNode=sunCore.max(sunHalo).mul(float(1).sub(smoothstep(.4,.5,sunRadius)));
   const sunDisc=new THREE.Sprite(sunMaterial);sunDisc.name='Solar disc';sunDisc.scale.setScalar(350);
   sunDisc.frustumCulled=false;sunDisc.renderOrder=-98;scene.add(sunDisc);
   const sunDirection=new THREE.Vector3();
@@ -95,7 +99,7 @@ export function installSky(scene,camera){
   starsMat.colorNode=mix(vec3(.75,.86,1),vec3(1,.95,.84),sin(phase).mul(.5).add(.5));
   starsMat.opacityNode=alpha;
   const stars=new THREE.Sprite(starsMat);stars.count=phases.length;
-  stars.frustumCulled=false;stars.renderOrder=-90;scene.add(stars);
+  stars.frustumCulled=false;stars.renderOrder=-99;scene.add(stars);
   let mode='day',look='natural',disposed=false;
   const paintedClouds=createPaintedClouds({onReady(){if(look==='aozora'&&!disposed)paint();}});
   function updateDiscColors(){
@@ -112,26 +116,23 @@ export function installSky(scene,camera){
     sunDirection.fromArray(SKY_SUN_DIRECTIONS[mode]??SKY_SUN_DIRECTIONS.day).normalize().multiplyScalar(5400);
     const {zenith,middle,horizon,lit,shade}=skyPalette(mode,look);
     const gradient=ctx.createLinearGradient(0,0,0,1024);
-    gradient.addColorStop(0,zenith);gradient.addColorStop(.30,middle);
+    gradient.addColorStop(0,zenith);
+    if(mode==='gold'){
+      gradient.addColorStop(.22,look==='aozora'?'#4c67af':'#646ea1');
+      gradient.addColorStop(.365,middle);gradient.addColorStop(.462,'#ef9478');
+    }else{
+      gradient.addColorStop(.30,middle);
+      if(mode==='day'&&look==='natural')gradient.addColorStop(.408,'#96c7df');
+      if(mode==='night')gradient.addColorStop(.45,look==='aozora'?'#294770':'#283f60');
+    }
     if(look==='aozora'&&mode==='day'){gradient.addColorStop(.42,'#1388d5');gradient.addColorStop(.475,'#49afe3');gradient.addColorStop(.50,'#a7d5e8');}
     gradient.addColorStop(.51,horizon);gradient.addColorStop(1,horizon);
     ctx.fillStyle=gradient;ctx.fillRect(0,0,2048,1024);
+    paintSkyLight(ctx,SKY_SUN_DIRECTIONS[mode],mode);
     cloudCtx.clearRect(0,0,2048,1024);
-    cloudMaterial.color.set(look==='aozora'?(mode==='gold'?'#ffc0a1':mode==='night'?'#344d83':'#ffffff'):'#ffffff');
-    // Broken banks leave blue sky and a clear sunset horizon between them.
-    const banks=look==='aozora'?[[180,390,118,48],[520,433,92,32],[850,350,148,65],[1200,415,108,44],[1530,330,96,55],[1840,440,125,40]]:[[180,402,118,22],[520,433,92,16],[850,350,148,30],[1200,415,108,20],[1530,330,96,22],[1840,440,125,19]];
     const painted=look==='aozora'&&paintedClouds.paint(cloudCtx);
-    for(const [x,y,w,h] of painted?[]:banks){
-      cloudCtx.save();cloudCtx.filter=look==='aozora'?'blur(1.8px)':'blur(5px)';cloudCtx.globalAlpha=mode==='night'?.32:.86;
-      const cloud=cloudCtx.createLinearGradient(0,y-h,0,y+h);
-      cloud.addColorStop(0,lit);cloud.addColorStop(.55,lit);cloud.addColorStop(1,shade);
-      cloudCtx.fillStyle=cloud;cloudCtx.beginPath();
-      for(const [dx,dy,sx,sy] of [[-.65,.18,.35,.53],[-.25,-.15,.41,.84],[.13,-.37,.35,1],[.5,.04,.34,.64],[.02,.34,.77,.43]]){
-        cloudCtx.moveTo(x+dx*w+w*sx,y+dy*h);
-        cloudCtx.ellipse(x+dx*w,y+dy*h,w*sx,h*sy,0,0,Math.PI*2);
-      }
-      cloudCtx.fill();cloudCtx.restore();
-    }
+    if(!painted&&volume)cloudCtx.drawImage(volume,0,0,2048,512);
+    scatter.set(mode,painted,lit,shade);
     texture.needsUpdate=true;cloudTexture.needsUpdate=true;
   }
   function setMode(value){
@@ -146,10 +147,15 @@ export function installSky(scene,camera){
     look=next;paint();
   }
   paint();
+  void loadSkyScatter().then(bitmap=>{
+    if(disposed){bitmap?.close?.();return;}
+    volume=bitmap;volumeStatus=bitmap?'ready':'unsupported';
+    if(bitmap&&!(look==='aozora'&&paintedClouds.stats.status==='ready'))paint();
+  }).catch(()=>{volumeStatus='unavailable';});
   return {setMode,setLook,sunDisc,get naturalSunset(){return mode==='gold'&&look==='natural';},
     setSpriteHaloStrength(value){if(value!==spriteHaloStrength.value){spriteHaloStrength.value=value;updateDiscColors();}},
-    get stats(){return {...paintedClouds.stats,look,mode,canvasBytes:2*2048*1024*4};},dispose(){
-    if(disposed)return;disposed=true;paintedClouds.dispose();
+    get stats(){return {...paintedClouds.stats,look,mode,volumeStatus,canvasBytes:2*2048*1024*4};},dispose(){
+    if(disposed)return;disposed=true;paintedClouds.dispose();volume?.close?.();volume=null;
     for(const object of [dome,clouds,sunDisc,stars]){scene.remove(object);if(object===dome||object===clouds)object.geometry.dispose();object.material.dispose();}
     texture.dispose();cloudTexture.dispose();
   },update(){
@@ -160,6 +166,7 @@ export function installSky(scene,camera){
     sunDisc.scale.setScalar((mode==='gold'?740:350)*scale);
     dome.position.copy(camera.position);clouds.position.copy(camera.position);stars.position.copy(camera.position);
     sunDisc.position.copy(camera.position).addScaledVector(sunDirection,scale);
-    clouds.rotation.y=(look==='aozora'?1.4:0)+(seconds-startedAt)*SKY_CLOUD_DRIFT;starTime.value=seconds;
+    const painted=look==='aozora'&&paintedClouds.stats.status==='ready';
+    clouds.rotation.y=(painted?(mode==='gold'?1.89:1.35):0)+(seconds-startedAt)*SKY_CLOUD_DRIFT;starTime.value=seconds;
   }};
 }

@@ -5,6 +5,7 @@ import {pathSampler} from './spatial.mjs';
 import {toriiVariation} from './torii-variation.mjs';
 import {toriiMaterials} from './torii-materials.mjs?v=29';
 import {pathClearance} from './spatial.mjs';
+import {mountainGateLayout} from './mountain-gate-spacing.mjs';
 import {toriiPosts,toriiClearsPaths} from './torii-clearance.mjs';
 import {makeShoulderTriangleHeight} from './omotesando-shoulders-layout.mjs';
 
@@ -95,7 +96,8 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
     g.computeVertexNormals();g.computeBoundingSphere();variants.set(key,g);return g;
   }
   const visualBoundsByThickness=new Map();
-  function visualCornersFor(matrix,thickness){
+  const layout=mountainGateLayout(nearestPath);
+  function gateBounds(thickness){
     if(!visualBoundsByThickness.has(thickness)){
       const bounds=new THREE.Box3();
       for(const source of [legacy.torii.geometry,legacy.torii.blackGeometry]){
@@ -103,12 +105,12 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
       }
       visualBoundsByThickness.set(thickness,bounds);
     }
-    return toriiVisualBoundsCorners(visualBoundsByThickness.get(thickness),matrix);
+    return visualBoundsByThickness.get(thickness);
   }
   for(const [sectionIndex,section] of sections.entries()){
     const route=pathSampler(spatial.connected([section.from,section.to]));
     for(let d=5,index=0;d<route.total-5;index++){
-      const {point,yaw:heading}=route.at(d/route.total),[x,,z]=point;
+      const station=d,{point,yaw:heading}=route.at(station/route.total),[x,,z]=point;
       const variation=toriiVariation(771+sectionIndex*509,index,.32+sectionIndex*.035);
       const yaw=heading+variation.yaw;
       d+=section.spacing*(1+.12*Math.sin(index*1.7));
@@ -118,10 +120,14 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
       const scale=section.scale*(1+.035*Math.sin(index*.83)),y=surfaces.height(x,z)-.025;
       const profile=mountainToriiProfile(sectionIndex,index);
       const sx=scale*variation.width*profile.width,sy=scale*.96*variation.height*profile.height,sz=scale*variation.depth;
-      const posts=toriiPosts(x,z,yaw,sx,sz,profile.thickness);
-      if(!toriiClearsPaths(posts,nearestPath)){omittedForAccess++;continue;}
-      const m=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw),new THREE.Vector3(sx,sy,sz));
-      const reason=excludeGate?.({x,z,posts,visualCorners:visualCornersFor(m,profile.thickness)});
+      const straight=toriiPosts(x,z,yaw,sx,sz,profile.thickness);
+      if(!toriiClearsPaths(straight,nearestPath)){omittedForAccess++;continue;}
+      const bounds=gateBounds(profile.thickness);
+      const gate=layout.fit({route,d:station,x,z,yaw,sx,sz,thickness:profile.thickness,posts:straight,bounds});
+      if(!gate)continue;
+      const posts=gate.posts;
+      const m=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),gate.yaw),new THREE.Vector3(sx,sy,sz));
+      const reason=excludeGate?.({x,z,posts,visualCorners:toriiVisualBoundsCorners(bounds,m)});
       if(reason){
         // Reject the whole inferred station before geometry, inscriptions or
         // colliders are emitted. Remaining stations retain their positions.
@@ -129,6 +135,7 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
           from:section.from,to:section.to,point:[x,y,z],reason});
         continue;
       }
+      layout.accept(gate);
       matrices.push({m,variation,posts,reverseInk:section.reverseInk,thickness:profile.thickness,...toriiInscriptionProfile(sectionIndex,index)});
     }
   }
@@ -168,6 +175,6 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
   }
   buildToriiInscriptions(root,matrices,{halfSpan:1.24,bottomRadius:.135,topRadius:.122,bottomY:.65,topY:3.27});
   return {sizeCohorts:3,inscriptionVariants:toriiInscriptionVariantCount,count:matrices.length,supportCount,supportTerrainTriangles:supportTerrain.length/9,maxSupportDepth:Math.max(0,...matrices.flatMap(e=>e.feet.map(f=>f.top-f.bottom))),omittedForAccess,
-    omittedForLandmarks:landmarkExclusions.length,landmarkExclusions,
+    spacing:layout.stats,omittedForLandmarks:landmarkExclusions.length,landmarkExclusions,
     weathered:matrices.filter(e=>e.variation.weathered).length,sections:sections.length,provenance:'Original geometry, unlettered timber maps, three inferred size cohorts; photographed inscription excerpts, reused in inferred positions; individual gates not surveyed.'};
 }

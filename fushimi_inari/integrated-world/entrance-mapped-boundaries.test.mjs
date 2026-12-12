@@ -26,15 +26,35 @@ function digest({root,colliders,result}){
  });
  return createHash('sha256').update(JSON.stringify({objects,colliders,metadata})).digest('hex');
 }
-// Captured before adding the group handle to the builder's return value.
-const originalDigest='02737e7434781319e656aa31ba2a339914dac034f438c0c1067d61269b2ab3f4';
+// The clipped hedge now rests on jointed blocks. Compared with the
+// previous fixture only its footing material, geometry and matrices changed.
+const boundaryDigest='a8e77cfc380276584890ce31b8c40fbf61b92b612591ccc3ab90efa470a5b88c';
 
-test('returns the exact owned static group and preserves original metadata, colliders and buffers',()=>{
+test('returns the exact owned static group and preserves mapped metadata, colliders and buffers',()=>{
  const f=fixture(),{group,...metadata}=f.result;
  assert.ok(group?.isGroup,'builder must return its constructed ownership root');assert.equal(group.parent,f.root);assert.equal(f.root.children[0],group);
  assert.deepEqual(group.userData.provenance,metadata);assert.equal(Object.hasOwn(group.userData.provenance,'group'),false);
- assert.equal(digest(f),originalDigest);assert.doesNotThrow(()=>JSON.stringify(group.userData.provenance));
+ assert.equal(digest(f),boundaryDigest);assert.doesNotThrow(()=>JSON.stringify(group.userData.provenance));
  assert.equal(metadata.ways.length,2);assert.equal(f.colliders.length,6);
+});
+
+test('hedge footings form a continuous course with a narrow bevel and broad bearing faces',()=>{
+ const {result:{group}}=fixture();
+ const blocks=group.children.find(o=>o.isInstancedMesh&&o.material.color.getHex()===0xaca392);
+ assert.equal(blocks.count,9);
+ assert.equal(blocks.geometry.index.count/3,28);
+ const p=blocks.geometry.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const rim=Math.abs(p.getY(i))>.4;
+  assert.ok(Math.abs(Math.abs(p.getX(i))-(rim ? .455 : .5))<1e-6);
+  assert.ok(Math.abs(Math.abs(p.getZ(i))-(rim ? .445 : .5))<1e-6);
+ }
+ const matrix=new THREE.Matrix4(),centres=[];
+ for(let i=0;i<blocks.count;i++){
+  blocks.getMatrixAt(i,matrix);centres.push(matrix.elements[12]);
+ }
+ centres.sort((a,b)=>a-b);
+ for(let i=1;i<centres.length;i++)assert.ok(Math.abs(centres[i]-centres[i-1]-1/3)<1e-6);
 });
 
 test('explicit mapped ownership culls distant tile caps and sloping walls while retaining near and shadow draws',()=>{
@@ -49,6 +69,6 @@ test('explicit mapped ownership culls distant tile caps and sloping walls while 
   fn(sheared,{},camera);assert.deepEqual(calls,[tile],'conservative affine boxes allow rejection of distant sloping walls');
   fn(sheared,{},new THREE.OrthographicCamera());assert.deepEqual(calls,[tile,sheared]);
   camera.position.set(1.5,1.7,10);cull.update();fn(tile,{},camera);fn(sheared,{},camera);assert.deepEqual(calls,[tile,sheared,tile,sheared],'nearby original geometry remains visible');
-  assert.equal(digest(f),originalDigest,'installing and drawing the hook must not change builder output');
+  assert.equal(digest(f),boundaryDigest,'installing and drawing the hook must not change builder output');
  }finally{cull.dispose();assert.equal(fn,null);}
 });

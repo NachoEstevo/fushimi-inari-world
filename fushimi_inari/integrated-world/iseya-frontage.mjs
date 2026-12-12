@@ -1,6 +1,7 @@
 // Living Kyo, July 2019, and akiko's January 2016 visit show the same
 // timber bay, closed upper shutters, shallow lean-to and inset entrance.
 import * as THREE from 'three';
+import {shopJoinery} from './trail-shop-joinery.mjs';
 
 export const iseyaId='way/626313745';
 const shrineId='way/626313742';
@@ -42,16 +43,29 @@ export function paintIseyaSign(ctx){
   ctx.fillStyle='#c69c3e';ctx.fillRect(0,0,62,128);
   ctx.fillStyle='#ded1b0';ctx.fillRect(5,4,52,117);
   ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillStyle='#9c3c31';ctx.font='bold 43px sans-serif';ctx.fillText('●',31,37);
-  ctx.fillStyle='#f3dfb3';ctx.font='bold 20px sans-serif';ctx.fillText('16',31,37);
+  ctx.fillStyle='#9c3c31';
+  for(let y=-17;y<=17;y++){
+    const span=Math.sqrt(18*18-y*y);
+    ctx.fillRect(31-span,35+y,span*2,1);
+  }
+  ctx.fillStyle='#f3dfb3';ctx.font='bold 18px sans-serif';ctx.fillText('16',31,36);
   ctx.fillStyle='#34312b';ctx.font='bold 13px serif';
   ['い','せ','や'].forEach((letter,i)=>ctx.fillText(letter,31,69+15*i));
   // A drawn curtain strip occupies the unused margin between the sign and
   // the cloth lettering. Its four shades follow the fold of the backing.
   for(let x=64;x<84;x++){
-    ctx.fillStyle=['#9a9071','#b3a888','#bec3a0','#a7ad91'][Math.floor((x-64)/5)];
+    ctx.fillStyle=['#78734e','#ada376','#b5ac86','#8e885e'][Math.floor((x-64)/5)];
     ctx.fillRect(x,0,1,128);
   }
+  for(let y=0;y<48;y++){
+    ctx.fillStyle='rgba(32,23,14,'+(.45*(1-y/48))+')';
+    ctx.fillRect(64,y,20,1);
+    if(y<20){
+      ctx.fillStyle='rgba(32,23,14,'+(.32*(1-y/20))+')';
+      ctx.fillRect(64,127-y,20,1);
+    }
+  }
+  ctx.fillStyle='#8a7d53';ctx.fillRect(64,124,20,2);
   ctx.fillStyle='#dad4ba';ctx.font='bold 25px serif';
   ['い','せ','や'].forEach((letter,i)=>ctx.fillText(letter,99,29+32*i));
 }
@@ -78,39 +92,49 @@ export function appendIseya({building,buildings,ring,ground,append}){
   if(height<3.9)return null;
   const roofRise=p=>Math.max(0,(p[0]-a[0])*nx+(p[2]-a[2])*nz)*.11;
   const roofY=p=>floor+height+roofRise(p);
-  const quad=(kind,p,q,r,s)=>{
-    const scale=kind==='timber'||kind==='plaster'?1:3;
-    const w=Math.hypot(...p.map((v,i)=>v-q[i]))/scale,h=Math.hypot(...r.map((v,i)=>v-q[i]))/scale;
-    for(const [pt,uv] of [[p,[0,0]],[q,[w,0]],[r,[w,h]],[p,[0,0]],[r,[w,h]],[s,[0,h]]])append(kind,pt,uv);
-  };
-  const rect=(kind,u0,u1,h0,h1,v)=>quad(kind,at(u0,floor+h0,v),at(u1,floor+h0,v),at(u1,floor+h1,v),at(u0,floor+h1,v));
-  const shelf=(kind,u0,u1,h,v0,v1)=>quad(kind,at(u0,floor+h,v0),at(u1,floor+h,v0),at(u1,floor+h,v1),at(u0,floor+h,v1));
-  const end=(kind,u,h0,h1,v0,v1)=>quad(kind,at(u,floor+h0,v0),at(u,floor+h0,v1),at(u,floor+h1,v1),at(u,floor+h1,v0));
+  const {P,quad,face:rect,shelf,end,post,board}=shopJoinery(at,floor,append);
   const foot=(p,y)=>[p[0],y,p[2]];
   // One closed shell follows the six OSM corners, including the rear notch.
   for(let i=0;i<6;i++){
     const j=(i+1)%6,p=ring[i],q=ring[j];
-    quad('mineral',foot(p,Math.min(floor-.12,terrain[i]-.12)),foot(q,Math.min(floor-.12,terrain[j]-.12)),foot(q,floor),foot(p,floor));
-    if(i!==edge)quad('timber',foot(p,floor),foot(q,floor),foot(q,roofY(q)),foot(p,roofY(p)));
+    quad('stone',foot(p,Math.min(floor-.12,terrain[i]-.12)),foot(q,Math.min(floor-.12,terrain[j]-.12)),foot(q,floor),foot(p,floor));
+    if(i!==edge)quad('cedar',foot(p,floor),foot(q,floor),foot(q,roofY(q)),foot(p,roofY(p)));
   }
   for(const tri of THREE.ShapeUtils.triangulateShape(ring.map(p=>new THREE.Vector2(p[0],p[2])),[])){
     for(const i of tri){const p=ring[i];append('roof',foot(p,roofY(p)),[p[0]/3,p[2]/3]);}
   }
-  rect('timber',0,width,0,height,.24);
-  for(const u of [0,width])end('timber',u,0,height,0,.24);
-  // The projecting window box nearest the shrine and the recessed double door
-  // are both visible in the two photos. The interior is outside the model.
+  rect('recess',0,width,0,height,.43);
   const bayEnd=width*.54,doorEnd=width*.84;
-  shelf('mineral',0,width,.035,0,.25);
-  for(const [lo,hi,v,count] of [[.08,bayEnd,0,3],[bayEnd+.06,doorEnd,.17,2],[doorEnd+.06,width-.08,.10,1]]){
-    rect('timber',lo,hi,.045,.57,v);
-    rect('glazing',lo,hi,.57,2.18,v);
+  // The sash box projects towards the lane. Keep the door and its bronze
+  // pulls behind the stone edge. The threshold is level along the whole bay.
+  board('granite',.002,width-.002,.035,.003,.45,.035);
+  for(const u of [.02,bayEnd,doorEnd,width-.14])post(u,.024,.035,2.57,.12,.415);
+  const bays=[[.12,bayEnd,.13,3],[bayEnd+.12,doorEnd,.365,2],[doorEnd+.12,width-.14,.16,1]];
+  for(const [lo,hi,v,count] of bays){
+    rect('cedar',lo,hi,.035,.62,v);
+    rect('glazing',lo,hi,.62,2.18,v);
+    // A clerestory behind the valance picks up a little light from the sky.
+    rect('sky',lo,hi,1.975,2.18,v-.009);
     for(let i=0;i<=count;i++){
       const u=lo+(hi-lo)*i/count;
-      rect('timber',Math.max(lo,u-.035),Math.min(hi,u+.035),.045,2.23,v-.018);
+      post(Math.min(hi-.07,Math.max(lo,u-.035)),v-.068,.035,2.22,.07,.084);
+      if(i===count)continue;
+      const next=lo+(hi-lo)*(i+1)/count;
+      rect('joinery',u+.055,next-.037,.139,.172,v-.014);
+      rect('recess',u+.055,next-.037,.541,.58,v-.014);
     }
-    for(const y of [.11,.56,2.15])rect('timber',lo,hi,y,y+.065,v-.024);
-    end('timber',lo,.045,2.23,v,.24);end('timber',hi,.045,2.23,v,.24);
+    for(const y of [.068,.575,1.92,2.14])rect('joinery',lo,hi,y,y+.064,v-.053);
+    for(const u of [lo,hi])end('cedar',u,.035,2.23,v,.43);
+  }
+  for(const [lo,hi,v] of [bays[0],bays[2]]){
+    quad('coping',P(lo,.585,.01),P(hi,.585,.01),P(hi,.64,v),P(lo,.64,v));
+    rect('grey',lo,hi,.537,.585,.01);
+  }
+  const handle=(bayEnd+.12+doorEnd)/2;
+  for(const u of [handle-.087,handle+.065]){
+    rect('bronze',u-.014,u+.041,.89,1.21,.253);
+    rect('brass',u,u+.023,.92,1.18,.235);
+    for(const y of [.92,1.18])shelf('brass',u,u+.023,y,.235,.365);
   }
   const cover=(lo,hi,y,depth,rise)=>{
     quad('roof',at(lo,floor+y,.25),at(hi,floor+y,.25),at(hi,floor+y-rise,depth),at(lo,floor+y-rise,depth));
@@ -119,51 +143,76 @@ export function appendIseya({building,buildings,ring,ground,append}){
     for(const u of [lo,hi])quad('timber',at(u,floor+y,.25),at(u,floor+y-rise,depth),at(u,floor+y-rise-.09,depth),at(u,floor+y-.09,.25));
   };
   cover(0,width,2.79,-.48,.32);
+  board('joinery',0,width,2.49,-.077,.432,.245);
+  rect('bronze',0,width,2.36,2.442,-.496);
+  shelf('bronze',0,width,2.36,-.496,-.437);
+  for(let i=0;i<15;i++){
+    const u=.09+i*(width-.25)/14;
+    quad('cedar',P(u,2.337,-.468),P(u+.065,2.337,-.468),P(u+.065,2.53,.012),P(u,2.53,.012));
+    rect('weathered',u,u+.065,2.337,2.386,-.468);
+  }
   const printed=(p,q,r,s,u0,u1)=>{
     for(const [point,uv] of [[p,[u0,.02]],[q,[u1,.02]],[r,[u1,.98]],[p,[u0,.02]],[r,[u1,.98]],[s,[u0,.98]]])append('iseya-sign',point,uv);
   };
-  // Pale drawn curtains are visible through the glazing in 2019. Two
-  // partially drawn pairs and one door curtain leave glass visible between.
-  for(const [u0,u1,v,folds] of [[.21,1.13,0,6],[1.62,2.38,0,5],[bayEnd+.13,bayEnd+.75,.17,4]]){
+  // The olive curtains are drawn across most of the six panes. Reuse the
+  // shaded strip in the number-sign atlas and leave the narrow edges open.
+  for(const [lo,hi,v,count] of bays)for(let pane=0;pane<count;pane++){
+    const size=(hi-lo)/count,u0=lo+pane*size+.075;
+    const span=size-(count===2&&pane===0?.42:.18),folds=Math.ceil(span/.18);
     for(let i=0;i<folds;i++){
-      const lo=u0+(u1-u0)*i/folds,hi=u0+(u1-u0)*(i+1)/folds,mid=(lo+hi)/2;
-      const bottom=floor+.68+.016*(i%2),top=floor+2.10;
-      printed(at(mid,bottom-.016,v-.016),at(lo,bottom,v-.005),at(lo,top,v-.005),at(mid,top,v-.012),.508,.57);
-      printed(at(hi,bottom,v-.005),at(mid,bottom-.016,v-.016),at(mid,top,v-.012),at(hi,top,v-.005),.57,.64);
+      const a=u0+span*i/folds,b=u0+span*(i+1)/folds,mid=(a+b)*.5;
+      const y=.674+.014*Math.sin(i*2.53),d=v-.016;
+      printed(P(mid,y-.014,d-.023),P(a,y,d),P(a,1.928,d),P(mid,1.928,d-.015),.508,.57);
+      printed(P(b,y,d),P(mid,y-.014,d-.023),P(mid,1.928,d-.015),P(b,1.928,d),.57,.64);
     }
   }
+  rect('shop-print',handle+.61,handle+.476,1.251,1.882,.304,'amazake');
+  // Box and backing rail tucked against the left jamb of the sliding door.
+  rect('joinery',bayEnd+.11,bayEnd+.399,.075,2.208,.275);
+  board('shade',bayEnd+.171,bayEnd+.394,1.452,.242,.36,.334);
+  board('bronze',bayEnd+.15,bayEnd+.413,1.474,.215,.365,.048);
+  rect('coping',bayEnd+.23,bayEnd+.355,1.207,1.262,.236);
   // The split valance sits below the awning. Its shop name is confined to
   // one end panel; the projecting number sign can be read from either end.
   for(let i=0;i<8;i++){
     const left=.11+i*(width-.22)/8,right=left+(width-.22)/8-.027,bottom=floor+2.18+(i%3)*.022;
     printed(at(right,bottom,-.37),at(left,bottom+.014,-.37),at(left,floor+2.43,-.31),at(right,floor+2.43,-.31),i===5?.667:.953,i===5?.916:.968);
   }
-  const signU=bayEnd+.08,low=floor+1.83,top=floor+2.34,v0=-.43,v1=-.17;
+  const signU=bayEnd+.08,low=floor+1.786,top=floor+2.177,v0=-.43,v1=-.17;
   for(const [u,first,last] of [[signU,v0,v1],[signU+.22,v1,v0]])
     printed(at(u,low,first),at(u,low,last),at(u,top,last),at(u,top,first),.008,.476);
   printed(at(signU+.22,low,v0),at(signU,low,v0),at(signU,top,v0),at(signU+.22,top,v0),.008,.476);
-  shelf('timber',signU,signU+.22,1.83,v0,v1);
-  rect('plaster',.12,width-.12,2.89,height-.14,.17);
+  shelf('cedar',signU,signU+.22,1.786,v0,v1);
+  shelf('bronze',signU,signU+.22,2.177,v0,v1);
+  for(const u of [signU+.05,signU+.17]){
+    end('bronze',u,2.177,2.51,-.28,-.26);
+    rect('bronze',u,u+.013,2.177,2.51,-.28);
+  }
+  rect('shutter',.12,width-.12,2.89,height-.14,.17);
   for(let h=3.05;h<height-.18;h+=.14)rect('roof',.12,width-.12,h,h+.022,.15);
-  for(let i=0;i<=5;i++){const u=.12+i*(width-.24)/5;rect('timber',u-.04,u+.04,2.80,height-.10,.13);}
-  for(const y of [2.86,3.13])rect('timber',0,width,y,y+.07,.055);
-  for(let i=0;i<18;i++){const u=(i+.5)*width/18;rect('timber',u-.035,u+.035,2.87,3.20,.06);}
+  for(let i=0;i<=5;i++){const u=.12+i*(width-.24)/5;rect('joinery',u-.04,u+.04,2.80,height-.10,.13);}
+  for(const y of [2.86,3.13])rect('joinery',0,width,y,y+.07,.055);
+  for(let i=0;i<18;i++){const u=(i+.5)*width/18;rect('cedar',u-.035,u+.035,2.87,3.20,.06);}
   cover(0,width,height,-.30,.09);
-  // At the uphill turn the viewer sees the end grain of the roof, a corner
-  // post and the horizontal timber joint. Continue those structural members
-  // along the return. The unphotographed side has no asserted openings.
+  // Both turns show the closed return above the sill. Continue the rail,
+  // panel battens and roof verge without adding openings to the service wall.
   const uphill=ring.find(p=>Math.hypot(p[0]-940.458,p[2]+10.809)<.25);
-  if(uphill){
-    const length=Math.hypot(uphill[0]-a[0],uphill[2]-a[2]);
-    const sidePoint=(t,h,out=0)=>[a[0]+(uphill[0]-a[0])*t-tx*out,floor+h,a[2]+(uphill[2]-a[2])*t-tz*out];
+  const downhill=ring.find(p=>Math.hypot(p[0]-936.708,p[2]+18.089)<.25);
+  for(const [start,corner,sign] of [[a,uphill,-1],[b,downhill,1]]){
+    if(!corner)continue;
+    const du=corner[0]-start[0],dv=corner[2]-start[2],length=Math.hypot(du,dv);
+    const sidePoint=(t,h,out=0)=>[start[0]+du*t+tx*out*sign,floor+h,start[2]+dv*t+tz*out*sign];
     const strip=(t0,t1,h0,h1,out,kind)=>quad(kind,sidePoint(t0,h0,out),sidePoint(t1,h0,out),sidePoint(t1,h1,out),sidePoint(t0,h1,out));
-    strip(0,1,2.65,2.78,.035,'timber');
+    strip(0,1,2.65,2.78,.035,'joinery');
+    strip(0,1,.025,.131,.036,'joinery');
+    strip(0,1,.595,.648,.036,'joinery');
+    for(let i=1;i<16;i++)strip(i/16-.004,i/16+.004,.13,2.65,.024,'joinery');
     for(const t of [0,.5,1]){
       const lo=Math.max(0,t-.045/length),hi=Math.min(1,t+.045/length);
-      strip(lo,hi,0,height+roofRise(uphill)*lo-.12,.055,'timber');
-      quad('timber',sidePoint(lo,0,.005),sidePoint(lo,0,.055),sidePoint(lo,height+roofRise(uphill)*lo-.12,.055),sidePoint(lo,height+roofRise(uphill)*lo-.12,.005));
+      strip(lo,hi,0,height+roofRise(corner)*lo-.12,.055,'joinery');
+      quad('timber',sidePoint(lo,0,.005),sidePoint(lo,0,.055),sidePoint(lo,height+roofRise(corner)*lo-.12,.055),sidePoint(lo,height+roofRise(corner)*lo-.12,.005));
     }
-    const rise=roofRise(uphill);
+    const rise=roofRise(corner);
     quad('roof',sidePoint(0,height,.005),sidePoint(1,height+rise,.005),sidePoint(1,height+rise-.04,.22),sidePoint(0,height-.04,.22));
     quad('timber',sidePoint(0,height-.13,.22),sidePoint(1,height+rise-.13,.22),sidePoint(1,height+rise-.04,.22),sidePoint(0,height-.04,.22));
     quad('timber',sidePoint(0,height-.13,.22),sidePoint(1,height+rise-.13,.22),sidePoint(1,height+rise-.09,0),sidePoint(0,height-.09,0));

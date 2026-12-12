@@ -52,6 +52,8 @@ function geometryBatch(group,palette){
  };
 }
 
+// Local centre of the wrapper holder inside the staff recess.
+const senbeiHolder={u:1.692,v:-.78,base:.86};
 export function planKeihanCommerce(assembly){
  const stores=assembly?.keihanFrontages?.storefronts??[],machines=[],vendorStations=[],sites=[];
  const platformFloor=assembly?.keihanStation?.spec?.platformFloor;
@@ -61,9 +63,17 @@ export function planKeihanCommerce(assembly){
   const a=s.points[s.edge],at=(u,v)=>[a[0]+s.t[0]*u+s.n[0]*v,s.floor,a[2]+s.t[1]*u+s.n[1]*v];
   if(['senbei','soft-serve','grill'].includes(s.kind)){
    const vendorPosition=at(s.width/2,-1.12),u=s.kind==='senbei'?.90:s.kind==='soft-serve'?.94:s.width/2;
-   const counterPosition=at(s.kind==='senbei'?.45:u,-.12);counterPosition[1]+=s.kind==='grill'?1.02:1.23;
+   // Inner rear corner of the first glazed case. This leaves the display
+   // tray and open gift boxes clear and stays within the attendant's reach.
+   const counterPosition=s.kind==='senbei'?at(1.508,-.661):at(u,-.12);
+   counterPosition[1]+=s.kind==='grill'?1.02:1.23;
    vendorStations.push({id:s.id,kind:s.kind,position:vendorPosition,yaw:Math.atan2(s.n[0],s.n[1])});
-   sites.push({id:s.id,kind:s.kind,name:s.name,position:at(u,.65),counterPosition,vendorPosition});
+   const site={id:s.id,kind:s.kind,name:s.name,position:at(u,.65),counterPosition,vendorPosition};
+   if(s.kind==='senbei'){
+    site.stockPosition=at(senbeiHolder.u,senbeiHolder.v);
+    site.stockPosition[1]+=senbeiHolder.base;
+   }
+   sites.push(site);
   }
   if(s.kind.endsWith('-row')&&s.machineRecess){const p=at(s.kind==='red-awning-row'?s.width-.70:.70,-.43);machines.push({id:`${s.id}-drink-machine`,position:p,yaw:Math.atan2(s.n[0],s.n[1]),existingCollider:false,color:s.kind==='red-awning-row'?'#bd3d31':'#e3ded0'});}
  }
@@ -89,16 +99,20 @@ export function installKeihanStreetCommerce(assembly){
   print:new THREE.MeshStandardMaterial({map:texture,roughness:.45,alphaTest:.1,emissive:'#e3f3ed',emissiveIntensity:.38}),
   glass:new THREE.MeshPhysicalMaterial({color:'#b9d7d5',transparent:true,opacity:.085,depthWrite:false,roughness:.12,ior:1.5,envMapIntensity:.7})
  };
+ // Keep dark ink dark on the station machines while the backlit drinks,
+ // labels and price strips retain their colour after dusk.
+ const stationPalette={...machinePalette,print:machinePalette.print.clone()};
+ stationPalette.print.emissiveMap=texture;stationPalette.print.emissiveIntensity=.62;
  const detailGroups=[],machines=[],colliders=[];
  for(const spec of plan.machines){
   const owner=new THREE.Group();owner.name=spec.id;owner.position.set(...spec.position);owner.rotation.y=spec.yaw;owner.scale.z=.8;owner.userData.detailRadius=34;group.add(owner);detailGroups.push(owner);
-  const b=geometryBatch(owner,machinePalette);
+  const b=geometryBatch(owner,spec.existingCollider?stationPalette:machinePalette);
   const {productButtons,collectionTarget}=appendVendingFace(b,spec,drinkResources,STREET_DRINKS);b.finish();
   const lamp=createVendingSelectionLamp();owner.add(lamp);
   const can=new THREE.Group();can.position.set(.025,.333,.42);can.rotation.z=Math.PI/2;can.visible=false;can.name='Dispensed drink in collection tray';owner.add(can);
   for(const [i,drink] of STREET_DRINKS.entries()){const model=drinkResources.create(drink.id);model.visible=i===0;model.traverse(o=>{if(o.isMesh)borrowedDrinkGeometry.add(o.geometry);});can.add(model);}
   const controller=createDrinkMachineState(state=>{can.visible=state.phase==='dispensed';can.children.forEach((model,i)=>{model.visible=i===state.selected;});setVendingSelectionLamp(lamp,state.selected);});
-  owner.userData.interactable={language:'en',title:'Street drink machine',description:'Choose a drink, dispense it, then collect it from the lower tray.',note:'Interactive scene prop · no payment required.',actions:[{label:'Next drink',run:()=>controller.select()},{label:'Dispense',run:()=>controller.dispense()},{label:'Collect drink',run:()=>controller.collect()}]};
+  owner.userData.interactable={language:'en',title:spec.existingCollider?'Platform drink machine':'Street drink machine',description:'Choose a drink, dispense it, then collect it from the lower tray.',note:'Interactive scene prop · no payment required.',actions:[{label:'Next drink',run:()=>controller.select()},{label:'Dispense',run:()=>controller.dispense()},{label:'Collect drink',run:()=>controller.collect()}]};
   Object.assign(owner.userData.interactable,{proximity:true,cooldownMs:650,
    directAction:createDrinkCollectionAction(controller,spec.id??owner.name)});
   Object.defineProperty(owner.userData.interactable,'prompt',{get:()=>controller.state.phase==='dispensed'?'Collect drink':'Get a drink',enumerable:true});
@@ -152,6 +166,15 @@ export function installKeihanStreetCommerce(assembly){
   const menu=new THREE.PlaneGeometry(.50,.66);const uv=menu.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)*.5,.5+uv.getY(i)*.5);menu.rotateY(Math.PI);menu.translate(.45,s.kind==='grill'?1.62:1.80,-.025);b.put(menu,'print');
   for(const u of [s.width*.25,s.width*.5,s.width*.75]){box(.035,.38,.035,u,2.55,.11,'color','#714b30');const g=new THREE.SphereGeometry(.12,10,6);g.scale(1,1.32,1);g.translate(u,2.36,-.11);b.put(g,'color','#b94730');for(const y of [2.18,2.53])b.cylinder(.08,.08,.03,u,y,-.11,'dark',undefined,8);}
   }else if(s.kind==='senbei'){
+   // The inner wooden lip hides the portion until the attendant lifts it.
+   // The back stays open to the seller. Everything is behind the glazing.
+   const {u,v,base}=senbeiHolder;
+   box(.234,.018,.132,u,base-.009,v+.037,'color','#805138');
+   box(.232,.214,.017,u,base+.107,v+.098,'color','#733724');
+   box(.012,.176,.124,u+.11,base+.088,v+.035,'color','#67331e');
+   box(.234,.017,.022,u,base+.207,v+.098,'color','#d4995d');
+   box(.205,.089,.003,u,base+.126,v+.108,'color','#b16a42');
+   for(const du of [-.079,.079])box(.012,.012,.005,u+du,base+.126,v+.11,'color','#e9be77');
    // Merchant-association photo: slim ceiling strips, no red lantern row.
    for(const u of [s.width*.26,s.width*.5,s.width*.74])box(.025,.025,.75,u,2.53,-.70,'white');
   }
@@ -163,7 +186,7 @@ export function installKeihanStreetCommerce(assembly){
  }
  root.add(group);assembly.colliders.push(...colliders);assembly.legacy.interactables.push(...machines.map(m=>m.group));group.updateMatrixWorld(true);
  const drinkMaterials=new Set(Object.values(drinkResources.materials));
- const ownedGeometry=new Set(),ownedMaterials=new Set([...Object.values(palette),...Object.values(machinePalette)].filter(m=>!drinkMaterials.has(m)));
+ const ownedGeometry=new Set(),ownedMaterials=new Set([...Object.values(palette),...Object.values(machinePalette),stationPalette.print].filter(m=>!drinkMaterials.has(m)));
  let triangles=0,batches=0;
  group.traverse(o=>{if(o.isMesh){if(!borrowedDrinkGeometry.has(o.geometry))ownedGeometry.add(o.geometry);if(!drinkMaterials.has(o.material))ownedMaterials.add(o.material);}});
  group.traverseVisible(o=>{if(o.isMesh){triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;batches++;}});

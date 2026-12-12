@@ -1,28 +1,20 @@
-import {buildReceptionCounterGoods} from './reception-counter-goods.mjs';
+import {buildReceptionCounterGoods,buildWestCounterGoods} from './reception-counter-goods.mjs';
+import {receptionCounters,westCounter} from './reception-layout.mjs';
+import {receptionFinishes} from './reception-finishes.mjs';
+import {buildReceptionWing} from './reception-wing.mjs';
 import {createBasinWaterAppearance} from './water-appearance.mjs';
 import {receptionLevels} from './reception-levels.mjs';
 import {sculptEntranceFoxes} from './precinct-life.mjs?v=32';
 import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {staticParts} from './mountain-landmarks-geometry.mjs';
+import {basinGranite,bambooGrain} from './temizuya-textures.mjs';
+import {basinSurface,graniteTrough} from './temizuya-basin.mjs';
 import {refineTemizuyaCanopy} from './temizuya-canopy.mjs?v=69';
 
 // Refinements use the authored metre coordinates and preserve interaction roots.
 export function refineEntranceObjects(object,materials){
   if(object.isGroup&&object.children.some(o=>o.geometry?.parameters?.width===4.8&&o.geometry.parameters.depth===8.8)){
-    // Retain the earlier interactive counter while finishing its plain shell.
-    const timber=materialsWood(),dark=new THREE.MeshStandardMaterial({color:'#343a32',roughness:.94});
-    for(const z of [-4.44,4.44]){
-      for(const x of [-2.28,0,2.28])box(.13,3.35,.10,x,1.72,z,timber,object);
-      for(const y of [.95,2.9,3.3])box(4.65,.13,.10,0,y,z,timber,object);
-      for(const x of [-1.13,1.13]){
-        box(1.86,1.45,.04,x,1.95,z,dark,object);
-        for(let i=0;i<12;i++)box(.045,1.45,.05,x-.82+i*.149,1.95,z+Math.sign(z)*.035,timber,object);
-      }
-    }
-    for(const x of [-2.44,2.44]){
-      for(let z=-4.25;z<=4.25;z+=2.125)box(.10,3.3,.13,x,1.72,z,timber,object);
-      box(.10,.13,8.7,x,3.27,0,timber,object);
-    }
+    refineWestCounter(object,materials);
   }
   if(object.userData.zone==='temizuya'&&object.isGroup){
     const basin=refineBasin(object);
@@ -40,56 +32,59 @@ export function refineEntranceObjects(object,materials){
 function box(w,h,d,x,y,z,material,parent){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;
 }
-function basinStone(){
-  const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');
-  let seed=1701;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  const p=ctx.createImageData(512,512);
-  for(let i=0;i<p.data.length;i+=4){const n=90+rand()*90;p.data[i]=n+16;p.data[i+1]=n+7;p.data[i+2]=n;p.data[i+3]=255;}
-  ctx.putImageData(p,0,0);const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=8;
-  return new THREE.MeshStandardMaterial({map,bumpMap:map,bumpScale:.013,roughness:.88});
-}
 function refineBasin(g){
   const basin=g.children.find(o=>o.geometry?.parameters?.width===2.2&&o.geometry.parameters.height===.86);
   if(!basin)return;
-  const stone=basinStone(),pieces=[];
-  for(const [w,h,d,x,y,z] of [[2.2,.18,1.25,0,-.34,0],[2.2,.68,.16,0,.09,.545],[2.2,.68,.16,0,.09,-.545],[.16,.68,.93,-1.02,.09,0],[.16,.68,.93,1.02,.09,0]])pieces.push(new THREE.BoxGeometry(w,h,d).translate(x,y,z));
-  basin.geometry=mergeGeometries(pieces);pieces.forEach(p=>p.dispose());basin.material=stone;
+  const map=basinGranite();
+  basin.geometry=graniteTrough();
+  basin.material=new THREE.MeshStandardMaterial({color:'#b2aead',map,bumpMap:map,bumpScale:.008,roughnessMap:map,roughness:.87});
   const water=g.children.find(o=>o.geometry?.type==='PlaneGeometry');
   if(water){
-    water.geometry=new THREE.PlaneGeometry(1.87,.9,36,18);water.position.y=.96;
-    const envCanvas=document.createElement('canvas');envCanvas.width=512;envCanvas.height=256;
-    const envCtx=envCanvas.getContext('2d'),gradient=envCtx.createLinearGradient(0,0,0,256);
-    gradient.addColorStop(0,'#d6e3e9');gradient.addColorStop(.45,'#8b9d96');gradient.addColorStop(.55,'#354331');gradient.addColorStop(1,'#10180e');envCtx.fillStyle=gradient;envCtx.fillRect(0,0,512,256);
-    envCtx.fillStyle='#edf3ef';envCtx.fillRect(80,35,100,25);envCtx.fillRect(310,55,65,18);
-    const environment=new THREE.CanvasTexture(envCanvas);environment.colorSpace=THREE.SRGBColorSpace;environment.mapping=THREE.EquirectangularReflectionMapping;
-    water.material=createBasinWaterAppearance(environment);
+    const impact=[.68,.11];
+    water.geometry=basinSurface(new THREE.PlaneGeometry(1.884,.934,26,12),impact,.06,.263,.011);
+    water.userData.temizuyaBasin=true;water.position.y=.96;
+    water.material=createBasinWaterAppearance(null,{impact});
     water.castShadow=false;
   }
-  const wet=stone.clone();wet.color.set('#626b48');wet.roughness=.55;
-  // Irregular damp growth is added by temizuya-details after basin refinement.
-  for(const z of [-.57,.57])box(2.13,.11,.025,0,.92,z,wet,g);
-  for(const x of [-1.17,1.17])box(.10,.035,1.43,x,.30,0,wet,g);
-  box(2.45,.035,.10,0,.30,.72,wet,g);
-  const bamboo=new THREE.MeshStandardMaterial({color:'#b6a477',roughness:.76});
-  // Reference: TABI FUN entrance temizuya, longitudinal bamboo rack with
-  // transverse rests and dark lashings. Fit the inherited basin footprint.
-  const binding=new THREE.MeshStandardMaterial({color:'#39392c',roughness:.95});
-  for(const z of [-.42,.42]){
-    const rail=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.45,12),bamboo);rail.rotation.z=Math.PI/2;rail.position.set(0,1.12,z);g.add(rail);
-    for(const x of [-.94,0,.94]){
-      const knot=new THREE.Mesh(new THREE.TorusGeometry(.047,.008,5,12),binding);knot.rotation.y=Math.PI/2;knot.position.set(x,1.12,z);g.add(knot);
+  const rack=staticParts(g);
+  const wet=new THREE.MeshStandardMaterial({color:'#6a7060',roughness:.57});
+  for(const x of [-1.17,1.17])rack.box(.10,.035,1.43,x,.30,0,wet);
+  rack.box(2.45,.035,.10,0,.30,.72,wet);
+  // The pole under the cups sits lower than the one under the handles.
+  const bamboo=new THREE.MeshStandardMaterial({color:'#d7b577',map:bambooGrain(),roughness:.74});
+  const node=new THREE.MeshStandardMaterial({color:'#d7bc83',roughness:.77});
+  const binding=new THREE.MeshStandardMaterial({color:'#332b21',roughness:.95});
+  const hoop=(radius,w)=>new THREE.CylinderGeometry(radius,radius,w,10,1,true);
+  for(const z of [-.42,-.068,.496]){
+    const r=z===-.068?.028:.036,y=z===-.068?1.171:1.174;
+    rack.put(new THREE.CylinderGeometry(r,r,2.45,12).rotateZ(Math.PI/2).translate(0,y,z),bamboo,false);
+    for(const side of [-1,1]){
+      rack.put(new THREE.CircleGeometry(r*.78,12).rotateY(side*Math.PI/2).translate(side*1.226,y,z),binding);
+      for(const u of [.34,.79,1.14])rack.put(hoop(r+.002,.013).rotateZ(Math.PI/2).translate(u*side,y,z),node);
+    }
+    for(const x of [-.94,0,.94])for(const side of [-1,1]){
+      // The two lashings wrap opposite diagonals of the touching cylinders.
+      const loop=[];
+      for(let j=0;j<10;j++){
+        const upper=j<5,a=(j%5)*Math.PI/4+(upper?0:Math.PI),c=Math.cos(a);
+        const h=(upper?y:1.111)+(upper?r+.004:.036)*Math.sin(a);
+        loop.push(new THREE.Vector3(x+side*.036*c,h,z+(r+.004)*c));
+      }
+      rack.put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop,true),12,.0045,4,true),binding);
     }
   }
-  for(const x of [-.94,0,.94]){
-    const rest=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.05,10),bamboo);rest.rotation.x=Math.PI/2;rest.position.set(x,1.08,0);g.add(rest);
+  for(const x of [-.94,0,.94])rack.put(new THREE.CylinderGeometry(.032,.032,1.13,10).rotateX(Math.PI/2).translate(x,1.111,0),bamboo,false);
+  const guide=sign('手水 · Rinse your hands',.86,.20);guide.position.set(0,1.50,-.47);g.add(guide);
+  rack.box(.89,.228,.033,0,1.50,-.489,binding);
+  for(const x of [-.30,.30])rack.box(.025,.38,.025,x,1.29,-.49,bamboo);
+  rack.put(new THREE.CylinderGeometry(.037,.037,.624,12).rotateX(Math.PI/2+.109).translate(.68,1.254,-.48),bamboo,false);
+  for(const z of [-.74,-.425,-.40,-.246]){
+    rack.put(hoop(.04,.016).rotateX(Math.PI/2+.109).translate(.68,1.22-(z+.17)*.109,z),z<-.5||z>-.3?node:binding);
   }
-  const guide=sign('手水 · Rinse your hands',.72,.24);guide.position.set(0,1.48,-.48);g.add(guide);
-  for(const x of [-.30,.30])box(.025,.38,.025,x,1.29,-.49,bamboo,g);
-  const spout=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.62,10),bamboo);spout.rotation.x=Math.PI/2;spout.position.set(.68,1.22,-.48);g.add(spout);
-  const stream=new THREE.Mesh(new THREE.CylinderGeometry(.009,.014,.25,6),new THREE.MeshStandardMaterial({color:'#a9c4b5',transparent:true,opacity:.45,roughness:.2}));stream.position.set(.68,1.09,-.17);g.add(stream);
-  const metal=new THREE.MeshStandardMaterial({color:'#b7bbaf',metalness:.65,roughness:.3,side:THREE.DoubleSide});
+  rack.flush();
+  const metal=new THREE.MeshStandardMaterial({color:'#c1b9a3',metalness:.47,roughness:.26,side:THREE.DoubleSide});
   for(const [i,x] of [-.58,.50].entries()){
-    const ladle=new THREE.Group();ladle.userData.ladle=true;ladle.position.set(x,1.095,.06);ladle.rotation.y=i?-.22:.25;
+    const ladle=new THREE.Group();ladle.userData.ladle=true;ladle.position.set(x,1.2215,.06);ladle.rotation.y=i?-.22:.25;
     box(.035,.025,.85,0,0,.34,i?bamboo:materialsWood(),ladle);
     const bowl=new THREE.Mesh(new THREE.CylinderGeometry(.11,.10,.075,20,1,true),metal);bowl.position.set(0,.015,-.12);ladle.add(bowl);
     const bottom=new THREE.Mesh(new THREE.CircleGeometry(.10,20),metal);bottom.rotation.x=-Math.PI/2;bottom.position.set(0,-.022,-.12);ladle.add(bottom);g.add(ladle);
@@ -134,82 +129,42 @@ export function refineRomonShrubs(mesh){
   mesh.geometry=leaves;mesh.material=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9});mesh.castShadow=false;
 }
 
-// Mapped Juyosho footprint: OSM way/105449708. Counter details inferred from
-// reception photographs; the specific goshuin window is not independently mapped.
+// Earlier interactive Juyosho. Its position and counter are part of the
+// original scene. Only replace the two plain slabs when all three agree.
+function refineWestCounter(object,materials){
+  const find=(w,h,d)=>object.children.find(o=>{
+    const p=o.geometry?.parameters;
+    return p?.width===w&&p?.height===h&&p?.depth===d;
+  });
+  const body=find(4.8,3.4,8.8),roof=find(6,.65,9.8),counter=find(.6,1.05,8.2);
+  if(!body||!roof||!counter||counter.position.x!==2.4||counter.position.y!==.55||counter.position.z!==0)return;
+  const g=new THREE.Group();g.name='West Juyosho display';g.rotation.y=Math.PI/2;
+  const finishes=receptionFinishes(materials);
+  buildReceptionWing(g,finishes,westCounter);
+  g.userData.counterGoods=buildWestCounterGoods(g,finishes.goods,westCounter);
+  object.remove(body,roof);object.add(g);
+  body.geometry.dispose();roof.geometry.dispose();
+}
+
+// Mapped Juyosho footprint OSM way/105449708. The animated demonstration
+// keeps its original opening on the lower terrace. See docs/precinct-reception.md.
 export function buildReception(root,features,ground,m,colliders){
   const footprint=features.buildings.find(b=>b.id==='way/105449708');if(!footprint)return null;
   const p=footprint.points,a=p[1],b=p[2],yaw=-Math.atan2(b[2]-a[2],b[0]-a[0]);
-  const g=new THREE.Group();g.name='Mapped shrine reception';g.position.set(a[0],ground(a[0],a[2]),a[2]);g.rotation.y=yaw;
-  const wood=materialsWood(),dark=new THREE.MeshStandardMaterial({color:'#20221e',roughness:1});
-  const vermilion=new THREE.MeshStandardMaterial({color:'#ad3826',roughness:.78});
-  const timberMaps=m.architecturalSurfaceLibrary?.getMaps('timber');
-  if(timberMaps){Object.assign(wood,timberMaps);wood.color.set('#eee9df');wood.bumpScale=.002;}
-  const metricWood=mesh=>{if(mesh.material!==wood||!timberMaps)return mesh;const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal,uv=mesh.geometry.attributes.uv;for(let i=0;i<p.count;i++){const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i)),nz=Math.abs(n.getZ(i));uv.setXY(i,ny>=nx&&ny>=nz?p.getX(i):nx>=nz?p.getZ(i):p.getX(i),ny>=nx&&ny>=nz?p.getZ(i):p.getY(i));}return mesh;};
-  const levels=receptionLevels(a,yaw,ground);
-  let activeRise=null;
-  const raisedBox=(w,h,d,x,y,z,material,parent)=>metricWood(box(w,h,d,x,y+(activeRise??(x>levels.split+.1?levels.rise:0)),z,material,parent));
-  const wings=[{x:5.8,z:3.9,w:11.6,d:7.8},{x:20.46,z:3.9,w:17.72,d:7.8},{x:5.8,z:9.73,w:11.6,d:3.86}];
-  for(const wing of wings){
-    const {x,z,w,d}=wing,rise=x>levels.split?levels.rise:0;activeRise=rise;
-    if(z>8){
-      // The service window is an actual opening, not a dark decal over a solid
-      // building. Keep a shallow interior behind the rigged counter attendant.
-      raisedBox(w,3,.16,x,1.5,z-d/2+.08,m.plasterMat,g);
-      for(const side of [-1,1])raisedBox(.16,3,d,x+side*(w/2-.08),1.5,z,m.plasterMat,g);
-      const front=z+d/2-.08;
-      raisedBox(1.4,3,.16,.7,1.5,front,m.plasterMat,g);
-      raisedBox(w-3.1,3,.16,(w+3.1)/2,1.5,front,m.plasterMat,g);
-      raisedBox(1.7,1.20,.16,2.25,.60,front,m.plasterMat,g);
-      raisedBox(1.7,.55,.16,2.25,2.725,front,m.plasterMat,g);
-      raisedBox(1.7,1.45,.08,2.25,1.85,10.85,dark,g);
-    }else raisedBox(w,3.0,d,x,1.5,z,m.plasterMat,g);
-    box(w+.18,.34+rise,d+.18,x,(.34+rise)/2,z,m.entryStoneMat,g);
-    // Expand both axes: the former end faces were coplanar with the plaster.
-    raisedBox(w+.04,.65,d+.04,x,.65,z,vermilion,g);
-    for(const side of [-1,1]){
-      const ex=x+side*(w/2+.035);
-      for(const dz of [-d/2+.10,0,d/2-.10])raisedBox(.10,2.95,.12,ex,1.7,z+dz,wood,g);
-      for(const y of [1.02,2.65,3.05])raisedBox(.10,.12,d+.12,ex,y,z,wood,g);
-      // Closed gable infill; avoids the exposed black underside at the ends.
-      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute([ex,3+rise,z-d/2,ex,4.12+rise,z,ex,3+rise,z+d/2],3));geo.computeVertexNormals();
-      const infill=new THREE.Mesh(geo,m.plasterMat);infill.material=m.plasterMat.clone();infill.material.side=THREE.DoubleSide;g.add(infill);
-    }
-    for(const side of [-1,1]){
-      const ez=z+side*(d/2+.035);
-      raisedBox(w+.12,.14,.10,x,2.95,ez,wood,g);
-      for(let px=x-w/2+.1;px<x+w/2;px+=2.4){
-        if(z>8&&side===1&&px>1.4&&px<3.1)continue;
-        raisedBox(.10,2.9,.10,px,1.6,ez,wood,g);
-      }
-      raisedBox(w+1.05,.16,.12,x,3.12,z+side*(d/2+.6),wood,g);
-    }
-    const roof=new THREE.BufferGeometry(),v=[],uv=[];
-    const corner=[[-w/2-.5,3.15,-d/2-.6],[w/2+.5,3.15,-d/2-.6],[-w/2-.5,4.15,0],[w/2+.5,4.15,0],[-w/2-.5,3.15,d/2+.6],[w/2+.5,3.15,d/2+.6]];
-    for(const i of [0,2,1,1,2,3,2,4,3,3,4,5]){const q=corner[i];v.push(q[0]+x,q[1]+rise,q[2]+z);uv.push(q[0]/2,q[2]/2);}
-    roof.setAttribute('position',new THREE.Float32BufferAttribute(v,3));roof.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));roof.computeVertexNormals();
-    const rm=m.roofMat.clone();rm.color.set('#66716a');rm.side=THREE.DoubleSide;g.add(new THREE.Mesh(roof,rm));
-    const cx=a[0]+Math.cos(yaw)*x+Math.sin(yaw)*z,cz=a[2]-Math.sin(yaw)*x+Math.cos(yaw)*z;
+  const levels=receptionLevels(a,yaw,ground),finishes=receptionFinishes(m);
+  const g=new THREE.Group();g.name='Mapped shrine reception';g.position.set(a[0],levels.base,a[2]);g.rotation.y=yaw;
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const at=(x,y,z)=>[a[0]+c*x+s*z,levels.base+y,a[2]-s*x+c*z];
+  const [low,high]=receptionCounters(levels);
+  for(const wing of [low,high])buildReceptionWing(g,finishes,wing);
+  // Keep the three existing volumes separate so the stepped return remains
+  // traversable and the same actor and stamp are retained by scene batching.
+  for(const [x,z,w,d,rise]of [[5.8,3.9,11.6,7.8,0],[20.46,3.9,17.72,7.8,levels.rise],[5.8,9.73,11.6,3.86,0]]){
+    const [cx,,cz]=at(x,0,z);
     colliders.push({type:'box',args:[cx,cz,w/2,d/2,yaw,g.position.y,g.position.y+rise+4.2,'shrine_reception']});
   }
-  activeRise=null;
-  for(const [start,end,z] of [[.65,10.9,11.69],[12.3,28.6,7.84]]){
-    const w=end-start;
-    if(z>10){
-      for(const [a,b] of [[start,1.4],[3.1,end]])raisedBox(b-a,1.25,.045,(a+b)/2,1.82,z,dark,g);
-    }else raisedBox(w,1.25,.045,(start+end)/2,1.82,z,dark,g);
-    raisedBox(w+.2,.12,.47,(start+end)/2,1.15,z+.20,wood,g);
-    for(let x=start;x<end;x+=.24)raisedBox(.018,.28,.04,x,2.28,z+.06,wood,g);
-    raisedBox(w,.035,.045,(start+end)/2,2.12,z+.07,wood,g);
-    raisedBox(w,.14,.20,(start+end)/2,2.50,z+.05,vermilion,g);
-    for(let x=start;x<=end;x+=1.25)raisedBox(.075,2.4,.12,x,1.65,z+.03,vermilion,g);
-    for(let x=start+.35;x<end;x+=1.7){
-      if(z>10&&x+.325>1.4&&x-.325<3.1)continue;
-      raisedBox(.65,.035,.34,x,1.24,z+.17,m.plasterMat,g);
-
-    }
-  }
-  g.userData.counterGoods=buildReceptionCounterGoods(g,{wood,paper:m.plasterMat,cloth:vermilion,levels});
-  const title=sign('授与所 · Shrine reception',6,.48);title.position.set(5.8,2.78,11.85);g.add(title);
-  const counter=sign('御朱印 · Goshuin',2,.30);counter.position.set(2.2,2.25,11.85);g.add(counter);
-  g.userData.receptionLevels=levels;root.add(g);return {id:footprint.id,levels,detail:'inferred counter layout on mapped footprint'};
+  g.userData.counterGoods=buildReceptionCounterGoods(g,{...finishes.goods,levels});
+  g.userData.receptionLevels=levels;root.add(g);
+  const merchantEmitters=[at(3.42,2.56,low.z+1.07),at(8.56,2.56,low.z+1.07),at(20.2,high.rise+2.56,high.z+1.07)];
+  return {id:footprint.id,levels,merchantEmitters,setMode:finishes.setMode,detail:'Inferred counter layout on mapped footprint'};
 }

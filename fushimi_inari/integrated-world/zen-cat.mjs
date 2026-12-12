@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import {loadCompressedGLB} from './compressed-glb.mjs';
 import {withinZenInteractionReach} from './zen-interaction-reach.mjs';
 
-const CAT_URL=new URL('../assets/models/cat/Mugi.glb?v=cat-natural-2',import.meta.url).href;
+const CAT_URL=new URL('../assets/models/cat/Mugi.glb?v=cat-tabby-1',import.meta.url).href;
 // One seated anatomical skin, with all paw IK baked offline.
 // Runtime blends authored clips; it never deforms vertices or solves IK on CPU.
 export function createZenCat({assembly,camera,journey,onAction=()=>{},loadAsset=()=>loadCompressedGLB(CAT_URL)}){
  const group=new THREE.Group();group.name='Mugi · station cat';group.userData.zenMoment='cat';
  const floor=assembly.keihanStation?.spec?.platformFloor,roots=[],materials=new Set(),geometries=new Set(),textures=new Set(),skeletons=new Set();
  let disposed=false,blocked=false,phase='watching',started=-Infinity,recorded=false,familiar=false,head=null,loaded=false;
- let modelRoot=null,mixer=null,actions=null,current=null,activeTime=0,poseSince=0,nextStretch=11.5,gazeYaw=0;
+ let modelRoot=null,mixer=null,actions=null,current=null,activeTime=0,poseSince=0,nextStretch=11.5;
+ let gazeYaw=0,gazePitch=0,earTilt=0;
  const stats={cats:0,loadedModels:0,batches:0,triangles:0,materials:0,lights:0,textures:0,bones:0,clips:0,pose:'idle',loadError:null,get familiar(){return familiar;}};
  if(!Number.isFinite(floor))return {group,interactionRoots:roots,stats,ready:Promise.resolve(),update(){},dispose(){}};
  const recognize=state=>{if(state?.moments?.cat){familiar=true;recorded=true;}};recognize(journey?.snapshot?.());const unsubscribe=journey?.subscribe?.(recognize);
@@ -60,10 +61,23 @@ export function createZenCat({assembly,camera,journey,onAction=()=>{},loadAsset=
   if((stats.pose==='groom'||stats.pose==='greet')&&activeTime-poseSince>=current.getClip().duration-.3){pose('idle');nextStretch=activeTime+25;}
   if(phase==='watching'&&stats.pose==='idle'&&activeTime>=nextStretch)pose('groom');
   mixer.update(step);
-  const recognizing=familiar&&distance<16,wanted=Math.atan2(group.position.x-camera.position.x,group.position.z-camera.position.z)-group.rotation.y;
-  const yaw=phase==='greeting'||recognizing?THREE.MathUtils.clamp(Math.atan2(Math.sin(wanted),Math.cos(wanted)),-.18,.18):0;
-  gazeYaw+=(yaw-gazeYaw)*(1-Math.exp(-step*3));
-  // This unkeyed gaze joint avoids accumulating rotations over a mixer track.
-  head.rotation.y=gazeYaw;
+  // The visitor looks down from standing height. Aim from the neck
+  // joint, not the seat origin, without disturbing the authored paw reach.
+  const dx=group.position.x-camera.position.x,dz=group.position.z-.129-camera.position.z;
+  const dy=camera.position.y-group.position.y-.238;
+  const front=dz>0&&Math.abs(dy)<1.78&&distance<(familiar?16:8.4);
+  const awake=front&&stats.pose!=='groom',age=activeTime-started;
+  const yaw=awake?THREE.MathUtils.clamp(Math.atan2(dx,dz),-.18,.18):0;
+  const target=awake?THREE.MathUtils.clamp(Math.atan2(dy,Math.hypot(dx,dz)),0,.73):0;
+  const greeting=phase==='greeting',relaxed=phase==='purring';
+  const attention=greeting?1:relaxed?.71:familiar?.79:.62;
+  // A brief cock of the head as the visitor offers a hand, then the
+  // original sniff. Petting settles the chin and softens the head tilt.
+  const curiosity=awake&&greeting?Math.sin(Math.PI*Math.min(1,age/2.35))**2:0;
+  const tilt=(dx<0?-1:1)*curiosity*.14;
+  gazeYaw=THREE.MathUtils.damp(gazeYaw,yaw,3.7,step);
+  gazePitch=THREE.MathUtils.damp(gazePitch,target*attention,4.7,step);
+  earTilt=THREE.MathUtils.damp(earTilt,tilt,7,step);
+  head.rotation.set(gazePitch,gazeYaw,earTilt,'YXZ');
  },dispose(){if(disposed)return;disposed=true;unsubscribe?.();loaded=false;const index=assembly.legacy.interactables.indexOf(group);if(index>=0)assembly.legacy.interactables.splice(index,1);delete group.userData.interactable;group.removeFromParent();releaseModel();}};
 }

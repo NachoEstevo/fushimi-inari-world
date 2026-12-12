@@ -13,6 +13,12 @@
   font-family:"Segoe UI",system-ui,sans-serif;
   font-size:14px}
 
+.sky-dissolve {
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none}
 [hidden] {
   display:none!important}
 button,select,input {
@@ -465,16 +471,22 @@ details {
   color:var(--ink);
   line-height:1.65;
   box-shadow:0 12px 36px #0002}
+#interaction-stack {
+  position:fixed;z-index:29;bottom:calc(94px + env(safe-area-inset-bottom,0px));
+  left:50%;transform:translateX(-50%);pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;
+  max-width:calc(100vw - 40px)
+}
+body.journal-open #interaction-stack,body.photo-mode #interaction-stack {display:none}
 #interaction-hint,#interaction-feedback {
-  position:fixed;left:50%;transform:translateX(-50%);z-index:12;
   max-width:calc(100vw - 40px);width:max-content;pointer-events:none;
   color:#fffdf4;background:#17201bd9;border:1px solid #ffffff28;
   border-radius:24px;font-size:12px;line-height:1.5;text-align:center;
   text-shadow:0 1px 3px #0005;backdrop-filter:blur(8px)
 }
-#interaction-hint {bottom:104px;padding:7px 13px;display:flex;align-items:center;gap:9px}
+#interaction-hint {padding:7px 13px;display:flex;align-items:center;gap:9px}
 #interaction-hint kbd {display:grid;place-items:center;width:22px;height:22px;border:1px solid #ffffff70;border-radius:5px;font-family:inherit;font-size:12px}
-#interaction-feedback {bottom:151px;padding:9px 15px}
+#interaction-feedback {max-width:min(410px,calc(100vw - 40px));padding:9px 15px;overflow-wrap:anywhere}
 #interaction-hint[hidden],#interaction-feedback[hidden],.photo-mode #interaction-hint,.photo-mode #interaction-feedback {display:none}
 #interaction strong {
   display:block;

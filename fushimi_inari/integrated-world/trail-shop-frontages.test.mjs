@@ -70,13 +70,14 @@ test('only identified shops use bounded atlas patches and the mapped finish owns
  }
 });
 
+function silhouettes(b,{info,parts}=observation(b)){
+ const {a,b:end}=trailShopFront(b);
+ const ux=(end[0]-a[0])/info.facadeWidth,uz=(end[1]-a[1])/info.facadeWidth;
+ return parts.map(({k,p})=>({k,h:p[1]-info.frontFloor,u:(p[0]-a[0])*ux+(p[2]-a[1])*uz,v:(p[0]-a[0])*uz-(p[2]-a[1])*ux}));
+}
+
 test('counter merchandise stays on the shop side and a registered path supplies the threshold datum',()=>{
  const ganriki=stores[1],suginoya=stores[2];
- const silhouettes=b=>{
-  const {info,parts}=observation(b),{a,b:end}=trailShopFront(b);
-  const ux=(end[0]-a[0])/info.facadeWidth,uz=(end[1]-a[1])/info.facadeWidth;
-  return parts.map(({k,p})=>({k,h:p[1]-info.frontFloor,u:(p[0]-a[0])*ux+(p[2]-a[1])*uz,v:(p[0]-a[0])*uz-(p[2]-a[1])*ux}));
- };
  const bales=silhouettes(ganriki).filter(p=>p.k==='shop-print'&&p.h>.72&&p.h<1.05&&p.u>2&&p.u<3&&p.v>.28&&p.v<.68);
  assert.ok(bales.length>300,'the bound bale silhouettes occupy the offering counter');
  const cups=silhouettes(suginoya).filter(p=>p.h>.78&&p.h<.88&&['glazing','plaster'].includes(p.k)&&p.v>.37&&p.v<.69);
@@ -89,19 +90,51 @@ test('counter merchandise stays on the shop side and a registered path supplies 
 
 test('shop galleries have seated stone returns, thick counter edges and an open room facing Ōmatsu',()=>{
  for(const building of stores){
-  const {parts,info}=observation(building),front=trailShopFront(building),width=info.facadeWidth;
-  const ux=(front.b[0]-front.a[0])/width,uz=(front.b[1]-front.a[1])/width;
-  const local=parts.map(({k,p})=>({k,y:p[1]-info.frontFloor,u:(p[0]-front.a[0])*ux+(p[2]-front.a[1])*uz,
-   v:(p[0]-front.a[0])*uz-(p[2]-front.a[1])*ux}));
-  for(const edge of [0,width])assert.ok(local.some(p=>p.k==='mineral'&&Math.abs(p.u-edge)<.001&&p.v>.48&&p.y<-.10),'stone end buried below porch');
+  const view=observation(building),{info}=view,width=info.facadeWidth;
+  const local=silhouettes(building,view);
+  for(const edge of [0,width])assert.ok(local.some(p=>p.k==='mineral'&&Math.abs(p.u-edge)<.001&&p.v>.48&&p.h<-.10),'stone end buried below porch');
   if(info.kind==='hyotei'){
    assert.ok(local.some(p=>p.k==='glazing'&&p.v>2.8),'rear sash lies beyond the open seating area');
-   assert.ok(local.some(p=>p.k==='timber'&&p.v>1.5&&Math.abs(p.y-.75)<.001),'low dining tables inside the room');
+   assert.ok(local.some(p=>p.k==='timber'&&p.v>1.5&&Math.abs(p.h-.75)<.001),'low dining tables inside the room');
   }else{
    const top=info.kind==='ganriki'?.72:.78;
    const frontEdge=info.kind==='ganriki'?.26:.24;
    const lip=local.filter(p=>p.k==='timber'&&Math.abs(p.v-frontEdge)<.001);
-   assert.ok(lip.some(p=>Math.abs(p.y-top)<.001)&&lip.some(p=>p.y>top-.09&&p.y<top-.07),'the counter has both edges of its solid fascia');
+   assert.ok(lip.some(p=>Math.abs(p.h-top)<.001)&&lip.some(p=>p.h>top-.09&&p.h<top-.07),'the counter has both edges of its solid fascia');
   }
  }
+});
+
+test('the Ganriki-tei return meets the plinth, carries battens and keeps the offerings on the counter',()=>{
+ const building=stores[1],local=silhouettes(building);
+ assert.ok(local.length/3<1000);
+ const side=local.filter(p=>p.u<.13&&p.v>.85);
+ assert.ok(side.every(p=>p.u>-.002),'the gable stays inside the mapped side');
+ assert.ok(side.some(p=>p.k==='mineral'&&p.h<-.5),'masonry runs behind the projecting counter');
+ assert.ok(side.some(p=>p.k==='timber'&&p.h>3.2),'the closed gable rises to the ridge');
+ const uprights=side.filter(p=>p.k==='timber'&&p.h>.05&&p.h<2.4);
+ assert.ok(new Set(uprights.map(p=>p.v.toFixed(2))).size>20);
+ const offerings=local.filter(p=>p.h>.716&&p.h<1.01&&p.v>.4&&p.v<.56);
+ assert.ok(offerings.some(p=>p.k==='shop-print'&&p.u<1.65),'small votive gates');
+ assert.ok(offerings.some(p=>p.k==='mineral'&&p.u>2.7),'wrapped candles');
+ assert.ok(offerings.every(p=>p.h>=.72-1e-5));
+});
+
+test('the central sash opens through both skins, with bounded geometry at the highest approach',()=>{
+ const building=stores[0],parts=[],ring=building.points.slice(0,-1);
+ const info=appendTrailShop({building,ring,approachHeight:120,ground,append:(k,p)=>parts.push({k,p})});
+ const local=silhouettes(building,{info,parts});
+ assert.ok(parts.length/3<1000);
+ const center=info.facadeWidth*.53;
+ const rear=local.filter(p=>p.v>7&&p.k==='glazing');
+ assert.ok(rear.some(p=>p.u<center-2.9)&&rear.some(p=>p.u>center+2.9));
+ // No triangle in the end wall may cover the view through the middle pane.
+ for(let i=0;i<local.length;i+=3){
+  const tri=local.slice(i,i+3);
+  if(tri.every(p=>p.v>7)&&tri.some(p=>p.u<center)&&tri.some(p=>p.u>center)){
+   assert.ok(tri.every(p=>p.h<1.21)||tri.every(p=>p.h>2.0));
+  }
+ }
+ const cups=local.filter(p=>Math.abs(p.h-.875)<.001);
+ assert.ok(cups.some(p=>p.v>4.5)&&cups.some(p=>p.v<2.3));
 });

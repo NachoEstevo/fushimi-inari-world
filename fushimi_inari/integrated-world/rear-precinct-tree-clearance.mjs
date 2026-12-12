@@ -1,4 +1,4 @@
-const IDS=['way/305214596','way/1287564336'];
+const IDS=['way/305214596','way/1287564336','way/952815193'];
 function intersects(x,z,r,ring){
  let inside=false;
  for(let i=0,j=ring.length-1;i<ring.length;j=i++){

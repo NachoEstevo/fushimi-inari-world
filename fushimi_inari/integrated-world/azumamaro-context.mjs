@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {buildKaguraden} from './kaguraden.mjs';
 
 // Permanent nearby context: OSM rings own the walls and footprint. Heights,
 // roof-volume decomposition and facade vocabulary are visual estimates only.
@@ -6,10 +7,9 @@ export const azumamaroContextIds=['way/305214608','way/305214609','way/952815193
 const contextSpecs=[
   {id:azumamaroContextIds[0],name:'Mapped former residence study',height:2.75,roofs:[[-9.65,4.80,25.45,34.05,'z',1.25],[-11.85,.80,31.45,34.15,'x',.65],[1.35,4.95,34.05,36.55,'z',.65]]},
   {id:azumamaroContextIds[1],name:'Mapped former residence ritual storehouse',height:2.65,roofs:[[-16.60,-12.48,17.70,22.02,'z',1.05]]},
-  {id:azumamaroContextIds[2],name:'Mapped eastern Kaguraden context',height:3.05,roofs:[[40.20,48.65,17.85,33.10,'z',1.65],[38.75,40.15,17.90,29.90,'z',.45],[48.75,60.90,24.35,33.00,'x',1.25],[40.25,47.90,33.15,35.20,'x',.60],[54.70,59.70,21.70,24.40,'z',.65]]},
 ];
 
-export function buildAzumamaroContext(root,features,surfaces,materials,colliders){
+export function buildAzumamaroContext(root,features,surfaces,materials,colliders,options={}){
   const plaster=new THREE.MeshStandardMaterial({color:'#c8c2ad',roughness:.96});
   const timber=new THREE.MeshStandardMaterial({color:'#655747',roughness:.94});
   const tile=materials.roofMat.clone();tile.color.set('#626965');tile.side=THREE.DoubleSide;
@@ -55,5 +55,7 @@ export function buildAzumamaroContext(root,features,surfaces,materials,colliders
     }
     root.add(group);groups.push(group);
   }
+  const stage=buildKaguraden(root,features,surfaces,materials,colliders,options);
+  if(stage)groups.push(stage);
   return groups;
 }

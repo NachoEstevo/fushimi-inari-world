@@ -1,12 +1,14 @@
+import {presentSenbei} from './visitor-serving.mjs';
+import {dressVisitor} from './visitor-wardrobe.mjs';
 import * as THREE from 'three';
 import {createPersonInteraction,posePersonGreeting} from './person-interaction.mjs?v=living-20261105';
-import {bindPersonPresence,personGazeTarget,updatePersonGaze,posePersonPresence} from './person-presence.mjs';
+import {bindPersonPresence,observePasserby} from './person-presence.mjs';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {createVisitorClothTexture,prepareVisitorTemplate} from './visitor-appearance.mjs';
 import {SpatialCollisionWorld} from './collision.mjs';
-import {createVisitorState,stepVisitor} from './visitor-navigation.mjs';
-import {bindVisitorRig,resetVisitorRig,captureVisitorPose,poseVisitorGait} from './visitor-rig.mjs';
+import {createVisitorState,moveVisitor,planViewStop} from './visitor-navigation.mjs';
+import {bindVisitorRig,resetVisitorRig,captureVisitorPose,poseVisitorGait,setVisitorStride} from './visitor-rig.mjs';
 
 export const STREET_PERSON_RADIUS=.36;
 // Anchors select a short part of an existing mapped public street, not a new
@@ -21,7 +23,7 @@ export const STREET_PATROLS=[
  ['hommachi-south','way/79699850',-157,-10],
  ['omotesando-west','way/105449722',-133,10],
  ['omotesando-middle','way/105449722',-108,9],
- ['omotesando-torii','way/105449722',-83,7],
+ ['omotesando-torii','way/105449722',-94,8],
  ['urasando-street','way/297888106',-129,-85],
  // Additional walkers occupy separate clear eight-metre portions of the
  // existing streets; appended seeds preserve every earlier starting pose.
@@ -128,18 +130,49 @@ export function poseStreetVendor(rig,root,time,phase=0){
  poseVendorArm(rig['UpperArm.L'].bone,rig['LowerArm.L'].bone,-.20+Math.sin(time*.8+phase)*.035,workspace);
 }
 
+// Match the actual counter displays and shop axes, including the grill on
+// the opposite side of the street. A missing store leaves the route alone.
+function streetViews(assembly){
+ const views=new Map();
+ for(const s of assembly.keihanFrontages?.storefronts??[]){
+  const a=s.points?.[s.edge];
+  if(!a)continue;
+  const display=s.kind==='senbei'?[1,.69,1.32,-.246]:
+   s.kind==='soft-serve'?[2,1.06,1.39,-.30]:s.kind==='grill'?[3,s.width*.32,1.15,-.40]:null;
+  if(!display)continue;
+  const [index,u,height,v]=display;
+  const x=a[0]+s.t[0]*u+s.n[0]*v,z=a[2]+s.t[1]*u+s.n[1]*v;
+  views.set('west-food-street-'+index,[x,s.floor+height,z]);
+ }
+ // The aligned Ichiban torii was already placed. Look up the far post,
+ // using the actual position of the column after its width correction.
+ const pillars=assembly.colliders?.filter(c=>c.args.at(-1)==='ichiban_torii');
+ if(pillars?.length===2){
+  const [x,z,,base]=pillars[pillars[0].args[1]>pillars[1].args[1]?0:1].args;
+  views.set('omotesando-west',[x,base+4.62,z]);
+ }
+ return views;
+}
+
 export function installKeihanStreetLife(assembly,{loadAsset,plan=planKeihanStreetLife(assembly),onStats}={}){
  const owner=new THREE.Group();owner.name='Keihan street pedestrians and food attendants';assembly.root.add(owner);
+ const views=streetViews(assembly);
  const people=plan.routes.map((route,i)=>{
-  const state=createVisitorState(route,i),start=Math.min(route.points.length-2,Math.floor(route.points.length*((i%3)/3)));
-  [state.x,state.y,state.z]=route.points[start];state.target=start+1;state.pause=.4+i*.21;
-  return {state,vendor:false,index:i};
+  const start=Math.min(route.points.length-2,Math.floor(route.points.length*((i%3)/3)));
+  const state=createVisitorState(route,i,start);state.pause=.4+i*.21;
+  const landmark=views.get(route.zone);
+  return {state,vendor:false,index:i,landmark,stop:planViewStop(route,landmark)};
  });
  for(const vendor of plan.vendors)people.push({state:{...vendor,travel:0,phase:0},vendor:true,index:people.length});
  for(const p of people){
   p.root=new THREE.Group();p.root.name=p.vendor?`Food attendant · ${p.state.id}`:`Street visitor · ${p.state.route.zone}`;
   p.root.position.set(p.state.x,p.state.y+.015,p.state.z);p.root.rotation.y=p.state.yaw;p.root.visible=false;
-  p.interaction=createPersonInteraction({vendor:p.vendor,seed:p.index,zone:'street',kind:p.state.kind});p.root.userData.interactable=p.interaction.data;
+  p.interaction=createPersonInteraction({vendor:p.vendor,seed:p.index,zone:p.state.route?.zone,kind:p.state.kind});p.root.userData.interactable=p.interaction.data;
+  if(p.state.kind==='senbei')p.root.userData.presentServing=(order,model,stock)=>{
+   if(!p.root.visible||!p.bones)return false;
+   p.serving=presentSenbei(p,order,model,stock);
+   return !!p.serving;
+  };
   assembly.legacy?.interactables?.push(p.root);
   p.root.matrixAutoUpdate=false;p.root.updateMatrix();owner.add(p.root);
  }
@@ -148,7 +181,7 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan=planKeihanStree
  const stats={pedestrians:plan.routes.length,attendants:plan.vendors.length,omitted:plan.omitted,active:0,animated:0,loadedModels:0,assetRequests:0,loadErrors:0,loading:false};
  const loader=new GLTFLoader(),files=['Casual_Male','Casual_Female','Kimono_Female'];
  let loading=null,lastTime=null,lastReport=-Infinity,disposed=false,clothTexture=null,wasBlocked=false;
- const preparedOwners=new Set(),sources=new Set(),variantsByAsset=new Map();
+ const preparedOwners=new Set(),wardrobe=new Set(),sources=new Set(),variantsByAsset=new Map();
  const releaseSource=asset=>{const geometries=new Set(),materials=new Set();asset.scene.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of [o.material].flat())materials.add(m);}});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();};
  function beginLoading(){
   if(loading||disposed)return loading;
@@ -165,10 +198,12 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan=planKeihanStree
     // Fixed attendants retain their counter reach; only walkers shorten arms.
     const armFactor=p.vendor?1:.85;
     if(!variants.has(armFactor)){const prepared=prepareVisitorTemplate(source,{clothTexture,armFactor});variants.set(armFactor,prepared);preparedOwners.add(prepared);}
-    const asset=variants.get(armFactor),model=clone(asset.scene),bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),scale=(p.vendor?1.65:p.index%2?1.64:1.76)/size.y;
+    const asset=variants.get(armFactor),model=clone(asset.scene),bounds=asset.bounds,height=bounds.max.y-bounds.min.y,scale=(p.vendor?1.65:p.index%2?1.64:1.76)/height;
     if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid street visitor dimensions');
-    model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;p.root.add(model);
+    p.eyeHeight=height*scale*.874;model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;p.root.add(model);
     model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+    p.elder=dressVisitor(model,p.vendor?p.state.kind:p.state.route.zone,wardrobe);
+    if(!p.vendor)setVisitorStride(p.state,model,p.elder);
     p.mixer=new THREE.AnimationMixer(model);
     const idle=asset.animations.find(a=>/idle/i.test(a.name))??asset.animations[0];
     if(idle){const action=p.mixer.clipAction(idle);action.play();action.time=p.index*.63%idle.duration;action.timeScale=.85+(p.index%3)*.05;}
@@ -190,11 +225,10 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan=planKeihanStree
     const s=p.state,d=Math.hypot(s.x-eye.x,s.z-eye.z),dy=Math.abs(s.y+1.7-eye.y);
     if(d<72&&dy<26)beginLoading();
     p.root.visible=streetPersonVisible(p.root.visible,d,dy)&&!!p.bones;
-    if(!p.root.visible)continue;stats.active++;
+    if(!p.root.visible){p.serving=null;continue;}stats.active++;
     const greeting=p.interaction.progress();
     if(!p.vendor){
-     if(greeting===null)stepVisitor(s,dt,p.blockers);
-     else{s.travel=0;const angle=Math.atan2(eye.x-s.x,eye.z-s.z)-s.yaw;s.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,dt*4);}
+     moveVisitor(p,eye,dt,greeting);
      p.root.position.set(s.x,s.y+.015,s.z);p.root.rotation.y=s.yaw;p.root.updateMatrix();
     }
     // The animation clock advances only nearby. Far bodies update at 15 Hz,
@@ -204,18 +238,17 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan=planKeihanStree
     const animationDt=Math.min(.1,p.animationDebt);p.animationDebt=0;p.animationTime=(p.animationTime??0)+animationDt;stats.animated++;
     resetVisitorRig(p.bones);p.mixer.update(animationDt);captureVisitorPose(p.bones);
     if(p.vendor)poseStreetVendor(p.bones,p.root,p.animationTime,p.index);
-    else{p.gait=THREE.MathUtils.damp(p.gait??0,s.travel>0?1:0,9,animationDt);poseVisitorGait(p.bones,s.phase,p.gait);}
-    const target=personGazeTarget(eye.x-s.x,eye.y-s.y-1.55,eye.z-s.z,s.yaw);
-    p.gaze=updatePersonGaze(p.gaze??0,target,animationDt);
-    posePersonPresence(p.bones,p.animationTime,p.index,p.gait??0,p.gaze);
+    else{p.gait=THREE.MathUtils.damp(p.gait??0,s.travel>0?1:0,9,animationDt);poseVisitorGait(p.bones,s.phase,p.gait,s.radiansPerMeter);}
+    observePasserby(p,eye,animationDt,greeting);
     posePersonGreeting(p.bones,greeting,p.interaction.gesture);
+    if(p.serving&&!p.serving(animationDt))p.serving=null;
    }
    if(time-lastReport>1){lastReport=time;onStats?.({...stats});}
   },dispose(){
    if(disposed)return;disposed=true;owner.removeFromParent();
    for(const p of people){const targets=assembly.legacy?.interactables,index=targets?.indexOf(p.root);if(index>=0)targets.splice(index,1);p.mixer?.stopAllAction();if(p.model)p.mixer?.uncacheRoot(p.model);
     const skeletons=new Set();p.root.traverse(o=>{if(o.isSkinnedMesh)skeletons.add(o.skeleton);});for(const skeleton of skeletons)skeleton.dispose();}
-   for(const prepared of preparedOwners)prepared.dispose();for(const asset of sources)releaseSource(asset);clothTexture?.dispose();
+   for(const material of wardrobe)material.dispose();for(const prepared of preparedOwners)prepared.dispose();for(const asset of sources)releaseSource(asset);clothTexture?.dispose();
   }
  };
 }

@@ -20,6 +20,22 @@ export function stonePalette(materials){
   };
 }
 
+// Strip along a 3D curve, with the given local rectangular cross-section.
+// Each face has its own normal. The mitres meet at the same vertices.
+export function sweep(parts,mat,steps,at){
+  const v=[];
+  let a=at(0);
+  for(let i=1;i<=steps;i++){
+    const b=at(i/steps);
+    for(let j=0;j<4;j++){
+      const k=(j+1)%4;
+      v.push(...a[j],...b[j],...b[k],...a[j],...b[k],...a[k]);
+    }
+    a=b;
+  }
+  parts.sheet(v,mat);
+}
+
 export function staticParts(group){
   const batches=new Map();let primitiveCount=0;
   function put(geometry,material,metricUV=true){

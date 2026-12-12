@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {merchantDisplay} from './keihan-merchant-display.mjs';
+import {initialToriiInscriptionProfile,toriiInkTiles} from './torii-inscriptions.mjs?v=mountain-walk-3';
 
 // June 2012 east-facing street view: a donor name board on open timber
 // framing, behind the lane shoulder. Dimensions and exact offset are inferred.
@@ -21,30 +23,44 @@ export function buildAzumamaroCourtDetails(root,features,surfaces,materials,coll
   // building. Do not stretch the detail across a path if source geometry changes.
   if(!clear(start,z)||!clear(end,z))return null;
   const group=new THREE.Group();group.name='Azumamaro lateral donor plaque board and planted shoulder';root.add(group);
-  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=256;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#c9b992';ctx.fillRect(0,0,128,256);
-  // Tiny broken ink marks evoke inscriptions without inventing donor names.
-  ctx.strokeStyle='#635d50';ctx.lineWidth=3;
-  for(let row=0;row<12;row++){
-    const y=18+row*18;
-    ctx.beginPath();ctx.moveTo(56+(row%3)*3,y);ctx.lineTo(69,y+5);ctx.moveTo(65,y-2);ctx.lineTo(61,y+11);
-    if(row%2===0){ctx.moveTo(52,y+8);ctx.lineTo(74,y+8);}ctx.stroke();
+  const canvas=document.createElement('canvas');canvas.width=288;canvas.height=224;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#e2bd8a';ctx.fillRect(0,0,288,224);
+  for(let i=0;i<288;i+=5){
+    ctx.fillStyle=i%2?'#8c4b271f':'#d9c29537';ctx.fillRect(i,0,2,224);
+  }
+  // The names are not legible in the reference. Reuse the five collective
+  // dedications, leaving the sixth cell bare for side and rear faces.
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let i=0;i<5;i++){
+    const text=toriiInkTiles[initialToriiInscriptionProfile(i).recordIndex*2];
+    const cx=24+i*48;
+    ctx.fillStyle='#9c7148';ctx.fillRect(cx-22,0,3,224);ctx.fillRect(cx-2,11,4,4);
+    ctx.fillStyle=i%2?'#402817':'#34261e';
+    ctx.font=(i%2?'600':'500')+' 35px "Yu Mincho", "MS Mincho", serif';
+    for(let j=0;j<text.length;j++)ctx.fillText(text[j],cx,45+j*(text.length===4?46:36));
   }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
-  const plaque=new THREE.MeshStandardMaterial({map:texture,roughness:1});
+  const plaque=new THREE.MeshStandardMaterial({map:texture,roughness:1,vertexColors:true});
   const timber=new THREE.MeshStandardMaterial({color:'#777b71',roughness:1});
   const iron=new THREE.MeshStandardMaterial({color:'#54584f',roughness:.92,metalness:.22});
-  const dummy=new THREE.Object3D(),matrices=[],center=(start+end)/2;
-  const put=(x,y,z,sx,sy,sz)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();matrices.push(dummy.matrix.clone());};
+  const dummy=new THREE.Object3D(),center=(start+end)/2;
   const box=(w,h,d,x,y,z,mat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;group.add(m);return m;};
   // Three rows of separate donor plaques sit above the open support legs.
   const slats=Math.floor(width/.10),tierHeight=.42;
+  const board=merchantDisplay([0,z],[0,-1],0,id=>{
+    const column=id==='paper'?5:id;
+    return [(column+.04)/6,0,(column+.96)/6,1];
+  });
+  const washes=['#e1d8c9','#f6ecd7','#fcf7ec','#dbcfbb','#fef2d3'];
   for(let tier=0;tier<3;tier++)for(let i=0;i<slats;i++){
-    const x=start+(i+.5)*width/slats,y=surfaces.terrainHeight(x,z);
-    put(x,y+.66+tier*tierHeight+tierHeight/2,z,width/slats-.009,tierHeight-.025,.035);
+    const x=start+(i+.5)*width/slats,y=surfaces.terrainHeight(x,z)+.66+tier*tierHeight+tierHeight/2;
+    const w=width/slats-.009,h=tierHeight-.025,t=Math.abs(Math.floor(Math.sin(i*71+tier*88)*263));
+    const tint=washes[Math.floor(t/5)%5],l=-x-w/2,r=-x+w/2;
+    board.block(-x,y,0,w,h,.035,tint,t%5,'post');
+    board.quad([r,y-h/2,-.0175],[l,y-h/2,-.0175],[l,y+h/2,-.0175],[r,y+h/2,-.0175],tint);
   }
-  const plaques=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),plaque,matrices.length);
-  matrices.forEach((m,i)=>plaques.setMatrixAt(i,m));plaques.receiveShadow=true;plaques.name='Three tiers of tan donor plaques with indistinct ink marks';group.add(plaques);
+  const plaques=new THREE.Mesh(board.finish(),plaque);
+  plaques.receiveShadow=true;plaques.name='Three tiers of collective dedications';group.add(plaques);
   const bays=Math.ceil(width/2.1);
   for(let i=0;i<=bays;i++){
     const x=start+i*width/bays,y=surfaces.terrainHeight(x,z);

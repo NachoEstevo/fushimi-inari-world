@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {pathSampler} from './spatial.mjs';
 import {toriiMaterials} from './torii-materials.mjs';
+import {westBankBuilding} from './yotsutsuji-west-bank.mjs';
 import {yotsuForecourt} from './site-grading.mjs';
+import {teaHouseGlazing,teaPanelUV} from './tea-house-glazing.mjs';
 import {yotsutsujiRetainingPlan,buildYotsutsujiRetaining,retainingBuilding,retainingEdgeIndex} from './yotsutsuji-retaining.mjs';
 import {buildYotsutsujiSupportsR95} from './yotsutsuji-support-r95.mjs?v=mountain-walk-1';
 import {yotsutsujiWestStairCutout,yotsutsujiCourtPieces} from './yotsutsuji-court-clearance.mjs';
@@ -34,14 +36,23 @@ export const teaHouses=[
   {id:'way/626313775',name:'Nishimura-tei · annex',floor:163.45,height:5.4,front:'north'},
   {id:'way/626313685',name:'Okumura-tei',floor:171.7,height:3.2,front:'west'}
 ];
-export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces){
+export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces,{glazing=teaHouseGlazing(),terrainPositions}={}){
   const group=new THREE.Group();group.name='Yotsutsuji mapped tea houses';root.add(group);
   const retainingPlan=yotsutsujiRetainingPlan(features,ground,teaHouses.find(b=>b.id===retainingBuilding).floor);
   let retainingEdge=null;
-  const wood=new THREE.MeshStandardMaterial({color:0x493c2c,normalMap:legacy.materials.vermilionMat.normalMap,normalScale:new THREE.Vector2(.2,.2),roughness:.88});
-  const glass=new THREE.MeshStandardMaterial({color:0x53685c,roughness:.38,metalness:.15});
+  const cedar=legacy.materials.architecturalSurfaceLibrary?.getMaps('timber');
+  const wood=new THREE.MeshStandardMaterial({color:cedar?0xbda58f:0x59422f,...cedar,bumpScale:.002,roughness:.91});
+  const glass=glazing.material;
   const box=(w,h,d,x,y,z,material,yaw=0)=>{
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    if(material===wood||material===legacy.materials.stoneMat){
+      const {position,normal,uv}=mesh.geometry.attributes;
+      for(let i=0;i<position.count;i++){
+        const u=Math.abs(normal.getX(i))>.5?position.getZ(i):position.getX(i);
+        const v=Math.abs(normal.getY(i))>.5?position.getZ(i):position.getY(i);
+        uv.setXY(i,u+x*.29,v+z*.32);
+      }
+    }
     mesh.position.set(x,y,z);mesh.rotation.y=yaw;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;
   };
   for(const spec of teaHouses){
@@ -76,7 +87,8 @@ export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces){
     points.forEach((a,i)=>{
       const b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
       const yaw=-Math.atan2(dz,dx),x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;
-      const front=spec.front==='north'?z<minZ+3:x<minX+1.5;
+      const north=spec.front==='north'&&z<minZ+3&&Math.abs(dx)>Math.abs(dz);
+      const front=north||(x<minX+1.5&&Math.abs(dz)>Math.abs(dx));
       const retained=spec.id===retainingBuilding&&i===retainingEdgeIndex&&retainingPlan;
       const bottom=retained?retainingPlan.bottom:Math.min(spec.floor-.3,ground(x,z)-.3);
       if(retained)retainingEdge=buildYotsutsujiRetaining(group,retainingPlan,legacy.materials.stoneMat);
@@ -92,11 +104,12 @@ export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces){
           p[0],wallTop,p[2],q[0],roofY(q[0]),q[2],p[0],roofY(p[0]),p[2]);
       }
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(gable,3));g.computeVertexNormals();
-      const gm=wood.clone();gm.side=THREE.DoubleSide;gm.normalMap=null;
+      const gm=wood.clone();gm.side=THREE.DoubleSide;
+      g.setAttribute('uv',new THREE.Float32BufferAttribute(gable.flatMap((v,j)=>j%3===0?[v+gable[j+2],gable[j+1]]:[]),2));
       const infill=new THREE.Mesh(g,gm);infill.castShadow=true;group.add(infill);
       colliders.push({type:'box',args:[x,z,len/2,.18,yaw,bottom,spec.floor+spec.height,'tea_house_wall']});
       if(!front||len<2)return;
-      const normal=spec.front==='north'?[0,-1]:[-1,0];
+      const sign=north?Math.sign(dx):-Math.sign(dz),normal=[dz/len*sign,-dx/len*sign];
       const bays=Math.max(1,Math.floor(len/1.4));
       for(let j=0;j<=bays;j++){
         const px=a[0]+dx*j/bays+normal[0]*.18,pz=a[2]+dz*j/bays+normal[1]*.18;
@@ -105,9 +118,24 @@ export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces){
         const wx=a[0]+dx*(j+.5)/bays+normal[0]*.15,wz=a[2]+dz*(j+.5)/bays+normal[1]*.15;
         const levels=spec.height>4?[1.55,4.15]:[1.6];
         for(const level of levels){
-          box(len/bays-.16,1.35,.055,wx,spec.floor+level,wz,glass,yaw);
+          const panel=box(len/bays-.16,1.35,.055,wx,spec.floor+level,wz,glass,yaw);
+          teaPanelUV(panel.geometry,level>3?4+(j+i)%3:(j+i)%4);
           for(const offset of [-.68,.68])box(len/bays,.07,.10,wx,spec.floor+level+offset,wz,wood,yaw);
-          box(.045,1.35,.08,wx,spec.floor+level,wz,wood,yaw);
+          const u=wx+normal[0]*.038,v=wz+normal[1]*.038;
+          box(.042,1.35,.065,u,spec.floor+level,v,wood,yaw);
+          box(len/bays-.10,.044,.064,u,spec.floor+level+.36,v,wood,yaw);
+          if(level>3){
+            // Timber balcony rail and spindles at the lower half of each pane.
+            box(len/bays,.065,.06,wx+normal[0]*.16,spec.floor+level-.16,wz+normal[1]*.16,wood,yaw);
+            for(let k=0;k<7;k++){
+              const t=((k+.5)/7-.5)/bays;
+              box(.023,.53,.028,wx+normal[0]*.16+dx*t,spec.floor+level-.43,wz+normal[1]*.16+dz*t,wood,yaw);
+            }
+          }
+        }
+        for(let k=0;k<6;k++){
+          const t=((k+.5)/6-.5)/bays;
+          box(.026,.69,.043,wx+dx*t,spec.floor+.40,wz+dz*t,wood,yaw);
         }
       }
       box(len,.10,1.05,x+normal[0]*.5,spec.floor+2.8,z+normal[1]*.5,roofMat,yaw);
@@ -116,7 +144,13 @@ export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces){
       // Timber fascia, lower sill and rainwater downpipe. Positions/dimensions
       // are inferred fittings on the already mapped shell, not surveyed items.
       box(len,.14,.12,x+normal[0]*.94,spec.floor+2.70,z+normal[1]*.94,wood,yaw);
-      box(len,.11,.34,x+normal[0]*.25,spec.floor+.82,z+normal[1]*.25,wood,yaw);
+      // The refrigerator sits against the first-floor wall; the exposed
+      // shelf stops either side of it instead of protruding through its case.
+      const intervals=spec.id==='way/301527779'&&i===0?[[0,2.51],[3.69,len]]:[[0,len]];
+      for(const [a0,b0]of intervals){
+        const t=(b0+a0)/(2*len);
+        box(b0-a0,.11,.34,a[0]+dx*t+normal[0]*.25,spec.floor+.82,a[2]+dz*t+normal[1]*.25,wood,yaw);
+      }
       const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.55,8),roofMat);
       pipe.position.set(a[0]+dx*.035+normal[0]*.35,spec.floor+1.37,a[2]+dz*.035+normal[1]*.35);
       pipe.castShadow=true;group.add(pipe);
@@ -181,5 +215,6 @@ export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces){
     }
   }
   const underside=buildYotsutsujiSupportsR95(group,surfaces,ground,legacy.materials.stoneMat);
-  return {buildings:teaHouses.length,gates:gateCount,footprints:teaHouses.map(s=>s.id),retainingEdge,underside,status:'OSM footprints; reference-informed facades; inferred heights'};
+  const westBuilding=westBankBuilding(group,features,ground,terrainPositions,legacy.materials,wood);
+  return {westBuilding,buildings:teaHouses.length,gates:gateCount,footprints:teaHouses.map(s=>s.id),retainingEdge,underside,status:'OSM footprints; reference-informed facades; inferred heights'};
 }

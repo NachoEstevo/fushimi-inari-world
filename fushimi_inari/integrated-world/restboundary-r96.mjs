@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {omokaruCobbleLayoutR96,okushaCobbles} from './okusha-cobbles.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 
 // Live primary OSM API checked 2026-10-23. Both POIs/canopy already occur in
@@ -10,20 +11,7 @@ export const omokaruCanopyIdR96='way/1051656818';
 // Source close photograph: broad shallow stone shoulder, slightly swept lip.
 // Keep crown contact at1.559m so the retained orb's baseline remains seated.
 export const omokaruLanternCapR96={half:[.222,.195,.135,.065],height:[1.42,1.405,1.46,1.55]};
-export function omokaruCobbleLayoutR96(length){
-  const stones=[];let seed=9617;
-  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  for(let row=0;row<7;row++){
-    let x=-.20*(row%2);
-    while(x<length){
-      const width=.29+random()*.18,height=.205+random()*.045;
-      const left=Math.max(0,x),right=Math.min(length,x+width);
-      if(right-left>.06)stones.push({s:(left+right)/2,y:.125+row*.231+(random()-.5)*.025,width:right-left,height,depth:.105+random()*.04,tilt:(random()-.5)*.30});
-      x+=width+.012;
-    }
-  }
-  return stones;
-}
+export {omokaruCobbleLayoutR96};
 export function omokaruEaveBracesR96(footprint,base){
   return [[0,3],[3,0],[1,2],[2,1]].map(([from,to])=>{
     const a=footprint[from],b=footprint[to],len=Math.hypot(b[0]-a[0],b[2]-a[2]),reach=Math.min(.46,len*.24);
@@ -53,25 +41,17 @@ export function buildRestBoundaryR96(root,features,materials,colliders,ground){
   group.userData={restBoundaryR96:true,sourceIds:[...omokaruStoneIdsR96,omokaruCanopyIdR96,omokaruRearFenceR96.id],
     provenance:'Exact primary OSM POIs, roof outline and fence segment; official Omokaru photograph informs cobble base/canopy. Wall height, roof heights, joinery and cobble sizes estimated.'};
   const p=staticParts(group),stone=materials.entryStoneMat,red=materials.vermilionMat;
-  const dark=new THREE.MeshStandardMaterial({color:'#43382b',roughness:.96,side:THREE.DoubleSide}),mortar=new THREE.MeshStandardMaterial({color:'#787a70',roughness:1});
-  const cobbleMats=['#858d82','#a1a69a','#727e71'].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+  const dark=new THREE.MeshStandardMaterial({color:'#43382b',roughness:.96,side:THREE.DoubleSide});
   const [a,b]=rear,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len;
   // Source fence is east of both mapped stones and the rear public footway.
   // Centered .22m base never uses the old misplaced wall's x/z footprint.
   for(let i=0;i<Math.ceil(len/.30);i++){
     const t=(i+.5)/Math.ceil(len/.30),x=a[0]+dx*t,z=a[1]+dz*t,y=rearSeats[0]+(rearSeats[1]-rearSeats[0])*t;
-    const core=new THREE.BoxGeometry(.22,1.65,len/Math.ceil(len/.30)+.005);core.rotateY(Math.atan2(dx,dz));core.translate(x,y+.825,z);p.put(core,mortar);
     const board=new THREE.BoxGeometry(.06,1,.095);board.rotateY(Math.atan2(dx,dz));board.translate(x,y+2.15,z);p.put(board,red);
   }
-  const cobbles=omokaruCobbleLayoutR96(len),tangentYaw=Math.atan2(dx,dz);
-  for(let i=0;i<cobbles.length;i++){
-    const c=cobbles[i],t=c.s/len,y=rearSeats[0]+(rearSeats[1]-rearSeats[0])*t;
-    // Local X is the shallow wall normal, Z is its horizontal tangent. The
-    // previous implementation accidentally made narrow vertical egg columns.
-    const g=new THREE.SphereGeometry(1,8,6);g.scale(c.depth,c.height/2,c.width/2);g.rotateX(c.tilt);g.rotateY(tangentYaw);
-    g.translate(a[0]+dx*t+nx*.105,y+c.y,a[1]+dz*t+nz*.105);p.put(g,cobbleMats[i%3]);
-    if(i%3===0&&c.y<1.45){const fill=new THREE.SphereGeometry(1,7,5);fill.scale(.07,.035,.065);fill.rotateY(tangentYaw);fill.translate(a[0]+dx*t+nx*.13,y+c.y+c.height/2+.022,a[1]+dz*t+nz*.13);p.put(fill,cobbleMats[(i+1)%3]);}
-  }
+  const cobbles=omokaruCobbleLayoutR96(len);
+  const bank=okushaCobbles([{a,b,seats:rearSeats,stones:cobbles,rows:7}],materials);
+  p.put(bank.geometry,bank.material,false);
   for(const h of [1.73,2.45])p.beam([a[0],rearSeats[0]+h,a[1]],[b[0],rearSeats[1]+h,b[1]],.045,red,.045,4);
   // Roof outline is the source polygon, not an invented new footprint.
   const base=Math.max(...seats),cx=fp.reduce((s,q)=>s+q[0],0)/4,cz=fp.reduce((s,q)=>s+q[2],0)/4;

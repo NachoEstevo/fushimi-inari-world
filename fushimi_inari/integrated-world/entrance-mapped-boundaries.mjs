@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {basinHedgeGap} from './entrance-roadside-basin.mjs?v=62';
+import {cedarBoards,clippedHedge,limePlaster,plinthStone} from './omotesando-finishes.mjs';
+import {buildAvenueBeds} from './omotesando-beds.mjs';
 
 export const entranceMappedWallIds=Object.freeze(['way/1133052410','way/1133052420','way/1133052413','way/1133052417','way/1133052418','way/1133052438','way/1133052435']);
 export const entranceMappedHedgeIds=Object.freeze(['way/1133052411','way/1133052412','way/1133053711','way/1051333119','way/1133052439']);
@@ -13,13 +15,19 @@ export function buildEntranceMappedBoundaries(root,barriers,ground,materials,col
   let seatedSections=0,groundIntrusionSections=0,buriedWallSections=0,maxGroundIntrusion=0;
   const sample=(x,z)=>{const y=ground(x,z);if(!Number.isFinite(y))throw new Error('Nonfinite mapped boundary ground at '+x+','+z);return y;};
   const group=new THREE.Group();group.name='Mapped outer Omotesando walls and hedges';
-  const plaster=new THREE.MeshStandardMaterial({color:'#e0dfd5',roughness:.96});
-  const timber=new THREE.MeshStandardMaterial({color:'#594d3e',roughness:.96});
+  const plaster=new THREE.MeshStandardMaterial({color:'#e0dfd5',map:limePlaster(),roughness:.96});
+  const timber=new THREE.MeshStandardMaterial({color:'#594d3e',map:cedarBoards(),roughness:.96});
+  const ashlar=new THREE.MeshStandardMaterial({color:'#cfc7b4',map:plinthStone(),roughness:.97});
   const stone=materials.entryStoneMat??materials.stoneMat;
-  const hedgeStone=stone.clone();hedgeStone.color.set('#64675d');
-  const hedgeRock=new THREE.IcosahedronGeometry(1,1);hedgeRock.computeBoundingBox();
-  const rockSize=new THREE.Vector3();hedgeRock.boundingBox.getSize(rockSize);hedgeRock.scale(1/rockSize.x,1/rockSize.y,1/rockSize.z);
-  const hedgeCore=new THREE.MeshStandardMaterial({color:'#33432b',roughness:1});
+  const hedgeStone=ashlar.clone();hedgeStone.color.set('#aca392');
+  // Continuous bearing faces, with a narrow bevel at the ground and cope.
+  const hedgeRock=new THREE.BoxGeometry(1,1,1,1,3,1),p=hedgeRock.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),rim=Math.abs(y)>.4;
+    p.setXYZ(i,p.getX(i)*(rim?.91:1),rim?y:Math.sign(y)*.342,p.getZ(i)*(rim?.89:1));
+  }
+  hedgeRock.computeVertexNormals();
+  const hedgeCore=new THREE.MeshStandardMaterial({color:'#33432b',map:clippedHedge(),roughness:1});
   const roof=new THREE.MeshStandardMaterial({color:'#555e5d',roughness:.9});
   const batches=new Map(),dummy=new THREE.Object3D(),cube=new THREE.BoxGeometry(1,1,1);
   const put=(mat,x,y,z,sx,sy,sz,yaw=0,slope=0)=>{
@@ -46,6 +54,9 @@ export function buildEntranceMappedBoundaries(root,barriers,ground,materials,col
     const hedge=hedgeIds.has(way.id);if(!hedge&&!wallIds.has(way.id))continue;
     if(!Array.isArray(way.points)||way.points.some(p=>!Number.isFinite(p[0])||!Number.isFinite(p[1])))throw new Error('Invalid mapped barrier points: '+way.id);
     const stoneEdgedHedge=hedge&&stoneEdgedHedgeIds.has(way.id);
+    // The two corners nearest the gate show pale granite bases. The dark
+    // wainscot is confined to the lower avenue (iqK2tg-TxbY 00:27–00:57).
+    const masonry=['way/1133052417','way/1133052420','way/1133052418'].includes(way.id);
     const tagged=parseFloat(way.tags?.height),height=Number.isFinite(tagged)&&tagged>.3?tagged:(hedge ? .90 : 2.1);
     let lengthTotal=0;
     for(let segment=1;segment<way.points.length;segment++){
@@ -76,10 +87,11 @@ export function buildEntranceMappedBoundaries(root,barriers,ground,materials,col
             Math.min(actualGround[i]-.07,ya+.10),Math.min(actualGround[i+1]-.07,yb+.10),ya+.17,yb+.17,nx,nz);
           // Video0:28: roughly .75m of dark timber below the white panels,
           // with horizontal rails and restrained vertical board joints.
-          put(timber,x,floor+.525,z,step,.71,.29,yaw,slope);
+          put(masonry?ashlar:timber,x,floor+.525,z,step,.71,.29,yaw,slope);
           put(plaster,x,floor+(.90+height)/2,z,step,height-.90,.28,yaw,slope);
-          for(const y of [.22,.51,.88])put(timber,x,floor+y,z,step,.065,.34,yaw,slope);
-          for(let j=0;j<4;j++)for(const side of [-1,1]){
+          if(masonry)put(ashlar,x,floor+.88,z,step,.065,.34,yaw,slope);
+          else for(const y of [.22,.51,.88])put(timber,x,floor+y,z,step,.065,.34,yaw,slope);
+          if(!masonry)for(let j=0;j<4;j++)for(const side of [-1,1]){
             const offset=(j-1.5)*step/4;
             put(timber,x+ux*offset+nx*.155*side,floor+.525+slope*offset,z+uz*offset+nz*.155*side,.027,.66,.025,yaw,slope);
           }
@@ -94,7 +106,7 @@ export function buildEntranceMappedBoundaries(root,barriers,ground,materials,col
           const stoneHeight=stoneEdgedHedge?Math.min(.32,height*.40):0;
           if(stoneEdgedHedge)for(let j=0;j<3;j++){
             const offset=(j-1)*step/3;
-            put(hedgeStone,x+ux*offset,floor+stoneHeight/2+slope*offset,z+uz*offset,step/3+.018,stoneHeight,.73,yaw,slope);
+            put(hedgeStone,x+ux*offset,floor+stoneHeight/2+slope*offset,z+uz*offset,step/3+.002,stoneHeight,.73,yaw,slope);
           }
           const coreHeight=stoneEdgedHedge?(height-stoneHeight)*.90+.012*Math.sin(i*2.4):height*.82+.018*Math.sin(i*2.4);
           // Interior hedges retain the same leaf silhouette and collider; the
@@ -108,7 +120,7 @@ export function buildEntranceMappedBoundaries(root,barriers,ground,materials,col
         // Pale-plaster panel divisions are estimated at at most3m, using
         // the existing segment profile rather than waving with each DEM sample.
         const bays=Math.ceil(length/3);
-        for(let i=0;i<=bays;i++){
+        if(!masonry)for(let i=0;i<=bays;i++){
           const t=i/bays,x=a[0]+dx*t,z=a[1]+dz*t,y=profileHeight(t);
           for(const side of [-1,1])put(timber,x+nx*.16*side,y+(.17+height)/2,z+nz*.16*side,.085,height-.17,.045,yaw);
         }
@@ -132,6 +144,7 @@ export function buildEntranceMappedBoundaries(root,barriers,ground,materials,col
     }
     built.push({id:way.id,kind:hedge?'hedge':'wall',length:lengthTotal,height,heightSource:Number.isFinite(tagged)?'OSM height tag':'visual estimate'});
   }
+  buildAvenueBeds(group,Array.isArray(barriers)?barriers:barriers.ways??[],sample,colliders);
   for(const list of [...batches.values(),pitchedPanels,tiles,hedgeLeaves])for(const matrix of list){
     if(matrix.elements.some(value=>!Number.isFinite(value)))throw new Error('Nonfinite mapped boundary transform');
   }

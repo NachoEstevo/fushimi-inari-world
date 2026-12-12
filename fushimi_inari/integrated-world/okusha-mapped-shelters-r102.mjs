@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import {staticParts,shide} from './mountain-landmarks-geometry.mjs';
+import {basinSurface} from './temizuya-basin.mjs';
+import {basinGranite} from './temizuya-textures.mjs';
+import {createBasinWaterAppearance} from './water-appearance.mjs';
+import {foldedPaperPair,tintJoinery as paint} from './temizuya-joinery.mjs';
+import {staticParts} from './mountain-landmarks-geometry.mjs';
 
 export const okushaTemizuyaIdR102='way/1267862163';
 export const okushaTemizuyaPhotoR102='https://stat.ameba.jp/user_images/20200601/23/shouta09/1a/b8/j/o0800045014767795377.jpg';
@@ -33,47 +37,105 @@ export function buildOkushaMappedSheltersR102(root,features,materials,ground,col
   group.position.set(a[0],0,a[2]);group.rotation.y=-Math.atan2(uz,ux);
   group.userData={okushaMappedSheltersR102:true,osm:roof.id,source:okushaTemizuyaPhotoR102,
     provenance:'Exact mapped roof/tap; observed green gable, four timber posts and rounded basin. Heights/sections inferred; supports use final surface rays.'};
-  const p=staticParts(group),wood=new THREE.MeshStandardMaterial({color:'#6c5845',roughness:.97}),
-    copper=new THREE.MeshStandardMaterial({color:'#67877d',roughness:.86,metalness:.13,side:THREE.DoubleSide}),
-    basin=new THREE.MeshStandardMaterial({color:'#876c57',roughness:.96}),
-    dark=new THREE.MeshStandardMaterial({color:'#353b32',roughness:.94});
-  const stone=materials.entryStoneMat,paper=materials.plasterMat;
+  const p=staticParts(group),maps=materials.architecturalSurfaceLibrary?.getMaps('timber');
+  const wood=new THREE.MeshStandardMaterial({color:maps?'#dfcbc0':'#745c49',...maps,bumpScale:.003,roughness:.91});
+  const copper=new THREE.MeshStandardMaterial({color:'#749387',roughness:.63,metalness:.20,side:THREE.DoubleSide});
+  const stone=materials.entryStoneMat;
+  const trim=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.81});
+  // The signed strips are represented by paper and ink blocks only.
   for(let i=0;i<stations.length;i++){
-    const [x,z]=stations[i],y=seats[i];
-    p.box(.20,.12,.20,x,y+.03,z,stone);p.box(.12,eave-y-.08,.12,x,(eave+y)/2-.04,z,wood);
+    const [x,z]=stations[i],y=seats[i],side=i<2?-1:1;
+    // Chamfered granite shoes retain the original bearing level at +9 cm.
+    const shoe=new THREE.BoxGeometry(.20,.12,.20,1,3,1),pos=shoe.attributes.position;
+    for(let j=0;j<pos.count;j++){
+      const v=pos.getY(j),rise=v>.04?.06:v>0?.045:v>-.04?-.044:-.06;
+      const scale=v>.04?.84:v<-.04?.91:1;
+      pos.setXYZ(j,pos.getX(j)*scale,rise,pos.getZ(j)*scale);
+    }
+    shoe.computeVertexNormals();p.put(shoe.translate(x,y+.03,z),stone);
+    p.box(.12,eave-y-.08,.12,x,(eave+y)/2-.04,z,wood);
+    for(const h of [.107,.32])paint(p.put(new THREE.CylinderGeometry(.095,.095,.027,4,1,true).rotateY(Math.PI/4).translate(x,y+h,z),trim),'#513e37');
     for(const sign of [-1,1]){
-      const x2=x+sign*.20;if(x2<.1||x2>w-.1)continue;
-      p.beam([x,eave-.38,z],[x2,eave-.05,z],.035,wood,.035,6);
+      const x2=x+sign*.245;if(x2<.1||x2>w-.1)continue;
+      p.beam([x,eave-.34,z],[x2,eave-.06,z],.063,wood,.055,4);
+    }
+    const slips=i===2?4:i===1?2:3;
+    for(let j=0;j<slips;j++){
+      const xx=x-.034+.033*(j%3),yy=eave-.28-.086*j;
+      paint(p.box(.041,.136,.003,xx,yy,z+side*.061,trim),j===1?'#a09782':'#d1c6ae');
+      for(let k=0;k<3;k++)paint(p.box(.021-k*.003,.012,.002,xx,yy-.038+k*.036,z+side*.063,trim),'#49453c');
     }
   }
   for(const z of [.15,d-.15])p.box(w-.12,.12,.13,w/2,eave-.04,z,wood);
-  for(const x of [.15,w-.15])p.box(.12,.13,d-.1,x,eave-.02,d/2,wood);
-  // Entire roof, including eaves, stays within the mapped roof polygon.
+  for(const x of [.15,w-.15])p.box(.12,.13,d-.15,x,eave-.1,d/2,wood);
   for(const sign of [-1,1]){
     const z=sign<0?0:d;
-    p.sheet([0,eave,z,w,eave,z,0,ridge,d/2,0,ridge,d/2,w,eave,z,w,ridge,d/2],copper);
-    for(let k=1;k<10;k++){
-      const t=k/10,zz=d/2+(z-d/2)*t,yy=ridge+(eave-ridge)*t;
-      p.box(w,.018,.025,w/2,yy+.01,zz,copper);
+    // Overlapping horizontal copper sheets follow the mapped ridge and eave.
+    for(let k=0;k<13;k++){
+      const z0=d/2+sign*d*k/26,z1=d/2+sign*d*(k+1)/26;
+      const y0=ridge-.42*k/13,y1=ridge-.42*(k+1)/13+.012;
+      p.sheet([0,y0,z0,0,y1,z1,w,y0,z0, w,y0,z0,0,y1,z1,w,y1,z1],copper);
+      p.sheet([0,y1,z1,0,y1-.014,z1,w,y1,z1, w,y1,z1,0,y1-.014,z1,w,y1-.014,z1],copper);
     }
-    p.box(w,.09,.06,w/2,eave-.025,z,wood);
+    p.box(w,.045,.05,w/2,eave-.022,z-sign*.025,copper);
+    p.box(w-.048,.081,.065,w/2,eave-.082,z-sign*.047,wood);
+    for(let k=0;k<=10;k++){
+      const x=.039+k*(w-.078)/10;
+      const rafter=new THREE.BoxGeometry(.051,.089,Math.hypot(d/2,.42)-.052);
+      rafter.rotateX(sign*Math.atan2(.42,d/2)).translate(x,(eave+ridge)/2-.055,(z+d/2)/2);
+      p.put(rafter,wood);
+    }
+    // Straw line suspended between the columns and two pairs of folded paper.
+    const zc=z-sign*.074;
+    for(const s of [-1,1]){
+      paint(p.beam([w/2,eave-.155,zc],[w/2+s*(w/2-.15),eave-.095,zc],.007,trim,.009,5),'#a38c60');
+      const xx=w/2+s*w*.17;
+      paint(p.put(foldedPaperPair(xx,eave-.125,zc,sign,.343),trim),'#f8f5e5');
+    }
   }
-  p.box(w,.10,.11,w/2,ridge+.025,d/2,copper);
-  for(const x of [.15,w-.15])for(const z of [0,d])p.beam([x,eave-.025,z],[x,ridge-.025,d/2],.038,wood,.038,6);
-  // Mineral catchment is buried into all four sampled support corners.
+  p.box(w-.36,.105,.109,w/2,ridge+.025,d/2,copper);
+  p.box(w-.31,.022,.136,w/2,ridge+.082,d/2,copper);
+  for(const x of [.164,w-.164])p.box(.052,.13,.125,x,ridge+.046,d/2,copper);
+
   const [cx,cz]=center;
   p.box(1.48,deck-base,1.04,cx,(deck+base)/2,cz,stone);
-  for(const z of [cz-.49,cz+.49])p.box(1.48,.16,.07,cx,deck+.08,z,stone);
-  for(const x of [cx-.705,cx+.705])p.box(.07,.16,.91,x,deck+.08,cz,stone);
-  const profile=[[0,0],[.48,0],[.62,.14],[.65,.36],[.59,.47],[.48,.45],[.44,.32],[0,.26]].map(q=>new THREE.Vector2(...q));
-  const bowl=new THREE.LatheGeometry(profile,28);bowl.scale(1,1,.61);bowl.translate(cx,deck,cz);p.put(bowl,basin);
-  p.put(new THREE.CylinderGeometry(.42,.42,.015,24).scale(1,1,.58).translate(cx,deck+.285,cz),dark);
-  p.box(1.18,.045,.08,cx,deck+.50,cz,wood);
-  p.box(.15,.19,.15,cx,deck+.58,cz,stone);
-  p.put(new THREE.SphereGeometry(.085,10,6).translate(cx,deck+.73,cz),stone);
-  // Paper folds beneath the source beam; no invented donor names or signs.
-  for(const x of [w*.33,w*.67])shide(p,x,eave-.09,.17,.37,paper);
-  const stats=p.flush();root.add(group);
+  for(const z of [cz-.49,cz+.49]){
+    for(const sign of [-1,1])p.box(.738,.174,.07,cx+sign*.37,deck+.087,z,stone);
+  }
+  for(const x of [cx-.705,cx+.705])p.box(.07,.174,.91,x,deck+.087,cz,stone);
+  paint(p.box(1.37,.007,.93,cx,deck+.002,cz,trim),'#3e3b32');
+  const map=basinGranite();
+  const basin=new THREE.MeshStandardMaterial({color:'#876c57',map,bumpMap:map,bumpScale:.013,roughnessMap:map,roughness:.91});
+  const profile=[[0,0],[.48,0],[.60,.073],[.645,.21],[.655,.33],[.62,.408],[.553,.465],[.464,.454],[.45,.357],[.40,.119],[0,.104]];
+  const bowl=new THREE.LatheGeometry(profile.map(q=>new THREE.Vector2(...q)),32);
+  const points=bowl.attributes.position;
+  for(let i=0;i<points.count;i++){
+    const x=points.getX(i),z=points.getZ(i),y=points.getY(i);
+    const irregular=Math.hypot(x,z)>.47?1+.014*Math.sin(x*29+z*7)+.012*Math.sin(z*39-y*5):1;
+    points.setXYZ(i,x*irregular,y,z*irregular*.61);
+    bowl.attributes.uv.setY(i,y/.47);
+  }
+  bowl.computeVertexNormals();
+  p.put(bowl.translate(cx,deck,cz),basin,false);
+
+  // The hand-washing spout sits in a single upright, beside the timber rests.
+  for(const side of [-1,1])paint(p.box(.578,.033,.088,cx+side*.348,deck+.478,cz,trim),'#c4a575');
+  p.box(.132,.359,.132,cx,deck+.286,cz,stone);
+  p.box(.152,.035,.153,cx,deck+.517,cz,stone);
+  const capProfile=[[0,.532],[.058,.532],[.058,.564],[.082,.574],[.072,.591],[.072,.692],[.086,.703],[.064,.723],[.05,.749],[0,.76]];
+  const cap=new THREE.LatheGeometry(capProfile.map(q=>new THREE.Vector2(...q)),14);
+  paint(p.put(cap.translate(cx,deck,cz),trim),'#797c72');
+  for(const y of [.557,.607,.682])paint(p.beam([cx,deck+y,cz],[cx,deck+y+.012,cz],.076,trim,.078,12),'#524b38');
+  paint(p.beam([cx,deck+.64,cz+.06],[cx,deck+.64,cz+.148],.025,trim,.021,10),'#9c834d');
+  paint(p.put(new THREE.CircleGeometry(.015,10).translate(cx,deck+.64,cz+.149),trim),'#302e26');
+
+  const stats=p.flush();
+  const impact=[0,-.192],pool=new THREE.CircleGeometry(.466,32).scale(1,.61,1);
+  const surface=basinSurface(pool,impact,.044,.238,.008);
+  const water=new THREE.Mesh(surface,createBasinWaterAppearance(null,{impact,wood:true}));
+  water.name='Okusha spring';water.position.set(cx,deck+.405,cz);water.rotation.x=-Math.PI/2;water.receiveShadow=true;
+  group.add(water);stats.triangles+=surface.index.count/3;stats.batches++;stats.primitives+=2;
+  root.add(group);
   for(let i=0;i<stations.length;i++){
     const q=world(...stations[i]);colliders.push({type:'cylinder',args:[...q,.085,seats[i],eave,'okusha_temizuya_post_r102']});
   }

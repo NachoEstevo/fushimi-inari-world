@@ -1,14 +1,15 @@
 // Meters. OSM dimensions/counts are dated survey claims; other dimensions remain
 // inferred from photographs and comparable wooden Inari torii, not a laser survey.
 export const routeSpec = {
-  revision: 8,
+  revision: 9,
   senbon: {
     // First three gates: photographic estimates, not measured 5-go dimensions.
     entrancePillarDiameters: [.21,.195,.18],
     entranceSource:'Basile Morin, 2019-06-10, Double torii path at Fushimi Inari Taisha Shrine (Commons); diameters inferred relative to inner gates',
     pillarDiameter: .15, pillarCenters: 1.82, height: 2.55,
     crossbarUnderside: 1.98, beamWidth: 2.95, blackBaseHeight: .46,
-    spacing:{spacing:.57,minimum:.43,margin:.65},
+    // Common 22 cm kasagi, 6% depth variation and up to 0.012 radians relative yaw.
+    spacing:{spacing:.288,minimum:.26,margin:.65},
     paths: [
       {id:'way/260121328', smallCount:382, largeCount:0},
       {id:'way/377968455', smallCount:396, largeCount:3}

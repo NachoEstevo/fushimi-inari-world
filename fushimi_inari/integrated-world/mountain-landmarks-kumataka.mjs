@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {dressKumatakaAltar,frameKumatakaPlaque,dressKumatakaCabinet,tintKumatakaCloth} from './kumataka-altar.mjs';
 import {stonePalette,staticParts,shide,simpleOfferingTorii} from './mountain-landmarks-geometry.mjs';
 
 const near=(a,b)=>Math.abs(a-b)<.001;
@@ -12,7 +13,8 @@ function openTimberFrame(body,palette){
   const temporary=new THREE.Group(),parts=staticParts(temporary),{wood}=palette;
   const front=-3.79,back=-7.77;
   for(const x of [front,back])for(const z of [-2.48,2.48])parts.box(.20,2.58,.20,x,2.01,z,wood);
-  parts.box(.16,2.52,5.10,back,1.98,0,wood);
+  parts.box(.16,2.52,2.41,back,1.98,0,wood);
+  parts.box(.16,.81,5.10,back,1.125,0,wood);
   for(const z of [-2.46,2.46]){
     parts.box(4.12,.18,.19,-5.8,3.22,z,wood);
     parts.box(4.02,.78,.14,-5.8,1.11,z,wood);
@@ -24,7 +26,8 @@ function openTimberFrame(body,palette){
   }
   // Visible boards and small joints remain within the original protected
   // pavilion footprint. The photograph does not establish a public interior.
-  for(let z=-2.36;z<2.4;z+=.19)parts.box(.014,2.37,.012,back+.087,1.96,z,wood);
+  for(let z=-1.14;z<1.18;z+=.19)parts.box(.014,2.37,.012,back+.087,1.96,z,wood);
+  for(const z of [-2.46,2.46])for(let i=0;i<8;i++)parts.box(.063,1.38,.056,-4.15-i*.47,2.21,z,wood);
   for(const z of [-2.30,2.30])parts.beam([front,2.70,z],[front,3.14,z-Math.sign(z)*.48],.045,wood);
   const stats=parts.flush(),geometry=temporary.children[0].geometry;
   geometry.translate(-body.position.x,-body.position.y,-body.position.z);
@@ -88,15 +91,16 @@ function pitchedRoof(parts,palette){
 function ropeAndFringe(parts,palette){
   const {straw,paper,red,dark,metal}=palette,x=-3.20,start=-2.62,end=2.62;
   const y=z=>3.28-.10*(1-(z/2.62)**2);
-  for(let i=0;i<26;i++){
-    const a=start+(end-start)*i/26,b=start+(end-start)*(i+1)/26;
-    parts.beam([x,y(a),a],[x,y(b),b],.078,straw);
-  }
+  const points=Array.from({length:9},(_,i)=>{
+    const z=start+i*(end-start)/8;
+    return new THREE.Vector3(x,y(z),z);
+  });
+  parts.put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),18,.071,6),straw);
   // Dense, uneven straw fringe is a major photographed feature. Two-segment
   // strips share one opaque, double-sided material and one static batch.
-  for(let i=0;i<176;i++){
-    const z=start+(end-start)*(i+.5)/176,seed=Math.sin((i+1)*127.1)*43758.5453,r=seed-Math.floor(seed);
-    const root=y(z)-.04,length=.36+.48*r+.13*Math.cos(z*2.8),w=.007+.007*r;
+  for(let i=0;i<129;i++){
+    const z=start+(end-start)*(i+.5)/129,seed=Math.sin((i+1)*127.1)*43758.5453,r=seed-Math.floor(seed);
+    const root=y(z)-.04,length=.245+.27*r+.09*Math.cos(z*2.8),w=.007+.007*r;
     const bend=(r-.5)*.08,points=[[x+.015,root,z],[x+.045,root-length*.48,z+bend*.4],[x+.025,root-length,z+bend]];
     for(let j=1;j<points.length;j++){
       const a=points[j-1],b=points[j];
@@ -127,7 +131,7 @@ function interiorOfferings(parts,palette){
   parts.box(1.40,.13,2.21,-6.74,1.285,0,stone);
   parts.box(.28,1.14,.80,-7.16,1.92,0,shaded);
   parts.put(new THREE.CylinderGeometry(.40,.40,.28,12,1,false,0,Math.PI)
-    .rotateZ(Math.PI/2).rotateX(Math.PI/2).translate(-7.16,2.49,0),shaded);
+    .rotateZ(Math.PI/2).translate(-7.16,2.49,0),shaded);
   for(const z of [-.57,.57]){
     const temporary=new THREE.Group(),p=staticParts(temporary);
     simpleOfferingTorii(p,0,0,0,1.13,red,dark);p.flush();
@@ -136,7 +140,7 @@ function interiorOfferings(parts,palette){
       parts.put(mesh.geometry,mesh.material);
     }
   }
-  parts.box(.52,.32,1.53,-5.90,1.10,0,wood);
+  parts.box(.52,.54,1.53,-5.90,.99,0,wood);
   for(let z=-.64;z<.7;z+=.13)parts.box(.48,.027,.038,-5.9,1.274,z,dark);
 }
 
@@ -157,7 +161,9 @@ export function refineKumatakasha(object,materials){
   // Avoid partially changing an unrelated/future source structure.
   if(!body||!roof||!curtain||!plaque)return null;
   const palette=stonePalette(materials);
-  palette.wood.color.set('#494536');palette.shaded.color.set('#565c50');
+  palette.wood.color.set('#494536');palette.shaded.color.set('#b6ab98');
+  const maps=materials.architecturalSurfaceLibrary?.getMaps('timber');
+  if(maps)Object.assign(palette.wood,maps,{bumpScale:.003});
   palette.roof.dispose();palette.roof=(materials.copperRoofMat??materials.roofMat??palette.wood).clone();
   palette.roof.color.set('#848983');palette.roof.roughness=.81;palette.roof.metalness=.22;palette.roof.side=THREE.DoubleSide;
   const frameStats=openTimberFrame(body,palette);
@@ -165,7 +171,12 @@ export function refineKumatakasha(object,materials){
   const details=new THREE.Group();details.name='Kumataka photographed timber pavilion and straw fringe';
   const parts=staticParts(details);
   pitchedRoof(parts,palette);ropeAndFringe(parts,palette);interiorOfferings(parts,palette);
+  dressKumatakaAltar(parts,palette);frameKumatakaPlaque(parts,palette);
   const detailsStats=parts.flush();object.add(details);
+  tintKumatakaCloth(details,palette);
+  for(const house of object.children){
+    if(house.isGroup&&at(house,-3.3,.25,Math.sign(house.position.z)*2.4))dressKumatakaCabinet(house);
+  }
   // The official image shows a vertical plaque suspended over the rope.
   // Preserve the existing vertical calligraphy texture, material and object.
   plaque.geometry.dispose();plaque.geometry=new THREE.BoxGeometry(.10,1.22,.67);plaque.position.set(-2.735,3.77,0);

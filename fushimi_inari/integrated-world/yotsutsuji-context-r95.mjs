@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
+import {addTeaNoren} from './tea-house-noren.mjs';
 import {teaHouses} from './yotsutsuji.mjs';
 
 const NAME='Yotsutsuji registered tea-house frontage context R95';
@@ -43,7 +44,6 @@ export function buildYotsutsujiContextR95(root,features,materials={}){
  // scene. The photograph establishes translucent cover; exact transmission
  // is unmeasured, and this inexpensive approximation remains explicit.
  const cover=new THREE.MeshStandardMaterial({color:'#c3c9bc',roughness:.72,side:THREE.DoubleSide});
- const cloth=new THREE.MeshStandardMaterial({color:'#432d31',roughness:1,side:THREE.DoubleSide});
  const quad=(a,b,c,d,m)=>parts.sheet([...a,...b,...c,...a,...c,...d],m);
  const line=(a,b,r,m)=>parts.beam(a,b,r,m,r,6);
  const [main,annex]=frames;
@@ -82,17 +82,13 @@ export function buildYotsutsujiContextR95(root,features,materials={}){
  }
  for(const [v,h]of [[.12,3.21],[projection,3.08]])line(annex.world(start,v,h),annex.world(end,v,h),.035,metal);
  for(const u of [start,end])line(annex.world(u,.14,2.63),annex.world(u,projection,3.05),.026,metal);
- const curtains=8;
- for(let i=0;i<curtains;i++){
-  const a=start+(end-start)*i/curtains+.025,b=start+(end-start)*(i+1)/curtains-.025;
-  quad(annex.world(a,.25,2.69),annex.world(b,.25,2.69),annex.world(b,.29,2.18),annex.world(a,.29,2.18),cloth);
- }
+ const curtains=addTeaNoren(parts,annex,start,end);
  rainShelters.push({id:'yotsutsuji-annex-canopy',sourceFeature:annex.id,
   points:[annex.world(start,.14,0),annex.world(end,.14,0),annex.world(end,projection,0),annex.world(start,projection,0)],floor:annex.floor,roofY:annex.floor+3.07});
  const stats=parts.flush();
  group.userData={built:true,stats,facades:frames.map(({id,edge,length,floor})=>({id,edge,length,floor})),awnings,rainShelters,canopy:{projection,bays,minHeight:3.07},curtains,
   collidersAdded:0,terrainChanged:false,
   sources:['https://zekkeikana.com/kyoto/fusimiku/fushimiinari/yotsutsuji13.jpg','https://zekkeikana.com/kyoto/fusimiku/fushimiinari/yotsutsuji14.jpg'],
-  limits:'Photographs dated 17 February 2013; ring registration, dimensions, striped intervals and cloth count inferred. Opaque pale panel approximation of translucent cover. No source photograph textures, lettering, new steps, retaining extension or skyline.'};
+  limits:'Photographs dated 17 February 2013; ring registration, dimensions, striped intervals and cloth count inferred. Opaque pale panel approximation of translucent cover. Original printed curtains use the mapped name. No source photograph pixels or surveyed dimensions.'};
  root.add(group);return group.userData;
 }

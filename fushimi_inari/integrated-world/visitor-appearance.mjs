@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 
-const CLOTH=new Set(['Shirt','Pants','Clothes','Band','Belt']);
+const CLOTH=new Set(['Shirt','Pants','Cardigan','Tee','Clothes','Band','Belt']);
 const ARM=/^(UpperArm|LowerArm|Fist)[LR]$/;
 const SEGMENT=/^(UpperArm|LowerArm)[LR]$/;
 const LENGTH=/^(LowerArm|Fist)[LR]$/;
@@ -93,6 +93,7 @@ export function prepareVisitorTemplate(asset,{clothTexture,armFactor=.85}={}){
  // before calculateInverses clears/repopulates that array in Three.
  for(const skeleton of skeletons){skeleton.boneInverses=[];skeleton.calculateInverses();}
  let disposed=false;
- return {scene,animations,stats:{armFactor:armFactor,geometries:ownedGeometries.size,clothMaterials:ownedMaterials.size,textures:1},
+ const bounds=new THREE.Box3().setFromObject(scene);
+ return {scene,animations,bounds,stats:{armFactor:armFactor,geometries:ownedGeometries.size,clothMaterials:ownedMaterials.size,textures:1},
   dispose(){if(disposed)return;disposed=true;for(const geometry of ownedGeometries)geometry.dispose();for(const material of ownedMaterials.values())material.dispose();for(const skeleton of skeletons)skeleton.dispose();if(ownTexture)clothTexture.dispose();}};
 }

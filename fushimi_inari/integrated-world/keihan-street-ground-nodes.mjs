@@ -1,5 +1,5 @@
 import {Fn,If,vec2,vec3,float,mix,smoothstep,max,dot,floor,materialColor,materialNormal,normalView} from 'three/tsl';
-import {makeKeihanStreetGroundMask} from './keihan-street-ground.mjs';
+import {makeKeihanStreetGroundMask,finishCrossingShoulders} from './keihan-street-ground.mjs';
 import {terrainXZ,groundHash} from './courtyard-ground-nodes.mjs';
 export {makeKeihanStreetGroundMask} from './keihan-street-ground.mjs';
 
@@ -26,6 +26,7 @@ export function keihanStreetWeight(layout,coordinates=terrainXZ){
 export function blendKeihanStreetGround(geometry,material,features){
  const layout=makeKeihanStreetGroundMask(features);
  if(!layout||!geometry.attributes?.position)return {built:false,reason:'Keihan street trace unavailable or changed'};
+ finishCrossingShoulders(geometry,features);
  // Static graph expansion retains all mapped corners and the original
  // per-fragment distance mask, including the half-metre smooth transition.
  const weight=keihanStreetWeight(layout);

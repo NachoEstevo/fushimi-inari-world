@@ -1,5 +1,6 @@
 import {createStampHandleGeometry,createCommemorativeInkGeometry} from './reception-stamp-geometry.mjs';
 import * as THREE from 'three';
+import {installPrayerBells} from './naihaiden-offerings.mjs';
 import {createActivity} from './activity-state.mjs';
 import {createKitsune,createAttendant} from './precinct-models.mjs?v=32';
 import {upgradeReceptionAttendant} from './reception-attendant.mjs?v=34';
@@ -17,7 +18,7 @@ export function sculptEntranceFoxes(g){
   }
 }
 
-export function installPrecinctLife(root,legacy,callbacks){
+export function installPrecinctLife(root,legacy,callbacks,offeringGrille){
   const updates=[],world=new THREE.Vector3();
   const register=(object,data)=>{object.userData.interactable={...data,language:'en',note:'Interpretive activity in a reconstructed shrine.'};legacy.interactables.push(object);};
   const foxes=[];root.traverse(o=>{if(o.userData.foxStatue)foxes.push(o);});
@@ -38,8 +39,9 @@ export function installPrecinctLife(root,legacy,callbacks){
     register(person,data);register(paper,data);register(stamp,data);register(seal,data);
     updates.push({object:person,run:()=>{
       const now=performance.now(),t=activity.progress(now),press=Math.sin(Math.PI*t),rig=person.userData.attendantRig;
-      stamp.position.y=1.30-.018*press;person.rotation.x=.025*press;
-      if(!animateImported(now,press)){
+      person.rotation.x=.025*press;
+      if(!animateImported(now,t,stamp)){
+        stamp.position.y=1.30-.018*press;
         rig.head.rotation.y=.055*Math.sin(now*.00045);rig.head.rotation.x=.07*press;
         rig.arms[0].rotation.x=.012*Math.sin(now*.0017);rig.arms[1].rotation.x=-.12*press+.009*Math.sin(now*.0017+1);
       }
@@ -65,5 +67,6 @@ export function installPrecinctLife(root,legacy,callbacks){
     register(rope,data);
     updates.push({object:bell,run:()=>{const t=activity.progress(performance.now()),sway=.14*Math.sin(t*Math.PI*8)*(1-t);bell.rotation.z=sway;rope.rotation.z=sway;rope.position.x=x+sway*.6;}});
   }
-  return {update(camera){for(const update of updates){update.object.getWorldPosition(world);if(camera.position.distanceToSquared(world)<4900)update.run();}},stats:{foxes:foxes.length,attendants:reception?1:0,ladles:ladles.length,bells:bells.length}};
+  if(offeringGrille)updates.push(installPrayerBells(offeringGrille));
+  return {update(camera){for(const update of updates){update.object.getWorldPosition(world);if(camera.position.distanceToSquared(world)<4900)update.run(camera);}},stats:{foxes:foxes.length,attendants:reception?1:0,ladles:ladles.length,bells:bells.length+(offeringGrille?9:0)}};
 }

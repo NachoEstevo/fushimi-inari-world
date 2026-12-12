@@ -27,10 +27,17 @@ export function createPaintedClouds({loadBitmap=loadCloudBitmap,onReady=()=>{}}=
   return {prepare,
     paint(context){
       if(!bitmap||disposed)return false;
-      // Preserve the painted proportions: squeezing a 3:1 atlas across the
-      // whole 360-degree sky flattens the towers. Each bank spans 90 degrees.
-      // Clear margins separate banks and hide the sphere's wrap seam.
-      for(let bank=0;bank<4;bank++)context.drawImage(bitmap,bank*512,350+(bank%2)*6,512,171);
+      // Keep the painted 3:1 aspect. Banks of varying apparent distance and
+      // handedness leave a gap to the west-south-west at sunset.
+      for(const [left,width,base,mirror]of [[0,594,528,false],[612,353,515,true],
+        [976,538,525,true],[1570,478,518,false]]){
+        const height=Math.round(width/3);
+        context.save();
+        context.translate(left+(mirror?width:0),base-height);
+        if(mirror)context.scale(-1,1);
+        context.drawImage(bitmap,0,0,width,height);
+        context.restore();
+      }
       return true;
     },
     get stats(){return {status,error,downloadBytes:status==='idle'?0:AOZORA_CLOUD_ASSET.downloadBytes,

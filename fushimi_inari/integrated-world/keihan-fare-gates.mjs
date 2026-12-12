@@ -1,13 +1,31 @@
 import * as THREE from 'three';
 import {buildKeihanFareGateDetail} from './keihan-fare-gate-detail.mjs';
 
+// A soft edge and dark binding on the same two-sided moving leaf. The outer
+// dimensions and pivot stay identical for touch, camera and collision checks.
+function fareGateLeaf(){
+ const g=new THREE.BoxGeometry(.58,.52,.055,5,5,1),p=g.attributes.position;
+ const colors=new Float32Array(3*p.count);
+ const edge=new THREE.Color('#6e2d28'),rim=new THREE.Color('#b53d29'),panel=new THREE.Color('#c45036');
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i);
+  const ix=Math.round(Math.abs(x)/.29*2.5-.5),iy=Math.round(Math.abs(y)/.26*2.5-.5);
+  const corner=ix===2&&iy===2 ? .013 : 0;
+  p.setX(i,Math.sign(x)*([.216,.273,.29][ix]-corner));
+  p.setY(i,Math.sign(y)*([.186,.243,.26][iy]-corner));
+  (Math.max(ix,iy)===2?edge:ix||iy?rim:panel).toArray(colors,i*3);
+ }
+ g.setAttribute('color',new THREE.BufferAttribute(colors,3));g.computeVertexNormals();
+ return g;
+}
+
 // The existing housings define two 1.2 m lanes. Local animation, no mesh rebuilds.
 export function installKeihanFareGates(station){
  if(!station?.built)return null;
  if(station.fareGateDetail?.group?.parent===station.group)return station.fareGateDetail;
  const floor=station.spec.platformFloor,z=station.spec.gate.center[2];
  const group=new THREE.Group();group.name='Keihan automatic Suica flaps';
- const material=new THREE.MeshStandardMaterial({color:'#bd4936',roughness:.65});
+ const leafGeometry=fareGateLeaf(),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65});
  const readerCase=new THREE.MeshStandardMaterial({color:'#1b2830',roughness:.38});
  const readerLight=new THREE.MeshBasicMaterial({color:'#58d9ca',toneMapped:false});
  const readers=new THREE.Group();readers.name='Keihan original reader plates';group.add(readers);
@@ -19,7 +37,7 @@ export function installKeihanFareGates(station){
   const indicator=new THREE.Mesh(new THREE.BoxGeometry(.12,.012,.025),readerLight);indicator.position.set(x,floor+1.043,z-.135);readers.add(indicator);
  }
  const lanes=[-304.2,-302.6].map(x=>{
-  const leaves=[-1,1].map(side=>{const pivot=new THREE.Group();pivot.position.set(x+side*.60,floor+.52,z);const flap=new THREE.Mesh(new THREE.BoxGeometry(.58,.52,.055),material);flap.position.x=-side*.29;pivot.add(flap);group.add(pivot);return {pivot,side};});
+  const leaves=[-1,1].map(side=>{const pivot=new THREE.Group();pivot.position.set(x+side*.60,floor+.52,z);const flap=new THREE.Mesh(leafGeometry,material);flap.position.x=-side*.29;pivot.add(flap);group.add(pivot);return {pivot,side};});
   return {x,leaves,open:0,near:false};
  });
  const detail=buildKeihanFareGateDetail(floor,z);group.add(detail.group);

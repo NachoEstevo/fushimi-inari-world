@@ -1,11 +1,18 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
+// The source walls intersect both mapped side walks (the south centreline
+// is at x=9.03). Occupy the strip outside the veranda, following the visible
+// line in honden_sokumen.jpg. The two returns meet Naihaiden at z=-22.08.
 export const TAMAGAKI_RUNS=Object.freeze([
+ [-7.84,-31.12,.22,18.16],[7.84,-31.12,.22,18.16],
+ [0,-40.2,15.68,.22],[-6.59,-22.04,2.5,.22],[6.59,-22.04,2.5,.22],
+]);
+const EXPORTED_WALLS=Object.freeze([
  [-10.5,-32.65,.22,17.7],[10.5,-32.65,.22,17.7],
  [0,-41.5,21,.22],[-8,-23.8,5,.22],[8,-23.8,5,.22],
 ]);
-export const isHondenSolidFenceTriangle=vs=>TAMAGAKI_RUNS.some(([x,z,w,d])=>vs.every(p=>Math.abs(p[0]-x)<=w/2+.001&&Math.abs(p[2]-z)<=d/2+.001&&p[1]>=3.199&&p[1]<=4.851));
+export const isHondenSolidFenceTriangle=vs=>EXPORTED_WALLS.some(([x,z,w,d])=>vs.every(p=>Math.abs(p[0]-x)<=w/2+.001&&Math.abs(p[2]-z)<=d/2+.001&&p[1]>=3.199&&p[1]<=4.851));
 function batches(group){
  const parts=new Map();
  const add=(g,m)=>{if(g.index){const old=g;g=g.toNonIndexed();old.dispose();}if(!parts.has(m))parts.set(m,[]);parts.get(m).push(g);};
@@ -27,18 +34,17 @@ export function refineHondenOpenEnclosure(scene,materials={}){
  const replacement=new THREE.BufferGeometry();for(const [key,a]of Object.entries(source.attributes)){const values=new a.array.constructor(keep.length*a.itemSize);for(let i=0;i<keep.length;i++)for(let k=0;k<a.itemSize;k++)values[i*a.itemSize+k]=a.array[keep[i]*a.itemSize+k];replacement.setAttribute(key,new THREE.BufferAttribute(values,a.itemSize,a.normalized));}
  const group=new THREE.Group();group.name=name;const b=batches(group),r=materials.vermilionMat??red.material,black=material(materials,'blackNemakiMat','#272b27');let pickets=0;
  for(const [x,z,w,d]of TAMAGAKI_RUNS){
-  const alongX=w>d,length=Math.max(w,d),count=Math.ceil(length/.25),at=u=>alongX?[x+u,z]:[x,z+u];
+  const alongX=w>d,length=Math.max(w,d),count=Math.ceil(length/.214),at=u=>alongX?[x+u,z]:[x,z+u];
   const box=(len,h,depth,u,y,m)=>{const [px,pz]=at(u);b.box(alongX?len:depth,h,alongX?depth:len,px,y,pz,m);};
-  // Narrow black foot and two open rails replace the opaque face. Every
-  // solid remains within the original .22m wall and 3.2..4.85m height.
-  box(length,.10,.20,0,3.25,black);
+  // The toe extends up to the raised edge of the side paving.
+  box(length,.214,.20,0,3.307,black);
   for(const y of [3.49,4.56])box(length,.085,.10,0,y,r);
   for(let i=0;i<=count;i++){const u=-length/2+.055+i*(length-.11)/count;box(.075,1.48,.10,u,4.04,r);box(.09,.065,.12,u,4.8125,black);pickets++;}
  }
  const drawBatches=b.flush();red.geometry=replacement;if(source!==red.geometry&&source!==replacement)source.dispose();
  group.userData={built:true,removedTriangles:removed,runs:5,pickets,materialBatches:drawBatches,source:'DSC_0472_20190331.jpg; P3600508_20190331.jpg',
-  retained:'Original five perimeter runs, front opening, every non-fence source triangle and all collision/terrain owners',
-  limits:'Open red/black fence vocabulary observed; full five-run extent inherited rather than surveyed, opposite-side finish inferred. Picket spacing/count estimated.'};scene.add(group);return group.userData;
+  retained:'Five open runs and the front opening. No terrain change.',
+  limits:'Open red/black fence vocabulary observed; fence aligned between the side paths and veranda; opposite-side finish inferred. Picket spacing/count estimated.'};scene.add(group);return group.userData;
 }
 
 export function refineNaihaidenPrayerFront(scene,materials={}){

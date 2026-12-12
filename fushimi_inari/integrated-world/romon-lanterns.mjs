@@ -1,0 +1,84 @@
+import * as THREE from 'three';
+
+// Identical coordinates feed the physical fixtures and the three reusable
+// shadowless lights. The outdoor posts are part of the original GLB.
+export function romonLampLocations(matrix){
+  const standing=[],hanging=[];
+  const toWorld=(x,y,z)=>new THREE.Vector3(x,y,z).applyMatrix4(matrix).toArray();
+  for(const side of [-1,1]){
+    standing.push(toWorld(side*5.45,2.64,6.8));
+    for(const face of [-1,1])hanging.push(toWorld(side*1.9,4.12,face*3.245));
+  }
+  return {standing,hanging};
+}
+
+// Small copper gables and painted transoms. The thinner lattice casts a
+// striped shadow on the light chamber rather than requiring alpha glass.
+function pillarLantern(parts,m,x,s){
+  const red=m.vermilionMat,metal=m.goldMat,dark=m.blackNemakiMat;
+  const y=4.12,z=3.22*s;
+  const box=(w,h,d,dx,dy,dz,mat)=>parts.box(w,h,d,x+dx,y+dy,z+dz*s,mat);
+  box(.405,.77,.405,0,0,0,m.lanternGlowMat);
+  for(const dy of [-.42,.42]){
+    box(.528,.072,.519,0,dy,0,red);box(.491,.013,.491,0,dy*.91,0,metal);
+  }
+  for(const dx of [-.215,.215])for(const dz of [-.215,.215]){
+    box(.043,.878,.043,dx,0,dz,red);
+    if(dz>0)box(.05,.057,.048,dx,-.407,dz+.012,metal);
+  }
+  for(const t of [-.12,-.04,.04,.12]){
+    box(.009,.774,.009,t,0,.206,dark);
+    for(const side of [-1,1])box(.009,.774,.009,.206*side,0,t,dark);
+  }
+  for(const dy of [-.20,0,.20]){
+    box(.41,.013,.01,0,dy,.205,dark);
+    for(const side of [-1,1])box(.01,.013,.41,.205*side,dy,0,dark);
+  }
+  for(const sign of [-1,1]){
+    const slab=(width,height,depth,dy,dz,mat)=>{
+      const g=new THREE.BoxGeometry(width,height,depth);
+      g.rotateZ(-sign*.475).translate(x+.155*sign,y+dy,z+s*dz);parts.put(g,mat);
+    };
+    slab(.37,.052,.56,.527,0,m.copperRoofMat);
+    slab(.366,.046,.043,.509,.28,red);
+    slab(.345,.012,.01,.506,.305,metal);
+  }
+  box(.08,.075,.62,0,.609,0,dark);
+  box(.109,.096,.17,0,.346,-.269,red);
+  box(.109,.096,.17,0,-.346,-.269,red);
+  for(const dx of [-.192,.192])parts.beam([x+dx,y-.45,z+s*.19],[x+dx,y-.52,z+s*.19],.026,metal,.012,6);
+}
+
+function standingDetails(parts,m,x){
+  const red=m.vermilionMat,dark=m.blackNemakiMat;
+  const z=6.8;
+  for(const side of [-1,1]){
+    for(const t of [-.155,0,.155]){
+      parts.box(.022,.535,.02,x+t,2.64,z+side*.275,dark);
+      parts.box(.02,.535,.022,x+side*.275,2.64,z+t,dark);
+    }
+    for(const y of [2.36,2.625,2.91]){
+      parts.box(.55,.024,.022,x,y,z+side*.275,dark);
+      parts.box(.022,.024,.55,x+side*.275,y,z,dark);
+    }
+    for(const other of [-1,1]){
+      const a=x+.327*side,b=z+.327*other;
+      parts.box(.074,.67,.074,a,2.64,b,red);
+      parts.box(.081,.064,.081,a,2.389,b,m.goldMat);
+      parts.beam([x,1.86,z],[a,2.16,b],.054,red,.065,6);
+    }
+  }
+  for(const [h,r,length,material]of [[.35,.184,.09,dark],[.44,.16,.037,m.goldMat],[1.9,.18,.07,red],[1.97,.213,.043,m.goldMat],[2.013,.255,.12,red]]){
+    parts.beam([x,h,z],[x,h+length,z],r,material,r,12);
+  }
+  for(const [y,d,mat] of [[2.115,.78,red],[2.17,.905,dark],[2.945,.8,red],[2.981,.93,m.copperRoofMat]]){
+    parts.box(d,.034,d,x,y,z,mat);
+  }
+}
+
+export function romonLanterns(parts,m,housings){
+  for(const side of [-1,1]){
+    standingDetails(parts,m,side*5.45);
+    if(housings)for(const face of [-1,1])pillarLantern(parts,m,side*1.9,face);
+  }
+}

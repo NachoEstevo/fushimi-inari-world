@@ -1,14 +1,9 @@
 import {ShapeUtils,Vector2} from 'three';
-import {appendSuginoyaCounter,appendGanrikiBales} from './trail-shop-counterwares.mjs';
-import {shopPrintUv} from './trail-shop-signs.mjs';
+import {appendSuginoyaCounter,appendGanrikiCounter} from './trail-shop-counterwares.mjs';
+import {shopFinish,shopJoinery} from './trail-shop-joinery.mjs';
+import {appendHyoteiRoom} from './hyotei-room.mjs';
+import {appendGanrikiGable} from './ganriki-gable.mjs';
 
-// Linear RGB modulation, packed into the existing opaque batches. These
-// finishes share the cedar grain and mineral relief maps with nearby buildings.
-const finish={
- cedar:{kind:'timber',tint:[100,76,59]},joinery:{kind:'timber',tint:[63,48,39]},
- stone:{kind:'mineral',tint:[68,72,64]},coping:{kind:'mineral',tint:[116,114,99]},
- tatami:{kind:'timber',tint:[225,201,148]},
-};
 const shops=new Map([
  ['way/301527780',{kind:'hyotei',name:'Hyōtei',route:'way/649037626',a:[661.129,-280.347],b:[647.099,-283.564],corners:4,eave:2.68,material:'plaster',
    source:'https://blog-imgs-90.fc2.com/k/y/o/kyoto1966/370-13.jpg'}],
@@ -52,20 +47,22 @@ export function appendTrailShop({building,ring,ground,append,approachHeight}){
  const rise=Math.min(height-spec.eave,ridge*.24);
  if(!Number.isFinite(floor)||rise<0)return null;
  const roofY=v=>floor+height-rise*Math.abs(v-ridge)/ridge;
- const quad=(kind,p,q,r,s,print)=>{
-  const surface=finish[kind]?.kind??kind,tint=finish[kind]?.tint;
-  const tile=surface==='timber'||surface==='plaster'?1:3;
-  const u=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2])/tile,v=Math.hypot(r[0]-q[0],r[1]-q[1],r[2]-q[2])/tile;
-  const uv=print?[[0,0],[1,0],[1,1],[0,1]].map(([x,y])=>shopPrintUv(print,x,y)):[[0,0],[u,0],[u,v],[0,v]];
-  const pts=[p,q,r,s];for(const i of [0,1,2,0,2,3])append(surface,pts[i],uv[i],tint);
- };
- // Local coordinates in metres with depth increasing into the footprint.
- const P=(u,y,v)=>at(u,floor+y,v);
- const face=(kind,u0,u1,y0,y1,v,print)=>quad(kind,P(u0,y0,v),P(u1,y0,v),P(u1,y1,v),P(u0,y1,v),print);
- const end=(kind,u,y0,y1,v0,v1)=>quad(kind,P(u,y0,v0),P(u,y0,v1),P(u,y1,v1),P(u,y1,v0));
- const shelf=(kind,u0,u1,y,v0,v1)=>quad(kind,P(u0,y,v0),P(u1,y,v0),P(u1,y,v1),P(u0,y,v1));
+ const {P,quad,face,end,shelf,post,board}=shopJoinery(at,floor,append);
+ const hyotei=spec.kind==='hyotei',left=width*.23,right=width*.83;
+ const ganrikiGable=spec.kind==='ganriki'&&plan.some(([u,v])=>Math.abs(u)<.02&&Math.abs(v-depth)<.02);
  const wall=(p,q)=>{
-  const [u,v]=p,[s,t]=q;quad(spec.material,at(u,base,v),at(s,base,t),at(s,roofY(t),t),at(u,roofY(v),v));
+  const [u,v]=p,[s,t]=q;
+  // The valley sash spans the rear edge of the rectangular tea room.
+  // Keep a closed exterior if a revised footprint moves either back corner.
+  if(hyotei&&Math.min(v,t)>depth-.02&&Math.abs(s-u)>width-.02){
+   face('plaster',0,width,base-floor,1.05,depth);
+   face('plaster',0,width,2.17,height-rise,depth);
+   face('plaster',0,left,1.05,2.17,depth);
+   face('plaster',right,width,1.05,2.17,depth);
+   return;
+  }
+  if(ganrikiGable&&Math.max(Math.abs(u),Math.abs(s))<.02)return;
+  quad(spec.kind==='ganriki'?'cedar':spec.material,at(u,base,v),at(s,base,t),at(s,roofY(t),t),at(u,roofY(v),v));
  };
  const split=(p,q)=>{const t=(ridge-p[1])/(q[1]-p[1]);return [p[0]+(q[0]-p[0])*t,ridge];};
  for(let i=0;i<plan.length;i++){
@@ -85,53 +82,60 @@ export function appendTrailShop({building,ring,ground,append,approachHeight}){
   }
  }
  const porch=spec.kind==='suginoya'?1.28:spec.kind==='ganriki'?.82:.55,eave=height-rise;
- function board(kind,u0,u1,y,v0,v1,thickness){
-  shelf(kind,u0,u1,y,v0,v1);shelf(kind,u0,u1,y-thickness,v0,v1);
-  face(kind,u0,u1,y-thickness,y,v0);face(kind,u0,u1,y-thickness,y,v1);
-  end(kind,u0,y-thickness,y,v0,v1);end(kind,u1,y-thickness,y,v0,v1);
- }
- function post(u,v,y0,y1,w,d){
-  // Both ends meet the supported board or floor and have no exposed cap.
-  face('joinery',u,u+w,y0,y1,v);face('joinery',u,u+w,y0,y1,v+d);
-  end('joinery',u,y0,y1,v,v+d);end('joinery',u+w,y0,y1,v,v+d);
- }
  function brace(u,y,v0,v1){
   const w=.052,drop=.25;
   for(const x of [u,u+w]){
    const a=P(x,y,v0),b=P(x,y,v1),c=P(x,y-drop,v1);
-   for(const [p,uv] of [[a,[0,0]],[b,[1,0]],[c,[1,1]]])append('timber',p,uv,finish.joinery.tint);
+   for(const [p,uv] of [[a,[0,0]],[b,[1,0]],[c,[1,1]]])append('timber',p,uv,shopFinish.joinery.tint);
   }
   quad('joinery',P(u,y,v0),P(u+w,y,v0),P(u+w,y-drop,v1),P(u,y-drop,v1));
  }
  // A closed stone toe follows the slope at each end of the porch. Coping
  // slabs cover the full width, including the former gap above the apron.
  const sections=Math.ceil(width/1.05),low=c=>Math.min(-.12,ground(c[0],c[2])-floor-.13);
+ if(hyotei){
+  // A continuous mortar bed behind the narrow coping seams. Leave the
+  // below-ground backing solid rather than tiling hidden block faces.
+  shelf('stone',0,width,-.006,0,porch);
+  face('shade',0,width,base-floor,.002,.012);
+ }
  for(let i=0;i<sections;i++){
-  const left=width*i/sections,right=width*(i+1)/sections;
-  const g0=low(P(left,0,0)),g1=low(P(right,0,0));
-  quad('stone',P(left,g0,0),P(right,g1,0),P(right,-.068,0),P(left,-.068,0));
-  // The closed body under narrow seams remains visible as mortar.
-  shelf('stone',left,right,-.006,0,porch);
-  board('coping',left+.004,right-.004,.012,0,porch,.082);
+  const u0=width*i/sections,u1=width*(i+1)/sections;
+  const g0=low(P(u0,0,0)),g1=low(P(u1,0,0));
+  if(hyotei){
+   shelf('coping',u0+.005,u1-.005,.012,0,porch);
+   face('coping',u0+.005,u1-.005,-.070,.012,0);
+   for(let row=0;row<5;row++){
+    const h=-.08-row*.375;
+    if(h<Math.min(g0,g1))break;
+    face((i+row)%4?'granite':'coping',u0+.005,u1-.005,h-.364,h,.003);
+   }
+  }else{
+   quad('stone',P(u0,g0,0),P(u1,g1,0),P(u1,-.068,0),P(u0,-.068,0));
+   shelf('stone',u0,u1,-.006,0,porch);
+   board('coping',u0+.004,u1-.004,.012,0,porch,.082);
+  }
  }
  for(const u of [0,width]){
   const foot0=low(P(u,0,0)),foot1=low(P(u,0,porch));
   quad('stone',P(u,foot0,0),P(u,foot1,porch),P(u,-.067,porch),P(u,-.067,0));
-  end(spec.material,u,0,eave,0,porch);
+  if(!ganrikiGable||u!==0)end(spec.kind==='ganriki'?'cedar':spec.material,u,0,eave,0,porch);
  }
- if(spec.kind==='hyotei'){
-  face('plaster',0,width*.23,0,eave,porch);
-  face('cedar',width*.83,width,0,eave,porch);
+ if(hyotei){
+  face('grey',0,left,0,eave,porch);
+  face('cedar',right,width,0,eave,porch);
  }else if(spec.kind==='ganriki'){
   face('cedar',0,width*.18,0,eave,porch);face('cedar',width*.445,width,0,eave,porch);
  }else face('cedar',0,width,0,eave,porch+.68);
  // Closed soffit, projecting rafters and gutter lip. The shelf, windows and
  // porch posts stay on the building side of the registered footprint edge.
- const drip=-.13,lip=eave-.13;
+ const drip=hyotei?-.44:-.13,lip=eave-.13;
  quad('timber',P(0,lip,drip),P(width,lip,drip),P(width,eave+.02,porch),P(0,eave+.02,porch));
  quad('roof',P(0,eave-.045,drip),P(width,eave-.045,drip),P(width,eave,0),P(0,eave,0));
  face('roof',0,width,lip-.035,eave-.045,drip);
- for(let u=.38;u<width-.1;u+=.68){
+ const rafterSpacing=hyotei?.89:.68;
+ for(let u=.38;u<width-.1;u+=rafterSpacing){
+  if(hyotei)quad('cedar',P(u,lip-.045,drip+.02),P(u,eave-.02,porch),P(u,eave+.02,porch),P(u,lip,drip+.02));
   quad('timber',P(u,lip-.045,drip+.02),P(u+.055,lip-.045,drip+.02),P(u+.055,eave-.02,porch),P(u,eave-.02,porch));
  }
  const glass=(u0,u1,lo,hi,v,count)=>{
@@ -143,64 +147,57 @@ export function appendTrailShop({building,ring,ground,append,approachHeight}){
  const print=(patch,u0,u1,y0,y1,v)=>face('shop-print',u0,u1,y0,y1,v,patch);
  function sign(patch,u,y){
   // The box has signs facing both directions of travel, as in the photographs.
-  const wide=.29,deep=.34,bottom=y-.65,v=.13;
+  const wide=.29,deep=.34,bottom=y-(hyotei?.46:.65),v=.13;
   for(const along of [u,u+wide]){
    const front=along===u?v+deep:v,back=along===u?v:v+deep;
    quad('shop-print',P(along,bottom,front),P(along,bottom,back),P(along,y,back),P(along,y,front),patch);
   }
   print(patch,u,u+wide,bottom,y,v);shelf('timber',u,u+wide,bottom,v,v+deep);
-  end('timber',u+wide*.5,y,eave-.05,v+.1,v+.14);
+  end('timber',u+wide*.5,y,hyotei?2.27:eave-.05,v+.1,v+.14);
+  if(hyotei)face('bronze',u+.13,u+.154,y,2.27,v+.1);
  }
- if(spec.kind==='hyotei'){
-  // The 2016 cross-lane and interior photos show an open central room on
-  // raised mats, low tables, hanging menus and timber sash to the valley.
-  // The grey sliding windows in the 2019 close-up belong to the uphill end.
-  // https://blog-imgs-90.fc2.com/k/y/o/kyoto1966/370-14.jpg
-  glass(.30,width*.21,.74,2.04,porch-.035,3);
-  const left=width*.23,right=width*.83,rear=porch+2.36;
-  board('cedar',left,right,.36,porch-.19,rear,.36);
-  board('tatami',left+.08,right-.08,.379,porch-.06,rear-.08,.019);
-  face('cedar',left,right,0,eave,rear);
-  for(const u of [left,right])end('cedar',u,.36,eave,porch,rear);
-  face('cedar',left,right,2.25,eave,porch);
-  glass(left+.15,right-.14,1.08,2.02,rear-.036,7);
-  for(const u of [left,left+1.06,right-.97,right-.11])post(u,porch-.035,.36,2.30,.11,.14);
-  for(const u of [left+1.50,left+4.40]){
-   board('cedar',u,u+1.26,.75,porch+1.08,porch+1.74,.067);
-   for(const off of [.10,1.10])for(const v of [porch+1.14,porch+1.56])post(u+off,v,.379,.689,.06,.095);
-  }
-  // A recessed doormat and two short handwritten menu curtains.
-  quad('shop-print',P(left+2.01,.381,porch),P(left+3.48,.381,porch),P(left+3.48,.381,porch+.67),P(left+2.01,.381,porch+.67),'cushion');
-  print('udon',left+.31,left+.71,1.50,2.23,porch+.04);
-  print('amazake',right-.90,right-.61,1.64,2.23,porch+.06);
+ if(hyotei){
+  appendHyoteiRoom({P,quad,face,end,shelf,post,board,print,width,left,right,depth,porch,eave});
   const x=width*.225;
   const pipe=(u,y0,y1,radius)=>{
    for(let i=0;i<8;i++){
     const ang=i*Math.PI/4,beta=(i+1)*Math.PI/4;
     const p=(theta,y)=>P(u+radius*Math.cos(theta),y,.13+radius*Math.sin(theta));
-    quad('timber',p(ang,y0),p(beta,y0),p(beta,y1),p(ang,y1));
+    quad('cedar',p(ang,y0),p(beta,y0),p(beta,y1),p(ang,y1));
    }
   };
-  pipe(x,.06,lip,.052);
-  for(const y of [.55,1.74])pipe(x,y,y+.039,.06);
-  sign('hyotei',width*.19,lip-.08);
+  pipe(x,.012,lip+.10,.052);
+  for(const y of [.55,1.74]){pipe(x,y,y+.039,.06);end('bronze',x,y,y+.039,.16,porch);}
+  sign('hyotei',width*.19,2.20);
  }else if(spec.kind==='ganriki'){
   // Glazed and notice-lined timber storefront opens inward to a shaded bay.
+  if(ganrikiGable)appendGanrikiGable({P,quad,end,face,post,base:base-floor,eave,rise,depth});
   glass(width*.46,width-.21,.22,2.28,porch-.035,3);
   const open0=width*.18,open1=width*.445;
-  face('joinery',open0,open1,0,eave,porch+1.1);
+  face('recess',open0,open1,0,eave,porch+1.1);
   shelf('cedar',open0,open1,.026,.16,porch+1.1);
   for(const u of [open0,open1])end('cedar',u,.015,eave,porch,porch+1.1);
   face('joinery',open0,open1,2.22,eave,.18);
-  for(const y of [1.12,1.54])board('cedar',open0+.06,open1-.06,y,porch+.69,porch+1.075,.05);
+  for(const y of [1.12,1.54]){
+   board('cedar',open0+.06,open1-.06,y,porch+.69,porch+1.075,.05);
+   const u=open0+(y<1.4?.34:1.01),v=porch+.82;
+   print('cards',u,u+.39,y,y+.247,v);
+   shelf('cedar',u,u+.39,y+.247,v,porch+1.08);
+   for(const edge of [u,u+.39])end('joinery',edge,y,y+.247,v,porch+1.08);
+  }
   for(const u of [.05,width*.445,width-.14])post(u,.16,.012,lip,.09,.10);
   board('cedar',.15,width*.40,.72,.26,.70,.075);
   for(const u of [.27,width*.21,width*.38]){
    post(u,.59,.014,.653,.075,.085);brace(u,.645,.31,.60);
   }
-  appendGanrikiBales({P,quad,append,x:width*.29});
+  appendGanrikiCounter({P,quad,append,x:width*.29});
   print('notices',width*.51,width*.77,.87,2.02,porch-.087);
   print('cards',width*.78,width*.93,.85,1.66,porch-.088);
+  for(const [u0,u1,y0,y1] of [[.51,.77,.87,2.02],[.78,.93,.85,1.66]]){
+   for(const u of [u0,u1])face('joinery',u*width-.022,u*width+.022,y0-.024,y1+.024,porch-.094);
+   for(const y of [y0,y1])face('cedar',u0*width,u1*width,y-.024,y+.024,porch-.095);
+  }
+  board('joinery',.085,width-.075,lip-.041,.09,.18,.105);
   sign('ganriki',width*.49,lip-.03);
  }else{
   // Post-and-beam counter under the broad shed, with the shop's named cedar

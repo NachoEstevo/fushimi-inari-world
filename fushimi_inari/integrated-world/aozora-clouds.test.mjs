@@ -11,8 +11,19 @@ test('painted clouds load once on demand and reuse caller canvas without per-fra
   await Promise.all([clouds.prepare(),clouds.prepare()]);
   assert.equal(loads,1);assert.equal(ready,1);
   assert.equal(clouds.stats.decodedSourceBytes,AOZORA_CLOUD_ASSET.width*AOZORA_CLOUD_ASSET.height*4);
-  clouds.paint({drawImage(...args){draws.push(args);}});
-  assert.deepEqual(draws,[[bitmap,0,350,512,171],[bitmap,512,356,512,171],[bitmap,1024,350,512,171],[bitmap,1536,356,512,171]]);
+  let left,top,sign;
+  clouds.paint({save(){sign=1;},restore(){},translate(x,y){left=x;top=y;},scale(x){sign=x;},
+    drawImage(source,x,y,w,h){
+      assert.equal(source,bitmap);assert.ok(Math.abs(w/h-3)<.02);
+      const edges=[left+x*sign,left+(x+w)*sign];
+      draws.push({left:Math.min(...edges),right:Math.max(...edges),base:top+h,sign,w});
+    }});
+  assert.equal(draws.length,4);assert.equal(new Set(draws.map(d=>d.w)).size,4);
+  assert.ok(draws.some(d=>d.sign<0)&&draws.some(d=>d.sign>0));
+  for(const [i,d] of draws.entries()){
+    assert.ok(d.left>=(draws[i-1]?.right??0)&&d.right<=2048);
+    assert.ok(d.base>=512&&d.base<540,'cloud banks reach the horizon');
+  }
   await clouds.prepare();assert.equal(loads,1);assert.equal(clouds.stats.extraGPUTextures,0);
   clouds.dispose();clouds.dispose();assert.equal(closed,1);assert.equal(clouds.stats.decodedSourceBytes,0);
 });

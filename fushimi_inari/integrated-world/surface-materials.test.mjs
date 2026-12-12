@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {fineGranite,senbonPaving} from './surface-materials.mjs';
+import {fineGranite,senbonPaving,precinctPaving} from './surface-materials.mjs';
 function fixture(){
  const previous=globalThis.document;
- const canvases=[];globalThis.document={};globalThis.document.createElement=()=>{const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(image){this.image=image;},fillRect(x,y,w,h){
+ const canvases=[];globalThis.document={};globalThis.document.createElement=()=>{const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData(){return this.image;},putImageData(image){this.image=image;},fillRect(x,y,w,h){
    for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++){const i=(yy*512+xx)*4;this.image.data.set([102,104,95,255],i);}
   }};
   const canvas={getContext:()=>ctx,ctx};canvases.push(canvas);return canvas;};
@@ -43,5 +43,21 @@ test('Senbon shares its mineral tile for shallow bump without changing slab scal
   assert.notDeepEqual(color(50,0),[102,104,95],'border joints are staggered');
   assert.deepEqual(color(50,128),[102,104,95]);assert.deepEqual(color(450,128),[102,104,95]);
   map.dispose();material.dispose();
+ }finally{f.restore();}
+});
+
+
+test('gatehouse paving keeps a single mineral field with recessed joints and distinct stones',()=>{
+ const f=fixture();try{
+  for(const cobbles of [false,true]){
+    const material=precinctPaving(cobbles),map=material.map;
+    const d=map.image.ctx.image.data,w=cobbles?64:256;
+    assert.equal(map.image.width,1024);assert.equal(map.image.height,1024);
+    assert.equal(material.bumpMap,map);assert.equal(map.wrapS,THREE.RepeatWrapping);
+    let joint=0,face=0;
+    for(let y=10;y<33;y++){joint+=d[(y*1024+w)*4];face+=d[(y*1024+w+26)*4];}
+    assert.ok(face/23>joint/23+24);
+    material.dispose();map.dispose();
+  }
  }finally{f.restore();}
 });

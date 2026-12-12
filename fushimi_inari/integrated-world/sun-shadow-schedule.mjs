@@ -1,10 +1,32 @@
 const CADENCES={balanced:{moving:1000/15,idle:200},high:{moving:1000/30,idle:100}};
+
+// Keep the shadow texel grid fixed in world space while the walker moves.
+// A rounded *light-space* centre, rather than a rounded camera position,
+// also works for oblique rays at dusk and for non-square shadow atlases.
+function stableProjection({shadow:{camera,mapSize},target}){
+  const {left,right,top,bottom}=camera;
+  const rightAxis=camera.up.clone(),upAxis=camera.up.clone();
+  function move(x,y){
+    camera.left=left+x;camera.right=right+x;
+    camera.bottom=bottom+y;camera.top=top+y;
+    camera.updateProjectionMatrix();
+  }
+  return {snap(offset){
+    rightAxis.crossVectors(camera.up,offset);
+    if(rightAxis.lengthSq()<1e-12)return move(0,0);
+    rightAxis.normalize();upAxis.crossVectors(offset,rightAxis).normalize();
+    const x=target.position.dot(rightAxis),y=target.position.dot(upAxis);
+    const dx=(right-left)/(mapSize.x*camera.zoom),dy=(top-bottom)/(mapSize.y*camera.zoom);
+    move(Math.round(x/dx)*dx-x,Math.round(y/dy)*dy-y);
+  },restore(){move(0,0);}};
+}
+
 // Light and target only move on atlas refreshes, keeping projection synchronized.
 export function createSunShadowSchedule({sun,quality='high',teleportDistance=8}) {
   if(!sun?.shadow||!sun.target?.position||!sun.position)throw new TypeError('Sun shadow scheduling requires a directional light');
   if(!Object.hasOwn(CADENCES,quality))throw new RangeError('Unknown shadow quality');
   if(!Number.isFinite(teleportDistance)||teleportDistance<=0)throw new RangeError('Teleport distance must be positive and finite');
-  const originalAutoUpdate=sun.shadow.autoUpdate;
+  const originalAutoUpdate=sun.shadow.autoUpdate,projection=stableProjection(sun);
   let last=-Infinity,invalidated=true,disposed=false,previousPosition=null,previousOffset=null;
   const stats={updates:0,skipped:0,intervalMs:CADENCES[quality].idle,quality,moving:false};
   sun.shadow.autoUpdate=false;
@@ -22,6 +44,7 @@ export function createSunShadowSchedule({sun,quality='high',teleportDistance=8})
     if(!forced&&time>=last&&time-last<stats.intervalMs){stats.skipped++;return false;}
     sun.target.position.copy(position);sun.target.position.y-=1.7;
     sun.position.copy(sun.target.position).add(offset);
+    projection.snap(offset);
     sun.shadow.needsUpdate=true;
     last=time;invalidated=false;stats.updates++;
     return true;
@@ -30,5 +53,5 @@ export function createSunShadowSchedule({sun,quality='high',teleportDistance=8})
     if(!Object.hasOwn(CADENCES,next))throw new RangeError('Unknown shadow quality');
     if(next===quality)return;
     quality=next;stats.quality=quality;stats.intervalMs=CADENCES[quality][stats.moving?'moving':'idle'];invalidated=true;
-  },invalidate(){invalidated=true;},dispose(){if(disposed)return;disposed=true;sun.shadow.autoUpdate=originalAutoUpdate;sun.shadow.needsUpdate=true;}};
+  },invalidate(){invalidated=true;},dispose(){if(disposed)return;disposed=true;projection.restore();sun.shadow.autoUpdate=originalAutoUpdate;sun.shadow.needsUpdate=true;}};
 }

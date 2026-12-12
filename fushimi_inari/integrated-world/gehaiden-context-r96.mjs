@@ -11,9 +11,7 @@ export function refineGehaidenContextR96(scene,materials={}){
  const source=scene.getObjectByName('gehaiden source-referenced architectural completion R95');
  const tapeMesh=source?.children.find(o=>o.isMesh&&o.material.color?.getHexString()==='a9a69b');
  if(!tapeMesh)return {built:false,reason:'Exclusive R95 woven tape batch missing'};
- const panels=[];
- for(let i=0;i<5;i++)for(const z of [-15.68,-9.32])panels.push({x:-4+i*2,z,width:1.82,yaw:z<-12.5?Math.PI:0});
- for(let i=0;i<3;i++)for(const x of [-4.98,4.98])panels.push({x,z:-12.5-2.13+i*2.13,width:1.92,yaw:x<0?-Math.PI/2:Math.PI/2});
+ const panels=gehaidenPanels();
  const targets=[];
  const station=(p,u,v)=>[p.x+Math.cos(p.yaw)*u+Math.sin(p.yaw)*v,p.z-Math.sin(p.yaw)*u+Math.cos(p.yaw)*v];
  for(const p of panels){const across=Math.abs(Math.cos(p.yaw))>.5;
@@ -51,4 +49,11 @@ export function refineGehaidenContextR96(scene,materials={}){
  tapeMesh.geometry=repair.geometry;
  const report={built:true,revision:'R96',stageBoards:boardCount,ceilingPanels:24,interiorJoists:5,indigoBlindBorders:80,blindPanels:16,materialBatches:parts.size,triangles,collidersAdded:0,sourceFrame:true,dimensions:'Inherited GLB envelope and R95 stations; photo-inferred board pitch and fine dimensions',references:['https://fushimiinari-guide.com/wp-content/uploads/IMG_6497_20210321.jpg','https://fushimiinari-guide.com/wp-content/uploads/IMG_6501_20210321.jpg','https://fushimiinari-guide.com/wp-content/uploads/IMG_6503_20210321.jpg'],limits:'No surveyed dimensions, detailed brocade motifs or whole precinct exactness; root visual acceptance required'};
  group.userData=report;scene.add(group);scene.userData.gehaidenContextR96=report;return report;
+}
+
+export function gehaidenPanels(){
+ const panels=[];
+ for(let i=0;i<5;i++)for(const z of [-15.68,-9.32])panels.push({x:-4+i*2,z,width:1.82,yaw:z<-12.5?Math.PI:0});
+ for(let i=0;i<3;i++)for(const x of [-4.98,4.98])panels.push({x,z:-12.5-2.13+i*2.13,width:1.92,yaw:x<0?-Math.PI/2:Math.PI/2});
+ return panels;
 }

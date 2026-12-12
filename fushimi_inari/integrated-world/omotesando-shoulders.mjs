@@ -3,6 +3,7 @@ import {omotesandoContextSpecR95} from './omotesando-context-r95.mjs';
 import {upwardShoulderTriangles,makeShoulderTriangleHeight} from './omotesando-shoulders-layout.mjs';
 import {subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
+import {avenueCobbles} from './omotesando-finishes.mjs';
 
 // Reference photograph supplied for this pass shows small grey cobble margins
 // beside the central slabs. Central4.8m plus1.6m margins per side is inferred, not surveyed.
@@ -72,6 +73,16 @@ export function buildOmotesandoShoulders(root,features,ground,surfaces,materials
   if(!positions.length)return null;
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();
   const material=materials.precinctCobbles.clone();material.side=THREE.FrontSide;
+  material.map=avenueCobbles();material.color.set(0xffffff);
+  // A restrained dark joint sits on each side of the central granite strip.
+  // Use interpolated shoulder distance, including at clipped path crossings.
+  const tint=new Float32Array(positions.length);
+  for(let i=0;i<uv.length;i+=2){
+    const distance=Math.abs(uv[i+1])*2-halfWidth;
+    const value=.96-.21*Math.exp(-distance*6)-.22*(distance/shoulderWidth)**4;
+    tint.fill(value,i/2*3,i/2*3+3);
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(tint,3));material.vertexColors=true;
   const mesh=new THREE.Mesh(geometry,material);mesh.name='Omotesando terrain-following cobble shoulders';mesh.receiveShadow=true;
   mesh.userData={sourcePath:path.id,centralWidth:halfWidth*2,totalPublicWidth:omotesandoContextSpecR95.totalMappedWidth,estimatedSideWidth:shoulderWidth,acceptedCells:accepted,rejectedCells:rejected,exactBoundaryClipping:true,provenance:'Supplied 2024 reference photo small grey cobble margins; inferred4.8m central slabs/1.6m cobble margins inside mapped8m public corridor; exact mapped path/building/water polygon subtraction'};
   // Preserve the exact public-path grade and register emitted clipped planes.

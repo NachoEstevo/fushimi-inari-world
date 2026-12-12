@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {refineEntranceObjects} from './entrance-refinements.mjs';
+import {refineTemizuyaDetails} from './temizuya-details.mjs';
+import {installPrecinctLife} from './precinct-life.mjs';
+import {batchStaticScene} from './spatial-static-batches.mjs';
+
+function fixture(){
+ const root=new THREE.Group(),g=new THREE.Group(),legacy={interactables:[]};
+ g.position.set(-11.9,40.78,-14.04);g.rotation.y=-1.51;
+ g.userData.zone='temizuya';root.add(g);
+ const basin=new THREE.Mesh(new THREE.BoxGeometry(2.2,.86,1.25));
+ basin.position.y=.65;basin.userData.interactable={title:'Temizuya'};legacy.interactables.push(basin);
+ const water=new THREE.Mesh(new THREE.PlaneGeometry(1.9,.98));
+ water.rotation.x=-Math.PI/2;water.position.y=1.09;g.add(basin,water);
+ const previous=globalThis.document;
+ globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
+ try{
+  assert.equal(refineEntranceObjects(g,{}),basin);
+  const details=refineTemizuyaDetails(g);
+  assert.equal(refineTemizuyaDetails(g),details);
+ }finally{
+  if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
+ }
+ return {root,g,legacy,basin,water,ladles:g.children.filter(o=>o.userData.ladle)};
+}
+
+test('ladles rest on the rack and remain operable through both cups and the basin',()=>{
+ const {root,g,legacy,basin,ladles}=fixture();
+ let splashes=0;
+ const life=installPrecinctLife(root,legacy,{water:()=>splashes++});
+ assert.equal(life.stats.ladles,2);
+ assert.deepEqual(legacy.interactables,[basin,...ladles]);
+ for(const ladle of ladles){
+  assert.equal(ladle.parent,g);
+  assert.ok(ladle.getObjectByName('rolled-ladle-rim')&&ladle.getObjectByName('ladle-handle-ferrule'));
+  const handle=ladle.children.find(o=>o.geometry.parameters.depth===.85);
+  assert.ok(Math.abs(ladle.position.y-handle.geometry.parameters.height/2-(1.174+.036))<.002);
+  assert.match(ladle.userData.interactable.actions[0].run(),/pouring/);
+ }
+ assert.match(basin.userData.interactable.actions[0].label,/pour/);
+ assert.equal(splashes,2);
+});
+
+test('local stream and impact stay aligned after late spatial batching',()=>{
+ const {root,g,legacy,water,ladles}=fixture();
+ const retained=new Set(legacy.interactables);
+ for(const ladle of ladles)ladle.traverse(o=>retained.add(o));
+ const mouth=g.getObjectByName('bamboo-inlet-mouth').getWorldPosition(new THREE.Vector3());
+ batchStaticScene(root,retained);
+ assert.equal(water.parent,g);
+ assert.equal(water.position.y,.96);
+ const materials=[];
+ root.traverse(o=>{if(o.material?.userData.waterAppearance)materials.push(o.material);});
+ assert.deepEqual(materials,[water.material]);
+ const points=water.geometry.attributes.position;
+ const centre=first=>{
+  const sum=new THREE.Vector3();
+  for(let i=first;i<first+8;i++)sum.add(new THREE.Vector3().fromBufferAttribute(points,i));
+  return sum.multiplyScalar(1/8);
+ };
+ assert.ok(water.localToWorld(centre(points.count-88)).distanceTo(mouth)<.002);
+ assert.ok(centre(points.count-8).distanceTo(new THREE.Vector3(.68,.11,-.003))<1e-6);
+ assert.ok(water.geometry.index.count/3<800);
+ const {version}=water.material;
+ for(const mode of ['night','gold','day']){
+  water.material.userData.waterAppearance.setMode(mode);
+  water.material.userData.waterAppearance.update(37);
+  assert.equal(water.material.version,version);
+ }
+});
+
+test('dressed stone lip surrounds the open wash area and receives the water plane',()=>{
+ const {basin,water}=fixture();
+ basin.geometry.computeBoundingBox();const bounds=basin.geometry.boundingBox;
+ assert.ok(bounds.getSize(new THREE.Vector3()).distanceTo(new THREE.Vector3(2.2,.86,1.25))<1e-6);
+ basin.updateWorldMatrix(true,false);
+ const hit=x=>{
+  const origin=basin.localToWorld(new THREE.Vector3(x,1,0));
+  const result=new THREE.Raycaster(origin,new THREE.Vector3(0,-1,0)).intersectObject(basin,false)[0];
+  return basin.worldToLocal(result.point).y+basin.position.y;
+ };
+ assert.ok(hit(1.01)>water.position.y+.11);
+ assert.ok(hit(0)<water.position.y-.5);
+});

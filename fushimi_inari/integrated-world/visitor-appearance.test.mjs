@@ -35,7 +35,7 @@ for(const name of ['Casual_Male','Casual_Female','Kimono_Female'])test(`${name} 
  const clones=[clone(prepared.scene),clone(prepared.scene)],cloth=[];
  prepared.scene.traverse(o=>{if(o.isMesh){
   const sourceMesh=source.scene.getObjectByName(o.name);
-  if(/^(Shirt|Pants|Clothes|Band|Belt)$/.test(o.material.name)){
+  if(/^(Shirt|Pants|Cardigan|Tee|Clothes|Band|Belt)$/.test(o.material.name)){
    cloth.push(o.material);assert.equal(o.material.map,texture);assert.equal(o.material.bumpMap,texture);assert.equal(o.material.roughnessMap,texture);
    assert.ok(o.geometry.attributes.uv);for(const value of o.geometry.attributes.uv.array)assert.ok(Number.isFinite(value));
    assert.equal(clones[0].getObjectByName(o.name).material,o.material);assert.equal(clones[1].getObjectByName(o.name).geometry,o.geometry);

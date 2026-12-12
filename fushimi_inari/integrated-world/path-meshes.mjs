@@ -6,6 +6,8 @@ import {omotesandoContextSpecR95} from './omotesando-context-r95.mjs';
 import {spatialMeshWork} from './spatial-mesh.mjs';
 import {pathOffset} from './path-frame.mjs?v=10';
 import {fineGranite,senbonPaving} from './surface-materials.mjs';
+import {senbonFork,senbonRibbon} from './senbon-fork.mjs';
+import {senbonGravel,senbonDrain} from './senbon-aggregate.mjs';
 import {omotesandoPaving} from './omotesando-paving.mjs';
 import {outsideArrival} from './okusha-arrival.mjs';
 import {isMountainPathSegment,mountainShoulder,mountainPathUV,mountainTreadUV} from './mountain-path-layout.mjs';
@@ -81,8 +83,8 @@ const up=(p,h)=>[p[0],p[1]+h,p[2]];
 function* pathMeshWork(network,legacy,sourceGround){
   const ground=recentGround(sourceGround);
   yield 'path ribbons and curbs';
-  const group=new THREE.Group(),buckets={stone:[],earth:[],street:[],restricted:[],edge:[],rail:[],senbon:[],precinct:[],omotesando:[],mountainPaving:[],mountainTread:[],mountainRiser:[],mountainRetaining:[]};
-  const uvBuckets={stone:[],precinct:[],senbon:[],omotesando:[],mountainPaving:[],mountainTread:[],mountainRetaining:[]};
+  const group=new THREE.Group(),buckets={stone:[],earth:[],street:[],restricted:[],edge:[],rail:[],senbon:[],senbonGravel:[],senbonDrain:[],precinct:[],omotesando:[],mountainPaving:[],mountainTread:[],mountainRiser:[],mountainRetaining:[]};
+  const uvBuckets={stone:[],precinct:[],senbon:[],senbonGravel:[],senbonDrain:[],omotesando:[],mountainPaving:[],mountainTread:[],mountainRetaining:[]};
   const uvByVertices=new Map(Object.entries(uvBuckets).map(([key,uv])=>[buckets[key],uv]));
   const detail={segments:0,treads:0,groundedShoulders:0,retainingFaces:0,scope:'Mountain stone paths east of x=255 m; entrance and Senbon unchanged'};
   let roadCuts=null;
@@ -92,8 +94,11 @@ function* pathMeshWork(network,legacy,sourceGround){
       out.push(p[0],p[1],p[2]);if(uv)uv.push(p[3]??p[0]/2,p[4]??p[2]/2);
     }
   };
+  const fork=senbonFork(network.segments);
+  fork?.landing(buckets,quad);
   for(const [index,s] of network.segments.entries()){
     yield;
+    if(s.romonPodium)continue;
     const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],len=Math.hypot(dx,dz);
     const adjacent=(candidate,end)=>candidate?.id===s.id&&Math.hypot(candidate[end][0]-(end==='b'?s.a:s.b)[0],candidate[end][2]-(end==='b'?s.a:s.b)[2])<.001?candidate:null;
     const startNormal=pathOffset(s.a,s.b,adjacent(network.segments[index-1],'b'));
@@ -110,10 +115,7 @@ function* pathMeshWork(network,legacy,sourceGround){
       buckets[bucket].push(...s.accessJunctionTriangles);
       if(uvBuckets[bucket])for(let i=0;i<s.accessJunctionTriangles.length;i+=3)uvBuckets[bucket].push(s.accessJunctionTriangles[i]/2,s.accessJunctionTriangles[i+2]/2);
     }else if(senbon){
-      const w=.66;
-      const va=s.distance/.65,vb=(s.distance+len)/.65;
-      quad(buckets.senbon,[...point(s.a,s.ya,-w),0,va],[...point(s.b,s.yb,-w),0,vb],[...point(s.b,s.yb,w),1,vb],[...point(s.a,s.ya,w),1,va]);
-      for(const side of [-1,1])quad(buckets.earth,point(s.a,s.ya,side*w),point(s.b,s.yb,side*w),point(s.b,s.yb,side*s.width/2),point(s.a,s.ya,side*s.width/2));
+      senbonRibbon(s,point,fork,buckets,quad);
     }else if(s.id==='way/105449722'&&!s.stair){
       const visualWidth=Math.min(s.width,omotesandoContextSpecR95.centralSlabWidth),u=visualWidth/1.6,va=s.distance/3.2,vb=(s.distance+len)/3.2;
       // Source width8m describes the public corridor. Only its middle4.8m
@@ -154,6 +156,7 @@ function* pathMeshWork(network,legacy,sourceGround){
         const innerA=point(s.a,s.ya,inner),innerB=point(s.b,s.yb,inner),outerA=point(s.a,s.ya,outer),outerB=point(s.b,s.yb,outer);
         for(let part=0;part<cuts;part++){
           yield;
+          if(senbon&&fork&&side===-1&&Math.min(fork.distance(s,part/cuts),fork.distance(s,(part+1)/cuts))<fork.end)continue;
           const a=lerp(innerA,innerB,part/cuts);
           const b=lerp(innerA,innerB,(part+1)/cuts);
           const oa=lerp(outerA,outerB,part/cuts);
@@ -226,7 +229,7 @@ function* pathMeshWork(network,legacy,sourceGround){
   // Fine granite without paving joints continuing vertically across risers.
   const stairFace=fineGranite();
   const materials={omotesando:omotesandoPaving(),precinct:legacy.materials.precinctPaving,stone:legacy.materials.flagstoneMat,edge:stairFace,earth,
-    senbon:senbonPaving(),
+    senbon:senbonPaving(),senbonGravel:fork&&senbonGravel(),senbonDrain:fork&&senbonDrain(),
     street:new THREE.MeshStandardMaterial({color:0x636862,roughness:1}),
     restricted:new THREE.MeshStandardMaterial({color:0x766e5e,roughness:1}),
     rail:new THREE.MeshStandardMaterial({color:0x5b6667,metalness:.7,roughness:.4}),...mountainPathMaterials(legacy)};
@@ -234,6 +237,8 @@ function* pathMeshWork(network,legacy,sourceGround){
   // Their metric UVs/colors are generated below after this bounded partition.
   yield 'Okusha curb ownership';buckets.edge=partitionOkushaPathTrianglesR95(buckets.edge);
   yield 'Okusha shoulder ownership';buckets.earth=partitionOkushaPathTrianglesR95(buckets.earth);
+  const aggregate=partitionOkushaPathTrianglesR95(buckets.senbonGravel,uvBuckets.senbonGravel);
+  buckets.senbonGravel=aggregate.vertices;uvBuckets.senbonGravel=aggregate.uv;
   yield 'station street ownership';group.userData.stationStreetTopOwnership=partitionStationStreetTops(buckets,uvBuckets);
   yield 'walking top ownership';group.userData.walkingTopOwnershipR96=partitionWalkingTopsR96(buckets,uvBuckets);
   const riserTint=new THREE.Color('#b9b8af').toArray();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {applyMerchantPrint,merchantPrintTexture} from './keihan-merchant-print.mjs';
 
 export const omotesandoNoticeIdR96='way/1543133162';
 // Appearance reconstruction only: the mapped open roof is not evidence for
@@ -15,15 +16,30 @@ export function buildOmotesandoNoticeR96(root,features,surfaces,materials={},col
  // rather than silently fitting a new rectangle over changed map geometry.
  if(ring.some(p=>Math.min(Math.abs(p[0]-minX),Math.abs(p[0]-maxX))>1e-6||Math.min(Math.abs(p[2]-minZ),Math.abs(p[2]-maxZ))>1e-6))throw Error('R96 notice roof registration changed');
  const seats=ring.map(p=>height(p[0],p[2])),base=height(cx,cz),eave=base+2.10,ridge=base+2.48,group=new THREE.Group();group.name=name;
- const timber=new THREE.MeshStandardMaterial({color:'#685137',roughness:.96}),panel=new THREE.MeshStandardMaterial({color:'#b8b59c',roughness:.98}),tile=new THREE.MeshStandardMaterial({color:'#626b65',roughness:.9});
+ const timber=new THREE.MeshStandardMaterial({map:merchantPrintTexture(root),vertexColors:true,roughness:.96}),panel=new THREE.MeshStandardMaterial({color:'#b8b59c',roughness:.98}),tile=new THREE.MeshStandardMaterial({color:'#626b65',roughness:.9});
  const batches=new Map(),pending=[],supports=[];
- const put=(g,mat)=>{g.deleteAttribute('uv');if(!batches.has(mat))batches.set(mat,[]);const non=g.index?g.toNonIndexed():g;if(non!==g)g.dispose();batches.get(mat).push(non);};
+ const put=(g,mat,poster=false)=>{
+  if(mat===timber){
+   applyMerchantPrint(g,poster?'guide':'board');
+   const c=new THREE.Color(poster?'#ffffff':'#866342'),rgb=new Float32Array(g.attributes.position.count*3);
+   for(let i=0;i<rgb.length;i+=3)c.toArray(rgb,i);
+   g.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+  }else g.deleteAttribute('uv');
+  if(!batches.has(mat))batches.set(mat,[]);
+  const non=g.index?g.toNonIndexed():g;if(non!==g)g.dispose();batches.get(mat).push(non);
+ };
  const box=(w,h,d,x,y,z,mat)=>put(new THREE.BoxGeometry(w,h,d).translate(x,y,z),mat);
  // Two continuous timber uprights carry the panel and roof tie. Lower area
  // stays open; there is no fabricated opaque room or four-corner canopy.
  for(const x of [minX+.12,maxX-.12]){const seat=Math.min(height(x-.05,cz-.05),height(x+.05,cz+.05),height(x,cz))-.06;box(.10,eave-seat,.10,x,(eave+seat)/2,cz,timber);supports.push({x,z:cz,bottom:seat,top:eave});pending.push({type:'box',args:[x,cz,.05,.05,0,seat,eave,'mapped_notice_support_r96']});}
  const panelBottom=base+.70,panelTop=base+1.96,panelWidth=width-.24;
  box(panelWidth,panelTop-panelBottom,.075,cx,(panelBottom+panelTop)/2,cz,panel);
+ // A removable illustrated placard uses the actual approach name. Its
+ // artwork is interpretive and the structural panel stays uninscribed.
+ const pw=panelWidth-.128,ph=pw*1.44,py=(panelBottom+panelTop)/2;
+ box(pw+.032,ph+.032,.019,cx,py,cz+.042,timber);
+ put(new THREE.PlaneGeometry(pw,ph).translate(cx,py,cz+.056),timber,true);
+ for(const sx of [-1,1])for(const sy of [-1,1])box(.022,.019,.014,cx+sx*(pw/2-.017),py+sy*(ph/2-.017),cz+.062,timber);
  for(const y of [panelBottom,panelTop])box(width-.12,.085,.12,cx,y,cz,timber);
  for(const x of [minX+.10,maxX-.10])box(.085,panelTop-panelBottom,.12,x,(panelBottom+panelTop)/2,cz,timber);
  box(width-.10,.11,.14,cx,eave-.055,cz,timber);
@@ -42,5 +58,5 @@ export function buildOmotesandoNoticeR96(root,features,surfaces,materials={},col
  beam([cx,ridge-.015,minZ+.04],[cx,ridge-.015,maxZ-.04],.035,tile);
  for(const x of [minX+.025,maxX-.025])beam([x,eave-.025,minZ+.04],[x,eave-.025,maxZ-.04],.025,tile);
  for(const [mat,parts]of batches){const geometry=mergeGeometries(parts,false);if(!geometry)throw Error('R96 notice batch mismatch');parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,mat);mesh.name='R96 notice '+(mat===timber?'timber support':mat===panel?'uninscribed pale panel':'pitched tile roof');mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}
- group.userData={built:true,sourceId:feature.id,footprint:ring,width,depth,base,eave,ridge,seats,supports,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Exact OSM roof footprint way1543133162; probable counterpart in Townphoto k01111.jpg behind left festival banner west of lantern. Visible dark pitched roof, brown timber and pale panel; source identity and hidden contents unresolved.',limits:'Roof2.48m above center ground and all timber/panel dimensions inferred, below existing3m source envelope. No inscription, deity, shop identity, gate, enclosed room, temporary banner or four-post canopy claimed.'};root.add(group);colliders.push(...pending);return {group,builtIds:[feature.id],...group.userData};
+ group.userData={built:true,sourceId:feature.id,footprint:ring,width,depth,base,eave,ridge,seats,supports,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Exact OSM roof footprint way1543133162; probable counterpart in Townphoto k01111.jpg behind left festival banner west of lantern. Visible dark pitched roof, brown timber and pale panel; source identity and hidden contents unresolved.',limits:'Roof2.48m above center ground and all timber/panel dimensions inferred, below existing3m source envelope. Removable placard and illustration are original interpretations. No permanent inscription, deity, shop identity, gate, enclosed room, temporary banner or four-post canopy claimed.'};root.add(group);colliders.push(...pending);return {group,builtIds:[feature.id],...group.userData};
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {validSeason} from './season-palette.mjs?v=24';
 
-export function installSeasons(assembly,canopy){
+export function installSeasons(assembly,canopy,enqueue=fn=>fn()){
   const maple=assembly.legacy.foliage[2].material,meshes=[];
   assembly.root.traverse(o=>{if(o.isInstancedMesh&&(o.material===maple||o.userData.seasonalMaple))meshes.push(o);});
   // Retain the old leaf alpha/normal maps and remove their baked red pigment.
@@ -30,5 +30,5 @@ export function installSeasons(assembly,canopy){
     document.body.dataset.season=season;
     try{localStorage.setItem('inari-season',season);}catch{}
   };
-  select.value=saved;select.onchange=apply;apply();
+  select.value=saved;select.onchange=()=>enqueue(apply);apply();
 }

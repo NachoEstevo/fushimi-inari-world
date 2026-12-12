@@ -1,4 +1,4 @@
-import {makeEntranceGroundMask} from './entrance-ground.mjs';
+import {makeEntranceGroundMask,makeHondenGravel} from './entrance-ground.mjs';
 import {makeOmotesandoShoulderExclusion} from './omotesando-shoulders-layout.mjs';
 import {rotateXZ} from './spatial.mjs';
 import {entryWallRuns,entryGardenTiers} from './entrance-layout.mjs';
@@ -7,11 +7,13 @@ import {entryWallRuns,entryGardenTiers} from './entrance-layout.mjs';
 // entrance-ground, so they have no paving mesh for the floor ray to discover.
 // Use their actual envelopes, excluding mapped solids, water and planted beds.
 export function createPublicGravelSupport(romon,features){
-  const entrance=makeEntranceGroundMask(romon,features);
+  const entrance=makeEntranceGroundMask(romon,features),honden=makeHondenGravel(features);
   const blocked=makeOmotesandoShoulderExclusion({...features,paths:[]},[romon.target[0]-150,romon.target[0]+150,romon.target[2]-150,romon.target[2]+150]);
   return (x,z)=>{
     if(!Number.isFinite(x)||!Number.isFinite(z))return false;
     const [lx,lz]=rotateXZ(x-romon.target[0],z-romon.target[2],-romon.yaw);
+    // The rear sanctuary walk continues past the central court.
+    if(honden&&honden(x,z)>=.5)return !blocked(x,z);
     // Both painted aprons have zero weight beyond this local envelope.
     // Boundary sliding probes support repeatedly: mountain probes must not
     // rescan the entrance's mapped solids before discovering they are remote.
@@ -24,14 +26,16 @@ export function createPublicGravelSupport(romon,features){
   };
 }
 
+export function hasWalkingSurface(assembly,x,z){
+  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
+  return !!(assembly.isWalkable?.(x,z)??assembly.surfaces?.sample(x,z))||!!assembly.isPublicWalkSupport?.(x,z);
+}
+
 // Admission follows assembled support owners, never terrain height or a route shortlist.
 // Colliders and dynamic railway gates remain independent of this horizontal domain.
 export function createPublicWalkDomain(assembly,{sampleSpacing=.1}={}){
   if(!(sampleSpacing>0&&Number.isFinite(sampleSpacing)))throw new RangeError('sampleSpacing must be finite and positive');
-  function contains(x,z){
-    if(!Number.isFinite(x)||!Number.isFinite(z))return false;
-    return !!(assembly.isWalkable?.(x,z)??assembly.surfaces?.sample(x,z))||!!assembly.isPublicWalkSupport?.(x,z);
-  }
+  const contains=(x,z)=>hasWalkingSurface(assembly,x,z);
   function trace(from,to){
     const distance=Math.hypot(to[0]-from[0],to[2]-from[2]);
     const count=Math.max(1,Math.ceil(distance/sampleSpacing));

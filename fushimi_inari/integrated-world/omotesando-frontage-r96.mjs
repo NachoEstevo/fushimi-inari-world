@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {merchantPrintTexture,applyMerchantPrint} from './keihan-merchant-print.mjs';
+import {plantingMesh} from './omotesando-planting.mjs';
+import {clippedHedge} from './omotesando-finishes.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
 
 export const omotesandoFrontageIdR96='way/305214938';
@@ -11,14 +14,14 @@ export function buildOmotesandoFrontageR96(root,features,surfaces,materials={},c
  const seats=points.map(p=>height(p[0],p[2])),floor=[...seats].sort((a,b)=>a-b)[1],overallHeight=Number(feature.tags?.['building:levels'])*3;
  if(overallHeight!==9)throw Error('R96 source three-storey envelope changed');
  const top=floor+overallHeight,group=new THREE.Group();group.name=name;
- const tan=new THREE.MeshStandardMaterial({color:'#a59a78',roughness:.93}),joint=new THREE.MeshStandardMaterial({color:'#686a5e',roughness:1}),glass=new THREE.MeshStandardMaterial({color:'#374847',roughness:.38,metalness:.15}),frame=new THREE.MeshStandardMaterial({color:'#545c58',roughness:.77,metalness:.24}),rail=new THREE.MeshStandardMaterial({color:'#a6a79a',roughness:.8,metalness:.35});
+ const tan=new THREE.MeshStandardMaterial({color:'#a59a78',roughness:.93}),joint=new THREE.MeshStandardMaterial({color:'#686a5e',roughness:1}),glass=new THREE.MeshStandardMaterial({color:'#b1bcb8',map:merchantPrintTexture(root),roughness:.38,metalness:.15}),frame=new THREE.MeshStandardMaterial({color:'#545c58',roughness:.77,metalness:.24}),rail=new THREE.MeshStandardMaterial({color:'#a6a79a',roughness:.8,metalness:.35});
  // Small ceramic tiles: deterministic DataTexture, real-world UVs on each
  // wall. Recesses below are geometry, never dark rectangles on a solid shell.
  const size=64,data=new Uint8Array(size*size*4);for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=(z*size+x)*4,mortar=x%16===0||z%8===0,value=mortar?156:225+((x*13+z*17)%18);data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;}
  const map=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);map.wrapS=map.wrapT=THREE.RepeatWrapping;map.magFilter=THREE.LinearFilter;map.needsUpdate=true;tan.map=map;tan.bumpMap=map;tan.bumpScale=.003;
  const batches=new Map(),facades=[],pending=[],hedgeCells=[];
  const put=(geo,mat)=>{if(!batches.has(mat))batches.set(mat,[]);const g=geo.index?geo.toNonIndexed():geo;if(g!==geo)geo.dispose();batches.get(mat).push(g);};
- const box=(w,h,d,x,y,z,mat,yaw=0)=>{if(w<=0||h<=0||d<=0)return;const g=new THREE.BoxGeometry(w,h,d),uv=g.attributes.uv;for(let i=0;i<uv.count;i++){const face=Math.floor(i/4);uv.setXY(i,uv.getX(i)*(face<2?d:w)/.64,uv.getY(i)*(face===2||face===3?d:h)/.64);}g.rotateY(yaw);g.translate(x,y,z);put(g,mat);};
+ const box=(w,h,d,x,y,z,mat,yaw=0)=>{if(w<=0||h<=0||d<=0)return;const g=new THREE.BoxGeometry(w,h,d),uv=g.attributes.uv;if(mat===glass)applyMerchantPrint(g,y<floor+6?'window':'blinds');else for(let i=0;i<uv.count;i++){const face=Math.floor(i/4);uv.setXY(i,uv.getX(i)*(face<2?d:w)/.64,uv.getY(i)*(face===2||face===3?d:h)/.64);}g.rotateY(yaw);g.translate(x,y,z);put(g,mat);};
  for(let edge=0;edge<4;edge++){
   const a=points[edge],b=points[(edge+1)%4],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,nx=uz,nz=-ux,yaw=-Math.atan2(dz,dx),world=(u,v)=>[a[0]+ux*u+nx*v,a[2]+uz*u+nz*v];
   const fb=(w,h,d,u,y,v,mat)=>{const [x,z]=world(u,v);box(w,h,d,x,y,z,mat,yaw);};
@@ -49,6 +52,12 @@ export function buildOmotesandoFrontageR96(root,features,surfaces,materials={},c
    for(const du of [-(step-.30)/2,0,(step-.30)/2])fb(.055,1.92,.10,u+du,floor+7.55,.14,frame);
    for(const y of [6.59,8.51])fb(step-.27,.055,.24,u,floor+y,.12,frame);
   }
+  // Drip edge and exposed downpipes flank the restrained tile ground floor.
+  fb(length,.082,.202,length/2,floor+2.968,.061,frame);
+  for(const u of [.18,length-.17]){
+   fb(.083,overallHeight-.16,.085,u,floor+4.413,-.039,rail);
+   for(const y of [.61,2.38,4.58,6.43,8.45])fb(.116,.04,.13,u,floor+y,-.04,frame);
+  }
   // Low pale metal gallery rail, as seen above the tan balcony fascia.
   for(const y of [4.08,4.40])fb(length,.045,.045,length/2,floor+y,.095,rail);
   for(let u=.12;u<length-.08;u+=.32)fb(.025,.32,.035,u,floor+4.24,.095,rail);
@@ -58,23 +67,24 @@ export function buildOmotesandoFrontageR96(root,features,surfaces,materials={},c
  // The mapped hedge starts east of this frontage (way1133052411). Photos
  // show another clipped row in front of this building; do not duplicate that
  // mapped owner. Keep a gap around the separately mapped small open roof.
- const hedgeCore=new THREE.MeshStandardMaterial({color:'#34442c',roughness:1}),hedgeLeaf=new THREE.MeshStandardMaterial({color:'#405338',roughness:1,side:THREE.DoubleSide});
+ const hedgeCore=new THREE.MeshStandardMaterial({color:'#506d38',map:clippedHedge(),roughness:1});
+ const foliage=plantingMesh('R96 apartment frontage hedge leaves');
  const blocked=(x,z,r)=>{
   if((x>-150.1-r&&x<-147.7+r&&z>3.9-r&&z<6.8+r)||Math.hypot(x+138.652,z-5.021)<1.0+r)return true;
   for(const path of features.paths??[])for(let i=1;i<path.points.length;i++){const a=path.points[i-1],b=path.points[i],dx=b[0]-a[0],dz=b[2]-a[2],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1))),width=pathWidth(path.tags);if(Math.hypot(x-a[0]-dx*t,z-a[2]-dz*t)<width/2+r)return true;}
   return colliders.some(c=>{const a=c.args;if(c.type==='cylinder')return Math.hypot(x-a[0],z-a[1])<a[2]+r; if(c.type!=='box')return false;const dx=x-a[0],dz=z-a[1],co=Math.cos(a[4]),si=Math.sin(a[4]),u=dx*co-dz*si,v=dx*si+dz*co;return Math.hypot(Math.max(0,Math.abs(u)-a[2]),Math.max(0,Math.abs(v)-a[3]))<r;});
  };
- let seed=9601;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  for(let x=-151.9;x<-136.5;x+=.38){const z=3.76+(x+151.9)*-.004;if(blocked(x,z,.32))continue;const y=height(x,z),bottom=Math.min(height(x-.19,z-.28),height(x+.19,z+.28),y)-.05,h=1.70+.06*Math.sin(x*2.1);box(.40,h,.42,x,bottom+h/2,z,hedgeCore);hedgeCells.push({x,z,bottom,top:bottom+h});
 
-  const vertices=[];for(let j=0;j<34;j++){const angle=random()*Math.PI*2,px=x+(random()-.5)*.46,pz=z+(random()-.5)*.67,py=y+.12+random()*(h-.12),w=.085+random()*.035,dy=.045+random()*.035,dx=Math.cos(angle)*w,dz=Math.sin(angle)*w;vertices.push(px-dx,py-dy,pz-dz,px+dx,py-dy,pz+dz,px,py+dy,pz,px,py+dy,pz,px+dx,py-dy,pz+dz,px+Math.sin(angle)*.025,py,pz-Math.cos(angle)*.025);}
-  const leaves=new THREE.BufferGeometry();leaves.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));leaves.setAttribute('uv',new THREE.Float32BufferAttribute(Array(vertices.length/3*2).fill(0),2));leaves.computeVertexNormals();put(leaves,hedgeLeaf);
+  foliage.hedge(x,bottom,z,h);
  }
+ const leaves=foliage.finish();
+ if(leaves){leaves.castShadow=true;group.add(leaves);}
  const hedgeRuns=[];for(const cell of hedgeCells){let run=hedgeRuns.at(-1);if(!run||cell.x-run.at(-1).x>.39){run=[];hedgeRuns.push(run);}run.push(cell);}for(const run of hedgeRuns){const a=run[0],b=run.at(-1);pending.push({type:'box',args:[(a.x+b.x)/2,(a.z+b.z)/2,(b.x-a.x)/2+.20,.29,0,Math.min(...run.map(c=>c.bottom)),Math.max(...run.map(c=>c.top)),'photo_apartment_hedge_r96']});}
  // Flat roof within the original polygon; shallow parapet stays at the
  // inherited 9m top datum, preserving the mapped silhouette envelope.
  const shape=new THREE.Shape();points.forEach((p,i)=>i?shape.lineTo(p[0],-p[2]):shape.moveTo(p[0],-p[2]));shape.closePath();const roof=new THREE.ShapeGeometry(shape);roof.rotateX(-Math.PI/2);roof.translate(0,top-.17,0);put(roof,joint);
- for(const [mat,parts]of batches){const geometry=mergeGeometries(parts,false);if(!geometry)throw Error('R96 apartment batch mismatch');parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.name='R96 apartment '+(mat===tan?'ceramic shell':mat===glass?'recess glazing':mat===frame?'frames and cap':mat===rail?'gallery rail':mat===hedgeCore?'frontage hedge core':mat===hedgeLeaf?'frontage hedge leaves':'flat roof');group.add(mesh);}
+ for(const [mat,parts]of batches){const geometry=mergeGeometries(parts,false);if(!geometry)throw Error('R96 apartment batch mismatch');parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.name='R96 apartment '+(mat===tan?'ceramic shell':mat===glass?'recess glazing':mat===frame?'frames and cap':mat===rail?'gallery rail':mat===hedgeCore?'frontage hedge core':'flat roof');group.add(mesh);}
  group.userData={built:true,sourceId:feature.id,footprint:points,seats,floor,top,overallHeight,facades,hedgeCells,wallColliders:4,drawBatches:group.children.length,triangles:group.children.reduce((sum,mesh)=>sum+mesh.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Townphoto k01102smal.webp and k01111.jpg (2016) inspected: tan small tile, upper window band, recessed middle balcony/windows, ground behind hedge. OSM way305214938 locates north-side frontage west end at first-torii street and tags three storeys.',limits:'Three storeys retained at existing estimated3m/storey; exact windows/bays, recess depth and materials photo-inferred. Existing mapped hedge/gate owners retained; photo-inferred missing frontage row has gaps for mapped open roof, torii and existing colliders; no shop names, ground doors behind occluding hedge, interiors or hidden layouts invented.'};
  root.add(group);colliders.push(...pending);return {group,builtIds:[feature.id],...group.userData};
 }

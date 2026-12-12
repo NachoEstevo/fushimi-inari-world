@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {platformRows,platformSeats} from './keihan-station-platform.mjs';
 
 // Original, tileable PBR fields. The dated platform photo informs scale and
 // restrained concrete wear, never supplies photo pixels or baked sunlight:
@@ -67,7 +68,9 @@ function contact(){
   if(wz< -152&&wz> -201&&wx> -306&&wx< -298)amount-=.22*THREE.MathUtils.smoothstep(wx,-306,-301);
   if(wz< -154&&wz> -301&&wx> -321&&wx< -317)amount-=.12;
   for(let i=1;i<edge.length;i++)amount-=.30*Math.exp(-segmentDistance(wx,wz,edge[i-1],edge[i])/.28);
-  for(const z of [-184.9,-193])for(const px of [-300.4,-301.1])amount-=.22*Math.exp(-((wx-px)**2/.22+(wz-z)**2/.18));
+  if(wx>-303&&wx<-299&&wz>-195&&wz<-183){
+   for(const [z]of platformRows)for(const px of platformSeats)amount-=.29*Math.exp(-((wx-px)**2/.22+(wz-z)**2/.18));
+  }
   for(const px of [-305,-303.4,-301.8]){
    const dx=Math.max(0,Math.abs(wx-px)-.2),dz=Math.max(0,Math.abs(wz+151.45)-.725);
    amount-=.32*Math.exp(-(dx*dx+dz*dz)/.05);

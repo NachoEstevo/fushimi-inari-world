@@ -7,6 +7,29 @@ const ICONS={
 };
 const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
+// A teleport target may describe a single object rather than a whole place.
+// On the long platform and along the road, keep the district on the screen
+// until the visitor actually reaches that object.
+const localRadii=new Map([
+  ['keihan_drinks',4],['keihan_food',7],['reception',9],['temizuya',7],
+  ['chaya_n',12],['chaya_s',12],['azumamaro_entry',9],
+]);
+export function walkingPlace({x,y,z},anchors){
+  if(y>400)return 'Inariyama';
+  let place,distance=Infinity;
+  for(const anchor of anchors){
+    if(anchor.id?.startsWith('audit_'))continue;
+    const d=Math.hypot(x-anchor.target[0],z-anchor.target[2]);
+    if(d>=distance||d>(localRadii.get(anchor.id)??Infinity))continue;
+    place=anchor;distance=d;
+  }
+  if(!place)return 'Fushimi Inari Taisha';
+  if(place.id==='keihan_gate'&&distance>12)return 'Keihan Fushimi-Inari';
+  if(place.id==='keihan_platform'&&distance>25)return 'Keihan Fushimi-Inari';
+  if(place.id==='inari_platform'&&distance>18)return 'JR Inari';
+  return distance<45?place.label:`Trail · ${place.label}`;
+}
+
 // One top-right bar (pace · sound · photo · menu) and a three-tab sheet.
 export function installExplorationMenu({walker,controls,camera,assembly,places,sound,onNavigate=()=>{},cameraOwned=()=>false,onRenderQuality=()=>{},onDetailDistance=()=>{},allowDebugCamera=false,allowFastTravel=false}){
   const $=id=>document.getElementById(id);
@@ -114,9 +137,10 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
   title.parentElement.insertAdjacentHTML('afterbegin','<svg class="place-mark" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 5q14 4 28 0M4 10h24M5 17h22M9 11 7 33M23 11l2 22M16 11v6"/></svg>');
   let last=0;
   return {get active(){return menu.open;},syncSound,update(time){if(time-last<350)return;last=time;
-    const nearest=assembly.spatial.anchors.reduce((best,a)=>{const distance=Math.hypot(camera.position.x-a.target[0],camera.position.z-a.target[2]);return !best||distance<best.distance?{a,distance}:best;},null);
-    title.textContent=camera.position.y>400?'Inariyama':nearest.distance<45?nearest.a.label:`Trail · ${nearest.a.label}`;
-    $('menu-context').textContent=`${title.textContent} · ${Math.round(camera.position.y-1.7)} m ASL`;
+    const place=walkingPlace(camera.position,assembly.spatial.anchors);
+    if(title.textContent!==place)title.textContent=place;
+    const context=`${place} · ${Math.round(camera.position.y-1.7)} m ASL`;
+    if($('menu-context').textContent!==context)$('menu-context').textContent=context;
     if(document.body.dataset.movementMode!==walker.mode)document.body.dataset.movementMode=walker.mode;
     for(const mode of allowDebugCamera?['walk','fly','orbit']:['walk'])$(`mode-${mode}`).setAttribute('aria-pressed',String(walker.mode===mode));
   }};

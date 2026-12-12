@@ -4,12 +4,12 @@ import * as THREE from 'three';
 import {installWalking} from './walking.mjs';
 import {createWalkSettings} from './walk-settings.mjs';
 import {createGamepadInput} from './gamepad-input.mjs';
-function fixture({sample=true,colliders=[],isWalkable,resolveMove,allowDebugCamera=false,interactables=[],gamepad}={}){
+function fixture({sample=true,colliders=[],isWalkable,isPublicWalkSupport,resolveMove,allowDebugCamera=false,interactables=[],gamepad}={}){
  const saved={document:globalThis.document,location:globalThis.location,addEventListener:globalThis.addEventListener},els=new Map(),events={};
  globalThis.document={createElement(){return {append(){},setAttribute(){},hidden:false};},querySelector(){return null;},body:{append(){},dataset:{},classList:{add(){},remove(){},contains(){return false;}}},getElementById(id){if(!els.has(id))els.set(id,{hidden:false,textContent:''});return els.get(id);}};
  globalThis.location={search:''};globalThis.addEventListener=(name,fn)=>{const prior=events[name];events[name]=event=>{prior?.(event);fn(event);};};
  const camera=new THREE.PerspectiveCamera();camera.position.set(20,30,40);const controls={enabled:true,target:new THREE.Vector3()};
- const assembly={legacy:{interactables},colliders,isWalkable,spatial:{main:[],returning:[]},surfaces:{segments:[],sample:()=>sample?{segment:{id:'way/105449722',kind:'stone'}}:null,height:()=>33.664626},walkHeight:()=>33.664626};
+ const assembly={legacy:{interactables},colliders,isWalkable,isPublicWalkSupport,spatial:{main:[],returning:[]},surfaces:{segments:[],sample:()=>sample?{segment:{id:'way/105449722',kind:'stone'}}:null,height:()=>33.664626},walkHeight:()=>33.664626};
  const walker=installWalking({camera,controls,renderer:{domElement:{addEventListener(){}}},ground:()=>33.664626,assembly,audio:{step(){}},onStart(){},resolveMove,allowDebugCamera,gamepad,settings:createWalkSettings({storage:null,initial:{headBob:false}})});
  return {camera,controls,walker,events,els,restore(){for(const [k,v]of Object.entries(saved)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}};
 }
@@ -82,4 +82,13 @@ test('domain rejects unsupported teleports and manual moves without moving posit
 });
 test('public walking cannot enter flight or enable orbit controls',()=>{
  const f=fixture();try{f.walker.fly();assert.equal(f.walker.mode,'walk');f.walker.stop();assert.equal(f.controls.enabled,false);}finally{f.restore();}
+});
+
+test('checkpoint arrivals use the public floor at the requested point without scanning its neighbours',()=>{
+ let samples=0;
+ const f=fixture({sample:false,isPublicWalkSupport(x,z){samples++;return x===795.5&&z===-216;}});
+ try{
+  assert.equal(f.walker.teleport([795.5,33,-216],[700,33,-216]),true);
+  assert.equal(f.camera.position.x,795.5);assert.equal(f.camera.position.z,-216);assert.equal(samples,1);
+ }finally{f.restore();}
 });

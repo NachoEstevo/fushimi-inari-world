@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {pass,uniform,vec2,vec3,vec4,mix,float,Fn,If,uv,smoothstep,reference,perspectiveDepthToViewZ,textureSize,texture,max,abs} from 'three/tsl';
+import {paintedContours} from './aozora-ink.mjs';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
 import {installPendingPipelineGuard} from './pending-pipeline-guard.mjs';
@@ -67,14 +68,15 @@ export function createRenderQuality({renderer,scene,camera,sun,sky,cityHorizon,s
   const saturation=uniform(1),tint=uniform(new THREE.Vector3(1,1,1));
   const luminance=color.rgb.dot(vec3(.2126,.7152,.0722));
   const graded=mix(vec3(luminance),color.rgb,saturation).mul(tint).max(0);
-  post.outputNode=vec4(sunset?graded.add(sunset.light):graded,color.a).add(glow);
+  const ink=uniform(0),art=paintedContours({camera,depth,graded,strength:ink});
+  post.outputNode=vec4(sunset?art.add(sunset.light):art,color.a).add(glow);
   const looks=LOOK_BLOOM;
   function report(status=transitioning?'resizing':'ready'){
     document.body.dataset.renderQuality=JSON.stringify({mode,look,status,pixelRatio:renderer.getPixelRatio(),shadowSize:sun.shadow.mapSize.x,ao:!!occlusion?.active,bloom:glow.strength.value,detailScale:mode==='high'?1.25:1,maxPixels:presets[mode].maxPixels});
   }
   function setLook(next){
     look=normalizeVisualLook(next);
-    const values=looks[look];
+    const values=looks[look];ink.value=look==='aozora'?1:0;
     saturation.value=LOOK_GRADE[look].saturation;tint.value.fromArray(LOOK_GRADE[look].tint);
     glow.strength.value=values.strength*(mode==='balanced'?.65:1);
     glow.radius.value=values.radius;glow.threshold.value=values.threshold;report();

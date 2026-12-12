@@ -47,6 +47,14 @@ export function inariStationRouteLayout(features,surfaces,spec=createInariStatio
  const sidewalk=ccw([[-4.6,south],[-3.2,south],[-3.2,north],[-4.6,north]].map(p=>streetAt(...p)));
  const accessCuts=portions.map(p=>p.polygon);
  let pavements=[sidewalk];for(const cut of accessCuts)pavements=pavements.flatMap(p=>subtractConvex(p,cut));
+ // Townphoto k01101 and the 14:20 return walk show paving beneath the
+ // phone and postal box, continuous to the street. The entrance tongue
+ // projects beyond the hall wall, so use the true wall as the inner edge.
+ const wall=relative(...spec.local(spec.building.halfWidth,0))[0];
+ const apron=rect(wall,1.5,-spec.building.halfLength,-2.2);
+ for(const [i,p]of subtractConvex(apron,sidewalk).entries()){
+  portions.push({id:'north-service-margin-'+i,polygon:p,height:roadHeight});
+ }
  for(const [i,p]of pavements.entries())portions.push({id:'west-road-margin-'+i,polygon:p,height:roadHeight});
  // R94's averaged street axis locates the crossing, but it is not the
  // rendered road edge. Derive that edge from the very same segment miters
@@ -97,14 +105,14 @@ export function buildInariStationRoute(root,features,surfaces,materials={},colli
  // All adjacent access rectangles share identical local-coordinate edge
  // vertices. Independent world grids otherwise leave Float32 hairline cracks
  // at a riser, where a ray can incorrectly see the terrain below the steps.
- for(const p of layout.portions)/road-margin|crossing-mouth/.test(p.id)?top(p.polygon,p.height,asphalt):accessTop(p);
+ for(const p of layout.portions)/margin|crossing-mouth/.test(p.id)?top(p.polygon,p.height,asphalt):accessTop(p);
  // Solid stair risers and ramp sidewalls meet their own sampled top. No
  // generic slab or collidable invisible plane is placed across the road.
  for(const p of layout.portions)for(let i=0;i<p.polygon.length;i++){
   const a=p.polygon[i],b=p.polygon[(i+1)%p.polygon.length],ya=p.height(...a),yb=p.height(...b),dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),outside=[(a[0]+b[0])/2+dz/len*.002,(a[1]+b[1])/2-dx/len*.002],neighbor=layout.portions.find(q=>q!==p&&inside(...outside,q.polygon));
   // Only buried side support may consult the underlying existing ground;
   // pavement tops and navigation never inherit its off-road DEM cross-slope.
-  const bottomA=neighbor?neighbor.height(...a):Math.min(surfaces.height(...a)-.10,ya-.18),bottomB=neighbor?neighbor.height(...b):Math.min(surfaces.height(...b)-.10,yb-.18),mat=/road-margin|crossing-mouth/.test(p.id)?asphalt:concrete;
+  const bottomA=neighbor?neighbor.height(...a):Math.min(surfaces.height(...a)-.10,ya-.18),bottomB=neighbor?neighbor.height(...b):Math.min(surfaces.height(...b)-.10,yb-.18),mat=/margin|crossing-mouth/.test(p.id)?asphalt:concrete;
   if(ya<=bottomA+1e-7&&yb<=bottomB+1e-7)continue;
   tri([a[0],ya,a[1]],[b[0],yb,b[1]],[b[0],Math.min(yb,bottomB),b[1]],mat);tri([a[0],ya,a[1]],[b[0],Math.min(yb,bottomB),b[1]],[a[0],Math.min(ya,bottomA),a[1]],mat);
  }

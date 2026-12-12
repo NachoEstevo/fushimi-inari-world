@@ -23,7 +23,10 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
  }
  function order(id,itemId){
   const entry=entries.get(id);if(disposed||!entry||getBlocked()||!inReach(entry)||!entry.models.has(itemId))return false;
-  const accepted=entry.state.order(itemId);if(accepted){entry.greet?.();for(const model of entry.models.values())model.visible=false;}return accepted;
+  if(!entry.state.order(itemId))return false;
+  for(const model of entry.models.values())model.visible=false;
+  if(!entry.present?.(entry.state,entry.models.get(itemId),entry.site.stockPosition))entry.greet?.();
+  return true;
  }
  function interact(id){
   const entry=entries.get(id);if(disposed||!entry||getBlocked()||!inReach(entry))return '';
@@ -33,16 +36,24 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
   for(const model of entry.models.values())model.visible=false;
   return {message:'Enjoy your walk.',event:{type:'food.collected',siteId:id,kind:entry.site.kind,itemId:item.id,name:item.name}};
  }
+ function place(model,site){
+  const [x,y,z]=site.counterPosition;
+  model.position.set(x-site.position[0],y-site.position[1],z-site.position[2]);
+ }
  for(const site of commerce?.sites??[]){
   if(!site.position?.every(Number.isFinite)||!site.counterPosition?.every(Number.isFinite))continue;
   const state=createStreetFoodOrder(site.kind),owner=new THREE.Group(),models=new Map();owner.name='Street food service · '+site.id;owner.position.fromArray(site.position);
-  for(const item of state.menu){const model=commerce.createServing(site.kind,item.id);if(!model)continue;model.position.set(...site.counterPosition.map((v,i)=>v-site.position[i]));model.rotation.y=Math.atan2(site.position[0]-site.counterPosition[0],site.position[2]-site.counterPosition[2]);model.visible=false;owner.add(model);models.set(item.id,model);preparationRoots.push(...(model.userData.preparationRoots??[model]));}
+  for(const item of state.menu){const model=commerce.createServing(site.kind,item.id);if(!model)continue;place(model,site);model.rotation.y=Math.atan2(site.position[0]-site.counterPosition[0],site.position[2]-site.counterPosition[2]);model.visible=false;owner.add(model);models.set(item.id,model);preparationRoots.push(...(model.userData.preparationRoots??[model]));}
   if(!models.size)continue;
   const data={language:'en',title:site.name,proximity:true,reach:3.1,cooldownMs:450,directAction:()=>interact(site.id)};
   Object.defineProperty(data,'prompt',{enumerable:true,get:()=>state.phase==='served'?'Take '+state.item.name:state.phase==='preparing'?'Preparing your snack':'Order a snack'});
   owner.userData.interactable=data;owner.userData.detailRadius=30;assembly.root.add(owner);assembly.legacy.interactables.push(owner);detailGroups.push(owner);entries.set(site.id,{site,state,owner,models});
   const vendor=assembly.root.getObjectByName('Food attendant · '+site.id);
-  if(vendor){const original=vendor.userData.interactable;entries.get(site.id).greet=original?.directAction;replaced.push([vendor,original]);vendor.userData.interactable=data;}
+  if(vendor){
+   const original=vendor.userData.interactable,entry=entries.get(site.id);
+   entry.greet=original?.directAction;entry.present=vendor.userData.presentServing;
+   replaced.push([vendor,original]);vendor.userData.interactable=data;
+  }
  }
  assembly.root.updateMatrixWorld(true);
  return {detailGroups,preparationRoots,held,get active(){return !!dialog?.open;},open,order,interact,
@@ -51,7 +62,11 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
    if(disposed)return;for(const entry of entries.values()){
     const before=entry.state.phase;entry.state.update(dt,{paused:blocked||!!dialog?.open});
     if(before==='preparing'&&entry.state.phase==='served'){
-     entry.models.get(entry.state.item.id).visible=true;if(inReach(entry))announce(entry.state.item.name+' is ready.');
+     // The counter owns the final placement, even when an attendant is
+     // off screen or its model did not load during the preparation.
+     const model=entry.models.get(entry.state.item.id);
+     place(model,entry.site);model.visible=true;
+     if(inReach(entry))announce(entry.state.item.name+' is ready.');
     }
    }
   },afterCamera(dt,{blocked=false}={}){held.update(dt,{blocked:blocked||!!dialog?.open});},

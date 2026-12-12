@@ -5,13 +5,15 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {installVisitors} from './visitors.mjs';
 
+function loadVisitor(path){
+ const b=fs.readFileSync(new URL(path,import.meta.url));
+ return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+}
+
 test('precinct visitors track a nearby person, freeze with menus, and stop animating at distance',async()=>{
  const previousDocument=globalThis.document,previousLoad=GLTFLoader.prototype.loadAsync;
  globalThis.document={body:{dataset:{}}};
- GLTFLoader.prototype.loadAsync=async path=>{
-  const b=fs.readFileSync(new URL(path,import.meta.url));
-  return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
- };
+ GLTFLoader.prototype.loadAsync=loadVisitor;
  const assembly={root:new THREE.Group(),legacy:{interactables:[]},colliders:[],walkHeight:()=>0,
   surfaces:{segments:[{id:'path',a:[0,0,0],b:[7,0,0],distance:0,width:4,kind:'path'}]},spatial:{byId:{reception:{target:[0,0,0]}}}};
  let visitors;
@@ -21,7 +23,7 @@ test('precinct visitors track a nearby person, freeze with menus, and stop anima
   visitors.update(camera,0);const firstMixerTime=p.mixer.time;visitors.update(camera,1/60);
   assert.ok(p.mixer.time>firstMixerTime,'nearby visitors keep the original full frame-rate motion');
   for(let i=1;i<=20;i++)visitors.update(camera,i*.05);
-  assert.ok(p.gaze>.25&&p.gaze<=.32);assert.equal(p.root.visible,true);
+  assert.ok(p.gaze<-.25&&p.gaze>=-.32,'the route starts facing +X, so an observer at +Z is to the right');assert.equal(p.root.visible,true);
   p.interaction.data.directAction();visitors.update(camera,1.05);
   const progress=p.interaction.progress(),mixer=p.mixer.time,position=p.root.position.clone(),head=p.bones.Head.bone.quaternion.clone();
   visitors.update(camera,90,{blocked:true});visitors.update(camera,91,{blocked:true});
@@ -37,7 +39,7 @@ test('an incomplete visitor rig fails closed instead of crashing the frame loop'
  const previousDocument=globalThis.document,previousLoad=GLTFLoader.prototype.loadAsync,previousWarn=console.warn,warnings=[];
  globalThis.document={body:{dataset:{}}};console.warn=(...args)=>warnings.push(args);
  GLTFLoader.prototype.loadAsync=async path=>{
-  const b=fs.readFileSync(new URL(path,import.meta.url));const asset=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+  const asset=await loadVisitor(path);
   asset.scene.getObjectByName('Torso').name='MissingTorso';return asset;
  };
  const assembly={root:new THREE.Group(),legacy:{interactables:[]},colliders:[],walkHeight:()=>0,
@@ -48,4 +50,30 @@ test('an incomplete visitor rig fails closed instead of crashing the frame loop'
   const camera={position:new THREE.Vector3(1,1.7,2)};visitors.update(camera,0);
   assert.doesNotThrow(()=>visitors.update(camera,.05));assert.equal(visitors.people[0].root.visible,false);
  }finally{visitors?.dispose();console.warn=previousWarn;GLTFLoader.prototype.loadAsync=previousLoad;globalThis.document=previousDocument;}
+});
+
+test('precinct walkers use the nearer lantern on the face visible from each path',async()=>{
+ const previousDocument=globalThis.document,previousLoad=GLTFLoader.prototype.loadAsync;
+ globalThis.document={body:{dataset:{}}};
+ GLTFLoader.prototype.loadAsync=loadVisitor;
+ const gate=[8,2.5,-4],hall=[8,3.7,29];
+ const assembly={root:new THREE.Group(),legacy:{interactables:[]},colliders:[],walkHeight:()=>0,
+  surfaces:{segments:[0,24].map(z=>({id:'path'+z,a:[0,0,z],b:[7,0,z],distance:0,width:4,kind:'path'}))},
+  spatial:{byId:{romon:{target:[9,0,0]},gehaiden:{target:[9,0,24]}}},
+  romonLamps:{hanging:[[12,2.5,-4],gate]},gehaidenLamps:[hall,[13,3.7,29]]};
+ let visitors;
+ try{
+  visitors=installVisitors(assembly);await visitors.ready;
+  const [a,b]=visitors.people;
+  assert.equal(a.landmark,gate);assert.equal(b.landmark,hall);
+  assert.ok(a.stop&&b.stop);
+  const camera={position:new THREE.Vector3(-4,1.7,12)},observed=new Set();
+  for(let i=0;i<220;i++){
+   visitors.update(camera,i*.05);
+   for(const p of visitors.people)if(p.looking&&p.pitch<-.07){
+    assert.equal(p.state.state,'pause');observed.add(p.landmark);
+   }
+  }
+  assert.deepEqual(observed,new Set([gate,hall]));
+ }finally{visitors?.dispose();GLTFLoader.prototype.loadAsync=previousLoad;globalThis.document=previousDocument;}
 });

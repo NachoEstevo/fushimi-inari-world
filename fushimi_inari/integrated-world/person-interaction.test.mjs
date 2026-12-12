@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {STREET_PATROLS} from './keihan-street-life.mjs';
 import {createPersonInteraction,posePersonGreeting} from './person-interaction.mjs';
 
 test('a greeting cannot restart its animation during cooldown and can repeat afterwards',()=>{
@@ -43,4 +44,41 @@ test('food service can start an attendant greeting while its menu is paused',()=
  greeting.advance(0,true);greeting.data.directAction();assert.equal(greeting.progress(),0);
  greeting.advance(.05,true);assert.equal(greeting.progress(),0);
  greeting.advance(.05,false);assert.ok(greeting.progress()>0);
+});
+
+test('street walkers have distinct first lines, rotate gestures and respect the greeting cooldown',()=>{
+ const firstLines=new Set();
+ for(const [seed,[zone]]of STREET_PATROLS.entries()){
+  let time=0;
+  const actor=createPersonInteraction({seed,zone,now:()=>time});
+  const lines=new Set(),gestures=new Set();
+  for(let i=0;i<3;i++){
+   const line=actor.data.directAction(),gesture=actor.gesture;
+   if(!i)firstLines.add(line);
+   lines.add(line);gestures.add(gesture);
+   time+=300;actor.data.directAction();
+   assert.equal(actor.gesture,gesture);
+   time+=1500;
+  }
+  assert.equal(gestures.size,3);assert.equal(lines.size,3);
+ }
+ assert.equal(firstLines.size,STREET_PATROLS.length);
+});
+
+test('quiet precinct gestures and a single follow-up after visiting the second pair of foxes',()=>{
+ let time=0,visited=false;
+ const elder=createPersonInteraction({seed:3,zone:'romon',now:()=>time,visitedSteps:()=>visited});
+ const greet=()=>{time+=1900;return elder.data.directAction();};
+ assert.match(greet(),/key/);
+ assert.doesNotMatch(greet(),/rice/);
+ visited=true;
+ assert.match(greet(),/rice.*jewels/);
+ for(let i=0;i<3;i++)assert.doesNotMatch(greet(),/rice|jewels/);
+ for(const zone of ['reception','entrance','temizuya','romon','gehaiden','naihaiden']){
+  const visitor=createPersonInteraction({zone,seed:2,now:()=>time});
+  for(let i=0;i<3;i++){
+   time+=2000;visitor.data.directAction();
+   assert.notEqual(visitor.gesture,'wave');
+  }
+ }
 });

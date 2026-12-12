@@ -3,12 +3,16 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {entranceNeighborhoodLayout} from './entrance-neighborhood-layout.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
 import {clipConvex,subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
+import {approachBuilding} from './omotesando-fronts.mjs';
+import {merchantPrintTexture} from './keihan-merchant-print.mjs';
+import {limePlaster} from './omotesando-finishes.mjs';
 
 // Permanent map-backed context for the otherwise empty entrance surroundings.
 // This is restrained footprint massing, not a verified facade reconstruction.
 export function buildEntranceNeighborhood(root,features,ground,materials,colliders,surfaces=null){
  const layout=entranceNeighborhoodLayout(features),group=new THREE.Group();group.name='Mapped entrance neighborhood context';
- const plaster=new THREE.MeshStandardMaterial({color:'#b9b5a8',roughness:.97});
+ const plaster=new THREE.MeshStandardMaterial({color:'#b9b5a8',roughness:.97,map:limePlaster()});
+ const avenue=new THREE.MeshStandardMaterial({map:merchantPrintTexture(root),vertexColors:true,side:THREE.DoubleSide,roughness:.88});
  const roof=new THREE.MeshStandardMaterial({color:'#656963',roughness:.94,side:THREE.DoubleSide});
  const eave=new THREE.MeshStandardMaterial({color:'#777366',roughness:.96});
  const roofDetails=[],facadeDetails=[];
@@ -26,6 +30,8 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
  for(const spec of layout.records){
   const gishikiden=spec.id==='way/223276575',upperRailZone=gishikiden?spec.height*.103125:0;
   const heights=spec.points.map(p=>ground(p[0],p[2])),sorted=[...heights].sort((a,b)=>a-b),floor=spec.publicFacadeEdge!==null?(ground(spec.points[spec.publicFacadeEdge][0],spec.points[spec.publicFacadeEdge][2])+ground(spec.points[(spec.publicFacadeEdge+1)%spec.points.length][0],spec.points[(spec.publicFacadeEdge+1)%spec.points.length][2]))/2:sorted[Math.floor((sorted.length-1)/2)],overallTop=floor+spec.height,top=overallTop-upperRailZone;
+  const study=approachBuilding(spec,floor);
+  if(study){for(const geometry of study.parts)part(geometry,avenue);facadeDetails.push(study.evidence);}
   // Wall bottoms follow local terrain; a shared roof plane never introduces
   // an artificial multi-metre stone podium on the sloping neighborhood.
   for(let i=0;i<spec.points.length;i++){
@@ -37,7 +43,11 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
      const sill=floor+2.85;
      box(w,Math.max(.1,sill-base),.12,cx,(sill+base)/2,cz,gishikidenConcrete,yaw);
      box(w,top-sill,.12,cx,(top+sill)/2,cz,gishikidenRecess,yaw);
-    }else box(w,Math.max(.1,top-base),.12,cx,(top+base)/2,cz,plaster,yaw);box(w,.16,.16,cx,base+.06,cz,stone,yaw);
+    }else{
+     const bottom=i===study?.openEdge?floor+2.84:base;
+     box(w,Math.max(.1,top-bottom),.12,cx,(top+bottom)/2,cz,plaster,yaw);
+    }
+    box(w,.16,.16,cx,base+.06,cz,stone,yaw);
     colliders.push({type:'box',args:[cx,cz,w/2,.12,yaw,base,overallTop,'mapped_entrance_'+spec.id.split('/')[1]]});
    }
    const yaw=Math.atan2(-dz,dx);box(length,.14,.22,(a[0]+b[0])/2,top-.03,(a[2]+b[2])/2,gishikiden?gishikidenConcrete:eave,yaw);

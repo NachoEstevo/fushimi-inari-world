@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {foldedPaperPair,tintJoinery} from './temizuya-joinery.mjs';
+import {carvedCrossbeam} from './temizuya-beam-carving.mjs';
 import {roofHeight} from './roof-profile.mjs';
 
 // Video FmRyJ-RtBPg, 00:35–00:50: curved copper roof, exposed red frame,
@@ -11,26 +13,30 @@ export function refineTemizuyaCanopy(group){
   if(!roof)return;
   roof.removeFromParent();ridge?.removeFromParent();
   const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#67947f';ctx.fillRect(0,0,256,256);
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#739387';ctx.fillRect(0,0,256,256);
   let seed=184;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   for(let i=0;i<1800;i++){
     ctx.fillStyle=i%3?'rgba(35,66,47,.08)':'rgba(188,166,94,.12)';
     ctx.fillRect(random()*256,random()*256,2+random()*8,1+random()*16);
   }
-  ctx.strokeStyle='rgba(27,48,36,.24)';ctx.lineWidth=1;
-  for(let y=8;y<256;y+=12){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y);ctx.stroke();}
+  ctx.strokeStyle='rgba(27,48,36,.31)';ctx.lineWidth=1;
+  for(let y=4;y<256;y+=4){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y);ctx.stroke();}
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
   const copper=new THREE.MeshStandardMaterial({map,roughness:.67,metalness:.38,side:THREE.DoubleSide});
-  const edge=new THREE.MeshStandardMaterial({color:'#305d51',roughness:.78,metalness:.2});
+  const edge=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:.2,side:THREE.DoubleSide});
   const red=new THREE.MeshStandardMaterial({color:'#b33924',roughness:.8});
   const straw=new THREE.MeshStandardMaterial({color:'#b7a071',roughness:1});
   const paper=new THREE.MeshStandardMaterial({color:'#f0eee4',roughness:1,side:THREE.DoubleSide});
   const details=new THREE.Group();details.name='Temizuya photo-backed canopy';group.add(details);
   const batches=new Map();
-  const part=(geo,mat)=>{if(geo.index){const old=geo;geo=old.toNonIndexed();old.dispose();}if(!batches.has(mat))batches.set(mat,[]);batches.get(mat).push(geo);};
+  const part=(geo,mat,tint='#34483f')=>{
+    if(geo.index){const old=geo;geo=old.toNonIndexed();old.dispose();}
+    if(mat===edge)tintJoinery(geo,tint);
+    if(!batches.has(mat))batches.set(mat,[]);
+    batches.get(mat).push(geo);
+  };
   const box=(w,h,d,x,y,z,mat)=>part(new THREE.BoxGeometry(w,h,d).translate(x,y,z),mat);
   const height=(z,x=0)=>2.85+roofHeight(z/2.3,1.05)+.10*Math.pow(Math.abs(x/3.1),6);
-  const squareBeam=(a,b,mat)=>{const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),v=bv.clone().sub(av),g=new THREE.BoxGeometry(.07,.07,v.length());g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),v.normalize()));g.translate(...av.add(bv).multiplyScalar(.5).toArray());part(g,mat);};
   const line=(points,r,mat)=>{
     const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
     part(new THREE.TubeGeometry(curve,24,r,5,false),mat);
@@ -54,10 +60,26 @@ export function refineTemizuyaCanopy(group){
   }
   soffit.translate(0,-.085,0);soffit.computeVertexNormals();
   part(geo,copper);part(soffit,paper);
-  // Standing seams and the two curved bargeboards follow the same roof profile.
-  for(let x=-3;x<=3;x+=.36)line(Array.from({length:17},(_,i)=>{const z=-2.3+i*4.6/16;return [x,height(z,x)+.012,z];}),.009,edge);
+  // Horizontally folded copper courses follow the raised eaves on both sides.
+  for(const side of [-1,1])for(let i=1;i<19;i++){
+    const z=side*i*2.3/19,crease=new THREE.PlaneGeometry(6.2,.017,14);
+    const pos=crease.attributes.position;
+    for(let j=0;j<pos.count;j++){
+      const x=pos.getX(j);
+      pos.setXYZ(j,x,height(z,x)+pos.getY(j),z);
+    }
+    crease.computeVertexNormals();part(crease,edge,'#4c625a');
+  }
   for(const x of [-3.12,3.12])line(Array.from({length:17},(_,i)=>{const z=-2.3+i*4.6/16;return [x,height(z,x)-.04,z];}),.09,red);
-  box(6.4,.13,.18,0,3.96,0,edge);
+  box(6.32,.158,.18,0,3.96,0,edge);
+  part(new THREE.BoxGeometry(6.43,.046,.241).translate(0,4.044,0),edge,'#536a62');
+  for(const x of [-3.12,3.12]){
+    part(new THREE.BoxGeometry(.164,.247,.25).translate(x,3.994,0),edge,'#5b786b');
+    for(const sign of [-1,1]){
+      part(new THREE.CircleGeometry(.057,12).translate(x,3.988,sign*.126),edge);
+      part(new THREE.CircleGeometry(.034,10).translate(x,3.988,sign*.127),edge,'#79917d');
+    }
+  }
   for(const z of [-1.4,1.4]){
     box(4.65,.24,.22,0,2.67,z,red);
     for(const x of [-2.1,2.1])box(.52,.17,.46,x,2.51,z,red);
@@ -74,41 +96,48 @@ export function refineTemizuyaCanopy(group){
       box(.24,purlinBottom-beamTop+.01,.24,x,(beamTop+purlinBottom)/2,z,red);
     }
   }
+  // Each curved timber is a single segmented solid, without internal caps.
   for(let x=-2.9;x<3;x+=.32){
-    for(const sign of [-1,1]){
-      // Segmented rafters stay below the actual concave copper pitch.
-      for(let i=0;i<7;i++){
-        const z0=sign*(.04+i*2.22/7),z1=sign*(.04+(i+1)*2.22/7);
-        squareBeam([x,height(z0,x)-.14,z0],[x,height(z1,x)-.14,z1],red);
-      }
-      box(.075,.09,.065,x,height(sign*2.25,x)-.14,sign*2.25,straw);
+    const rafter=new THREE.BoxGeometry(.07,.07,4.5,1,1,16),pos=rafter.attributes.position;
+    for(let i=0;i<pos.count;i++)pos.setY(i,pos.getY(i)+height(pos.getZ(i),x)-.14);
+    rafter.computeVertexNormals();part(rafter.translate(x,0,0),red);
+    for(const side of [-1,1])for(const t of [1.943,2.25]){
+      const top=height(t,x)-.14;
+      part(new THREE.BoxGeometry(.079,.092,.074).translate(x,top,side*t),edge,'#e6b44d');
     }
   }
-  for(const z of [-1.58,1.58]){
-    line([[-2.15,2.5,z],[0,2.33,z],[2.15,2.5,z]],.032,straw);
-    for(let x=-1.9;x<2;x+=.22)box(.014,.18,.014,x,2.24+.035*x*x,z,straw);
-    for(const x of [-1.45,-.48,.48,1.45]){
-      const shape=new THREE.Shape();shape.moveTo(0,0);shape.lineTo(.10,-.06);shape.lineTo(.015,-.16);shape.lineTo(.12,-.22);shape.lineTo(.025,-.34);shape.lineTo(-.05,-.30);shape.lineTo(.02,-.23);shape.lineTo(-.08,-.17);shape.lineTo(.005,-.07);shape.closePath();
-      const shide=new THREE.ShapeGeometry(shape);shide.translate(x,2.31+.035*x*x,z+.02);part(shide,paper);
+  for(const sign of [-1,1]){
+    const z=sign*1.614;
+    carvedCrossbeam(sign,(g,tint)=>part(g,edge,tint));
+    line([[-2.15,2.65,z],[0,2.503,z],[2.15,2.65,z]],.014,straw);
+    for(let i=0;i<18;i++){
+      const x=-1.92+i*.226,top=2.503+.032*x*x;
+      const h=.132+.041*Math.sin(i*3.51)+.019*(i%3);
+      const tie=new THREE.CylinderGeometry(.006,.003,h,4,1,true);
+      part(tie.rotateZ(.083*Math.sin(i)).translate(x,top-h/2,z),straw);
+    }
+    for(const x of [-.74,.74])part(foldedPaperPair(x,2.523,z,sign,.27),paper);
+    // Dark stepped fascia, pale reveal and a red carrier below the rafter tips.
+    for(const [w,h,d,offset,drop,tint]of [
+      [6.27,.123,.09,2.281,.046,'#31423e'],[6.302,.024,.116,2.286,-.012,'#617d71'],
+      [6.24,.019,.103,2.286,.105,'#a69e87'],[6.13,.073,.13,2.166,.184,'#b33924']
+    ]){
+      const beam=new THREE.BoxGeometry(w,h,d,16),p=beam.attributes.position;
+      for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+height(offset,p.getX(i))-drop);
+      beam.computeVertexNormals();part(beam.translate(0,0,sign*offset),edge,tint);
     }
   }
-  // Narrow dark fascia and raised corners visible in the front oblique photo.
-  for(const z of [-2.3,2.3]){
-    for(let i=0;i<24;i++){
-      const x0=-3.1+i*6.2/24,x1=-3.1+(i+1)*6.2/24;
-      squareBeam([x0,height(z,x0)-.035,z],[x1,height(z,x1)-.035,z],edge);
-      squareBeam([x0,height(z,x0)-.105,z],[x1,height(z,x1)-.105,z],edge);
-    }
-  }
-  // Restrained layered bearing blocks: the photographed carved iconography
-  // is intentionally not replaced by invented animals or readable inscriptions.
   for(const x of [-2.1,2.1])for(const z of [-1.4,1.4]){
+    part(new THREE.CylinderGeometry(.167,.198,.064,16).translate(x,.306,z),edge,'#88837a');
+    part(new THREE.CylinderGeometry(.151,.163,.021,16).translate(x,.346,z),edge,'#514743');
     box(.32,.12,.42,x,2.39,z,red);
     box(.48,.08,.30,x,2.31,z,red);
     box(.30,.045,.32,x,2.26,z,straw);
+    box(.19,.202,.47,x,2.61,z,red);
+    box(.338,.128,.225,x+Math.sign(x)*.219,2.68,z,red);
   }
   let pieces=0,verticesCount=0;
   for(const [mat,parts]of batches){const merged=mergeGeometries(parts);pieces+=parts.length;parts.forEach(g=>g.dispose());if(!merged)throw Error('Temizuya canopy geometry merge failed');verticesCount+=merged.getAttribute('position').count;const mesh=new THREE.Mesh(merged,mat);mesh.castShadow=true;mesh.receiveShadow=true;details.add(mesh);}
-  details.userData={sourcePhoto:'https://fushimiinari-guide.com/wp-content/uploads/DSC_0677-2_20190331.jpg',earlierReference:'FmRyJ-RtBPg 00:35-00:50',provenance:'Observed copper roof, dark fascia, raised corners, pale soffit, red rafters with pale ends, purlins, vertical timber supports and layered bearing joinery. Dimensions estimated within inherited 6.2x4.6m canopy envelope. Basin, interaction roots, terrain, columns and collisions retained.',materialBatches:batches.size,sourcePieces:pieces,vertices:verticesCount,roofGrid:[widthSegments,depthSegments],soffitOffset:.085};
+  details.userData={sourcePhoto:'https://fushimiinari-guide.com/wp-content/uploads/DSC_0677-2_20190331.jpg',earlierReference:'FmRyJ-RtBPg 00:35-00:50',provenance:'Observed copper roof, dark fascia, raised corners, pale soffit, red rafters with pale ends, purlins, vertical timber supports layered bearing joinery and polychrome carved panels. Dimensions estimated within inherited 6.2x4.6m canopy envelope. Basin, interaction roots, terrain, columns and collisions retained.',materialBatches:batches.size,sourcePieces:pieces,vertices:verticesCount,roofGrid:[widthSegments,depthSegments],soffitOffset:.085};
 
 }

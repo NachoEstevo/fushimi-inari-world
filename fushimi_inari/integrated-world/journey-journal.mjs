@@ -1,6 +1,6 @@
 export const JOURNAL_KEY='inari-journey-journal-v1';
 export const JOURNEY_STAMPS=Object.freeze([
-  {id:'departure',title:'First steps',place:'Keihan · the beginning',mark:'BEGIN',hint:'After leaving the train, open your journal near the station to collect your first mark.',note:'Between thousands of gates, every stop leaves a mark. This little book belongs to your journey.',radius:85},
+  {id:'departure',title:'First steps',place:'Fushimi Inari · Arrival',mark:'BEGIN',hint:'Collect your first mark near the station or along the main shrine approach.',note:'Between thousands of gates, every stop leaves a mark. This little book belongs to your journey.',radius:85},
   {id:'romon',title:'Through the gate',place:'Rōmon',mark:'GATE',hint:'Follow the streets to Omotesando and the great entrance gate.',note:'The streets give way to stone, timber and vermilion. The mountain is ahead.',radius:36},
   {id:'okusha',title:'Beyond the torii',place:'Okusha',mark:'TORII',hint:'Follow either Senbon Torii passage to the upper worship court.',note:'Beyond the close procession of gates, the path opens for a quiet pause.',radius:25},
   {id:'yotsu',title:'Kyoto below',place:'Yotsutsuji',mark:'VIEW',hint:'Continue uphill to the junction and the view over Kyoto.',note:'Take a breath. The city below reveals how far your steps have carried you.',radius:30},

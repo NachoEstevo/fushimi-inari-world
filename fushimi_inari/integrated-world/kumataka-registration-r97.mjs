@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {graniteTrough} from './temizuya-basin.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {clipConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
 
@@ -118,11 +119,20 @@ export function buildKumatakaRegistrationR97(root,features,surfaces,materials,co
   // Mutation starts only after all recognized replacement batches succeed.
   const entry=new THREE.Group();entry.name='Kumataka southwest entry temizuya source-relative bay R97';entry.position.set(bay[0],bayFloor,bay[1]);entry.rotation.y=bayYaw;group.add(entry);
   const e=staticParts(entry),timber=new THREE.MeshStandardMaterial({color:'#726754',roughness:.97}),entryRoof=new THREE.MeshStandardMaterial({color:'#666e65',roughness:.88,side:THREE.DoubleSide});
+  const maps=materials.architecturalSurfaceLibrary?.getMaps('timber');
+  if(maps){Object.assign(timber,maps,{bumpScale:.003});timber.color.set('#ddc6ae');}
   for(const x of [-.82,.82])for(const z of [-.61,.61])e.box(.11,2.25,.11,x,1.125,z,timber);
   for(const z of [-.61,.61])e.box(1.84,.14,.14,0,2.18,z,timber);
   const roofTemp=new THREE.Group(),rp=staticParts(roofTemp);
   for(const side of [-1,1])rp.sheet([-1.1,2.30,side*.90,1.1,2.30,side*.90,-1.1,2.64,0,-1.1,2.64,0,1.1,2.30,side*.90,1.1,2.64,0],entryRoof);
   rp.flush();basinRoof.geometry=roofTemp.children[0].geometry;basinRoof.material=entryRoof;basinRoof.position.set(0,0,0);basinRoof.rotation.set(0,0,0);basinRoof.removeFromParent();entry.add(basinRoof);
+  // The inherited box used the inscription texture of a stone stele even
+  // on its top. Keep the exact outer dimensions and the source basin object.
+  const envelope=basin.geometry.parameters;
+  basin.geometry=graniteTrough().scale(envelope.width/2.2,envelope.height/.86,envelope.depth/1.25);
+  basin.geometry.parameters=envelope;
+  basin.material=stone;
+  e.box(1.34,.14,.93,0,-.042,0,stone);
   basin.removeFromParent();basin.position.set(0,.43,0);basin.rotation.set(0,0,0);entry.add(basin);
   const entryStats=e.flush();
   for(const o of [body,base,details,plaque,...candles]){o.removeFromParent();pavilion.add(o);}

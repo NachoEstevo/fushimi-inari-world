@@ -38,3 +38,10 @@ test('only a captured and correctly oriented viewpoint photo adds the optional n
 });
 
 test('journal may open while seated and closing preserves the existing camera owner',()=>{const pauses=[],f=fixture({walker:{pause:value=>pauses.push(value),releasePointerLock(){}},cameraOwned:()=>true});try{f.button.onclick();assert.equal(f.book.open,true);f.book.close();assert.equal(pauses.at(-1),true);}finally{f.cleanup();}});
+
+test('the first mark also belongs to the shrine approach and clears when leaving it',()=>{
+ const f=fixture();try{
+  f.ui.update(0);assert.equal(f.notice.hidden,false);assert.doesNotMatch(f.notice.textContent,/Keihan/);
+  f.camera.position.z=200;f.ui.update(501);assert.equal(f.notice.hidden,true);
+ }finally{f.cleanup();}
+});

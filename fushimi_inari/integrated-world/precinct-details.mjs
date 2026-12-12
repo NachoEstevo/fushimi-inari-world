@@ -17,17 +17,30 @@ export function refineEntryPaving(mesh,slabs,cobbles){
 
 // Source-model coordinates, before geographic placement. Photo 2 supplies
 // the fitting vocabulary; dimensions are inferred, not a measured survey.
+// A shallow repoussé flower has a single corrugated rim. Joined petals
+// avoid the twelve interpenetrating ellipsoids of each old 14 cm fitting.
+export function kanaguFlower(x,y,z,r){
+  const positions=[0,0,.021],uv=[.5,.5],index=[];
+  for(let k=0;k<48;k++){
+    const angle=k*Math.PI/24,c=Math.cos(angle),s=Math.sin(angle);
+    const radial=[.38,.87,1,.87][k%4];
+    const ridged=k%4===0?.006:.015;
+    for(const [d,h] of [[.22,.019],[radial,ridged]]){
+      positions.push(c*r*d,s*r*d,h);uv.push(.5+c*.5*d,.5+s*.5*d);
+    }
+    const j=1+2*k,next=1+(2*k+2)%96;
+    index.push(0,j,next,j,j+1,next+1,j,next+1,next);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(index);
+  g.computeVertexNormals();return g.translate(x,y,z);
+}
+
 export function refineRomonGold(scene,gold){
   const parts=[];
   const box=(x,y,z,w,h,d)=>parts.push(new THREE.BoxGeometry(w,h,d).translate(x,y,z));
-  const flower=(x,y,z,r)=>{
-    parts.push(new THREE.SphereGeometry(r*.28,8,4).scale(1,1,.3).translate(x,y,z+.018));
-    for(let i=0;i<12;i++){
-      const a=i*Math.PI/6;
-      const petal=new THREE.SphereGeometry(1,6,4).scale(r*.20,r*.50,.018);
-      petal.rotateZ(a);petal.translate(x-Math.sin(a)*r*.52,y+Math.cos(a)*r*.52,z);parts.push(petal);
-    }
-  };
+  const flower=(x,y,z,r)=>parts.push(kanaguFlower(x,y,z,r));
   for(const x of [-5.2,-3.5,-1.9,0,1.9,3.5,5.2]){
     box(x,9.9,3.625,.32,.16,.028);
     flower(x,9.9,3.65,.075);
@@ -59,12 +72,10 @@ export function refineRomonGables(scene,gold){
     transform(new THREE.ExtrudeGeometry(outline,{depth:.025,bevelEnabled:false,curveSegments:8}));
     for(const sign of [-1,1]){
       const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,.28,.01),new THREE.Vector3(sign*width*.25,.05,.01),new THREE.Vector3(sign*width*.5,-.25,.01));
-      transform(new THREE.TubeGeometry(curve,16,.025,5,false));
+      transform(new THREE.TubeGeometry(curve,9,.025,5,false));
       for(let j=1;j<=3;j++){
         const c=curve.getPoint(j/4);
-        for(let k=0;k<12;k++){
-          const a=k*Math.PI/6,p=new THREE.SphereGeometry(1,6,4).scale(.028,.075,.014);p.rotateZ(a);p.translate(c.x-Math.sin(a)*.06,c.y+Math.cos(a)*.06,.025);transform(p);
-        }
+        transform(kanaguFlower(c.x,c.y,.014,.133));
       }
     }
   }

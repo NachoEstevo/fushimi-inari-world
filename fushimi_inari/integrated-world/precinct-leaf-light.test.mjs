@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import {vec4} from 'three/tsl';
-import {collectPrecinctLeafBounds,collectPrecinctRoofBounds,installPrecinctLeafLight} from './precinct-leaf-light.mjs';
+import {collectPrecinctLeafBounds,collectPrecinctRoofBounds,installPrecinctLeafLight,leafPlane} from './precinct-leaf-light.mjs';
 import {partitionInstances} from './spatial-mesh.mjs';
 import {preservedForestLOD} from './forest-lod.mjs';
 
@@ -128,6 +128,23 @@ test('golden canopy projection follows the same solar direction as the visible d
   assert.ok(Math.abs(effect.stats.bounds.zmax-(canopy.max.z-Math.min(sz*canopy.min.y,sz*canopy.max.y)+1))<1e-10);
   assert.equal(effect.stats.extraLights,0);assert.equal(effect.stats.extraDraws,0);assert.equal(effect.stats.sourceBytes,65536);
  }finally{effect.dispose();}
+});
+
+test('leaf silhouettes retain their width perpendicular to the rays, including vertical sunset receivers',()=>{
+  for(const mode of ['day','gold']){
+    const ray=new THREE.Vector3(...LIGHT_PRESETS[mode].offset).normalize();
+    const m=leafPlane(ray);
+    function screen({x,y,z}){
+      const u=x-ray.x*y/ray.y,v=z-ray.z*y/ray.y;
+      return new THREE.Vector2(u*m.x+v*m.y,u*m.y+v*m.z);
+    }
+    for(const axis of [[0,1,0],[1,0,0],[0,0,1],[.06,1,-.17]]){
+      const p=new THREE.Vector3(...axis),q=screen(p);
+      assert.ok(Math.abs(q.length()-p.clone().cross(ray).length())<1e-12);
+      assert.ok(q.distanceTo(screen(p.clone().addScaledVector(ray,42)))<1e-12);
+      if(mode==='gold'&&axis[0]===0&&axis[1]===1)assert.ok(q.length()>.99&&q.length()<=1);
+    }
+  }
 });
 
 test('global canopy sampling spans every input owner within the cap and retains real world bounds',()=>{

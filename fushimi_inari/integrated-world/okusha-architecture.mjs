@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import {staticParts,shide} from './mountain-landmarks-geometry.mjs';
+import {precinctPanels} from './precinct-timber-panels.mjs';
+import {okushaRoof} from './okusha-roof.mjs';
+import {okushaSanctuary} from './okusha-sanctuary.mjs';
+import {okushaShimenawa} from './okusha-worship.mjs';
+import {staticParts} from './mountain-landmarks-geometry.mjs';
 
 export const okushaBuildingId='way/301527734';
 /** Specific eight-corner mapped outline: broad west pavilion, narrow east sanctuary. */
@@ -35,11 +39,16 @@ export function buildOkushaArchitecture(root,features,anchor,materials,colliders
   const parts=staticParts(group),red=materials.vermilionMat;
   const roof=materials.roofMat.clone();roof.color.set('#56615d');roof.side=THREE.DoubleSide;
   const white=materials.plasterMat.clone();white.side=THREE.DoubleSide;
-  const stone=materials.entryStoneMat,wood=new THREE.MeshStandardMaterial({color:'#4c3b2b',roughness:.94});
-  const straw=new THREE.MeshStandardMaterial({color:'#b7a176',roughness:1});
+  const stone=materials.entryStoneMat,panels=precinctPanels();
   const solids=[];
   const solid=(x,z,w,d,bottom,top,tag)=>{const p=plan.world(x,z);solids.push({type:'box',args:[p[0],p[1],w/2,d/2,plan.yaw,plan.origin[1]+bottom,plan.origin[1]+top,tag]});};
-  const column=(x,z)=>{parts.box(.22,3.19,.22,x,1.755,z,red);parts.box(.31,.14,.31,x,.23,z,stone);solid(x,z,.31,.31,.16,3.35,'okusha_column');};
+  const column=(x,z)=>{
+    parts.box(.22,3.19,.22,x,1.755,z,red);parts.box(.31,.14,.31,x,.23,z,stone);
+    parts.box(.408,.154,.424,x,3.05,z,red);
+    panels.box(x,3.164,z,.32,.067,.398,0x84230e);
+    panels.box(x,.328,z,.243,.066,.243,0x433931);
+    solid(x,z,.31,.31,.16,3.35,'okusha_column');
+  };
   const rail=(x0,z0,x1,z1)=>{
     const dx=x1-x0,dz=z1-z0,len=Math.hypot(dx,dz),yaw=-Math.atan2(dz,dx);
     for(const y of [.32,1.15]){const g=new THREE.BoxGeometry(len,.12,.14);g.rotateY(yaw).translate((x0+x1)/2,y,(z0+z1)/2);parts.put(g,red);}
@@ -47,38 +56,6 @@ export function buildOkushaArchitecture(root,features,anchor,materials,colliders
     const p=plan.world((x0+x1)/2,(z0+z1)/2);
     solids.push({type:'box',args:[p[0],p[1],len/2,.095,plan.yaw+yaw,plan.origin[1]+.16,plan.origin[1]+1.22,'okusha_lattice']});
   };
-  function roofVolume(v,gableMaterial){
-    const cx=(v.minX+v.maxX)/2,half=(v.maxX-v.minX)/2+.24,back=v.back-.24,front=v.front+.24;
-    const y=t=>v.eave+(v.ridge-v.eave)*(1-t)+.10*t*t*t*t;
-    for(const side of [-1,1])for(let i=0;i<10;i++){
-      const a=i/10,b=(i+1)/10,xa=cx+side*half*a,xb=cx+side*half*b,ya=y(a),yb=y(b);
-      const sheet=(delta,mat)=>{
-        const triangles=[[xa,ya+delta,back],[xa,ya+delta,front],[xb,yb+delta,back],
-          [xb,yb+delta,back],[xa,ya+delta,front],[xb,yb+delta,front]];
-        if(side<0)for(let j=0;j<triangles.length;j+=3)[triangles[j+1],triangles[j+2]]=[triangles[j+2],triangles[j+1]];
-        parts.sheet(triangles.flat(),mat);
-      };
-      sheet(0,roof);sheet(-.12,white);
-      for(const z of [front-.10,back+.10]){
-        parts.sheet([xa,v.eave-.12,z,xb,v.eave-.12,z,xa,ya-.12,z,
-          xa,ya-.12,z,xb,v.eave-.12,z,xb,yb-.12,z],gableMaterial);
-      }
-      for(const z of [front,back]){
-        const g=new THREE.BoxGeometry(Math.hypot(xb-xa,yb-ya),.15,.16);g.rotateZ(Math.atan2(yb-ya,xb-xa));g.translate((xa+xb)/2,(ya+yb)/2-.045,z);parts.put(g,red);
-      }
-    }
-    // Exposed rafters are below the white soffit rather than pasted on its top.
-    const count=Math.ceil((front-back)/.55);
-    for(let j=0;j<=count;j++)for(const side of [-1,1]){
-      const a=new THREE.Vector3(cx,v.ridge-.16,back+(front-back)*j/count),b=new THREE.Vector3(cx+side*half,v.eave-.06,a.z),d=b.clone().sub(a);
-      const g=new THREE.BoxGeometry(.065,d.length(),.075);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate(...a.add(b).multiplyScalar(.5).toArray());parts.put(g,red);
-    }
-    parts.box(.19,.17,front-back+.08,cx,v.ridge+.055,(front+back)/2,roof);
-    for(const z of [front-.08,back+.08]){
-      parts.box(.13,v.ridge-v.eave,.13,cx,(v.ridge+v.eave)/2-.12,z,red);
-      for(const side of [-1,1])parts.beam([cx,v.ridge-.22,z],[cx+side*half*.70,v.eave+.12,z],.045,red,.045,6);
-    }
-  }
   const f=plan.fore,r=plan.rear,w=plan.width,d=plan.depth;
   parts.box(w,.16,d,w/2,.08,-d/2,stone);
   for(const x of [.20,w*.25,w*.75,w-.20])for(const z of [-.20,-d+.20])column(x,z);
@@ -89,19 +66,36 @@ export function buildOkushaArchitecture(root,features,anchor,materials,colliders
   for(const x of [.20,w-.20])rail(x,-.22,x,-d+.22);
   // Keep the central worship sightline open; rear lattice surrounds the sanctuary.
   rail(.22,-d+.20,r.minX,-d+.20);rail(r.maxX,-d+.20,w-.22,-d+.20);
-  roofVolume(f,white);
+  for(const side of [-1,1]){
+    panels.box(w/2+side*(w/4+.38),.271,-.188,w/2-1.16,.112,.19,0x342419);
+    const x=side<0?.2:w-.2;
+    panels.box(x,.271,-d/2,.182,.112,d-.36,0x342419);
+    panels.box(x,1.196,-d/2,.158,.064,d-.36,0x40281e);
+  }
+  okushaRoof(parts,panels,f,{red,white,roof},true);
   const rw=r.maxX-r.minX,rd=r.front-r.back,cx=(r.minX+r.maxX)/2,cz=(r.front+r.back)/2;
   parts.box(rw,.60,rd,cx,.30,cz,stone);
   for(const x of [r.minX+.12,r.maxX-.12]){parts.box(.18,3.75,rd-.16,x,2.475,cz,red);solid(x,cz,.18,rd-.16,.16,4.35,'okusha_rear_wall');}
   for(const z of [r.front-.10,r.back+.10]){parts.box(rw,3.75,.18,cx,2.475,z,red);solid(cx,z,rw,.18,.16,4.35,'okusha_rear_wall');}
   for(const x of [r.minX+.18,r.maxX-.18])for(const z of [r.front-.12,r.back+.12])parts.box(.25,3.90,.25,x,2.55,z,red);
-  // Restrained front doors and dark gaps; no invented calligraphy or emblems.
-  for(const side of [-1,1]){parts.box(rw*.32,2.5,.055,cx+side*rw*.165,2.08,r.front+.015,wood);parts.box(.035,2.5,.065,cx+side*.035,2.08,r.front+.05,roof);}
-  roofVolume(r,red);
-  // Rope/shide are directly supported by the official fore-pavilion photograph.
-  for(let i=0;i<12;i++){const xa=w*.25+(w*.5)*i/12,xb=w*.25+(w*.5)*(i+1)/12;parts.beam([xa,3.10-.12*Math.sin(Math.PI*i/12),.03],[xb,3.10-.12*Math.sin(Math.PI*(i+1)/12),.03],.048,straw,.048,8);}
-  for(const x of [w*.29,w*.39,w*.61,w*.71])shide(parts,x,3.02,.055,.49,white);
+  okushaRoof(parts,panels,r,{red,white,roof},false);
+  okushaSanctuary(panels,r);
+  okushaShimenawa(panels.face,w);
   const stats=parts.flush();
+  stats.triangles+=panels.finish(group,materials,'Okusha · profiled eaves, sanctuary and sacred rope');
+  stats.batches++;stats.primitives++;
+  // A displaced illustrative trail banner stood across the approach. Match
+  // only the complete pole and cloth on that exact paving slab.
+  const flag=root.children.find(o=>{
+    if(!o.isGroup||o.children.length!==2||o.userData.interactable||
+      Math.hypot(o.position.x-257.992,o.position.z-69.187)>.08||Math.abs(o.position.y-plan.origin[1])>.12)return false;
+    const [pole,cloth]=o.children,p=pole.geometry?.parameters,c=cloth.geometry?.parameters;
+    return pole.geometry?.type==='CylinderGeometry'&&cloth.geometry?.type==='PlaneGeometry'&&
+      !pole.userData.interactable&&!cloth.userData.interactable&&!pole.children.length&&!cloth.children.length&&
+      p?.radiusTop===.025&&p.radiusBottom===.028&&p.height===2.65&&c?.width===.58&&c.height===1.95;
+  });
+  flag?.removeFromParent();
+  stats.displacedBannerRemoved=!!flag;
   // Preserve the exact registered mesh object/callback while drawing its new
   // visible architecture. No transparent proxy, detached interaction or extra pick list.
   const redBatch=group.children.find(c=>c.isMesh&&c.material===red);

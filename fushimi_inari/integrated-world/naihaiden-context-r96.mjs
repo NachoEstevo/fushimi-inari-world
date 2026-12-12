@@ -3,9 +3,13 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const NAME='Naihaiden hanging lantern and shade architecture R96';
 // Source GLB coordinates; append after all R75/R95 refinements, before remap.
 // The broadened R95 roof is never deformed or reauthored by this owner.
-export function refineNaihaidenContextR96(scene,materials={}){
+const lanternXs=[-2.4,2.4],lanternZ=-23.12;
+export function naihaidenLampLocations(matrix){
+ return lanternXs.map(x=>new THREE.Vector3(x,6.28,lanternZ).applyMatrix4(matrix).toArray());
+}
+export function refineNaihaidenContextR96(scene,materials={},{offeringGrille=false}={}){
  const old=scene.getObjectByName(NAME);if(old)return old.userData;
- if(!scene.userData.naihaidenArchitectureR95?.built||!scene.getObjectByName('Naihaiden lattice offering front and bell cords R95'))return {built:false,reason:'Required R95 architecture and prayer-front owners unavailable'};
+ if(!scene.userData.naihaidenArchitectureR95?.built||!offeringGrille&&!scene.getObjectByName('Naihaiden lattice offering front and bell cords R95'))return {built:false,reason:'Required R95 architecture and prayer-front owners unavailable'};
  const source={};scene.traverse(o=>{if(o.isMesh&&o.material?.name)source[o.material.name]??=o;});
  const stone=source.MAT_Granite_Stone_Moss;if(!stone)return {built:false,reason:'Naihaiden podium unavailable'};stone.geometry.computeBoundingBox();const b=stone.geometry.boundingBox;
  if(Math.abs(b.min.z+29.3)>.02||Math.abs(b.max.z+19.382)>.02||Math.abs(b.max.x-5.8)>.02)return {built:false,reason:'Unrecognized Naihaiden source frame'};
@@ -20,19 +24,20 @@ export function refineNaihaidenContextR96(scene,materials={}){
  const horizontalRoll=(w,x,y,z)=>add(new THREE.CylinderGeometry(.055,.055,w,8).rotateZ(Math.PI/2).translate(x,y,z),pale);
  // Actual frontal photograph: paired rectangular red-framed hanging lanterns,
  // pale gridded faces and small pitched red roofs, directly before columns.
- // Source stair lanterns remain independent at the bottom of the stairs.
- for(const x of [-2.4,2.4]){
-  const z=-23.12;
+ // The mounting points are independent of the stair architecture.
+ for(const x of lanternXs){
+  const z=lanternZ;
   box(.025,.54,.025,x,7.08,z,dark);
   box(.035,.035,.65,x,7.3325,-23.42,dark);
   const roof=new THREE.ConeGeometry(.40,.20,4).rotateY(Math.PI/4).translate(x,6.77,z);add(roof,vermilion);
   box(.47,.055,.47,x,6.655,z,vermilion);
   box(.43,.055,.43,x,5.91,z,vermilion);
   // Four pale paper/glass-like faces have visible red perimeter frames and
-  // dark fine lattice. No emissive light or invented historic emblem.
+  // dark fine lattice. Use the same night paper as the rest of the court.
+  const paper=materials.lanternGlowMat??pale;
   for(const sign of [-1,1]){
-   box(.39,.66,.018,x,6.28,z+sign*.20,pale);
-   box(.018,.66,.39,x+sign*.20,6.28,z,pale);
+   box(.39,.66,.018,x,6.28,z+sign*.20,paper);
+   box(.018,.66,.39,x+sign*.20,6.28,z,paper);
    for(const edge of [-1,1])box(.035,.72,.035,x+sign*.22,6.28,z+edge*.22,vermilion);
    for(let i=0;i<7;i++){
     box(.012,.65,.018,x-.17+i*.34/6,6.28,z+sign*.214,dark);

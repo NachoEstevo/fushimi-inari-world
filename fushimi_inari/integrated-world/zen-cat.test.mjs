@@ -213,6 +213,30 @@ test('nearby animation pauses in menus and at distance, and tracking cannot accu
  assert.equal(owner.visible,true);assert.ok(Math.abs(head.rotation.y)<=.18001,'an unkeyed gaze bone stays bounded through clip crossfades');f.cat.update(NaN,NaN);assert.ok(Number.isFinite(head.quaternion.w));f.cat.dispose();
 });
 
+test('Mugi notices a standing visitor, raises the muzzle for the offered hand, and lets the visitor leave',async()=>{
+ const f=fixture();await f.cat.ready;
+ const owner=f.cat.group,head=owner.getObjectByName('Mugi_head_gaze');
+ const tick=n=>{for(let i=0;i<n;i++)f.cat.update(.05);owner.updateMatrixWorld(true);};
+ f.camera.position.copy(owner.position).add(new THREE.Vector3(.12,1.16,-1.08));
+ tick(32);
+ assert.ok(head.rotation.x>.32&&head.rotation.y<-.06,'look up before the first greeting');
+ assert.deepEqual(f.events,[],'a glance never writes to the journal');
+ owner.userData.interactable.directAction();tick(25);
+ const toward=f.camera.position.clone().sub(head.getWorldPosition(new THREE.Vector3()));
+ const forward=head.getWorldDirection(new THREE.Vector3()).negate();
+ assert.ok(toward.angleTo(forward)<.26);
+ assert.ok(Math.abs(head.rotation.z)>.11,'brief attention tilt');
+ const pose=head.quaternion.clone();
+ f.cat.update(99,99,{blocked:true});assert.ok(head.quaternion.equals(pose));tick(1);
+ owner.userData.interactable.directAction();tick(26);
+ assert.equal(f.cat.stats.pose,'pet');
+ assert.ok(head.rotation.x>.37&&head.rotation.x<.54,'lower the chin under the stroke');
+ assert.ok(Math.abs(head.rotation.z)<.01);
+ f.camera.position.copy(owner.position).add(new THREE.Vector3(.5,1,1.2));tick(42);
+ assert.ok(Math.abs(head.rotation.x)+Math.abs(head.rotation.y)<.002,'do not stare behind the seat');
+ f.cat.dispose();
+});
+
 test('a menu pause cannot expire a greeting or cut a petting clip short on resume',async()=>{
  const f=fixture();await f.cat.ready;const owner=f.cat.group;f.camera.position.copy(owner.position).add(new THREE.Vector3(0,1,-1));
  f.cat.update(.1,1);owner.userData.interactable.directAction();

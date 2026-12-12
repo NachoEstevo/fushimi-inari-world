@@ -16,6 +16,28 @@ function inRing(x,z,points){
   return inside;
 }
 
+// North-close and pzqrZKD0eR8 at 10:24 show the shuttered bay across
+// the gap on the same apron. The toilet photo shows the adjoining stall
+// on a higher shelf. Ease the DEM into the stepped returns under their
+// footings, stopping before the washroom approach.
+function northApron(features){
+  const [east,west,right,left]=features.buildings?.find(b=>b.id==='way/305214357')?.points??[];
+  const [stall,,,end]=features.buildings?.find(b=>b.id==='way/305214370')?.points??[];
+  if(!left||!end||!features.paths?.some(path=>path.id==='way/105449712'))return null;
+  if(Math.hypot(left[0]-15.563,left[2]+30.969,right[0]-24.43,right[2]+31.637,
+    west[0]-24.339,east[0]-27.586,stall[0]-28.599,stall[2]+34.153,end[0]-37.639,end[2]+35.177)>.025)return null;
+  const line=(x,a,b)=>a[2]+(b[2]-a[2])*Math.max(0,Math.min(1,(x-a[0])/(b[0]-a[0])));
+  return (x,z)=>{
+    if(x<=left[0]-3||x>=end[0]+1.38||z<=end[2]-1.5||z>=-28)return 0;
+    let edge=line(x,left,right);
+    edge+=(line(x,west,east)-edge)*smooth(west[0]-1,west[0],x);
+    edge+=(line(x,stall,end)-edge)*smooth(east[0]-.8,stall[0],x);
+    const t=smooth(left[0]-3,left[0]-.82,x)*(1-smooth(end[0]-.16,end[0]+1.38,x));
+    const limit=-28-2.28*smooth(right[0],end[0],x);
+    return t*smooth(edge-1.42,edge-.52,z)*(1-smooth(limit-1.45,limit,z));
+  };
+}
+
 // June 2012 north-close reference shows a near-flat public mineral apron.
 // Its level is inferred; mapped shop walls and crossing own its footprint.
 export function makeNorthCourtGrade(romon,features){
@@ -28,9 +50,11 @@ export function makeNorthCourtGrade(romon,features){
   if(!crossingPoints.length)return (x,z,existing)=>existing;
   const south=Math.max(...crossingPoints.map(p=>p[2]));
   const steps=(features.paths??[]).filter(p=>p.tags?.highway==='steps');
+  const apron=northApron(features);
   return (x,z,existing)=>{
     let weight=smooth(xmin-1.5,xmin,x)*(1-smooth(xmax,xmax+1.5,x))*(1-smooth(south,south+2,z));
-    if(!weight)return existing;
+    const extension=apron?.(x,z)??0;
+    if(!weight&&!extension)return existing;
     const sx=Math.max(xmin,Math.min(xmax,x));
     let front=-Infinity;
     for(const shop of shops)for(let i=1;i<shop.points.length;i++){
@@ -39,13 +63,15 @@ export function makeNorthCourtGrade(romon,features){
       const t=(sx-a[0])/(b[0]-a[0]||1);
       front=Math.max(front,a[2]+(b[2]-a[2])*t);
     }
-    if(!Number.isFinite(front))return existing;
     // Release within the front footing; never flatten the shops' rear land.
-    weight*=smooth(front-.8,front,z);
+    weight=Math.max(extension,Number.isFinite(front)?weight*smooth(front-.8,front,z):0);
     if(!weight)return existing;
     for(const path of steps)for(let i=1;i<path.points.length;i++)
       weight*=smooth(pathWidth(path.tags)/2+1,pathWidth(path.tags)/2+2,segmentDistance(x,z,path.points[i-1],path.points[i]));
-    return existing+(romon.target[1]-existing)*weight;
+    // Inferred 0.76 m split matches the walking datum at the central
+    // stall bay. The last shoulder meets the unchanged upper pavement.
+    const rise=extension ? .76*smooth(23.78,30.35,x)+.28*smooth(35.6,39.1,x) : 0;
+    return existing+(romon.target[1]+rise-existing)*weight;
   };
 }
 
@@ -136,9 +162,69 @@ export function makeEntranceGroundMask(romon,features){
   };
 }
 
+// The last part of this grade traverses two coarse columns of the DEM.
+// Sample the existing roadbed there so a triangle from the higher garden
+// cannot cut across the rendered lane. Neither endpoint changes height.
+function azumamaroLane(features){
+  const lane=features.paths?.find(p=>p.id==='way/223276650');
+  if(lane?.points.length!==2)return null;
+  const [a,b]=lane.points;
+  return Math.hypot(a[0]-25.908,a[2]-19.904,b[0]-19.285,b[2]-85.972)<.025?lane:null;
+}
+
+export function azumamaroLaneDetail(features){
+  return azumamaroLane(features)?[[18,24,49,87]]:[];
+}
+
+// P3600508_20190331, IMG_6999_20210312 and the shrine's official side
+// photograph show open gravel from the Honden fence to the approach paving.
+// Follow the axis of the OSM outline, with conservative photo-inferred limits
+// ending before the well, rear votive wall and the step up towards Tamayama.
+// Buildings and water remain exclusions in the public walk domain.
+export function makeHondenGravel(features){
+  const p=features.buildings?.find(b=>b.id==='way/899425893')?.points;
+  if(p?.length!==5||Math.hypot(p[0][0]-56.24,p[0][2]-4.809,p[1][0]-69.54,p[1][2]-4.108)>.025)return null;
+  const dx=p[1][0]-p[0][0],dz=p[1][2]-p[0][2],length=Math.hypot(dx,dz);
+  const c=dx/length,s=dz/length;
+  return (x,z)=>{
+    if(x<47||x>75||z< -22||z>17)return 0;
+    const u=x-p[0][0],v=z-p[0][2];
+    const along=c*u+s*v,side=c*v-s*u;
+    return smooth(-7.7,-6.3,along)*(1-smooth(length+2.96,length+4.25,along))*
+      smooth(-24,-22.8,side)*(1-smooth(9.85,11.02,side));
+  };
+}
+
+// A mineral shoulder under the eaves is a finish only. The public walk
+// domain continues to use makeEntranceGroundMask and the original paths.
+export function makeEntranceGroundFinish(romon,features){
+  const mask=makeEntranceGroundMask(romon,features),apron=northApron(features);
+  const lane=azumamaroLane(features),honden=makeHondenGravel(features);
+  const court=lane&&features.buildings?.some(p=>p.id==='way/305214840');
+  if(!apron&&!lane&&!honden)return mask;
+  const office=apron&&features.buildings.some(p=>p.id==='way/1263632487')&&features.buildings.some(p=>p.id==='way/305214361');
+  return (x,z)=>{
+    const base=Math.max(mask(x,z),honden?.(x,z)??0);
+    if(lane&&x>11&&x<30&&z>18&&z<90){
+      const d=segmentDistance(x,z,...lane.points);
+      const paving=1-smooth(2.57,4.13,d);
+      const forecourt=court?smooth(11,13,x)*(1-smooth(20.4,22,x))*smooth(18,21,z)*(1-smooth(39,41,z)):0;
+      return Math.max(base,paving,forecourt);
+    }
+    if(!apron||x<12||x>61||z< -49||z> -28)return base;
+    let edge=apron(x,z);
+    if(office){
+      const facade=smooth(36,39,x)*(1-smooth(59.4,61,x))*smooth(-38.6,-37,z)*(1-smooth(-33.45,-31.65,z));
+      const returnSide=smooth(58.25,59.25,x)*(1-smooth(60.44,61,x))*smooth(-49,-48.4,z)*(1-smooth(-36,-35,z));
+      edge=Math.max(edge,facade,returnSide);
+    }
+    return Math.max(base,edge);
+  };
+}
+
 // Call after blendCourtyardGround and before spatialMeshes splits the geometry.
 export function blendEntranceGround(geometry,material,gravel,romon,features){
-  const mask=makeEntranceGroundMask(romon,features),p=geometry.attributes.position,weights=new Float32Array(p.count),cache=new Map();
+  const mask=makeEntranceGroundFinish(romon,features),p=geometry.attributes.position,weights=new Float32Array(p.count),cache=new Map();
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i);
     if(Math.abs(x-romon.target[0])>100||Math.abs(z-romon.target[2])>100)continue;

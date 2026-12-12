@@ -1,146 +1,115 @@
 import * as THREE from 'three';
+import {shrinePanels,shrineFinish} from './azumamaro-finishes.mjs';
+import {azumamaroHall} from './azumamaro-haiden.mjs';
+import {ochayaRoof} from './ochaya-roof.mjs';
 
-export const azumamaroHouseIds = ['way/305214616', 'way/305214824'];
+export const azumamaroHouseIds=['way/305214616','way/305214824'];
+const timber='#573d2e',light='#bb8960',cream='#e3d9c7';
 
-// The mapped polygons remain authoritative. Elevations and facade details are
-// inferred from the street reference: glazed timber left, vermilion shrine rear.
-export function buildAzumamaroHouses(root, features, ground, materials, colliders) {
-  const timber = new THREE.MeshStandardMaterial({color:'#675846',roughness:.88});
-  const trim = new THREE.MeshStandardMaterial({color:'#aa946d',roughness:.8});
-  const red = new THREE.MeshStandardMaterial({color:'#b93d28',roughness:.78});
-  const plaster = new THREE.MeshStandardMaterial({color:'#dfd9c8',roughness:.95});
-  const glass = new THREE.MeshStandardMaterial({color:'#78847c',roughness:.25,metalness:.18});
-  const dark = new THREE.MeshStandardMaterial({color:'#47443a',roughness:.95});
-  const roof = materials.roofMat.clone(); roof.color.set('#535c5a'); roof.side=THREE.DoubleSide;
-  const stone = materials.entryStoneMat;
-  const groups=[];
-  for (const id of azumamaroHouseIds) {
-    const f=features.buildings.find(b=>b.id===id); if(!f)continue;
-    const shrine=id===azumamaroHouseIds[1], points=f.points;
-    const x0=Math.min(...points.map(p=>p[0])), x1=Math.max(...points.map(p=>p[0]));
-    const z0=Math.min(...points.map(p=>p[2])), z1=Math.max(...points.map(p=>p[2]));
-    const cx=(x0+x1)/2, cz=(z0+z1)/2, w=x1-x0,d=z1-z0;
-    // Seat the public facade at its approach, rather than lifting it to the
-    // uphill rear corner. The footing below continues to the lower terrain.
-    const approachSamples=[x0+(x1-x0)*.2,cx,x0+(x1-x0)*.8].map(x=>ground(x,z0-.12)).sort((a,b)=>a-b);
-    const floor=approachSamples[1]+.04;
-    const low=Math.min(...points.map(p=>ground(p[0],p[2])))-.15;
-    const g=new THREE.Group();g.name=shrine?'Azumamaro mapped rear worship hall':'Azumamaro mapped glazed timber enclosure';
-    g.position.y=floor;g.userData={sourceFeature:id,facadeProvenance:'inferred from supplied street reference'};
-    const box=(sx,sy,sz,x,y,z,mat)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);return mesh;};
-    const polygon=(bottom,height,mat)=>{
-      const shape=new THREE.Shape();points.forEach((p,i)=>i?shape.lineTo(p[0],-p[2]):shape.moveTo(p[0],-p[2]));
-      const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});geo.rotateX(-Math.PI/2);
-      const mesh=new THREE.Mesh(geo,mat);mesh.position.y=bottom;mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);
-    };
-    polygon(low-floor,floor-low,stone);
-    const h=shrine?2.65:2.45, eave=h+.16, ridge=eave+(shrine?1.20:1.08), over=shrine?.58:.48;
-    polygon(.04,h,shrine?plaster:timber);
-    // Street-facing facade, with glazed reception windows and substantial sill.
-    const frontPoints=shrine?points.filter(p=>p[2]<z0+.5):points;
-    const fx0=shrine?Math.min(...frontPoints.map(p=>p[0])):x0;
-    const fx1=shrine?Math.max(...frontPoints.map(p=>p[0])):x1;
-    const fw=fx1-fx0, fcx=(fx0+fx1)/2;
-    const bays=4, bw=fw/bays;
-    for(let i=0;i<bays;i++){
-      const x=fx0+(i+.5)*bw;
-      box(bw-.16,shrine?1.7:1.35,.065,x,shrine?1.63:1.5,z0-.045,shrine?dark:glass);
-      if(shrine){
-        for(let k=0;k<5;k++)box(.035,1.7,.05,x-bw*.35+k*bw*.175,1.63,z0-.10,red);
-        for(let k=0;k<3;k++)box(bw-.15,.04,.055,x,1.02+k*.55,z0-.12,red);
-      }else{
-        for(let k=0;k<3;k++)box(.045,1.35,.07,x+(k-1)*bw*.26,1.5,z0-.10,trim);
-        box(bw-.12,.08,.09,x,1.2,z0-.11,trim);
-      }
-    }
-    for(let i=0;i<=bays;i++)box(.14,h,.16,fx0+i*bw,h/2,z0-.12,shrine?red:trim);
-    for(const y of [.7,2.49])box(fw+.15,.13,.18,fcx,y,z0-.13,shrine?red:trim);
-    if(!shrine){
-      box(fw,.22,.07,fcx,2.31,z0-.05,plaster);
-      box(fw+.08,.12,.16,fcx,2.18,z0-.12,timber);
-      box(fw+.12,.20,.24,fcx,.76,z0-.15,timber);
-      // White plaster side panels and dark exposed framing seen obliquely.
-      box(.065,1.78,d-.12,x1+.015,1.44,cz,plaster);
-      for(let i=0;i<=4;i++)box(.11,h,.12,x1+.05,h/2,z0+i*d/4,timber);
-      for(const y of [.56,2.29])box(.12,.13,d,x1+.06,y,cz,timber);
-      box(.12,.52,d,x1+.04,.3,cz,timber);
-    }
-    // The long path-facing side of the enclosure is also glazed, not shutters.
-    if(!shrine){
-      const n=5,depth=d/n;
-      for(let i=0;i<n;i++){
-        const z=z0+(i+.5)*depth;
-        box(.065,1.35,depth-.17,x0-.045,1.5,z,glass);
-        for(let k=0;k<3;k++)box(.075,1.35,.045,x0-.1,1.5,z+(k-1)*depth*.27,trim);
-        box(.075,.08,depth-.1,x0-.1,1.2,z,trim);
-      }
-      for(let i=0;i<=n;i++)box(.16,h,.14,x0-.1,h/2,z0+i*depth,timber);
-      for(const y of [.7,2.49])box(.18,.13,d+.15,x0-.12,y,cz,trim);
-      box(.07,.22,d,x0-.05,2.31,cz,plaster);
-      box(.16,.12,d+.08,x0-.12,2.18,cz,timber);
-      box(.24,.20,d+.12,x0-.15,.76,cz,timber);
-    }
-    // Roof ridge runs back from the street. Individual round tile caps make
-    // the modest gable legible from pedestrian height without a texture trick.
-    // A shallow concave pitch and lifted eave match the observed tile roofs.
-    // These profiles are visual estimates; the underlying OSM walls stay exact.
-    const vertices=[], uv=[], strips=7;
-    const pitch=(t)=>eave+(ridge-eave)*(1-t)**1.42+.075*t**7;
-    for(const side of [-1,1])for(let i=0;i<strips;i++){
-      const t0=i/strips,t1=(i+1)/strips;
-      const xa=cx+side*(w/2+over)*t0,xb=cx+side*(w/2+over)*t1;
-      for(const p of [[xa,pitch(t0),z0-over],[xb,pitch(t1),z0-over],[xa,pitch(t0),z1+over],[xb,pitch(t1),z0-over],[xb,pitch(t1),z1+over],[xa,pitch(t0),z1+over]]){vertices.push(...p);uv.push(p[0]/2,p[2]/2);}
-    }
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
-    const roofMesh=new THREE.Mesh(geo,roof);roofMesh.castShadow=true;roofMesh.receiveShadow=true;g.add(roofMesh);
-    const beam=(a,b,r,mat)=>{const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),v=vb.clone().sub(va);const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,v.length(),6),mat);mesh.position.copy(va).add(vb).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());g.add(mesh);};
-    const tileMatrices=[],dummy=new THREE.Object3D(),up=new THREE.Vector3(0,1,0);
-    for(let z=z0-over;z<=z1+over;z+=.25)for(const side of [-1,1])for(let i=0;i<strips;i++){
-      const t0=i/strips,t1=(i+1)/strips;
-      const a=new THREE.Vector3(cx+side*(w/2+over)*t0,pitch(t0)+.04,z);
-      const b=new THREE.Vector3(cx+side*(w/2+over)*t1,pitch(t1)+.04,z),delta=b.clone().sub(a);
-      dummy.position.copy(a).add(b).multiplyScalar(.5);dummy.quaternion.setFromUnitVectors(up,delta.clone().normalize());dummy.scale.set(1,delta.length()+.02,1);dummy.updateMatrix();tileMatrices.push(dummy.matrix.clone());
-    }
-    const tiles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.045,.045,1,7),roof,tileMatrices.length);
-    tileMatrices.forEach((matrix,i)=>tiles.setMatrixAt(i,matrix));tiles.castShadow=true;tiles.receiveShadow=true;tiles.name='Azumamaro individual curved tile courses';g.add(tiles);
-    beam([cx,ridge+.06,z0-over-.1],[cx,ridge+.06,z1+over+.1],.13,roof);
-    for(const x of [x0-over,x1+over])box(.10,.14,d+2*over,x,eave+.015,cz,timber);
-    if(!shrine){
-      // Exposed rafter tails stay within the existing roof overhang.
-      for(let z=z0-.22;z<z1+.22;z+=.43)for(const side of [-1,1]){
-        box(over+.13,.085,.075,cx+side*(w/2+over/2),eave-.055,z,timber);
-      }
-      for(const z of [z0-over,z1+over])box(w+2*over,.14,.11,cx,eave-.02,z,timber);
-    }
-    for(const z of [z0-.01,z1+.01]){
-      const endVertices=[];
-      for(const side of [-1,1])for(let i=0;i<strips;i++){
-        const t0=i/strips*w/(w+2*over),t1=(i+1)/strips*w/(w+2*over);
-        endVertices.push(cx,eave,z,cx+side*(w/2+over)*t0,pitch(t0)-.08,z,cx+side*(w/2+over)*t1,pitch(t1)-.08,z);
-      }
-      const end=new THREE.BufferGeometry();end.setAttribute('position',new THREE.Float32BufferAttribute(endVertices,3));end.computeVertexNormals();
-      const mat=timber.clone();mat.side=THREE.DoubleSide;g.add(new THREE.Mesh(end,mat));
-      // The rear shrine has a timber gable with a red collar and king post,
-      // rather than the previous uninterrupted triangular red billboard.
-      if(shrine){
-        box(w,.12,.13,cx,eave+.06,z-.035,red);
-        box(.12,ridge-eave-.08,.14,cx,(eave+ridge)/2,z-.04,red);
-        for(const side of [-1,1])beam([cx,eave+.14,z-.05],[cx+side*w*.26,eave+(ridge-eave)*.47,z-.05],.045,red);
-      }
-      for(const side of [-1,1])for(let i=0;i<strips;i++){
-        const t0=i/strips*w/(w+2*over),t1=(i+1)/strips*w/(w+2*over);
-        beam([cx+side*(w/2+over)*t0,pitch(t0)-.08,z],[cx+side*(w/2+over)*t1,pitch(t1)-.08,z],.055,shrine?red:trim);
-      }
-    }
-    if(shrine){
-      box(fw*.75,.35,.5,fcx,.175,z0-.22,stone);
-      box(fw*.7,.12,.75,fcx,.43,z0-.05,timber);
-      for(const x of [fx0+.12,fx1-.12])box(.2,h,.2,x,h/2,z0-.25,red);
-      box(fw+.05,.18,.24,fcx,2.53,z0-.25,red);
-    }
-    root.add(g);groups.push(g);
-    colliders.push({type:'box',args:[cx,cz,w/2,d/2,0,low,floor+ridge,'azumamaro_'+id.split('/')[1]]});
-  }
-  return groups;
+// The glazed corner turns towards the torii. The tall tablet and shelves
+// face the approach, while the masonry return faces the service lane.
+function office(d){
+ for(let i=0;i<3;i++){
+  const left=1.29*i+.122,c=left+.61;
+  d.block(c,1.54,.022,1.242,1.411,.05,'#c5bdb1','window','post');
+  for(const k of [-1,1])d.panel(c+k*.296,1.37,.052,.553,.197,'amulets',i===1?'#ded1be':'#b8b3ac');
+  d.block(c,1.966,.1,1.258,.076,.137,light,'timber','rail');
+  for(let k=0;k<3;k++)d.block(left+.411*k,1.427,.125,.043,1.106,.108,light,'timber','post');
+  d.block(c,2.009,.103,1.291,.024,.14,timber);
+  d.block(c,2.315,.085,1.302,.102,.114,timber);
+  d.block(left,1.573,.155,.092,1.537,.14,timber,'timber','post');
+  d.block(left,.491,.15,.082,.71,.136,timber,'timber','post');
+  d.block(left,.735,.18,.096,.235,.259,timber);
+ }
+ d.block(2.041,.837,.154,4.239,.064,.488,'#583f36','timber');
+ d.block(2.038,.889,.115,4.133,.039,.122,light);
+ d.block(.138,1.626,.21,.27,1.513,.215,timber);
+ d.panel(.138,1.626,.322,.246,1.455,'office');
+ for(let j=0;j<2;j++){
+  const x=.485+j*.127;
+  d.block(x,1.034,.277,.123,.29,.137,j?'#d9883f':'#c5915b','timber');
+  d.block(x,1.187,.277,.128,.02,.144,'#81482d');
+  d.panel(x,1.032,.349,.071,.219,'office','#f6cfb2');
+ }
+ for(const x of [1.066,2.82]){
+  d.panel(x,1.05,.29,.18,.279,'paper',x>2?'#acd0d9':'#f1e8d1',.061);
+  d.panel(x,1.061,.29,.163,.089,'amulets','#fff2dc',.019);
+  d.block(x,.926,.326,.23,.032,.119,timber);
+ }
+ d.block(3.941,1.365,.088,.124,2.702,.176,timber);
+ for(let j=0;j<3;j++){
+  const x=4.722+j*1.341;
+  d.block(x,1.202,.019,1.279,2.165,.065,'#ddd5bf',j===1?'shoji':'blind');
+  d.block(x,1.235,.084,.046,2.193,.067,timber,'timber','post');
+  d.block(x-.65,1.27,.064,.103,2.527,.166,timber,'timber','post');
+  d.block(x,.28,.077,1.244,.296,.103,'#654434','timber');
+ }
+ for(const u of [.62,2.12]){
+  d.panel(u,.356,.029,.445,.238,'blind');
+  d.block(u,.485,.041,.507,.037,.093,'#724632');
+ }
+ d.block(4.909,.798,.169,1.512,.051,.335,timber);
+ for(const u of [4.391,5.425])d.block(u,.449,.229,.038,.74,.041,'#3f3731');
+}
+
+function enclosure(root,feature,floor,colliders,low){
+ const [a,b]=feature.points.slice(1,3);
+ const width=Math.hypot(a[0]-b[0],a[2]-b[2]),nx=(b[2]-a[2])/width,nz=(a[0]-b[0])/width;
+ const d=shrinePanels([b[0],b[2]],[nx,nz],floor);
+ const ring=feature.points.map(([x,,z])=>[(x-b[0])*nz-(z-b[2])*nx,(x-b[0])*nx+(z-b[2])*nz]);
+ for(let i=1;i<ring.length;i++){
+  const [x,z]=ring[i-1],[u,t]=ring[i];
+  const wall=(y,h,tint,print)=>d.quad([x,y,z],[u,y,t],[u,h,t],[x,h,z],tint,print,.61,1);
+  wall(low-floor,.15,'#aba597','ashlar');
+  wall(.15,.85,timber,'timber');
+  wall(.85,2.34,i===2?'#4f3329':cream);
+  wall(2.34,2.55,timber,'timber');wall(2.55,2.748,cream);
+ }
+ office(d);
+ const depth=-ring[3][1];
+ for(let i=0;i<4;i++){
+  const z=-depth*i/4;
+  d.quad([-.063,.87,z],[-.063,.87,z-depth/4],[-.063,2.28,z-depth/4],[-.063,2.28,z],
+   i===3?'#c9b69a':'#d3c7b0',i===3?'blind':'window');
+  if(i<3)d.quad([-.067,1.278,z],[-.067,1.278,z-depth/4],[-.067,1.475,z-depth/4],[-.067,1.475,z],'#b8b3ac','amulets');
+  for(let k=0;k<3;k++)d.block(-.075,1.571,z-depth*k/12,.118,1.433,.05,k?light:timber,'timber','post');
+  d.block(-.106,.85,z-depth/8,.358,.079,depth/4+.02,timber);
+  d.block(-.089,1.984,z-depth/8,.122,.059,depth/4+.018,light);
+ }
+ // The opposite side is seen looking back from the tea garden.
+ for(let i=0;i<5;i++){
+  const u=i*width/4,z=-depth-.052;
+  d.block(u,1.456,z,.124,2.61,.174,timber,'timber','post');
+  if(i===4)continue;
+  const c=u+width/8;
+  d.panel(c,.624,z-.02,width/4-.078,.882,'timber','#925e39');
+  d.block(c,1.072,z-.135,width/4,.106,.12,timber);
+  if(i%3!==1)d.panel(c,1.852,z-.055,width/4-.53,.551,'blind','#bfac98');
+  for(let j=1;j<=6;j++)d.block(u+j*width/28,.603,z-.068,.037,.888,.055,timber,'timber','post');
+ }
+ for(const end of [-.117,width+.115])for(const y of [2.336,.174])d.block(end,y,-depth/2,.12,.126,depth+.2,timber);
+ const face=(p,tint,light=1)=>p.length===3?d.triangle(...p,tint):d.quad(...p,tint,tint===0x747c80?'copper':'timber',light*.88,light);
+ ochayaRoof(face,0,[width/2,-depth/2,width+.92,depth+1.1,0,2.92,1.052,'gable']);
+ const mesh=new THREE.Mesh(d.finish(),shrineFinish(root));
+ mesh.name='Azumamaro mapped glazed timber enclosure';mesh.userData.sourceFeature=feature.id;
+ mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);
+ colliders.push({type:'box',args:[(a[0]+b[0]-nx*depth)/2,(a[2]+b[2]-nz*depth)/2,
+  width*.5,depth*.5+.15,Math.atan2(nx,nz),low,floor+4.15,'azumamaro_305214616']});
+ return mesh;
+}
+
+// Both owners retain their original OSM rings. Sample the public facade
+// instead of lifting the entire building to a downhill or uphill corner.
+export function buildAzumamaroHouses(root,features,ground,materials,colliders){
+ const groups=[];
+ for(const [i,id]of azumamaroHouseIds.entries()){
+  const feature=features.buildings.find(b=>b.id===id);
+  if(feature?.points?.length!==(i?11:5))continue;
+  const [a,b]=feature.points.slice(i?4:1);
+  const base=ground((a[0]+b[0])/2,(a[2]+b[2])/2);
+  const low=Math.min(...feature.points.map(([x,,z])=>ground(x,z)))-.18;
+  if(!Number.isFinite(base+low))continue;
+  groups.push((i?azumamaroHall:enclosure)(root,feature,base+.026,colliders,low));
+ }
+ return groups;
 }
