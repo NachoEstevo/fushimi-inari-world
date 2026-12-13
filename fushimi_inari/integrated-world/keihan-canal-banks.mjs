@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {canalBankX} from './keihan-canal.mjs';
+import {printBounds} from './keihan-merchant-print.mjs';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
 
 // The walking edge above the maintenance ledge has a low green-painted
@@ -33,24 +34,39 @@ function ironwork(d,start,end,ground,continues){
  }
 }
 
+export const ledgeWidth=side=>side<0?.801:.582;
+
+// Low crowns and tufts seen from Inari Bridge, February 2024, and from
+// the opposite bank in 2019. Heights and gaps are estimated. The east
+// abutment and the sightline along the crossing remain open.
+export const bankShrubs=[
+ [-109.8,1.26],[-106.3,1.89],[-103.7,1.32],[-101.2,1.63],
+ [-99.6,2.02],[-98.3,1.23],[-96.7,1.84],[-94.55,1.48],
+ [-74.65,1.23],[-71.89,1.47],[-68.83,1.67],[-64.22,1.41]
+];
+
 // Continuous masonry toes along both faces, with more room below the
-// pedestrian guard on the west. The exposed vertical strip darkens below
+// pedestrian guard on the west. The lower inclined face darkens near
 // the waterline. These are recessed details outside the path surface.
 function stoneLedge(d,side,start,end,y){
  const zList=[start];
  for(let z=start+8;z<end-1;z+=8)zList.push(z);
  zList.push(end);
- const width=side<0?.801:.582;
+ const width=ledgeWidth(side);
  for(let j=1;j<zList.length;j++){
   const p=(z,u,h)=>[canalBankX(side,z)-side*u,y+h,z];
   const a=zList[j+(side<0?-1:0)],b=zList[j+(side<0?0:-1)];
-  d.quad(p(a,-.11,.36),p(b,-.11,.36),p(b,width,.36),p(a,width,.36),'#9eaaac','tile',.42,.94);
-  d.quad(p(b,width,-.14),p(a,width,-.14),p(a,width,.36),p(b,width,.36),'#635e55','brick',.28,.91);
+  const rise=side<0?1.29:.67,lip=width-.16;
+  const top=side>0&&Math.sin(a*2.78)>.08?'#77775f':'#848073';
+  d.quad(p(a,-.11,rise),p(b,-.11,rise),p(b,lip,.57),p(a,lip,.57),'#494e47','course',.51,.97,top);
+  // The sloping lower face intersects y=0 at exactly ledgeWidth.
+  d.quad(p(b,width+.04,-.1425),p(a,width+.04,-.1425),p(a,lip,.57),p(b,lip,.57),'#313a36','linen',.25,.71,'#575f5e');
  }
 }
 
 export function canalFittings(parts,start,end,ground,waterY){
- const d=merchantDisplay([0,0],[0,1],0);
+ const [u,v,s,t]=printBounds('brick'),course=[u,v+(t-v)*.32,s,v+(t-v)*.63];
+ const d=merchantDisplay([0,0],[0,1],0,id=>id==='course'?course:printBounds(id));
  for(const [a,b]of [[-486,-341.75],[-336.78,-94.77],[-84.74,145.7],[150,283.82]]){
   const lo=Math.max(a,start),hi=Math.min(b,end);
   if(lo<hi)ironwork(d,lo,hi,ground,lo>a);
@@ -62,7 +78,7 @@ export function canalFittings(parts,start,end,ground,waterY){
 // Railway-side fringe. Reuse the open evergreen sprays and material in
 // bounded clusters. The middle break leaves the coloured
 // crossing and the group of six pines on the lower bank unobstructed.
-const groves=[
+export const canalGroves=[
  [-432,7.9],[-424,9.3],[-414,8.6],[-405,7.7],[-398,8.1],[-390,6.6],[-379,7.6],[-367,8.4],[-358,7.1],
  [-323,6.2],[-316,7.3],[-309,6.8],[-303,8.7],[-296,9.2],[-290,7.7],
  [-283,6.4],[-277,8.7],[-271,8.1],[-264,6.1],[-258,8.4],[-252,7.8],
@@ -77,10 +93,15 @@ const groves=[
 export function canalTrees(root,group,parts,start,end,ground){
  const source=root.getObjectByName('Irregular open pine tiers with fine radial needle fans');
  if(!source?.isInstancedMesh)return 0;
- const trees=groves.filter(([z])=>z>=start&&z<end);
- if(!trees.length)return 0;
+ const trees=canalGroves.filter(([z])=>z>=start&&z<end);
+ // Keep facade and stem batches on their original parcel boundaries.
+ // Split the crown instances at the open bridge instead. A northward
+ // view from the rail then culls all 21 sprays on the south reach.
+ const from=start===-112?-88:start,to=end===-112?-88:end;
+ const shrubs=bankShrubs.filter(([z])=>z>=from&&z<to);
+ if(!trees.length&&!shrubs.length)return 0;
  const d=merchantDisplay([0,0],[0,1],0),m=new THREE.Object3D();
- const crowns=new THREE.InstancedMesh(source.geometry,source.material,trees.length*3);
+ const crowns=new THREE.InstancedMesh(source.geometry,source.material,trees.length*3+shrubs.length);
  let count=0;
  function branch(a,b,r){
   const point=(p,u,v)=>[p[0]+u,p[1],p[2]+v];
@@ -101,6 +122,22 @@ export function canalTrees(root,group,parts,start,end,ground){
    m.rotation.set(.226*Math.sin(a),a,.302*Math.cos(a));m.updateMatrix();
    crowns.setMatrixAt(count++,m.matrix);
   }
+ }
+ for(const shrub of bankShrubs){
+  const [z,h]=shrub;
+  const stem=z>=start&&z<end,crown=shrubs.includes(shrub);
+  if(!stem&&!crown)continue;
+  const x=canalBankX(1,z)+.36,y=ground(x,z);
+  const fork=[x,y+.22*h,z];
+  if(stem){
+   branch([x,y-.23,z],fork,.066);
+   branch(fork,[x-.52,y+.32*h,z+.37*Math.cos(z)],.041);
+  }
+  if(!crown)continue;
+  m.position.set(...fork);
+  m.scale.set(1.32,h*1.05,1.72);
+  m.rotation.set(.28*Math.cos(z),.43*Math.sin(z),.31*Math.sin(z*2));
+  m.updateMatrix();crowns.setMatrixAt(count++,m.matrix);
  }
  parts.push(d.finish());
  crowns.name='Kamo Canal · wooded bank '+start;

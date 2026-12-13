@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
 import {monumentFox} from './inari-monument-fox.mjs';
 import {applyMerchantPrint} from './keihan-merchant-print.mjs';
+import {southStreetServices} from './inari-utility-lines.mjs';
 
 export function shrineCornerFence(ways){
  const fence=ways.find(w=>w.id==='way/1119369980'),points=fence?.points;
@@ -141,19 +142,9 @@ function lantern(x,y,z,{box,put}){
 }
 
 function streetFurniture(ground,{box,stem,put},colliders){
- const metal='#3b4941',white='#d1d3c9';
- // Low white pipe rail guards only the bed side of the service entry.
- for(let j=0;j<3;j++){
-  const x=-152.411+j*2.19,z=28.57,y=ground(x,z);
-  for(const side of [-1,1]){
-   const u=x+side*1.051;
-   stem([u,y-.1,z],[u,y+1.047,z],.029,white);
-   stem([u,y+1.047,z],[u-side*.09,y+1.126,z],.029,white);
-  }
-  for(const [h,w]of [[.226,1.05],[.859,1.05],[1.126,.961]])stem([x-w,y+h,z],[x+w,y+h,z],.026,white);
-  for(let i=-5;i<=5;i++)stem([x+i*.172,y+.226,z],[x+i*.172,y+.859,z],.015,white,4);
- }
- colliders.push({type:'box',args:[-150.22,28.57,3.271,.03,0,ground(-150.22,28.57)-.16,ground(-150.22,28.57)+1.26,'shagohyo_drive']});
+ const metal='#3b4941';
+ // The guard booth, entrance planting and short timber barricades belong
+ // to the visitor drive. No continuous pipe rail crosses the hedge.
  const poles=[[-153.21,26.47],[-152.771,50.81]].map(([x,z])=>[x,ground(x,z),z]);
  for(const [x,y,z]of poles){
   stem([x,y-.2,z],[x,y+8.408,z],.178,'#908781',9,.114);
@@ -175,9 +166,10 @@ function streetFurniture(ground,{box,stem,put},colliders){
   const p=t=>[x+(a-x)*t+u,y+h+(b-y)*t-1.39*t*(1-t),z+(c-z)*t];
   for(let i=0;i<6;i++)stem(p(i/6),p((i+1)/6),.016,metal,4);
  }
+ return poles[1];
 }
 
-export function shrineStreetCorner(group,features,ground,colliders,barriers,interactables,granite){
+export function shrineStreetCorner(group,features,ground,colliders,barriers,interactables,granite,facades){
  const ring=shrineCornerFence(barriers?.ways??[]);
  const marker=features.pois?.find(o=>o.id==='node/10237876230'&&o.tags?.inscription==='伏見稲荷大社');
  if(!ring||!marker||!granite)return;
@@ -193,6 +185,7 @@ export function shrineStreetCorner(group,features,ground,colliders,barriers,inte
   parts.push(lantern(lx,ly,lz,out));
   colliders.push({type:'box',args:[lx,lz,.535,.535,0,ly-.09,ly+3.7,'shagohyo_lantern']});
  }
- streetFurniture(ground,out,colliders);
+ const lastPole=streetFurniture(ground,out,colliders);
+ southStreetServices(parts,out,ground,colliders,facades,lastPole);
  return {parts,litParts};
 }

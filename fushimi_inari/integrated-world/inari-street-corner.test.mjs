@@ -26,7 +26,7 @@ function legacy(){
  const shaft=parts[2],p=shaft.getWorldPosition(new THREE.Vector3());
  const colliders=[{type:'box',args:[p.x,p.z,.8,.8,source.rotation.y,36.467,42.267,'shagohyo_pillar']}];
  shaft.userData.interactable={title:'Shagōhyō (社号標) & Ichiban Torii'};
- const build=(data=features,rings=barriers)=>shrineStreetCorner(group,data,surfaces.terrainHeight,colliders,rings,[shaft],granite);
+ const build=(data=features,rings=barriers,facades)=>shrineStreetCorner(group,data,surfaces.terrainHeight,colliders,rings,[shaft],granite,facades);
  return {source,group,shaft,colliders,build};
 }
 
@@ -48,6 +48,27 @@ test('the three pieces, original inscription owner and collider follow the surve
  assert.ok(Math.abs(uv.getX(0)-a)<.00001&&Math.abs(uv.getY(0)-b)<.00001);
  assert.ok(Math.abs(uv.getX(2)-c)<.00001&&Math.abs(uv.getY(2)-d)<.00001);
  assert.equal(build(),undefined);
+});
+
+test('the southern service line follows the registered counters and uses no additional light objects',()=>{
+ const ids=[305215308,305215287,305215290,305215320].map(id=>({id:'way/'+id}));
+ const skipped=legacy(),built=legacy();
+ const base=skipped.build(features,barriers,ids.slice(1)),fitted=built.build(features,barriers,ids);
+ const added=built.colliders.filter(({args})=>args.at(-1).startsWith('jr_street_'));
+ assert.equal(added.length,6);
+ assert.equal(added.filter(({args})=>args.at(-1)==='jr_street_utility').length,5);
+ assert.equal(skipped.colliders.length+6,built.colliders.length);
+ assert.equal(fitted.litParts.length,base.litParts.length+4);
+ const triangles=study=>[...study.parts,...study.litParts].reduce((n,g)=>n+(g.index??g.attributes.position).count/3,0);
+ assert.ok(triangles(fitted)-triangles(base)<1600);
+ for(const {args:[x,z,r,y,top]}of added){
+  assert.ok(!surfaces.sample(x,z));
+  assert.ok(y<surfaces.terrainHeight(x,z)&&top>y+5);
+  assert.ok(r<.19);
+ }
+ for(const g of [...fitted.parts,...fitted.litParts]){
+  for(const name of ['position','normal','color','uv'])assert.ok(g.attributes[name].array.every(Number.isFinite));
+ }
 });
 
 test('missing, displaced or reassigned source data leaves both the marker and its collision alone',()=>{

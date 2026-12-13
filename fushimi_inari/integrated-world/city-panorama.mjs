@@ -174,8 +174,8 @@ export function installCityPanorama(scene,features,ground,excludes,{yieldWork,no
   }
 
   let horizonPass=null;
-  return {prepare,stats,group:root,prewarmBounds,setMode(value){mode=value;basin?.setMode(value);},createHorizonPass({renderer,camera}){
-    return horizonPass??=import('./city-horizon-pass.mjs').then(({createCityHorizonPass})=>createCityHorizonPass({renderer,worldScene:scene,root,camera,releaseBasin(){basin?.dispose();basin=null;}}));
+  return {prepare,stats,group:root,prewarmBounds,setMode(value){mode=value;basin?.setMode(value);},createHorizonPass({renderer,camera,ridge}){
+    return horizonPass??=import('./city-horizon-pass.mjs').then(({createCityHorizonPass})=>createCityHorizonPass({renderer,worldScene:scene,root,camera,ridge,releaseBasin(){basin?.dispose();basin=null;}}));
   },update(camera,enabled){
     wanted=panoramaVisible(camera.position,wanted,enabled);
     if(wanted&&!built&&!automaticAttempted){automaticAttempted=true;prepare().catch(()=>{});}

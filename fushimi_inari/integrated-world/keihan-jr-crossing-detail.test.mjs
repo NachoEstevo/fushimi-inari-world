@@ -30,11 +30,11 @@ test('changed crossing registration fails before objects or colliders are attach
 
 test('new train and track details are bounded batches, preserve identities and add no lights',()=>{
  const root=new THREE.Group(),colliders=[],r=buildKeihanJrCrossingDetail(root,features,surfaces,colliders,{spec});
- assert.equal(r.built,true);assert.equal(r.trainGroup.children.length,2);assert.equal(r.group.userData.dynamic,true);assert.equal(r.stats.lightsAdded,0);assert.equal(colliders.length,2);
+ assert.equal(r.built,true);assert.equal(r.trainGroup.children.length,4);assert.equal(r.group.userData.dynamic,true);assert.equal(r.stats.lightsAdded,0);assert.equal(colliders.length,2);
  assert.ok(r.stats.tracks.triangles<60000);assert.ok(r.stats.train.triangles<6000);assert.ok(r.detailGroups.length<=10);
  let lights=0;root.traverse(o=>{if(o.isLight)lights++;if(o.isMesh)assert.ok(Array.from(o.geometry.attributes.position.array).every(Number.isFinite));});assert.equal(lights,0);
  const again=buildKeihanJrCrossingDetail(root,features,surfaces,colliders,{spec});assert.equal(again,r);assert.equal(colliders.length,2);
- const bounds=new THREE.Box3().setFromObject(r.trainGroup.children[0]);assert.ok(bounds.min.y>=spec.tracks[0].at(spec.train.initialFront-spec.train.carLength/2).position[1]-.12);
+ const bounds=new THREE.Box3().setFromObject(r.trainGroup.children[0]);assert.ok(bounds.min.y>=spec.running.at(spec.train.initialFront-spec.train.carLength/2).position[1]-.12);
 });
 
 test('ballast and sleepers do not put raised obstacles across the public road and sidewalk',()=>{
@@ -72,7 +72,7 @@ test('cabinet foundations reach a lower sloping DEM even when surface height sel
  }
 });
 
-test('train approaches but waits north of the road for an existing occupant',()=>{
+test('train approaches but waits south of the road for an existing occupant',()=>{
  const c=createJrCrossingController(spec);advance(c,60,onTrack);
  assert.equal(c.state.phase,'waiting');assert.equal(c.state.front,spec.train.stopFront);assert.equal(c.state.barrier,0);
  assert.equal(c.canMove(onTrack,[-215,onTrack[1],-85.7]),true);
@@ -101,7 +101,7 @@ test('background time is bounded, distant animation freezes, and reset cannot oc
  const c=createJrCrossingController(spec),before=c.state.front;c.step(120,observer);assert.ok(c.state.front-before<=spec.train.speed*.1+1e-8);
  const after=c.state.front;advance(c,30,[500,50,500]);assert.equal(c.state.front,after);
  for(let i=0;i<2000&&c.state.phase!=='gone';i++)c.step(.05,observer);
- assert.equal(c.state.phase,'gone');const front=c.state.front,end=spec.tracks[0].at(front).position;
+ assert.equal(c.state.phase,'gone');const front=c.state.front,end=spec.running.at(front).position;
  advance(c,35,[end[0]+2,end[1]+1.7,end[2]]);assert.equal(c.state.phase,'gone');assert.equal(c.state.front,front);
  c.step(.05,[500,50,500]);assert.equal(c.state.phase,'approach');assert.equal(c.state.front,spec.train.initialFront);
 });
@@ -120,7 +120,7 @@ test('a bridge visitor gets a second train after a bounded dwell without leaving
 test('the repeating lifecycle cannot reset near the tail or the future spawn formation',()=>{
  for(const location of ['tail','spawn']){
   const c=createJrCrossingController(spec);for(let i=0;i<2000&&c.state.phase!=='gone';i++)c.step(.05,observer);
-  const front=c.state.front,p=spec.tracks[0].at(location==='tail'?front-spec.train.length:spec.train.initialFront).position;
+  const front=c.state.front,p=spec.running.at(location==='tail'?front-spec.train.length:spec.train.initialFront).position;
   advance(c,40,[p[0]+2,p[1]+1.7,p[2]]);assert.equal(c.state.phase,'gone',location);assert.equal(c.state.front,front);
  }
 });

@@ -1,11 +1,15 @@
 import * as THREE from 'three';
+import {projectedHeight} from './street-projection.mjs';
+import {northStrip,bridgeFurniture,finishBridgeDeck} from './shinmichi-bridge.mjs';
+import {finishRoadSurface} from './street-finish.mjs';
 import {finiteTerrainTriangles} from './terrain-triangles.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createKeihanStationSpec} from './keihan-station-spec.mjs';
 import {pathOffset} from './path-frame.mjs';
 import {clipConvex,subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
 import {clipMitsuTerrain,clipMitsuTerrainAsync} from './mitsu-frontage-aprons.mjs';
-import {inariCanal,canalSurface,shadeCanalWater,outerBridges,finishCanalStone} from './keihan-canal.mjs';
+import {finishCanalWater} from './keihan-canal-current.mjs';
+import {inariCanal,canalSurface,outerBridges,finishCanalStone} from './keihan-canal.mjs';
 import {createWaterAppearance} from './water-appearance.mjs';
 import {createStartupCheckpoint,yieldStartupTask} from './startup-work.mjs';
 
@@ -17,15 +21,33 @@ const ccw=p=>polygonArea(p)<0?[...p].reverse():p;
 const inside=(x,z,p)=>ccw(p).every((a,i)=>{const b=ccw(p)[(i+1)%p.length];return (b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0])>=-1e-7;});
 const near=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2])<.001;
 
-function pathTops(surfaces){
- return surfaces.segments.map((s,i)=>{
-  const prev=surfaces.segments[i-1],next=surfaces.segments[i+1],start=pathOffset(s.a,s.b,prev?.id===s.id&&near(prev.b,s.a)?prev:null),end=pathOffset(s.a,s.b,next?.id===s.id&&near(next.a,s.b)?next:null,true);
-  const at=(p,n,k)=>[Math.fround(p[0]+n[0]*k*s.width/2),Math.fround(p[2]+n[1]*k*s.width/2)];
-  return {id:s.id,polygon:ccw([at(s.a,start,-1),at(s.b,end,-1),at(s.b,end,1),at(s.a,start,1)])};
- });
-}
-function projectedHeight(segments,x,z){
- let best=null;for(const s of segments){const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(z-s.a[2])*dz)/(dx*dx+dz*dz))),d=Math.hypot(x-s.a[0]-dx*t,z-s.a[2]-dz*t);if(!best||d<best.d)best={d,y:s.ya+(s.yb-s.ya)*t};}return best?.y;
+function pathTops({segments}){
+ const cache=new Map();
+ function at(i){
+  if(cache.has(i))return cache.get(i);
+  const s=segments[i],prev=segments[i-1],next=segments[i+1];
+  const start=pathOffset(s.a,s.b,prev?.id===s.id&&near(prev.b,s.a)?prev:null);
+  const end=pathOffset(s.a,s.b,next?.id===s.id&&near(next.a,s.b)?next:null,true);
+  const point=(p,n,k)=>[Math.fround(p[0]+n[0]*k*s.width/2),Math.fround(p[2]+n[1]*k*s.width/2)];
+  const record={id:s.id,polygon:ccw([point(s.a,start,-1),point(s.b,end,-1),point(s.b,end,1),point(s.a,start,1)])};
+  cache.set(i,record);
+  return record;
+ }
+ // The bounded mitre in pathOffset extends at most a full width. Reject
+ // only a segment wholly beyond the query. A long crossing still counts.
+ function cuts(polygon){
+  const xs=polygon.map(p=>p[0]),zs=polygon.map(p=>p[1]);
+  const l=Math.min(...xs),r=Math.max(...xs),n=Math.min(...zs),s=Math.max(...zs),out=[];
+  for(let i=0;i<segments.length;i++){
+   const {a,b,width}=segments[i],w=width+.002;
+   if(Math.max(a[0],b[0])+w<l||Math.min(a[0],b[0])-w>r)continue;
+   if(Math.max(a[2],b[2])+w<n||Math.min(a[2],b[2])-w>s)continue;
+   out.push(at(i).polygon);
+  }
+  return out;
+ }
+ let all;
+ return {cuts,get all(){return all??=segments.map((_,i)=>at(i));}};
 }
 export function keihanApproachLayout(features,surfaces,spec=createKeihanStationSpec(features,surfaces)){
  if(!spec||!KEIHAN_APPROACH_IDS.every(id=>features.paths?.some(p=>p.id===id)))return null;
@@ -38,11 +60,14 @@ export function keihanApproachLayout(features,surfaces,spec=createKeihanStationS
  // Include long ribbons spanning the exit even when their vertices lie outside
  // the approach bounds; otherwise the infill duplicates their street tops.
  const tops=pathTops(surfaces),portions=[];
- const addMissing=(id,polygon,height,kind)=>{let pieces=[ccw(polygon)];for(const cut of [...tops.map(t=>t.polygon),...portions.map(p=>p.polygon)])pieces=pieces.flatMap(p=>clipConvex(p,cut).length?subtractConvex(p,cut):[p]);for(const [i,p]of pieces.entries())portions.push({id:id+'-'+i,polygon:p,height,kind});};
+ const addMissing=(id,polygon,height,kind)=>{let pieces=[ccw(polygon)];for(const cut of [...tops.cuts(polygon),...portions.map(p=>p.polygon)])pieces=pieces.flatMap(p=>clipConvex(p,cut).length?subtractConvex(p,cut):[p]);for(const [i,p]of pieces.entries())portions.push({id:id+'-'+i,polygon:p,height,kind});};
  // Road and parallel pedestrian deck share an edge. The mapped centreline
  // separation fixes the broad deck; thickness, edge widths and rail sizes
  // are estimates from the user's October 2024 panoramas.
- addMissing('road-bridge',rect(0,length,-3,3),bridgeHeight,'street');
+ const canal=inariCanal(features,Math.min(westY,eastY)-2.45,ccw(KEIHAN_CANAL_RING));
+ const north=canal.bridges.length?northStrip:-3;
+ addMissing('road-bridge',rect(0,length,north,3),bridgeHeight,'street');
+ if(north> -3)addMissing('north-walk',rect(0,length,-3,north),bridgeHeight,'concrete');
  addMissing('pedestrian-bridge',rect(0,length,3,6.25),bridgeHeight,'concrete');
  const corridor=(a,b,width)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),n=[-dz/l*width/2,dx/l*width/2];return ccw([[a[0]-n[0],a[1]-n[1]],[b[0]-n[0],b[1]-n[1]],[b[0]+n[0],b[1]+n[1]],[a[0]+n[0],a[1]+n[1]]]);};
  const footBridge=byId('way/626177639'),footWest=footBridge.points.at(-1),footEast=footBridge.points[0];
@@ -55,13 +80,31 @@ export function keihanApproachLayout(features,surfaces,spec=createKeihanStationS
  // Small end joins follow the existing paved endpoints, with no replacement
  // road top or overlapping coplanar slab.
  const sidewalk=byId('way/777222941');if(sidewalk){const p=sidewalk.points[0],q=byId('way/626177639').points.at(-1);addMissing('sidewalk-bridge-join',corridor([p[0],p[2]],[q[0],q[2]],2),(x,z)=>bridgeHeight(x,z),'concrete');}
+ if(canal.bridges.length){
+  // At the two oblique joins the 6 m road stops at its own normal.
+  // Fill only the uncovered wedges beside the existing pedestrian link.
+  const grade=(x,z)=>projectedHeight(roadSegments,x,z);
+  addMissing('east-knuckle',rect(length,length+2.12,-.06,2.98),grade,'street');
+  addMissing('east-verge',rect(length,length+2.12,2.98,4.89),grade,'concrete');
+  addMissing('west-verge',rect(-1.64,0,2.94,4.05),grade,'concrete');
+  addMissing('west-kerb',rect(-.67,0,-3,-2.54),grade,'concrete');
+ }
  addMissing('pedestrian-east-join',corridor([footEast[0],footEast[2]],[-207.745,-85.761],2),(x,z)=>projectedHeight(roadSegments,x,z),'concrete');
+ if(canal.bridges.length){
+  const grade=(x,z)=>projectedHeight(roadSegments,x,z);
+  // At JR the plates continue onto both verges, outside the mapped lane.
+  // Give them a graded apron forming one surface with the pedestrian strip.
+  const cross=(side,s)=>[-205.69687+side*3.54+s*.079,-85.57129+side*.071+s*.99687];
+  for(const [from,to]of [[-5.18,-2.67],[2.73,4.42]]){
+   addMissing('rail-apron',ccw([cross(-1,from),cross(1,from),cross(1,to),cross(-1,to)]),grade,'street');
+  }
+ }
  const routeXZ=[[exit[0],exit[2]],junction];
  for(const id of ['way/946510942','way/105449702','way/79699849','way/1057050892','way/297888106','way/105449676']){
   const points=[...byId(id).points].reverse();for(const p of points){if(id==='way/946510942'&&p[0]<junction[0]-.01)continue;const last=routeXZ.at(-1);if(Math.hypot(last[0]-p[0],last[1]-p[2])>.001)routeXZ.push([p[0],p[2]]);}
  }
  const surfaceHeight=(x,z)=>{for(const p of portions)if(inside(x,z,p.polygon))return p.height(x,z);return null;};
- return {spec,portions,existingTops:tops,bridge:{west,east,length,along,across,local,relative,height:bridgeHeight,westY,eastY,polygon:rect(0,length,-3,6.25)},canal:inariCanal(features,Math.min(westY,eastY)-2.45,ccw(KEIHAN_CANAL_RING)),routePoints:routeXZ.map(([x,z])=>[x,surfaceHeight(x,z)??surfaces.height(x,z),z]),surfaceHeight};
+ return {spec,portions,get existingTops(){return tops.all;},bridge:{west,east,length,along,across,local,relative,height:bridgeHeight,westY,eastY,polygon:rect(0,length,-3,6.25)},canal,routePoints:routeXZ.map(([x,z])=>[x,surfaceHeight(x,z)??surfaces.height(x,z),z]),surfaceHeight};
 }
 
 export function buildKeihanApproach(root,features,surfaces,materials={},colliders=[],spec=createKeihanStationSpec(features,surfaces),options={}){
@@ -69,7 +112,14 @@ export function buildKeihanApproach(root,features,surfaces,materials={},collider
  const layout=keihanApproachLayout(features,surfaces,spec);if(!layout)return {built:false,builtIds:[],reason:'Keihan station or mapped approach missing'};
  const group=new THREE.Group();group.name=name;
  const palette={street:'#626660',concrete:'#9c9f94',vermilion:'#bc3c28',dark:'#343b38',white:'#dad9c9',yellow:'#d3ad36',metal:'#777c75',water:'#3c584d'};
- const mats=Object.fromEntries(Object.entries(palette).map(([k,color])=>[k,k==='water'?createWaterAppearance({kind:'pond'}):new THREE.MeshStandardMaterial({color,roughness:k==='metal'?.65:.92,metalness:k==='metal'?.25:0,side:k==='concrete'?THREE.DoubleSide:THREE.FrontSide})])),batches=new Map(),topTriangles=[],pending=[];
+ const mats={},batches=new Map(),topTriangles=[],pending=[];
+ const Stone=THREE.MeshStandardNodeMaterial??THREE.MeshStandardMaterial;
+ for(const [key,color]of Object.entries(palette)){
+  const stone=key==='concrete',metal=key==='metal';
+  const Material=stone&&layout.canal.bridges.length?Stone:THREE.MeshStandardMaterial;
+  mats[key]=key==='water'?createWaterAppearance({kind:'pond'}):
+   new Material({color,roughness:metal?.65:.92,metalness:metal?.25:0,side:stone?THREE.DoubleSide:THREE.FrontSide});
+ }
  const put=(g,key)=>{const geo=g.index?g.toNonIndexed():g;if(geo!==g)g.dispose();geo.deleteAttribute('uv');if(!batches.has(key))batches.set(key,[]);batches.get(key).push(geo);};
  const tri=(a,b,c,key,record=false)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c],3));g.computeVertexNormals();put(g,key);if(record)topTriangles.push([a,b,c].map(p=>p.map(Math.fround)));};
  const top=(polygon,height,key,record=false)=>{const p=ccw(polygon),a=p[0];for(let i=1;i<p.length-1;i++)tri([a[0],height(...a),a[1]],[p[i+1][0],height(...p[i+1]),p[i+1][1]],[p[i][0],height(...p[i]),p[i][1]],key,record);};
@@ -77,7 +127,8 @@ export function buildKeihanApproach(root,features,surfaces,materials={},collider
  const beam=(a,b,r,key,radial=6,open=false)=>{const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),delta=bv.clone().sub(av),g=new THREE.CylinderGeometry(r,r,delta.length(),radial,1,open);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));g.translate(...av.add(bv).multiplyScalar(.5).toArray());put(g,key);};
  for(const p of layout.portions)top(p.polygon,p.height,p.kind,true);
  const {bridge,canal}=layout,yaw=Math.atan2(-bridge.along[1],bridge.along[0]);
- for(const side of [-1,1])top([bridge.local(0,side*2.70),bridge.local(bridge.length,side*2.70),bridge.local(bridge.length,side*2.79),bridge.local(0,side*2.79)],(x,z)=>bridge.height(x,z)+.006,'white');
+ const edge=canal.bridges.length?northStrip:-2.79;
+ for(const v of [edge,2.70])top([bridge.local(0,v),bridge.local(bridge.length,v),bridge.local(bridge.length,v+.09),bridge.local(0,v+.09)],(x,z)=>bridge.height(x,z)+.006,'white');
  // Visible deck fascia and curb have physical thickness over open water.
  for(const v of [-3,6.25]){const a=bridge.local(0,v),b=bridge.local(bridge.length,v),ya=bridge.height(...a),yb=bridge.height(...b);tri([a[0],ya,a[1]],[b[0],yb-.42,b[1]],[b[0],yb,b[1]],'concrete');tri([a[0],ya,a[1]],[a[0],ya-.42,a[1]],[b[0],yb-.42,b[1]],'concrete');
   const count=Math.ceil(bridge.length/2.35);for(let i=0;i<=count;i++){const u=bridge.length*i/count,[x,z]=bridge.local(u,v),y=bridge.height(x,z);box(x,y+.52,z,.12,1.04,.12,'vermilion',yaw);}
@@ -89,7 +140,11 @@ export function buildKeihanApproach(root,features,surfaces,materials={},collider
   for(const u of [0,bridge.length]){const [x,z]=bridge.local(u,v),y=bridge.height(x,z);box(x,y+.57,z,.27,1.14,.27,'vermilion',yaw);box(x,y+1.16,z,.32,.10,.32,'dark',yaw);}
  }
  // Open south pedestrian strip is separated by photographed short bollards.
- for(let u=2;u<bridge.length;u+=3.4){const [x,z]=bridge.local(u,3.2),y=bridge.height(x,z);beam([x,y,z],[x,y+.79,z],.045,'dark');for(const h of [.54,.67])beam([x,y+h,z],[x,y+h+.06,z],.047,'white');pending.push({type:'cylinder',args:[x,z,.055,y,y+.82,'inari_bridge_bollard']});}
+ for(let u=2;u<bridge.length;u+=3.4){const [x,z]=bridge.local(u,3.2),y=bridge.height(x,z);beam([x,y,z],[x,y+.79,z],.045,'dark');for(const h of [.54,.67])beam([x,y+h,z],[x,y+h+.06,z],.047,'white',6,canal.bridges.length>0);pending.push({type:'cylinder',args:[x,z,.055,y,y+.82,'inari_bridge_bollard']});}
+ if(canal.bridges.length){
+  bridgeFurniture(bridge,box,beam,yaw,Math.atan2(bridge.eastY-bridge.westY,bridge.length));
+  mats.vermilion.roughness=.54;mats.vermilion.metalness=.12;
+ }
  canalSurface(canal,top);
  outerBridges(canal,box);
  const concreteBase=mergeGeometries(batches.get('concrete'),false);
@@ -99,11 +154,12 @@ export function buildKeihanApproach(root,features,surfaces,materials={},collider
  // Narrow white edge lines and gutters are flat batches following each
  // existing street segment's grade. They never replace walking surfaces.
  const streetIds=['way/946510942','way/79699849'];
- for(const s of surfaces.segments.filter(s=>streetIds.includes(s.id)&&s.a[0]>-304)){const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],l=Math.hypot(dx,dz),n=[-dz/l,dx/l],p=(v,t)=>[s.a[0]+dx*t+n[0]*v,s.a[2]+dz*t+n[1]*v],height=(x,z)=>projectedHeight([s],x,z)+.006;for(const side of [-1,1])top([p(side*(s.width/2-.30),0),p(side*(s.width/2-.21),0),p(side*(s.width/2-.21),1),p(side*(s.width/2-.30),1)],height,'white');}
+ for(const s of surfaces.segments.filter(s=>streetIds.includes(s.id)&&s.a[0]>-304&&
+  !(s.id===streetIds[1]&&s.a[0]>-173.51&&options.externalCorner))){const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],l=Math.hypot(dx,dz),n=[-dz/l,dx/l],p=(v,t)=>[s.a[0]+dx*t+n[0]*v,s.a[2]+dz*t+n[1]*v],height=(x,z)=>projectedHeight([s],x,z)+.006;for(const side of [-1,1])top([p(side*(s.width/2-.30),0),p(side*(s.width/2-.21),0),p(side*(s.width/2-.21),1),p(side*(s.width/2-.30),1)],height,'white');}
  // Two independently mapped JR Nara tracks (1067 mm gauge) cross directly
  // after the bridge. Rails are embedded in the existing asphalt, not hurdles.
  const crossingCenters=[[-207.745,-85.761],[-203.649,-85.382]],railDir=[.079,.99687];
- for(const [x,z]of crossingCenters){for(const side of [-1,1]){const cx=x+railDir[1]*.5335*side,cz=z-railDir[0]*.5335*side,a=[cx-railDir[0]*5,cz-railDir[1]*5],b=[cx+railDir[0]*5,cz+railDir[1]*5],n=[railDir[1]*.032,-railDir[0]*.032];top([[a[0]-n[0],a[1]-n[1]],[b[0]-n[0],b[1]-n[1]],[b[0]+n[0],b[1]+n[1]],[a[0]+n[0],a[1]+n[1]]],(px,pz)=>projectedHeight(surfaces.segments.filter(s=>s.id==='way/79699849'),px,pz)+.009,'metal');}}
+ if(!options.externalCrossingDevices||!canal.bridges.length)for(const [x,z]of crossingCenters){for(const side of [-1,1]){const cx=x+railDir[1]*.5335*side,cz=z-railDir[0]*.5335*side,a=[cx-railDir[0]*5,cz-railDir[1]*5],b=[cx+railDir[0]*5,cz+railDir[1]*5],n=[railDir[1]*.032,-railDir[0]*.032];top([[a[0]-n[0],a[1]-n[1]],[b[0]-n[0],b[1]-n[1]],[b[0]+n[0],b[1]+n[1]],[a[0]+n[0],a[1]+n[1]]],(px,pz)=>projectedHeight(surfaces.segments.filter(s=>s.id==='way/79699849'),px,pz)+.009,'metal');}}
  // Crossing equipment remains open and inert. No train, red-light state or
  // movement is implied; device dimensions/offsets are photograph estimates.
  if(!options.externalCrossingDevices)for(const [x,z]of [[-210.65,-89.65],[-199.2,-81.0]]){const y=surfaces.height(x,z);for(let i=0;i<9;i++)box(x,y+.2+i*.33,z,.15,.33,.15,i%2?'dark':'yellow');for(const sign of [-1,1]){const g=new THREE.BoxGeometry(.15,1.05,.06);g.rotateZ(sign*Math.PI/4);g.translate(x,y+3.0,z);put(g,'yellow');}for(const ox of [-.28,.28]){beam([x+ox,y+2.4,z-.08],[x+ox,y+2.4,z+.08],.13,'dark',10);}const armX=x+.36;for(let i=0;i<8;i++)box(armX,y+.5+i*.40,z,.075,.40,.075,i%2?'dark':'yellow');box(x,y+.55,z,.48,1.0,.4,'yellow');pending.push({type:'cylinder',args:[x,z,.3,y,y+3.5,'inari_crossing_device']});}
@@ -112,8 +168,10 @@ export function buildKeihanApproach(root,features,surfaces,materials={},collider
  // the first now sits in the gap east of the Pico canopy. These
  // spheres are unlit geometry and introduce no point lights or update work.
  for(const [x,z]of [[-193.12,-87.464],[-177.0,-81.0]]){const y=surfaces.height(x,z);beam([x,y,z],[x,y+3.48,z],.055,'dark');for(const sign of [-1,1]){const arm=[[x,y+3.25,z],[x+sign*.27,y+3.58,z],[x+sign*.60,y+3.64,z],[x+sign*.79,y+3.48,z]];for(let i=1;i<arm.length;i++)beam(arm[i-1],arm[i],.026,'dark');put(new THREE.SphereGeometry(.16,8,6).translate(x+sign*.79,y+3.48,z),'white');}pending.push({type:'cylinder',args:[x,z,.065,y,y+3.5,'inari_street_globe_lamp']});}
- for(const [key,parts]of batches){const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,mats[key]);mesh.name='Keihan approach '+key;mesh.castShadow=['vermilion','dark','yellow'].includes(key);mesh.receiveShadow=true;group.add(mesh);}
- if(canal.bridges.length)shadeCanalWater(group.getObjectByName('Keihan approach water').geometry,mats.water);
+ for(const [key,parts]of batches){const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());
+  if(key==='street')finishRoadSurface(geometry,mats[key],options.streetFinish);
+  const mesh=new THREE.Mesh(geometry,mats[key]);mesh.name='Keihan approach '+key;mesh.castShadow=['vermilion','dark','yellow'].includes(key);mesh.receiveShadow=true;group.add(mesh);}
+ if(canal.bridges.length)finishCanalWater(group.getObjectByName('Keihan approach water'),layout,features,surfaces);
  const cells=new Map(),size=4;for(const t of topTriangles){const xs=t.map(p=>p[0]),zs=t.map(p=>p[2]);for(let x=Math.floor(Math.min(...xs)/size);x<=Math.floor(Math.max(...xs)/size);x++)for(let z=Math.floor(Math.min(...zs)/size);z<=Math.floor(Math.max(...zs)/size);z++){const key=x+','+z;if(!cells.has(key))cells.set(key,[]);cells.get(key).push(t);}}
  const surfaceHeight=(x,z)=>{for(const [a,b,c]of cells.get(Math.floor(x/size)+','+Math.floor(z/size))??[]){const den=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]);if(Math.abs(den)<1e-10)continue;const u=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/den,v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/den,w=1-u-v;if(Math.min(u,v,w)>=-1e-8)return u*a[1]+v*b[1]+w*c[1];}return null;};
  const xs=canal.ring.map(p=>p[0]),zs=canal.ring.map(p=>p[1]);
@@ -153,7 +211,10 @@ export function buildKeihanApproach(root,features,surfaces,materials={},collider
    const concreteMesh=group.getObjectByName('Keihan approach concrete'),geometry=mergeGeometries([concreteBase,bank],false);
    bank.dispose();concreteMesh.geometry.dispose();concreteMesh.geometry=geometry;
    group.userData.bankRimFromRenderedTerrain=true;group.userData.bankRimVertexStart=concreteBase.attributes.position.count;
-   if(canal.bridges.length)finishCanalStone(concreteMesh,group.userData.bankRimVertexStart,canal,materials);
+   if(canal.bridges.length){
+    finishCanalStone(concreteMesh,group.userData.bankRimVertexStart,canal,materials,bridge);
+    finishBridgeDeck(concreteMesh,group.userData.bankRimVertexStart,bridge,options.streetFinish?.field);
+   }
    group.userData.triangles=group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0);
   }
  }

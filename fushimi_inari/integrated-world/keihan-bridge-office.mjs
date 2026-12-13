@@ -1,4 +1,5 @@
 import {ribbon,serviceRun} from './keihan-merchant-crossing.mjs';
+import {parkedCycles} from './keihan-parked-cycles.mjs';
 
 const pearl='#d9dcdb',trim='#66707a',slate='#444852',ink='#303137';
 
@@ -44,6 +45,7 @@ export function hto(d,w,h,i){
   d.block(2.426,4.061,.141,1.36,2.311,.126,trim,'glass');
   d.block(2.57,4.026,.217,.063,.469,.046,pearl);
   officeStair(d,w);
+  parkedCycles(d);
   return;
  }
  if(i===1){

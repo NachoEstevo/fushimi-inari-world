@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createInariStationArrivalSpec} from './inari-station-arrival-spec.mjs';
 import {omotesandoArrivalLayoutR94} from './omotesando-arrival-r94.mjs';
 import {clipConvex,subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
+import {dressInariSteps} from './nara-street-stair.mjs';
 import {pathOffset} from './path-frame.mjs';
 
 const ROAD_IDS=['way/79699850','way/944841272'];
@@ -127,7 +128,14 @@ export function buildInariStationRoute(root,features,surfaces,materials={},colli
  // Observed tactile warning at ramp foot; repeated dots are a visual estimate.
  const warning=layout.rect(.10,1.10,12.15,12.55);top(warning,(x,z)=>ramp.height(x,z)+.004,yellow,false);
  for(let u=.2;u<1.1;u+=.13)for(let v=12.22;v<12.5;v+=.13){const [x,z]=layout.local(u,v),y=ramp.height(x,z);put(new THREE.CylinderGeometry(.022,.022,.008,6).translate(x,y+.008,z),yellow);}
- for(const [mat,parts]of batches){const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,mat);mesh.name=mat===asphalt?'Street margin missing pavement':mat===concrete?'Exit landing three steps and south ramp':mat===red?'Observed red exterior handrails':mat===metal?'Exterior secondary handrails':'Ramp tactile warning';mesh.castShadow=mat!==asphalt;mesh.receiveShadow=true;group.add(mesh);}
+ for(const [mat,parts]of batches){
+  const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());
+  if(mat===concrete)dressInariSteps(geometry,mat,layout);
+  const mesh=new THREE.Mesh(geometry,mat);
+  mesh.name=mat===asphalt?'Street margin missing pavement':mat===concrete?'Exit landing three steps and south ramp':
+   mat===red?'Observed red exterior handrails':mat===metal?'Exterior secondary handrails':'Ramp tactile warning';
+  mesh.castShadow=mat!==asphalt;mesh.receiveShadow=true;group.add(mesh);
+ }
  // Walking samples the emitted pavement triangles, including the very small
  // differences introduced where the inherited road changes segment slope.
  const cells=new Map(),cellSize=2;

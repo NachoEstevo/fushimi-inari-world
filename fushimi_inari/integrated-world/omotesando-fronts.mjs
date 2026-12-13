@@ -1,16 +1,19 @@
 import {merchantDisplay} from './keihan-merchant-display.mjs';
 import {inariStreetFacade} from './inari-street-facades.mjs';
+import {npcGable,npcReturn,npcRoofRise} from './npc-parking-returns.mjs';
 
 // The five-sided clinic and the gap between the two mapped hedges fix the
 // location of the recessed entrance. The two merchant photographs establish
 // the cream siding, metal blinds, raised brown sign, porch lights and cycad.
 const frame='#393636',stucco='#ebe8df',wood='#74503d';
 const records={
- 'way/305215313':{edges:[2,3,1],anchor:[-125.5,2.1],clinic:true},
- 'way/305215314':{edges:[0,5],anchor:[-95.0,1.0],timber:true},
- 'way/305215282':{edges:[8,6],anchor:[-107.2,-10.4],timber:true},
- 'way/305214940':{edges:[0,3],anchor:[-128.5,-15.7]},
- 'way/305215295':{edges:[3],anchor:[-119.7,-6.4]}
+ 'way/305215313':{edges:[2,3,1,4,0],anchor:[-125.5,2.1],clinic:true,rear:[4,0]},
+ 'way/305215314':{edges:[0,5,3,1],anchor:[-95.0,1.0],timber:true,rear:[3,1]},
+ 'way/305215282':{edges:[8,6,9],anchor:[-107.2,-10.4],timber:true,rear:[9]},
+ 'way/305214940':{edges:[0,3,1],anchor:[-128.5,-15.7],rear:[1]},
+ 'way/305215295':{edges:[3,0],anchor:[-119.7,-6.4],rear:[0]},
+ 'way/795552055':{edges:[3,2],anchor:[-146.9,-23],rear:[3,2]},
+ 'way/795552054':{edges:[2,3],anchor:[-137.84,-23.84],rear:[2,3]}
 };
 function windowBay(d,x,y,w,h,z,id='blinds',n=3){
  d.block(x,y,z,w+.14,h+.14,.135,frame,'board');
@@ -106,15 +109,19 @@ export function approachBuilding(s,floor){
  const {points,height}=s,edge=study.edges[0],a=points[edge],b=points[(edge+1)%points.length];
  if(!a||!b||Math.hypot((a[0]+b[0])/2-study.anchor[0],(a[2]+b[2])/2-study.anchor[1])>.16)return null;
  if(study.clinic&&(Math.abs(height-6)>.01||Math.abs(b[0]-a[0]-14)>.23))return null;
- const parts=[];
+ const parts=[],eaveHeight=s.id==='way/795552055'&&height===8.6?height-npcRoofRise:undefined;
  for(const i of study.edges){
   const p=points[i],q=points[(i+1)%points.length];
   if(!p||!q)continue;
   const cx=(p[0]+q[0])/2,cz=(p[2]+q[2])/2,dx=q[0]-p[0],dz=q[2]-p[2],w=Math.hypot(dx,dz);
-  if(w<2.74)continue;
+  if(w<1.4)continue;
   const scale=((cx-s.center[0])*dz-(cz-s.center[1])*dx>0?1:-1)/w;
   const d=merchantDisplay([cx,cz],[dz*scale,-dx*scale],floor);
-  if(study.clinic&&i===edge)clinicEntrance(d,w,height);
+  if(study.rear.includes(i)){
+   if(eaveHeight&&i===3)npcGable(d,w,height,eaveHeight);
+   npcReturn(d,s.id,i,w,eaveHeight??height);
+  }
+  else if(study.clinic&&i===edge)clinicEntrance(d,w,height);
   else if(study.clinic){
    d.panel(0,height/2,.073,w,height-.08,'linen',stucco);
    windowBay(d,0,4.31,w*.46,1.45,.13);
@@ -122,7 +129,7 @@ export function approachBuilding(s,floor){
   }else house(d,w,height,study.timber);
   parts.push(d.finish());
  }
- return {parts,openEdge:study.clinic?edge:null,
-  evidence:{id:s.id,edges:study.edges,reference:study.clinic?'https://www.nozoeshikaiin.net/':'iqK2tg-TxbY 00:27–00:42 and pzqrZKD0eR8 13:14',
+ return {parts,eaveHeight,openEdge:study.clinic?edge:null,
+  evidence:{id:s.id,edges:study.edges,reference:study.clinic?'https://www.nozoeshikaiin.net/':'iqK2tg-TxbY 00:27–00:42 and pzqrZKD0eR8 13:14, 14:52–15:06',
    inferred:'Visible materials and approximate window rhythm. Opening sizes, door setback and roof trim inferred. No new public entrance.'}};
 }

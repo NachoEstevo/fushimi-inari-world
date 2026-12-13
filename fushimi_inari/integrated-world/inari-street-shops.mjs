@@ -149,7 +149,7 @@ export function kirin(d,w,h){
  d.block(0,2.618,.109,w-.024,.386,.32,'#625b53','board');
  d.block(0,2.727,.259,w*.629,.721,.14,white,'kirin');
  d.block(.781,.739,-.065,1.436,1.262,.319,dark,'lattice');
- for(let i=0;i<4;i++)d.panel(.781,.424+.289*i,.102,1.374,.251,'colour');
+ for(let i=0;i<4;i++)for(const side of [-1,1])d.panel(.781+side*.3435,.424+.289*i,.102,.687,.251,'colour');
  d.block(-.78,1.276,-.384,1.227,2.274,.171,steel,'glass');
  d.block(-.229,1.04,-.281,.033,.416,.092,'#cebfab');
  for(const y of [4.736,8.12]){

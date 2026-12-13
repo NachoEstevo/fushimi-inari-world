@@ -1,6 +1,7 @@
 import {shopRecess} from './keihan-merchant-street.mjs';
 import {ribbon,serviceRun} from './keihan-merchant-crossing.mjs';
 import {boxedStock,lacquerTray} from './keihan-merchant-display.mjs';
+import {streetBeam} from './keihan-rail-parts.mjs';
 
 const ink='#312b29',steel='#56666c',ivory='#f5ecdb',wood='#aa6c44',red='#b82f38';
 
@@ -34,7 +35,8 @@ export function pico(d,w,h,side){
  if(side){
   // West face of the corner, looking in from the rail crossing.
   const x=w/2-1;
-  d.block(x,1.17,.099,2.02,2.58,.108,ivory,'wall');
+  d.block(x,1.05,.099,2.02,2.82,.108,ivory,'wall');
+  d.panel(x,-.168,.157,2.039,.399,'tile','#b8ac9b');
   d.block(x+.32,1.49,.162,.83,1.48,.075,'#d8cebd','paper','post');
   d.panel(x+.32,1.49,.201,.73,1.38,'window');
   d.panel(x+.25,1.48,.211,.52,.74,'picoMenu');
@@ -45,8 +47,24 @@ export function pico(d,w,h,side){
   for(const y of [1.57,4.86])ribbon(d,-1.61,y,1.40,.60,3);
   d.block(-1.61,3.17,.11,1.43,2.39,.078,ivory,'picoPoster');
   d.panel(-1.61,.775,.157,1.46,.84,'picoMint',ivory,.06);
-  d.block(.647,1.55,.122,.068,3.34,.083,steel,'paper','post');
-  d.quad([.60,3.12,.164],[2.48,3.47,.164],[2.48,3.55,.164],[.60,3.2,.164],steel);
+  // The downspout jogs over the awning. The stickered silver post reaches
+  // the outer valance instead of the higher wall attachment.
+  const pipe=(a,b,r=.048,t='#393939')=>streetBeam(d.quad,d.triangle,a,b,r,t,6);
+  const bend=[.647,3.187,.137],corner=[2.782,3.617,.239];
+  pipe([.647,-.349,.137],bend);
+  pipe(bend,corner);
+  pipe(corner,[2.782,h,.239]);
+  for(const y of [-.065,1.454,2.786])pipe([.647,y,.137],[.647,y+.074,.137],.064,steel);
+  d.panel(.647,1.339,.181,.047,.139,'wrappers','#c5bba5');
+  const u=1.714;
+  pipe([u,-.35,.641],[u,2.513,.641],.069,'#bdbdb4');
+  pipe([u,-.364,.641],[u,-.106,.641],.102,'#807f74');
+  for(const [j,id] of ['window','wrappers','floral','picoMint','linen','berries','picoMenu','board','slats','picoBar','foxPack'].entries()){
+   const y=.087+j*.217;
+   d.panel(u+(j%3-1)*.009,y,.702,.087,j%3?.125:.18,id,j%2?'#adb4c1':'#eee4dc');
+   const a=[u-.061,y-.061,.601],b=[u-.061,y-.061,.678];
+   d.quad(a,b,[b[0],y+.079,b[2]],[a[0],y+.079,a[2]],ivory,id);
+  }
   canopy(d,.52,w/2,13,'#d0ae83');
   return;
  }
@@ -89,6 +107,15 @@ export function honke(d,w,h,side){
   d.block(0,2.393,.181,w,.17,.348,steel,'board','rail');
   d.block(0,-.155,.113,w,.42,.104,'#888578','tile','rail');
   d.block(4.72,h*.5,.125,.116,h,.125,'#9e9990','paper','post');
+  const line=(a,b,r=.018)=>streetBeam(d.quad,d.triangle,a,b,r,steel);
+  line([-4.712,2.468,.147],[-4.712,4.103,.147]);
+  line([-4.712,4.098,.143],[-4.712,4.098,.297],.029);
+  line([-4.712,4.098,.297],[-4.712,4.281,.297],.036);
+  d.block(-4.712,2.998,.118,.395,.555,.174,'#a9a79f','board');
+  d.panel(-4.712,3.069,.212,.296,.187,'glass');
+  d.panel(-4.712,2.814,.212,.177,.051,'paper',ivory);
+  for(const y of [1.651,3.647,5.638,7.627])d.block(4.72,y,.167,.175,.055,.077,steel,'paper','rail');
+  line([4.72,h-.234,.128],[4.72,h-.148,.314],.053);
   const y=h+1.27;
   d.block(1.09,y,-1.114,2.62,2.45,2.1,'#d9d0c1');
   d.quad([2.4,y-1.225,-2.165],[-.22,y-1.225,-2.165],[-.22,y+1.225,-2.165],[2.4,y+1.225,-2.165],'#d5cfc0');

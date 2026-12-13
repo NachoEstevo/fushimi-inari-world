@@ -135,7 +135,7 @@ function westernBank({face},plan,floor){
    return [(x-a[0])*ux+(z-a[2])*uz,y,(z-a[2])*ux-(x-a[0])*uz];
   }
   for(let k=0;k<3;k++){
-   const v=k/3,w=(k+1)/3,shade=.116+.728*(1-(i+v)/west.length)**2;
+   const v=k/3,w=(k+1)/3,shade=.618+.226*(1-(i+v)/west.length)**2;
    face([point(w,-1),point(w,1),point(v,1),point(v,-1)],0x85715d,shade);
    for(const side of [-1,1]){
     face([point(v,side,true),point(w,side,true),point(w,side),point(v,side)],0x6d6245,.77);

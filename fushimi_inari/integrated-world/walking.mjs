@@ -30,7 +30,7 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
   function updateInteraction(){
     const blocked=inputBlocked(document.activeElement),target=blocked?null:proximity.find(),data=target?.userData.interactable;
     if(hint.hidden===!!target)hint.hidden=!target;
-    const hintClass=target?.userData.fieldNote?'field-note-hint':'';if(hint.className!==hintClass)hint.className=hintClass;
+    const hintClass=target?.userData.fieldNote?'field-note-hint':data?.vending?'vending-hint':'';if(hint.className!==hintClass)hint.className=hintClass;
     if(data){const prompt=interactionPrompt(data);if(hintText.textContent!==prompt)hintText.textContent=prompt;}
     const hideFeedback=blocked||performance.now()>feedbackUntil;
     if(feedback.hidden!==hideFeedback)feedback.hidden=hideFeedback;

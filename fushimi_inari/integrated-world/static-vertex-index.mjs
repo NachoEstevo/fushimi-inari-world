@@ -1,4 +1,4 @@
-import {BufferAttribute,StaticDrawUsage} from 'three';
+import {BufferAttribute,BufferGeometry,StaticDrawUsage} from 'three';
 
 // Finalized triangle lists only, before the first upload. GPU indices may
 // reuse a corner only when *all* its attributes agree, including seams and
@@ -61,16 +61,87 @@ export function indexStaticTriangles(geometry){
   return saved;
 }
 
+// Three aligns triples to four components on WebGPU. Each normal or colour
+// then costs eight bytes, down from twelve. Leave HDR tints and metric UVs
+// alone. Their ranges cannot be represented by normalized unsigned shorts.
+// This pass is only for finalized display cells after exact vertex indexing.
+export function packStaticVectors(geometry){
+  const {attributes:a}=geometry;
+  if(!a.position||a.position.count<256||geometry.isInstancedBufferGeometry||
+    Object.keys(geometry.morphAttributes).length)return 0;
+  let bytes=0;
+  for(const key of ['normal','color','uv']){
+    const src=a[key];
+    if(!src?.isBufferAttribute||src.isInstancedBufferAttribute||src.isInterleavedBufferAttribute||
+      src.normalized||src.usage!==StaticDrawUsage||src.updateRanges?.length||
+      src.count!==a.position.count||!(src.array instanceof Float32Array)||
+      src.itemSize!==(key==='uv'?2:3))continue;
+    const data=src.array,signed=key==='normal',lo=signed?-1:0;
+    let i=0;
+    for(;i<data.length;i++)if(!(data[i]>=lo&&data[i]<=1))break;
+    if(i<data.length)continue;
+    const packed=signed?new Int16Array(data.length):new Uint16Array(data.length);
+    const scale=signed?32767:65535;
+    for(let i=0;i<data.length;i++)packed[i]=Math.round(data[i]*scale);
+    const attr=new BufferAttribute(packed,src.itemSize,true);
+    attr.name=src.name;
+    geometry.setAttribute(key,attr);
+    bytes+=4*src.count;
+  }
+  return bytes;
+}
+
+// A single large facade in a sector bypasses mergeGeometries. After floor
+// and collider extraction, give only these fixed leaves a compact display
+// copy. Original topology stays available to layout and collision owners.
+// Shared, retained and animated objects must keep the original buffers.
+export async function compactFixedLeaves(root,meshes,checkpoint){
+  const seen=new WeakSet(),shared=new WeakSet();
+  root.traverse(o=>{
+    if(!o.geometry)return;
+    if(seen.has(o.geometry))shared.add(o.geometry);
+    seen.add(o.geometry);
+  });
+  let bytesSaved=0,packedBytes=0,changed=0;
+  for(const mesh of meshes){
+    const g=mesh.geometry;
+    if(mesh.matrixAutoUpdate||mesh.children.length||mesh.isInstancedMesh||mesh.isSkinnedMesh||
+      mesh.userData.staticSector||!g||g.type!=='BufferGeometry'||shared.has(g)||
+      g.groups.length||g.drawRange.start||g.drawRange.count!==Infinity||
+      !(g.attributes.position?.count>=768)||Object.keys(g.morphAttributes).length||
+      g.index&&g.index.usage!==StaticDrawUsage)continue;
+    const attrs=Object.entries(g.attributes);
+    if(attrs.some(([,a])=>a.usage!==StaticDrawUsage||a.updateRanges?.length||
+      !a.isBufferAttribute||a.isInstancedBufferAttribute))continue;
+    const display=new BufferGeometry();
+    // Both compaction steps replace attributes. Point at the source
+    // arrays first, so a retained position or UV set needs no copy.
+    for(const [key,a]of attrs)display.setAttribute(key,a);
+    display.setIndex(g.index);
+    const saved=indexStaticTriangles(display),packed=packStaticVectors(display);
+    if(saved||packed){
+      display.boundingSphere=g.boundingSphere?.clone()??null;
+      display.boundingBox=g.boundingBox?.clone()??null;
+      display.name=g.name;display.userData=g.userData;
+      mesh.geometry=display;
+      bytesSaved+=saved;packedBytes+=packed;changed++;
+    }
+    const pause=checkpoint();if(pause)await pause;
+  }
+  return {bytesSaved,packedBytes,changed};
+}
+
 export async function indexStaticCells(groups,checkpoint){
   const cells=[];
   for(const group of groups)group.traverse(object=>{
     if(object.isMesh&&!object.isInstancedMesh&&!object.isSkinnedMesh)cells.push(object.geometry);
   });
-  let bytesSaved=0,changed=0;
+  let bytesSaved=0,changed=0,packedBytes=0;
   for(const cell of cells){
     const saved=indexStaticTriangles(cell);
     if(saved){bytesSaved+=saved;changed++;}
+    packedBytes+=packStaticVectors(cell);
     const pause=checkpoint();if(pause)await pause;
   }
-  return {changed,bytesSaved};
+  return {changed,bytesSaved,packedBytes};
 }

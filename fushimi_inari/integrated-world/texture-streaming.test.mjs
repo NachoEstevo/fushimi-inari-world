@@ -49,6 +49,25 @@ test('only nearby texture users download; High requests its WebP only where one 
  assert.ok(requested.every(url=>url.endsWith('.webp')),'no tier requests an original PNG');
 });
 
+test('foliage uploads are local, paced and limited to decoded single owners',async()=>{
+ const uploads=[],scene=new THREE.Scene(),point=new THREE.Vector3();
+ const stream=createTextureStreaming({loadImage:async()=>({width:496,height:496})});
+ stream.setFoliageUploader(map=>uploads.push([map,map.image.width,performance.now()]));
+ const add=(name,x=0,clone=false)=>{
+  const texture=stream.load('../assets/textures/nanobanana/'+name+'.png');
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial({map:clone?texture.clone():texture}));
+  mesh.position.x=x;scene.add(mesh);return texture;
+ };
+ const cedar=add('foliage_sugi_cedar'),normal=add('foliage_sugi_cedar_normal');
+ add('prop_kitsune_ema_rack');add('foliage_momiji_maple',0,true);add('foliage_bamboo_fern',800);
+ await stream.prepare(scene,point);
+ assert.deepEqual(uploads.map(a=>a.slice(0,2)),[[cedar,496],[normal,496]]);
+ assert.ok(uploads[1][2]-uploads[0][2]>=49);
+ stream.setMode('high');await stream.prepareAt(point);
+ stream.setFoliageUploader(null);await stream.prepareAt(new THREE.Vector3(800,0,0));
+ assert.equal(uploads.length,2);
+});
+
 test('a tier switch whose URL is identical neither downloads, swaps, uploads nor revises',async()=>{
  const requested=[],stream=createTextureStreaming({audit:true,report(){},loadImage:async url=>{requested.push(url);return {width:496,height:496};}}),scene=new THREE.Scene(),position=new THREE.Vector3();
  const map=stream.load('../assets/textures/nanobanana/foliage_sugi_cedar.png'),clone=map.clone();let disposals=0;for(const t of [map,clone])t.addEventListener('dispose',()=>disposals++);

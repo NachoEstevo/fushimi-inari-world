@@ -1,4 +1,5 @@
-import {Fn,If,vec2,vec3,float,mix,smoothstep,max,dot,floor,materialColor,materialNormal,normalView} from 'three/tsl';
+import {roadField} from './street-finish.mjs';
+import {Fn,If,texture,vec2,vec3,float,mix,smoothstep,max,dot,floor,materialColor,materialNormal,normalView} from 'three/tsl';
 import {makeKeihanStreetGroundMask,finishCrossingShoulders} from './keihan-street-ground.mjs';
 import {terrainXZ,groundHash} from './courtyard-ground-nodes.mjs';
 export {makeKeihanStreetGroundMask} from './keihan-street-ground.mjs';
@@ -23,18 +24,33 @@ export function keihanStreetWeight(layout,coordinates=terrainXZ){
  })();
 }
 
-export function blendKeihanStreetGround(geometry,material,features){
+// The blue channel holds the same radius/fade union at 25 cm intervals.
+// An explicit LOD lets us skip the texture lookup outside the approach on
+// both backends without taking derivatives in non-uniform control flow.
+export function sampleStreetField(field,coordinates=terrainXZ){
+ const {x,z,width,depth}=roadField;
+ return Fn(()=>{
+  const record=vec3(1,1,0).toVar();
+  const pair=coordinates.sub(vec2(x,z)).div(vec2(width,depth)).toVar();
+  const inside=pair.x.greaterThan(0).and(pair.x.lessThan(1))
+   .and(pair.y.greaterThan(0)).and(pair.y.lessThan(1));
+  If(inside,()=>{record.assign(texture(field,pair).level(0).rgb);});
+  return record;
+ })();
+}
+
+export function blendKeihanStreetGround(geometry,material,features,maps){
  const layout=makeKeihanStreetGroundMask(features);
  if(!layout||!geometry.attributes?.position)return {built:false,reason:'Keihan street trace unavailable or changed'};
  finishCrossingShoulders(geometry,features);
- // Static graph expansion retains all mapped corners and the original
- // per-fragment distance mask, including the half-metre smooth transition.
- const weight=keihanStreetWeight(layout);
+ const sample=maps?.field?sampleStreetField(maps.field):null;
+ const weight=sample?sample.b:keihanStreetWeight(layout);
  const base=(material.colorNode??materialColor).rgb;
  const grain=groundHash(floor(terrainXZ.mul(30)));
  const luma=dot(base,vec3(.299,.587,.114));
  const mineral=vec3(.26,.275,.26).add(vec3(grain.sub(.5).mul(.026).add(luma.sub(.5).mul(.015))));
- material.colorNode=mix(base,mineral,weight);
+ const paving=sample?mineral.mul(sample.r.mul(.73).add(.27)):mineral;
+ material.colorNode=mix(base,paving,weight);
  material.normalNode=mix(material.normalNode??materialNormal,normalView,weight).normalize();
  material.needsUpdate=true;
  return {built:true,segments:layout.segments.length,bounds:layout.bounds,sourceIds:layout.sourceIds,inferredShoulder:layout.shoulder,fade:layout.fade,geometryUnchanged:true};

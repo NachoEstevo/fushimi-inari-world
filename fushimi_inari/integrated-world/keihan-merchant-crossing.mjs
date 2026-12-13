@@ -16,9 +16,10 @@ export function ribbon(d,x,y,w,h,n,blind=false){
  }
 }
 
-export function serviceRun(d,x,y){
+export function serviceRun(d,x,y,withUnit=true){
  d.block(x,y/2,.146,.088,y,.11,steel,'paper','post');
  for(let i=1;i<y;i+=1.65)d.block(x,i,.202,.135,.058,.061,'#474242');
+ if(!withUnit)return;
  d.block(x-.553,2.755,.158,.838,.562,.231,'#aaa79a','paper');
  d.panel(x-.553,2.755,.278,.698,.408,'blinds');
  d.block(x-.543,2.438,.151,.936,.068,.32,sash,'paper','rail');

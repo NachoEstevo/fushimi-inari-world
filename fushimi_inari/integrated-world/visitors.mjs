@@ -1,3 +1,4 @@
+import {installVisitorContacts} from './visitor-contacts.mjs';
 import {planNotebookJourney} from './visitor-journey.mjs';
 import {bindNotebook} from './visitor-notebook.mjs';
 import {dressVisitor,visitorFiles,visitorTemplate} from './visitor-wardrobe.mjs';
@@ -86,6 +87,7 @@ export function installVisitors(assembly){
   p.blockers=people.filter(q=>q!==p).map(q=>q.state).concat(cameraBlocker);
   preparePassing(p,assembly,clear,cameraBlocker);
  }
+ const contacts=installVisitorContacts(assembly.root);
  let lastTime=null,wasBlocked=false;
  return {update(camera,time,options){
   if(disposed)return;
@@ -115,8 +117,9 @@ export function installVisitors(assembly){
    posePersonGreeting(p.bones,greeting,p.interaction.gesture);
    p.showBook?.(animationDt,greeting,d);
   }
- },count:people.length,people,routes,ready,dispose(){
-  if(disposed)return;disposed=true;
+  contacts.update(camera,time,people);
+ },count:people.length,people,routes,ready,contactMesh:contacts.mesh,dispose(){
+  if(disposed)return;disposed=true;contacts.dispose();
   for(const p of people){p.mixer?.stopAllAction();if(p.mixer)p.mixer.uncacheRoot(p.mixer.getRoot());const skeletons=new Set();p.root.traverse(o=>{if(o.isSkinnedMesh)skeletons.add(o.skeleton);});for(const skeleton of skeletons)skeleton.dispose();p.root.removeFromParent();}
   const roots=new Set(people.map(p=>p.root)),interactables=assembly.legacy?.interactables;
   if(interactables)for(let i=interactables.length-1;i>=0;i--)if(roots.has(interactables[i]))interactables.splice(i,1);

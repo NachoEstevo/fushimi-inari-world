@@ -24,7 +24,16 @@ export function createZenHeldDrink({scene,camera,commerce,document:doc=globalThi
   if(disposed||!carrying)return;if(panel)panel.hidden=blocked;group.visible=!blocked;
   if(blocked)return;
   if(sipping){elapsed+=Number.isFinite(dt)?Math.max(0,Math.min(dt,.1)):0;if(!opened){const progress=Math.min(1,elapsed/.35);models.get(productId).userData.setOpenProgress?.(progress*progress*(3-2*progress));if(progress===1){opened=true;onOpen({productId,kind:DRINK_PRODUCTS.find(p=>p.id===productId)?.vessel});}}if(elapsed>=1.4-1e-9){sipping=false;sips--;consumed++;label();onConsume({productId,remaining:sips});}}
-  const lift=sipping?Math.sin(Math.PI*Math.min(1,elapsed/1.4)):0;offset.set(Math.min(.20,Math.tan(camera.fov*Math.PI/360)*.51*camera.aspect-.05)-lift*.15,-.12+lift*.10,-.51+lift*.16).applyQuaternion(camera.quaternion);
+  const lift=sipping?Math.sin(Math.PI*Math.min(1,elapsed/1.4)):0;
+  // Keep tall bottles clear of both the touch controls and pickup hint.
+  const portrait=camera.aspect<1,depth=portrait ? .72 : .51;
+  const edge=Math.tan(camera.fov*Math.PI/360)*depth*camera.aspect;
+  const x=Math.min(portrait ? .245 : .20,edge-(portrait ? .067 : .05));
+  offset.set(
+   THREE.MathUtils.lerp(x,portrait ? .012 : x-.15,lift),
+   THREE.MathUtils.lerp(portrait ? -.044 : -.12,-.02,lift),
+   THREE.MathUtils.lerp(-depth,-.35,lift)
+  ).applyQuaternion(camera.quaternion);
   group.position.copy(camera.position).add(offset);group.quaternion.copy(camera.quaternion);group.rotateX(.1+lift*.95);
  },get stats(){return {sips,sipping,visible:carrying,productId,consumed,opened};},dispose(){if(disposed)return;api.stow();disposed=true;group.removeFromParent();group.clear();models.clear();api.preparationRoots.length=0;owned?.dispose();panel?.remove();doc?.defaultView?.removeEventListener('keydown',onKey);}};
  return api;

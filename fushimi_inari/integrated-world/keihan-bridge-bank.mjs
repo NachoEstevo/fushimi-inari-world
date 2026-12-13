@@ -73,14 +73,16 @@ function vergeFence(parts,ground,[x,z],[u,v],count){
  parts.push(d.finish());
 }
 
+export const lowerBankPines=[[-211.97,-74.03,7.88],[-211.54,-70.28,9.02],[-210.87,-66.8,7.63],
+  [-210.25,-62.477,7.42],[-209.676,-56.57,6.242],[-208.953,-49.31,7.236]];
+
 // Reuse the gate garden's alpha-cut needles and crown geometry in a *local*
 // instanced draw. Appending to the original instances would span the whole
 // station-to-temple distance and defeat both frustum bounds.
 function bankPines(root,group,parts,ground){
  const source=root.getObjectByName('Irregular open pine tiers with fine radial needle fans');
  if(!source?.isInstancedMesh)return null;
- const trees=[[-211.97,-74.03,7.88],[-211.54,-70.28,9.02],[-210.87,-66.8,7.63],
-  [-210.25,-62.477,7.42],[-209.676,-56.57,6.242],[-208.953,-49.31,7.236]];
+ const trees=lowerBankPines;
  const crowns=new THREE.InstancedMesh(source.geometry,source.material,trees.length*5);
  const m=new THREE.Object3D();let count=0;
  for(const [j,[x,z,h]]of trees.entries()){

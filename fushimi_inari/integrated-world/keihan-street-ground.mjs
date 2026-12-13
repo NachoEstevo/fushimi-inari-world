@@ -69,6 +69,11 @@ export function finishCrossingShoulders(geometry,features){
   bridge[1][0]+230.669,bridge[1][2]+91.56,shopWall[3][0]+196.004,shopWall[3][2]+78.992)<.02;
  const southStreet=features.paths?.find(p=>p.id==='way/944841272')?.points;
  const counter=features.buildings?.find(b=>b.id==='way/305215308')?.points;
+ const pharmacy=features.buildings?.find(b=>b.id==='way/305214938')?.points;
+ const kiosk=pharmacy?.[3]&&Math.hypot(pharmacy[0][0]+152.518,pharmacy[0][2]+3.584,
+  pharmacy[3][0]+133.853,pharmacy[3][2]+3.651)<.03;
+ const turn=features.paths?.find(p=>p.id==='way/57832384')?.points?.[0];
+ const north=turn&&Math.hypot(turn[0]+157.252,turn[2]+85.95)<.02;
  const hasStation=southStreet?.some(([x,,z])=>Math.hypot(x+157.1,z-55.4)<.12)
   &&counter?.length===5&&Math.hypot(counter[0][0]+153.43,counter[0][2]-56.016)<.01;
  const sweets=features.buildings?.find(b=>b.id==='way/305213542')?.points?.[0];
@@ -80,8 +85,20 @@ export function finishCrossingShoulders(geometry,features){
  for(let i=0;i<p.count;i++){
   const x=p.getX(i);if(x<west-1||x> -129)continue;
   if(x> -190){
-   if(!hasStation||x< -166)continue;
-   const z=p.getZ(i);if(z<13||z>115)continue;
+   const z=p.getZ(i);
+   if(kiosk&&z<5&&z>-22){
+    const southWall=band(x,-153.85,-132.86)*band(z,-5.81,-3.15);
+    const step=band(x,-155.01,-151.72)*band(z,-13.7,2.55);
+    weight.setX(i,Math.max(weight.getX(i),step,southWall));
+    continue;
+   }
+   if(north&&z<-71&&z>-154){
+    const shoulders=band(x,-162.26,-152.54)*band(z,-151.62,-75.51);
+    const corner=band(x,-175,-152)*band(z,-90.19,-80.02);
+    weight.setX(i,Math.max(weight.getX(i),shoulders,corner));
+    continue;
+   }
+   if(!hasStation||x< -166||z<13||z>115)continue;
    // Mineral paving in front of the station, former rail alignment,
    // staff drive and shop entrances. Retain planting around the garden.
    const row=band(x,-163.9+Math.max(0,z-62)*.109,-146.7)*band(z,31,91);

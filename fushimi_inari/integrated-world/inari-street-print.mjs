@@ -1,13 +1,25 @@
 // Two shop strips and a 60 × 216 engraving on the existing sheet. The names
-// and product categories are sourced. No prices, logos or copied imagery.
+// and product categories are sourced. All artwork drawn on this canvas.
 export const inariStreetCells=new Map([
  ['shagohyo',[996,592,60,216]],
  ['salmon',[1056,592,248,79]],['salmonCloth',[1056,671,248,29]],
  ['salmonMenu',[1304,592,148,108]],['salmonBowl',[1452,592,84,108]],
  ['kamiya',[1056,700,142,58]],['kamiWrap',[1198,700,65,58]],
  ['kamiCloth',[1263,700,62,58]],['kirin',[1325,700,105,58]],['matsui',[1430,700,106,58]],
- ['cosmo',[1056,758,137,50]],['colour',[1193,758,144,50]],
- ['oldLine',[1337,758,123,50]],['lampYear',[1460,758,76,50]]
+ ['cosmo',[1056,758,137,50]],['colour',[1193,758,74,50]],
+ ['jizoTop',[1267,758,70,25]],['jizoBase',[1267,783,70,25]],
+ ['oldLine',[1337,758,123,50]],['lampYear',[1460,758,76,50]],
+ // The lantern ribs and shutter slats repeat along X. Keeping their full
+ // vertical resolution frees the previous 96 × 108 lantern rectangle.
+ ['seven',[640,916,72,72]],['sevenStripe',[712,916,24,72]],['cerema',[640,988,96,36]],
+ // Hommachi, in the space beside the two shortened wall and paving tiles.
+ ['shrineBlade',[332,808,28,108]],['ousu',[360,808,28,108]],['ujiTea',[388,808,28,108]],
+ ['apis',[416,808,96,36]],['inaSoft',[416,844,96,34]],['kimonoStair',[416,878,96,38]],
+ // Beside the small printed medicine packets in the same row.
+ ['nakano',[1152,808,32,108]],['kyotoBank',[1184,808,32,108]],
+ ['nakanoAwning',[1216,808,64,30]],['ramenFlag',[1216,838,32,78]],['parkingBlade',[1248,838,32,78]],
+ ['terakoya',[544,916,96,36]],['senbeiPoster',[544,952,44,72]],['entryRound',[588,952,52,52]],
+ ['parkingLabel',[588,1004,52,20]]
 ]);
 
 export function paintInariStreet(c,id,w,h){
@@ -32,7 +44,76 @@ export function paintInariStreet(c,id,w,h){
   for(let j=0;j<5;j++)rect(x-r*.245,y+r*.085*j,r*.498,1.66,j%2?'#dc6329':'#fff3ca');
  }
  rect(0,0,w,h,white);
- if(id==='shagohyo'){
+ if(id==='terakoya'){
+  rect(0,0,w,h,'#edc692');
+  text(w/2,9,7,'おかき処','#8f3423',49,mincho);
+  text(w/2,22.7,16.7,'寺子屋本舗','#291719',88,mincho);
+ }else if(id==='senbeiPoster'){
+  for(const [i,ch]of [...'ぬれせんべい'].entries())text(33,9.4+i*8.3,10,ch,ink,12,mincho);
+  for(const [x,y,size]of [[14,37,8],[26,56,10],[13,62,11]]){
+   rect(x-1,y-15,3,18,'#ae7746');
+   oval(x,y,size,size*.8,'#894822');
+   oval(x,y,size*.94,size*.75,'#bc7334');
+   for(let j=0;j<9;j++)oval(x+Math.sin(j*5)*7,y+Math.cos(j*3)*4,1.35,1,'#773d25');
+  }
+ }else if(id==='entryRound'){
+  // Hand-drawn floral roundel for the little plaster return. The
+  // photographed corner has a framed round illustration here in 2026.
+  rect(0,0,w,h,'#e9dac0');oval(26,26,22,22,ink);oval(26,26,20,20,'#e6bdbd');
+  for(let i=0;i<12;i++){
+   const x=26+15*Math.cos(i*Math.PI/6),y=26+15*Math.sin(i*Math.PI/6);
+   oval(x,y,3,3,i%2?red:'#704e60');oval(x,y,1.1,1.1,white);
+  }
+  for(let i=0;i<5;i++)oval(26+6*Math.sin(i*1.257),26-6*Math.cos(i*1.257),4,4,white);
+  oval(26,26,3,3,tan);
+ }else if(id==='shrineBlade'||id==='ousu'||id==='ujiTea'){
+  const chars=id==='shrineBlade'?'伏見稲荷大社':id==='ousu'?'おうすソフト':'宇治抹茶';
+  const sign=id==='shrineBlade',pitch=95/chars.length;
+  rect(0,0,w,h,sign?'#fffefe':'#009563');
+  for(const [i,ch]of [...chars].entries())text(w/2,h*.5+pitch*(i-(chars.length-1)/2),Math.min(19,pitch*.938),ch,sign?red:white,w-7,mincho);
+ }else if(id==='apis'){
+  rect(0,0,w,h,'#078c78');
+  text(w/2,18.7,16,'アピス薬局','#ffffff',78);
+ }else if(id==='inaSoft'){
+  rect(0,0,w,h,'#f4efdf');
+  text(w/2,18,14,'稲荷のイーナ','#195d38',84,mincho);
+ }else if(id==='kimonoStair'){
+  text(w/2,12,10,'KIMONO RENTAL','#b5454f',83);
+  text(w/2,26,14,'2F ↗','#9b3743',66);
+ }else if(id==='nakano'||id==='kyotoBank'||id==='ramenFlag'){
+  const bank=id==='kyotoBank',noodles=id==='ramenFlag';
+  const name=bank?'京都銀行':noodles?'ラーメン':'なかの眼科';
+  const pitch=(h-(bank||noodles?14:23))/name.length;
+  rect(0,0,w,h,noodles?'#ffd849':'#f7f6f0');
+  for(const [i,ch]of [...name].entries()){
+   if(ch==='ー')rect(w/2-1.3,9+pitch*i,2.6,pitch-4,red);
+   else text(w/2,7+pitch*(i+.5),Math.min(20,pitch),ch,bank||noodles?red:'#245483',w-9);
+  }
+  if(!bank&&!noodles){rect(4,92,w-8,13,'#dfabc1');text(w/2,98.2,8,'稲荷','#643961',21);}
+ }else if(id==='nakanoAwning'){
+  rect(0,0,w,h,'#534844');text(w/2,15,12,'なかの眼科',white,54);
+ }else if(id==='parkingLabel'){
+  rect(0,0,w,h,'#fffaf4');text(26,10.4,13,'駐車場',red,43);
+ }else if(id==='parkingBlade'){
+  rect(0,0,w,h,'#fef9ef');text(w/2,17,21,'P',red,21);
+  text(w/2,35,9,'24h','#761b24',20);rect(4,46,24,25,ink);text(w/2,58,18,'空',white,18);
+ }else if(id==='seven'){
+  rect(0,0,w,h,'#f6f5ee');
+  rect(7,7,w-14,h-14,'#138064');
+  rect(10,10,w-20,h-20,'#fbfaf3');
+  rect(17,13,39,10,'#e77c2e');
+  c.beginPath();c.moveTo(44,24);c.lineTo(57,24);c.lineTo(39,58);c.lineTo(24,58);
+  c.closePath();c.fillStyle='#c33127';c.fill();
+  rect(21,32,32,11,'#faf9ef');
+  text(36,38,11,'ELEVEN','#106347',36);
+ }else if(id==='sevenStripe'){
+  for(const [y,tint]of [[13,'#cb6934'],[32,'#277365'],[51,'#aa3936']])rect(0,y,w,7,tint);
+ }else if(id==='cerema'){
+  rect(0,0,w,h,'#76797a');
+  c.font='italic 900 32px Arial, sans-serif';
+  c.fillStyle='#262927';c.fillText('cerema',48,18,84);
+  c.fillStyle='#fff9e9';c.fillText('cerema',47,16,84);
+ }else if(id==='shagohyo'){
   rect(0,0,w,h,'#c4bdb3');
   // Chiselled, recessed lettering has a dark upper cut and a lit lower lip.
   for(let i=0;i<1750;i++)rect((i*3.75433)%w,(i*i*.04355)%h,.74,.61,i%2?'#51474140':'#fdf2dd66');
@@ -80,10 +161,21 @@ export function paintInariStreet(c,id,w,h){
  }else if(id==='cosmo'){
   rect(0,0,w,h,'#ab865f');text(w/2,24,16,'コ ス モ 稲 荷',ink,w-24);
  }else if(id==='colour'){
-  for(let j=0;j<14;j++){
+  for(let j=0;j<7;j++){
    const x=j*10+4;
    rect(x,2,9,h-5,['#397c8d','#da6846','#6d8242','#dab348','#884e6e'][j%5]);
    rect(x+2,9,5,16,white);rect(x+1,30,7,5,ink);
+  }
+ }else if(id==='jizoTop'||id==='jizoBase'){
+  // Read down the incense pillar. Rotate two short runs of stone-cut
+  // letters into the space recovered by repeating the seven colour swatches.
+  const chars=id==='jizoTop'?'腹帯':'地蔵尊';
+  rect(0,0,w,h,'#a59c90');
+  for(const [j,glyph] of [...chars].entries()){
+   c.save();c.translate(w/2+(j-(chars.length-1)/2)*(w-6)/3,h/2);c.rotate(-Math.PI/2);
+   text(0,.94,17,glyph,'#dcd7cd',16,mincho);
+   text(0,-.17,17,glyph,'#39332e',16,mincho);
+   c.restore();
   }
  }else if(id==='oldLine'){
   rect(1,0,w-2,h,'#dedbcc');text(w/2,26,19,'旧東海道本線',ink,w-28,mincho);

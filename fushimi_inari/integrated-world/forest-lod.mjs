@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import {distantCrown} from './distant-crown.mjs';
 import {coarseFoliageCards,crownCardDeviation} from './foliage-card-lod.mjs';
 // Support in the axis and diagonal directions estimates the outer silhouette
-// change of the opaque proxy. Alpha holes still need the authored 105 m guard.
+// change of the distant crown. Alpha holes still need the authored 105 m guard.
 const errorCache=new WeakMap(),crownCells=new WeakMap();
 function measureCrown(source,middle,proxy,offset){
   if(errorCache.has(source))return errorCache.get(source);
@@ -81,7 +82,14 @@ export function preservedForestLOD(chunks,maple=false,{resources=createForestLOD
       // The near crown already owns canopy occlusion; do not count this LOD twice.
       middle.userData.seasonalMaple=maple;
     }
-    const far=new THREE.InstancedMesh(geo,mat,near.count),matrix=new THREE.Matrix4();
+    const sprays=middle&&near.material.map&&near.material.alphaTest>0&&near.material.side===THREE.DoubleSide
+      &&near.geometry.attributes.position.count===(maple?26:28)*16;
+    const farGeometry=sprays?(resources.sprays??=distantCrown(maple)):geo;
+    const far=new THREE.InstancedMesh(farGeometry,sprays?near.material:mat,near.count),matrix=new THREE.Matrix4();
+    if(sprays){
+      far.name='Preserved forest · distant leaf tiers';
+      if(near.instanceColor)far.instanceColor=near.instanceColor.clone();
+    }
     for(let i=0;i<near.count;i++){near.getMatrixAt(i,matrix);middle?.setMatrixAt(i,matrix);far.setMatrixAt(i,matrix.multiply(offset));}
     far.userData.seasonalMaple=maple;if(canopyProxy)far.userData.precinctCanopy=true;
     // Both LODs describe the same source trees, regardless of cell partition.
@@ -94,14 +102,11 @@ export function preservedForestLOD(chunks,maple=false,{resources=createForestLOD
     // the whole cell radius so a distant cell center cannot simplify nearby
     // trees. Account for hysteresis too: returning from the far level must
     // restore detailed foliage before any crown enters the 45 m foreground.
-    // The previous 300 m guard kept full crowns beyond the walker's entire
-    // view budget; this retains nearby path detail while using the existing
-    // solid crown proxy for distant cover.
     const hysteresis=.12,distance=(45+near.boundingSphere.radius)/(1-hysteresis);
     lod.addLevel(near,0);
     if(middle){
-      // Keep the same near protection. Textured whole cards bridge the old
-      // solid-crown/detail jump; opaque cover is reserved for farther woods.
+      // Full curved sprays, coarser curved sprays and then the reduced whorl.
+      // Unknown assets retain their existing distant silhouette.
       crownCells.set(lod,{offset});
       lod.addLevel(middle,distance,hysteresis);
       lod.addLevel(far,(105+near.boundingSphere.radius)/(1-hysteresis),hysteresis);

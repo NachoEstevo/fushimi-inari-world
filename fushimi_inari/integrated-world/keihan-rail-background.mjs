@@ -72,7 +72,7 @@ const footing=.19;
 
 // A second panel wraps the exposed corners of nine houses. Meet at
 // the true bisector of the measured walls, including the soffit.
-function cornerSlope(ring,i,edges){
+export function cornerSlope(ring,i,edges){
  const n=ring.length,prev=(i+n-1)%n;
  if(!edges.includes(prev)||!edges.includes(i))return 0;
  const [a,,b]=ring[prev],[c,,d]=ring[i],[e,,f]=ring[(i+1)%n];
@@ -80,8 +80,17 @@ function cornerSlope(ring,i,edges){
  return (x*v-z*u)/(Math.hypot(x,z)*Math.hypot(u,v)+x*u+z*v);
 }
 
-function houses({w,panel,band,quad},h,style,edge,l,r){
- const shade=plaster[style],levels=2,n=Math.max(1,Math.round(w/3.84)),span=(w-.58)/n;
+export function railHouseWindows(w,h,style,visit){
+ const n=Math.max(1,Math.round(w/3.84)),span=(w-.58)/n;
+ const width=Math.min(span*.68,style===1?2.039:1.667),height=style===3?.964:1.355;
+ for(let j=0;j<2;j++){
+  const y=(j+.21)*h/2;
+  for(let i=0;i<n;i++)visit(.29+(i+.5)*span,y,width,height,i,j);
+ }
+}
+
+export function railHouseWall({w,panel,band,quad},h,style,edge,l,r){
+ const shade=plaster[style],levels=2;
  for(const [d,y,t,bottom]of [[.047,-footing,h,ash],[.071,.59,h-.03,shade]]){
   quad([-l*d,y,d],[w+r*d,y,d],[w+r*d,t,d],[-l*d,t,d],bottom,shade);
  }
@@ -101,28 +110,24 @@ function houses({w,panel,band,quad},h,style,edge,l,r){
   panel(.197,.37,.159,.019,h-.51,cream);
  }
  if(style===2&&w>=6)for(let j=0;j<15;j++)panel((j+.4)*w/15,.437,.078,.062,h-.561,wood);
- for(let j=0;j<levels;j++){
-  const y=(j+.21)*h/levels;
-  for(let i=0;i<n;i++){
-   const x=.29+(i+.5)*span,width=Math.min(span*.68,style===1?2.039:1.667),height=style===3?.964:1.355;
-   if(!j&&!i&&!edge){
-    const door=Math.min(1.412,width);
-    panel(x,.092,.132,door,2.281,tile);
-    panel(x,.153,.149,door-.176,2.087,style===2?ash:glass[0]);
-    panel(x+.247,.167,.167,.064,2.09,wood);
-    band(x,2.439,.399,door+.53,.151,tile);
-    continue;
-   }
-   panel(x,y,.105,width+.146,height+.139,tile);
-   panel(x,y+.072,.119,width,height,glass[(style+i+j)%4]);
-   panel(x-.104,y+.043,.147,.081,height+.057,style===1?wood:shell);
-   if((style+i+j)%3===1||j&&edge&&i===0)band(x,y-.047,.324,width+.312,.109,ash);
-   if(j&&edge&&i===0){
-    panel(x,y+.322,.282,width+.235,.055,tile);
-    for(const dx of [-.46,0,.46])panel(x+dx*width,y-.032,.282,.047,.403,ash);
-   }
+ railHouseWindows(w,h,style,(x,y,width,height,i,j)=>{
+  if(!j&&!i&&!edge){
+   const door=Math.min(1.412,width);
+   panel(x,.092,.132,door,2.281,tile);
+   panel(x,.153,.149,door-.176,2.087,style===2?ash:glass[0]);
+   panel(x+.247,.167,.167,.064,2.09,wood);
+   band(x,2.439,.399,door+.53,.151,tile);
+   return;
   }
- }
+  panel(x,y,.105,width+.146,height+.139,tile);
+  panel(x,y+.072,.119,width,height,glass[(style+i+j)%4]);
+  panel(x-.104,y+.043,.147,.081,height+.057,style===1?wood:shell);
+  if((style+i+j)%3===1||j&&edge&&i===0)band(x,y-.047,.324,width+.312,.109,ash);
+  if(j&&edge&&i===0){
+   panel(x,y+.322,.282,width+.235,.055,tile);
+   for(const dx of [-.46,0,.46])panel(x+dx*width,y-.032,.282,.047,.403,ash);
+  }
+ });
 }
 
 function riverside({w,panel,band},h,front){
@@ -194,7 +199,7 @@ export function appendKeihanRailBackground(buildings,ground,append,omitted){
    const face=backgroundFace(ring[i],ring[j],base,append);
    if(style==='pearl')pearl(face,h);
    else if(style==='riverside')riverside(face,h,i===2);
-   else houses(face,h,style,i,cornerSlope(ring,i,survey[5]),cornerSlope(ring,j,survey[5]));
+   else railHouseWall(face,h,style,i,cornerSlope(ring,i,survey[5]),cornerSlope(ring,j,survey[5]));
    faces++;
   }
  }

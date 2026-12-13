@@ -31,6 +31,25 @@ const styles=[
   {font:'"Yu Gothic", "Meiryo", sans-serif',weight:500,ink:'#211d18',alpha:.95,size:.93,align:.18,x:2},
   {font:'"Yu Mincho", "MS Mincho", serif',weight:600,ink:'#151614',alpha:.89,size:.98,align:.23,x:-1},
 ];
+// The atlas contains a single ink per tile. Sample its coverage only and
+// carry the ink in each post patch. Red and green have the same value since
+// node materials read the first component and legacy WebGL reads green.
+// Rows are reversed here because DataTexture does not flip on upload.
+export function inkCoverage(pixels,w,h){
+  const pair=new Uint8Array(w*h*2);
+  for(let y=0;y<h;y++)for(let x=0,i=(h-1-y)*w*4+3,j=y*w*2;x<w;x++,i+=4,j+=2){
+    pair[j]=pair[j+1]=pixels[i];
+  }
+  const tex=new THREE.DataTexture(pair,w,h,THREE.RGFormat);
+  tex.name='Senbon · inscription coverage';
+  tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;
+  return tex;
+}
+function inkStyleIndex(tile){
+  return tile>=frontTileStart?Math.floor((tile-frontTileStart)/2):Math.floor(tile/2)%styles.length;
+}
+const inkColors=styles.map(style=>new THREE.Color(style.ink));
 const modulo=(value,length)=>((value%length)+length)%length;
 // Photographed legal-form abbreviations occupy one upright square. Keep the
 // source transcription literal; only painting uses the equivalent Unicode form.
@@ -63,8 +82,7 @@ export function toriiInkUvBounds(tile){
 export function toriiInkTileLayout(tile){
   const front=tile>=frontTileStart,text=toriiInkTiles[tile];
   if(typeof text!=='string')throw new RangeError('Unknown torii ink tile');
-  const styleIndex=front?Math.floor((tile-frontTileStart)/2):Math.floor(tile/2)%styles.length;
-  const style=styles[styleIndex],columns=text?text.split('\n'):[],maxLength=Math.max(1,...columns.map(line=>verticalGlyphs(line).length));
+  const styleIndex=inkStyleIndex(tile),style=styles[styleIndex],columns=text?text.split('\n'):[],maxLength=Math.max(1,...columns.map(line=>verticalGlyphs(line).length));
   const scaleY=front?1.17:.216;
   const fontSize=Math.min(112,104/Math.max(1,columns.length),224/(maxLength*scaleY*1.04))*style.size;
   const columnWidth=104/Math.max(1,columns.length),glyphs=[];
@@ -106,8 +124,16 @@ function inkMaterial(){
       ctx.fillText(glyph.char,0,0);ctx.restore();
     }
   });
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
-  material=new THREE.MeshStandardMaterial({map,alphaTest:.35,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const options={alphaTest:.35,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1};
+  const {width:w,height:h}=canvas;
+  const pixels=ctx.getImageData?.(0,0,w,h)?.data;
+  if(pixels?.length===4*w*h&&THREE.RGFormat){
+    const alphaMap=inkCoverage(pixels,w,h);
+    material=new THREE.MeshStandardMaterial({...options,alphaMap,vertexColors:true});
+  }else{
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+    material=new THREE.MeshStandardMaterial({...options,map});
+  }
   return material;
 }
 
@@ -129,6 +155,12 @@ export function buildToriiInscriptions(root,entries,{halfSpan,bottomRadius,topRa
     const geo=new THREE.CylinderGeometry(radius(high),radius(low),high-low,6,1,true,azimuth-angle/2,angle);
     const uv=geo.attributes.uv,bounds=toriiInkUvBounds(tile);
     for(let i=0;i<uv.count;i++)uv.setXY(i,bounds.uMin+uv.getX(i)*(bounds.uMax-bounds.uMin),bounds.vMin+uv.getY(i)*(bounds.vMax-bounds.vMin));
+    if(inkMaterial().vertexColors){
+      const color=inkColors[inkStyleIndex(tile)];
+      const tint=new THREE.BufferAttribute(new Uint16Array(uv.count*3),3,true);
+      for(let i=0;i<uv.count;i++)tint.setXYZ(i,color.r,color.g,color.b);
+      geo.setAttribute('color',tint);
+    }
     geo.translate(post*halfSpan,(low+high)/2,0);geo.applyMatrix4(entry.m);geometries.push(geo);
   }
   for(const entry of entries)for(const side of [-1,1]){

@@ -28,12 +28,22 @@ test('handed drinks reuse commerce resources, reset on replacement and never dis
 
 test('the drink silhouette stays inside the default 45 degree view and clear of the near plane',()=>{
  const scene=new Scene(),camera=new PerspectiveCamera(45,16/9,.2,12000),drink=createZenHeldDrink({scene,camera,document:null});
- for(const productId of ['green-tea','water','coffee','citrus']){
-  drink.collect({productId});drink.update(0);scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
-  const model=drink.group.children.find(c=>c.visible);
-  model.traverse(object=>{if(!object.isMesh)return;const position=object.geometry.attributes.position;
-   for(let i=0;i<position.count;i++){const point=object.localToWorld(object.position.clone().fromBufferAttribute(position,i)).project(camera);assert.ok(Math.abs(point.x)<1&&Math.abs(point.y)<1&&point.z>-1&&point.z<1,productId+' remains clickable in frame');}
-  });
+ for(const aspect of [16/9,320/568,390/844,540/720])for(const productId of ['green-tea','water','coffee','citrus']){
+  camera.aspect=aspect;camera.updateProjectionMatrix();
+  drink.collect({productId});drink.update(0);camera.updateMatrixWorld(true);
+  for(const raised of [false,true]){
+   if(raised){drink.sip();for(let i=0;i<14;i++)drink.update(.05);}
+   scene.updateMatrixWorld(true);
+   drink.group.traverseVisible(object=>{
+    if(!object.isMesh)return;
+    const position=object.geometry.attributes.position,point=object.position.clone();
+    for(let i=0;i<position.count;i++){
+     point.fromBufferAttribute(position,i).applyMatrix4(object.matrixWorld).project(camera);
+     assert.ok(Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1,productId+' remains clickable in frame');
+     if(!raised&&aspect<1)assert.ok(point.y>-.40&&point.y<.60&&point.x>0,productId+' above touch actions');
+    }
+   });
+  }
  }drink.dispose();
 });
 

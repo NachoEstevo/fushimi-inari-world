@@ -29,6 +29,26 @@ The roofline across the parking area is checked against [Project PLATEAU Kyoto 2
 
 The [local apartment exterior](https://lifullhomes-index.jp/buildings/b-32001434/) supports pale surfaces, deep eaves and balconies on the three-storey block. The listing uses 晴雲 where the map has 青雲. No property sign is assigned. The matches for 795552623, 795552605, 795552662 and 795552665 are particularly weak and their silhouettes are estimates only.
 
+## Rear edge of the visitor parking area
+
+The [walk around the parking area at 00:23–00:29](https://www.youtube.com/watch?v=SYxjY4eT7CY&t=23s) shows a long tiled gable, a pale upper wall, warmer plaster, an off-centre balcony, dark screening, trees and overhead utility lines. Together with GSI aerial photography these inform the varied profiles of 626313856, 795552100, 795552601, 795552624 and 795552625. The correspondence of individual finishes to parcels, pitches, openings, utility drops, shrub positions and night occupancy are estimates. The parking aisles retain the open ground where the older aerial still shows the former 参集殿 hall.
+
+| OSM way | CityGML prefix | Approximate overlap | Height used |
+| --- | --- | ---: | --- |
+| 795552624 | 548173d | 0.57 | 7.6 m |
+| 795552625 | dd1fc03 | 0.71 | 7.4 m |
+| 795552619 | bca678c | 0.64 | 4.6 m |
+| 795552102 | e196d05 | 0.82 | 3.5 m |
+| 795552622 | bad2104 | 0.68 | 6.6 m |
+| 795552103 | a7d6d17 | 0.49 | 6.2 m, approximate |
+| 305215301 | No matching outline | — | 3.16 m, approximate |
+
+The small pale rectangle on the aerial at 305215301 supplies the outline of a low, closed structure. Its sheet roof, louvres, shutter, downpipe and cabinet are inferred. The last two segments of retaining wall 1158581157 follow the registered corner behind it. A screen follows the southern recess of parking polygon 626313864. The heights, posts, timber and utility spans are estimates. Both street returns at 305215287 and 305215309 retain their existing public fronts. Their high windows and rear service fittings are inferred.
+
+At the bend of service alley 305218202, four roof outlines overhang the 3 m strip in the map. The model interprets the surveyed polygons as roof limits, setting the closed ground-floor walls and their collision boxes back from the paved shoulders. No route, entry, parking stall or building use is inferred from an overhang. The tests in `pilgrim-parking-edge.test.mjs` check surveyed corners, roof peaks, support, fallback conditions, texture sharing, a geometry budget and both sides of four service routes.
+
+Only the strips visible above adjacent buildings receive rear trim on 305215308, 305215298 and 305215320. Between the southern roofs, 795552676, 795552099 and 795552098 retain their background volumes. Two storeys agree with CityGML buildings 9287f7b, d036d5d and abfb5a7, with respective outline overlaps of 0.67, 0.81 and 0.87. The matches for 795552616 and 795552617 overlap less than a quarter of each lot, so these walls have blind service bands. All five use the existing mineral material.
+
 ## Geometry and access checks
 
 Two previous owners keep their IDs. Eight additional footprints cover the gate, the side shrines, the rear sanctuary and adjacent buildings. Seven more are visible behind Temizuya, two close the far end of the service-lane view, and eight supply the returns visible between them. The latter groups share the existing merchant texture. Shrine finishes use one 512 × 512 sheet. The separate terrain finish preserves the walking mask. Only the tessellation changes in the last service-lane cells, with the same height sampler and DEM offsets.

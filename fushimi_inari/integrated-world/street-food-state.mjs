@@ -1,6 +1,7 @@
 export const STREET_FOOD_MENUS=Object.freeze({
  senbei:Object.freeze([{id:'fox-senbei',name:'Fox senbei'}]),
  'soft-serve':Object.freeze([{id:'tofu',name:'Tofu soft serve'},{id:'matcha',name:'Matcha soft serve'}]),
+ ina:Object.freeze([{id:'matcha',name:'Uji matcha soft serve'}]),
  grill:Object.freeze([{id:'dango',name:'Grilled dango'}]),
  yatai:Object.freeze([{id:'beef-skewer',name:'Grilled beef skewer'}])
 });

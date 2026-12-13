@@ -22,6 +22,22 @@ export function gateSoundOffset(buffer){
  return 0;
 }
 
+// Follow the nearest point on each rigid car. The 80 m formation is
+// audible from the cab to the rear without four competing rolling loops.
+export function passingRailGain(position,rail,state){
+ const {train}=rail.spec;
+ let nearest=70;
+ for(const car of rail.trainGroup.children){
+  const dx=position[0]-car.position.x,dz=position[2]-car.position.z;
+  const sx=Math.sin(car.rotation.y),sz=Math.cos(car.rotation.y);
+  const half=train.carLength*.5;
+  const along=Math.max(-half,Math.min(half,dx*sx+dz*sz));
+  nearest=Math.min(nearest,Math.hypot(dx-along*sx,position[1]-car.position.y,dz-along*sz));
+ }
+ const movement=Math.sqrt(Math.min(1,Math.max(0,state.speed??0)/train.speed));
+ return (1-nearest/70)**2*movement;
+}
+
 // Real field recordings. Different railway sources are credited explicitly;
 // Arrival voices are the original Japanese/English files supplied by the user.
 export function createRecordedAudio(ctx,{fetcher=fetch,onStats=()=>{}}={}){
@@ -93,8 +109,8 @@ export function createRecordedAudio(ctx,{fetcher=fetch,onStats=()=>{}}={}){
     // The complete field recording is local ambience, not a synchronized bell stem.
     if(state)loop('crossing',attenuation(position,rail.spec.crossing,45)*.65);
     if(state&&['approach','passing','departure'].includes(state.phase)){
-     const p=rail.spec.tracks[0].at(state.front-rail.spec.train.length/2).position;
-     loop('rolling',Math.max(wanted.get('rolling')??0,attenuation(position,p,70)));
+     const volume=passingRailGain(position,rail,state);
+     loop('rolling',Math.max(wanted.get('rolling')??0,volume));
     }
    }
    for(const [id,item]of loops)if(!wanted.has(id)){stop(item);loops.delete(id);}

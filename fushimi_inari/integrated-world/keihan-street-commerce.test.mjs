@@ -82,7 +82,11 @@ test('machine paint, single-pane glass and beveled shells share finishes without
 
 test('one product atlas labels the physical drinks and is shared across all machines',()=>{
  const previous=Object.getOwnPropertyDescriptor(globalThis,'document'),printed=[];
- const context=new Proxy({},{get:(_,key)=>key==='fillText'?(value)=>printed.push(value):()=>{},set:()=>true});
+ const context=new Proxy({},{get:(_,key)=>{
+  if(key==='fillText')return value=>printed.push(value);
+  if(key==='createLinearGradient'||key==='createRadialGradient')return ()=>({addColorStop(){}});
+  return ()=>{};
+ },set:()=>true});
  const canvas={width:0,height:0,getContext:()=>context};globalThis.document={createElement:()=>canvas};
  try{
   const assembly={root:new THREE.Group(),colliders:[],legacy:{interactables:[]},keihanStation:{spec:{platformFloor:31}}};
@@ -270,6 +274,20 @@ test('the fitted market adds a shared three-bite snack, a worktop and one movabl
  first.userData.setBitesRemaining(1);
  assert.equal(first.children.filter(o=>o.visible).length,2);
  assert.equal(second.children.filter(o=>o.visible).length,4);
+ const print=second.children[1].children[0].material.map;
+ assert.equal(r.stats.textureAtlases,2);assert.ok(print?.isTexture);
+ assert.ok(stall.children.some(o=>o.material?.map===print));
+ for(const model of [first,r.createServing('senbei','fox-senbei'),r.createServing('soft-serve','matcha'),r.createServing('grill','dango')]){
+  model.traverse(o=>{
+   if(!o.isMesh)return;
+   assert.equal(o.material.map,print);
+   const uv=o.geometry.attributes.uv;
+   for(let i=0;i<uv.count;i++){
+    assert.ok(uv.getX(i)>.50&&uv.getX(i)<1);
+    assert.ok(uv.getY(i)>0&&uv.getY(i)<.13,'sample only the strip below the existing menu');
+   }
+  });
+ }
  const geometry=second.children[1].children[0].geometry;
  assert.equal(first.children[1].children[0].geometry,geometry);
  let disposed=0;geometry.addEventListener('dispose',()=>disposed++);

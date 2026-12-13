@@ -1,12 +1,14 @@
+import {fitTeaApron} from './visitor-tea-apron.mjs';
 import {Quaternion,Vector3} from 'three';
 // Each site has a stable silhouette and palette, including after a route is
 // omitted. The three GLBs contain the alternate pieces already skinned.
 export const visitorFiles=['Casual_Male','Casual_Female','Kimono_Female'];
 // The server can serve yesterday's GLBs while revalidating assets.
 // Every loader must request the same revision, including the stamp desk.
-export const visitorAssetURL=file=>`../assets/models/visitors/${file}.glb?v=portrait-2`;
+export const visitorAssetURL=file=>`../assets/models/visitors/${file}.glb?v=portrait-3`;
 const male=0,female=1,kimono=2;
 const outfits={
+ ina:{cut:female,style:'Tee',top:0xf3e6c3,bottom:0x363744,hair:0x332735,kit:'Apron',locks:.568,pin:false},
  aki:{cut:male,top:0x24776b,bottom:0x344353,hair:0x372c38,kit:'Camera',glasses:true},
  reception:{cut:male,style:'Tee',top:0xf0dfbf,bottom:0x38485a,hair:0x804631,kit:'Backpack',locks:1.29},
  entrance:{cut:kimono,top:0x99435f,bottom:0xe5b151,hair:0x292433,locks:1.14},
@@ -38,6 +40,7 @@ export const visitorTemplate=site=>outfits[site]?.cut??male;
 // Keep a traveler's proportions and resting expression across appearances.
 // All adjustments are relative to the authored face, never to the last outfit.
 const portraits={
+ ina:{shape:[.976,1.032],open:.97,level:.005,brows:.89,sweep:.19,width:1.033,curve:1.091},
  aki:{open:.98,level:.006,width:1.04,curve:.94},
  reception:{level:-.004,width:.93,curve:.79},
  romon:{shape:[1.03,1.088],open:.8,level:-.003,frames:.74,curve:1.08},
@@ -82,12 +85,14 @@ export function dressVisitor(model,site,owned){
    if(skeleton!==o.skeleton&&skeleton.bones.length===o.skeleton.bones.length&&skeleton.bones.every((b,i)=>b===o.skeleton.bones[i]))o.skeleton=skeleton;
   }
   const name=o.material.name;
+  if(site==='ina'&&name==='Apron')fitTeaApron(o,owned);
   if(layers[name])o.visible=layers[name]===style&&!(plain&&name==='Thread');
   if(pieces.has(name))o.visible=name===kit;
   if(!colors[name])return;
   const m=o.material.clone();owned.add(m);o.material=m;
   m.color.setHex(colors[name]);
-  if(m.userData.visitorCloth)m.color.multiplyScalar(1/m.map.userData.meanLinear);
+  if(name==='Hair')m.color.multiplyScalar(1.48);
+  if(m.userData.visitorCloth)m.color.multiplyScalar(1.18/m.map.userData.meanLinear);
  });
  // These tiny features fold inside the head when absent. They cost no
  // separate draw and retain the same skeleton across all instances.

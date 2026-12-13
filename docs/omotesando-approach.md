@@ -15,6 +15,8 @@ The entrance combines a dated JR storefront study with the walk from the station
 
 ## Hommachi to the south of JR Inari
 
+The [street detail notes](inari-street-details.md) document service poles, the apartment rooftop, the Jizō hall and the crossing wall.
+
 Ten parcels face the station or form the next bend toward the south. The [GSI orthophoto](https://maps.gsi.go.jp/#18/34.96682/135.77103/&base=seamlessphoto) and [PLATEAU roof survey](keihan-canal.md) help locate the row. These dated observations support historical signage. Current tenancy and hours are uncertain.
 
 - [Salmon Noodle Kyoto](https://salmonnoodlekyoto.com/) gives the address 深草稲荷御前町76番地2. The [2024 frontage and menu](https://english-site.fudousin.com/salmon-noodle-kyoto-opened-in-fushimi-inari/) show white round lanterns, a red curtain, a white board and illustrated bowls. Node 12265804314 stands by way 305215308. The roof match is 13.5 m. The cloth folds and illustrated menu are estimates.
@@ -22,6 +24,32 @@ Ten parcels face the station or form the next bend toward the south. The [GSI or
 - The [January 2024 street sequence](https://kyoto1966.blog.fc2.com/blog-entry-1247.html) shows きりん画房, a seasonal stall, the former food counter, apartment balconies, lamps and the rail beside the railway. The art shop uses node 11740274865 and way 305215290. Matsui and the drinks machine use nodes 12265768777 and 12265768780 at way 305215287. The matched roof heights are 10.5 and 12.2 m respectively. The seasonal stall is omitted. The coloured stock and cabinets are representative.
 - The [Cosmo Inari exterior](https://lifullhomes-index.jp/buildings/b-31989812/) shows a portal, glass blocks, pale upper elevation and a round window on the neighbouring annex. Ways 305215298 and 1325611854 match heights of 11.9 m and 6.8 m. The annex returns and staff entrance finishes are inferred. Ways 305215309, 305215320, 305286270 and 305286245 extend this street with simpler elevations.
 - Ways 360055801 and 360055802 are two service sheds with weathered sheet walls. The brick lamp hut on way 360055803 retains its own model. [Kyoto’s museum entry](https://kyoto-museums.city.kyoto.lg.jp/museum/191/) and [the city tourism entry](https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=796) inform the 1879 date on the redrawn marker at node 6632608187.
+
+## Hommachi by the NPC lot
+
+The [APIS shop photograph](https://www.apis.co.jp/stores/574/) locates the green canopy and glazing of アピス薬局伏見稲荷店 on the west return of apartment 305214938. The projecting white 伏見稲荷大社 sign, adjacent stair, red compartment case and two kimono displays follow the [walk from JR at 14:39–14:45](https://www.youtube.com/watch?v=pzqrZKD0eR8&t=879s). The case contents are illustrative. The model retains its existing three-storey footprint and the southern recessed gallery. Small windows, drains, sills and service units on the less visible parking side are estimates.
+
+The [approach and seating photographs of 稲荷のイーナ](https://kyotopi.jp/articles/Dnvop) show a cream kiosk, two serving windows, shallow metal counter, dark gable, pottery tanuki, green parasols and white chairs. The [walk at 14:53–14:59](https://www.youtube.com/watch?v=pzqrZKD0eR8&t=893s) shows 宇治抹茶 and おうすソフト pennants, a large green cone, planters and a folded gate. The [GSI aerial](https://maps.gsi.go.jp/#19/34.96730/135.77104/&base=seamlessphoto) locates the terrace between ways 795552055 and 305214940. Both outlines and the adjacent segment of way 79699850 must match before building it. The kiosk footprint, equipment, height and number of seats are estimates from different dates. The serving interaction and evening light demonstrate the counter and make no claim about business hours, prices or staff. No route is added through the property.
+
+PLATEAU Kyoto 2025 mesh 52353661 gives 8.6 m and two levels for the nearest outline to way 795552055 (about 60% overlap by intersection over union). The balcony projects within the existing setback. An estimated 1.785 m rise keeps the ridge at that total height. The building behind it on way 305214940 uses the 6.4 m envelope of its 87% match. The other rear elevations retain their original roof levels. Their window rhythm, cladding and fittings account for the views across the lot and do not imply additional entrances.
+
+## Looking north from the Urasandō turn
+
+The [July 2023 street sequence at 05:42–05:51](https://www.youtube.com/watch?v=a_-ufM9-wIo&t=342s) shows the ochre wall and green canopy of the pickle shop, the long hood, light wood board and cracker banner on the opposite [寺子屋本舗 corner](https://www.terakoyahonpo.jp/kinki/伏見店), a reed shade and two dark drinks machines. The [March 2026 walk at 05:32](https://www.youtube.com/watch?v=pzqrZKD0eR8&t=332s) also shows the red box and circular inset on the short cream return beside the machines. The floral pattern is original artwork. The service owner places its two machines on a single stone plinth inside this measured wall span.
+
+The [next stretch at 05:51–06:06](https://www.youtube.com/watch?v=a_-ufM9-wIo&t=351s) shows the brick posts, dark valance and tall glazed projection of [なかの眼科](https://nakano-ganka.net/access), the arch, short shuttered lots, the paired glass bands and projecting sign of [京都銀行](https://pkg.navitime.co.jp/kyotobank/spot/detail?code=BA721568), the ramen banner, blue tile and ochre shutter opposite. [The 2013 walk](https://kyoto1966.blog.fc2.com/blog-entry-145.html) gives a second view of the clinic and bank. The foreground volumes and collision lines stay on their OSM boundaries. Five previously plain east-side lots now use the street owner. The window spacing, closed garage, signs, finish colours and trade equipment are estimates from different dates. The banners identify food types only.
+
+PLATEAU Kyoto 2025 mesh 52353661 supplies the vertical span of matching LoD1 bodies. These are roof-to-base differences. Street levels still come from the mapped route. The figures in parentheses give approximate footprint intersection over union.
+
+| East side | Height | West side | Height |
+| --- | ---: | --- | ---: |
+| 295577539 | 9.96 m (79%) | 305218189 | 9.79 m (81%) |
+| 295577540 | 10.62 m (68%) | 305218200 | 8.59 m (84%) |
+| 295577530 | 7.21 m (64%) | 305218194 | 7.14 m (79%) |
+| 295577532 | 7.08 m (61%) | | |
+| 295577529 | 12.34 m (87%) | | |
+
+Beyond the public turn, [the low frontage of いなりふたば](https://totteoki.kyoto.travel/46303/) and the [shuttered green corner at 06:05](https://www.youtube.com/watch?v=a_-ufM9-wIo&t=365s) inform shallow panels in the existing mineral batches. The eleven background parcels keep their previous roof datums and owners. Distant finishes and the division between neighbouring lots are approximate.
 
 ## The granite name pillar
 

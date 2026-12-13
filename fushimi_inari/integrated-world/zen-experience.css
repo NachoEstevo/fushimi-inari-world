@@ -17,7 +17,45 @@ body:has(dialog[open]) .zen-pocket-actions,body.photo-mode .zen-pocket-actions,b
  #interaction-stack{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 }
 @media(max-height:480px){#interaction-stack{bottom:calc(44px + env(safe-area-inset-bottom,0px));gap:5px}}
-@media(max-width:540px){.zen-pocket-actions{right:15px;bottom:250px;flex-direction:column}#zen-departure{bottom:15px;padding:17px}#zen-departure p{font-size:18px}}
+@media(max-width:540px){#zen-departure{bottom:15px;padding:17px}#zen-departure p{font-size:18px}}
+
+/* Keep the lower collection slot clear when aiming at a drink machine.
+   In landscape, use the space between the walk pad and the counter. */
+@media(min-width:560px) {
+ body #interaction-stack:has(#interaction-hint.vending-hint:not([hidden])) {
+  left:calc(var(--hud-left) + var(--pad-size) + 14px);right:auto;transform:none;
+  width:clamp(160px,21vw,240px);max-width:none;
+ }
+}
+@media(max-width:559px) {
+ body #interaction-stack:has(#interaction-hint.vending-hint:not([hidden])) {
+  bottom:calc(26px + var(--hud-bottom));align-items:flex-end;
+ }
+ #interaction-stack:has(#interaction-hint.vending-hint:not([hidden])) :is(#interaction-feedback,.zen-experience-notice,#journal-notice) {
+  max-width:min(37vw,176px);padding:7px 9px;font-size:12px;box-sizing:border-box;
+ }
+}
+/* Keep both actions above the thumb pad, opposite the held item. */
+@media (max-width:559px), (max-height:480px), (orientation:portrait) and (pointer:coarse) {
+ .zen-pocket-actions {
+  left:var(--hud-left);right:auto;bottom:calc(var(--hud-bottom) + var(--pad-size) + 62px);
+  width:var(--pad-size);flex-direction:column
+ }
+ .zen-pocket-actions button {min-height:44px;padding-inline:6px}
+}
+@media (max-height:480px) {
+ .zen-pocket-actions {bottom:calc(var(--hud-bottom) + var(--pad-size) + 42px)}
+}
+@media (max-width:559px) and (max-height:360px) {
+ .zen-pocket-actions {width:auto;flex-direction:row}
+}
+@media not (pointer:fine) {
+ /* The equivalent touch action is a button. Keep its live status for AT. */
+ #interaction-stack:has(#zen-interact:not([hidden])) #interaction-hint.vending-hint:not([hidden]) {
+  display:block;position:absolute;width:1px;height:1px;overflow:hidden;padding:0;border:0;
+  clip-path:inset(50%);white-space:nowrap;
+ }
+}
 
 :is(#street-food-menu,#drink-machine-menu) {
  width:min(320px,calc(100vw - 40px));padding:24px;border:1px solid #b9ae98;

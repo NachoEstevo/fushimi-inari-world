@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {drawTwoDown,twoDownLivery} from './vending-two-down.mjs';
+import {coffeeLivery,drawCoffeeArt} from './vending-coffee.mjs';
 import {curledFox} from './keihan-station-art.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -6,6 +8,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 // The original atlas contains both food and machine graphics. These cells are
 // authored locally, with no photographed label or manufacturer asset pixels.
 export function drawVendingAtlas(c){
+ drawCoffeeArt(c);drawTwoDown(c);
  c.fillStyle='#183349';c.fillRect(0,0,512,125);c.textAlign='center';c.textBaseline='middle';
  c.fillStyle='#f5f4e9';c.font='bold 47px sans-serif';c.fillText('お飲みもの',256,50);
  c.fillStyle='#b9dce5';c.font='22px sans-serif';c.fillText('冷たい飲みもの  ・  HOT & COLD',256,100);
@@ -56,10 +59,11 @@ export function atlasRegion(geometry,x,y,width,height){
 const buttonX=col=>-.37+col*.118;
 const buttonY=row=>.851+row*.28;
 
-function stationCabinet(b){
+function stationCabinet(b,finish){
  for(let row=0;row<3;row++){
   const y=buttonY(row);
-  const shelf=atlasRegion(new THREE.PlaneGeometry(.736,.234),234,348+55*row,274,49);
+  const print=finish==='coffee'&&row===1?[202,831,304,89]:[234,348+55*row,274,49];
+  const shelf=atlasRegion(new THREE.PlaneGeometry(.736,.234),...print);
   b.put(shelf.translate(-.075,y+.166,.412),'print');
   b.box(.743,.083,.016,-.075,y+.015,.489,'metal');
   b.box(.734,.042,.009,-.075,y,.500,'color','#b9bfbb');
@@ -68,7 +72,7 @@ function stationCabinet(b){
    b.put(bezel.translate(buttonX(col),y,.509),'dark');
   }
  }
- for(const side of [-1,1])for(const [i,y]of [.42,.95,1.48].entries()){
+ if(!finish)for(const side of [-1,1])for(const [i,y]of [.42,.95,1.48].entries()){
   const mark=new THREE.PlaneGeometry(.536,.49),uv=mark.attributes.uv;
   if(i===1)for(let j=0;j<uv.count;j++)uv.setX(j,1-uv.getX(j));
   b.put(atlasRegion(mark,2,354,155,153).rotateY(side*Math.PI/2).translate(side*.521,y,0),'print');
@@ -82,21 +86,25 @@ function stationCabinet(b){
  b.box(.061,.008,.009,.447,1.203,.404,'color','#f0cb7f');
  b.box(.64,.119,.02,-.075,.44,.383,'color','#5f6664');
  for(const x of [-.39,.24])b.box(.018,.182,.032,x,.396,.409,'metal');
- for(const x of [-.489,.315])b.box(.032,1.09,.126,x,1.274,.42,'color','#293a52');
+ for(const x of [-.489,.315])b.box(.032,1.09,.126,x,1.274,.42,'color',finish==='twodown'?'#302a28':'#293a52');
 }
 
 // Both geometry and hit rectangles come from the same shelf coordinates.
 // The caller owns the returned objects and all geometry added to its batch.
 export function appendVendingFace(b,spec,drinkResources,products){
- b.put(new RoundedBoxGeometry(1.04,1.78,.70,2,.028).translate(0,.96,0),'color',spec.color);
- b.box(1.00,.11,.65,0,.07,0,'dark');
- for(const x of [-.43,.43])for(const z of [-.25,.25])b.cylinder(.035,.045,.08,x,.04,z,'metal');
+ if(!spec.shell){
+  b.put(new RoundedBoxGeometry(1.04,1.78,.70,2,.028).translate(0,.96,0),'color',spec.color);
+  b.box(1.00,.11,.65,0,.07,0,'dark');
+  for(const x of [-.43,.43])for(const z of [-.25,.25])b.cylinder(.035,.045,.08,x,.04,z,'metal');
+ }
  b.box(.80,1.13,.035,-.075,1.24,.365,'white');
- const station=spec.existingCollider;
- if(station)stationCabinet(b);
+ const station=spec.existingCollider||spec.finish;
+ if(station)stationCabinet(b,spec.finish);
  else b.put(atlasRegion(new THREE.PlaneGeometry(.73,.92),192,368,32,32).translate(-.075,1.29,.408),'print');
- const header=new THREE.PlaneGeometry(.72,station ? .076 : .13);
- b.put(atlasRegion(header,0,0,512,125).translate(-.075,station?1.745:1.73,station ? .455 : .410),'print');
+ const dark=spec.finish==='twodown';
+ if(dark)twoDownLivery(b,atlasRegion,spec);
+ else if(spec.finish==='coffee')coffeeLivery(b,atlasRegion);
+ else b.put(atlasRegion(new THREE.PlaneGeometry(.72,station ? .076 : .13),0,0,512,125).translate(-.075,station?1.745:1.73,station ? .455 : .410),'print');
  b.put(new THREE.PlaneGeometry(.73,.94).translate(-.075,1.29,.494),'glass');
  for(const x of [-.452,.302])b.box(.012,.99,.018,x,1.29,.490,'metal');
  for(const y of [.795,1.785])b.box(.766,.012,.018,-.075,y,.490,'metal');
@@ -125,8 +133,10 @@ export function appendVendingFace(b,spec,drinkResources,products){
  b.put(new THREE.CylinderGeometry(.025,.025,.014,12).rotateX(Math.PI/2).translate(.433,.80,.416),'metal');
  b.box(.10,.035,.018,.433,.70,.409,'metal');b.box(.078,.014,.018,.433,.70,.422,'dark');
  b.put(atlasRegion(new THREE.PlaneGeometry(.075,.015),128,224,128,30).translate(.433,.674,.420),'print');
+ if(!dark){
  const message=new THREE.PlaneGeometry(station ? .507 : .82,.09);
  b.put(atlasRegion(message,0,256,512,80).translate(station ? .003 : -.075,.605,.375),'print');
+ }
  // Recessed delivery opening and hinged upper lip, with the drink drawn just
  // in front when present so it can still be picked up by the visitor.
  b.box(.63,.22,.035,-.075,.40,.372,'dark');b.box(.66,.025,.14,-.075,.285,.41,'metal');
@@ -138,7 +148,7 @@ export function appendVendingFace(b,spec,drinkResources,products){
   const panel=new THREE.Shape();panel.moveTo(-.48,.27);panel.lineTo(-.32,.27);panel.lineTo(-.39,.52);panel.lineTo(-.48,.52);panel.closePath();
   b.put(new THREE.ShapeGeometry(panel).translate(0,0,.395),'white');
  }
- for(let i=0;i<6;i++)b.put(new THREE.BoxGeometry(.57,.011,.023).rotateX(-.30).translate(-.075,.073+i*.022,.383),'dark');
+ if(!dark)for(let i=0;i<6;i++)b.put(new THREE.BoxGeometry(.57,.011,.023).rotateX(-.30).translate(-.075,.073+i*.022,.383),'dark');
  b.box(.017,1.72,.025,.50,.99,.365,'metal');b.box(.09,.016,.025,.43,1.66,.389,'metal');
  return {productButtons,collectionTarget:{position:[-.075,.40,.409],width:.63,height:.22}};
 }

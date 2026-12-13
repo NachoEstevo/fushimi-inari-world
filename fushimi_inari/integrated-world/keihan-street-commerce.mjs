@@ -1,9 +1,12 @@
+import {buildCabinets,compactDisplay,streetMachines} from './vending-cabinets.mjs';
+import {drawFoodFinish,foodUV,servingCaddy} from './keihan-food-finish.mjs';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {inaSite,inaTray} from './ina-matcha-counter.mjs';
 import {yataiSite,yataiWorktop,grillTurner} from './keihan-yatai-grill.mjs';
 import {appendStreetFood,STREET_FOOD_ITEMS} from './keihan-street-food.mjs';
 import {DRINK_PRODUCTS,createDrinkVesselResources} from './drink-vessels.mjs';
-import {appendVendingFace,createVendingSelectionLamp,drawVendingAtlas,setVendingSelectionLamp} from './vending-face.mjs';
+import {createVendingSelectionLamp,drawVendingAtlas,setVendingSelectionLamp} from './vending-face.mjs';
 
 export const STREET_DRINKS=DRINK_PRODUCTS;
 
@@ -15,7 +18,7 @@ export function createDrinkMachineState(onChange=()=>{}){
  return {state,select(){if(state.phase==='dispensed')return 'Collect the drink before choosing another.';state.selected=(state.selected+1)%STREET_DRINKS.length;onChange(state);return report();},
   selectIndex(index){if(state.phase==='dispensed')return 'Collect the drink before choosing another.';if(!Number.isInteger(index)||index<0||index>=STREET_DRINKS.length)return 'Choose an available drink.';state.selected=index;onChange(state);return report();},
   dispense(){if(state.phase==='dispensed')return 'Your drink is already in the tray.';state.phase='dispensed';onChange(state);return report();},
-  collect(){if(state.phase!=='dispensed')return 'Choose a drink and press Dispense first.';const name=STREET_DRINKS[state.selected].name;state.phase='ready';state.collected++;onChange(state);return `${name} collected. Enjoy your walk!`;},report};
+  collect(){if(state.phase!=='dispensed')return 'Choose a drink and press Dispense first.';const name=STREET_DRINKS[state.selected].name;state.phase='ready';state.collected++;onChange(state);return `${name} collected.`;},report};
 }
 
 // A typed completion follows collection, never dispensing or a proximity visit.
@@ -32,23 +35,32 @@ function atlasTexture(){
  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1024;const c=canvas.getContext('2d');
  if(!c)return null;
  c.fillStyle='#e9e8de';c.fillRect(0,0,1024,1024);c.textAlign='center';c.textBaseline='middle';
- // Four atlas cells: machine signs, vertical menu, awning fascia, food cards.
  drawVendingAtlas(c);
  c.fillStyle='#253d34';c.fillRect(512,0,512,512);c.fillStyle='#efe3bb';c.font='bold 50px serif';c.fillText('お品書き',768,66);c.font='29px serif';
  for(const [i,label]of ['焼きだんご','お茶  •  TEA','串焼き  •  GRILL','できたて'].entries()){c.fillText(label,768,157+i*85);c.fillStyle='#b99d6c';c.fillRect(553,197+i*85,430,2);c.fillStyle='#efe3bb';}
- c.fillStyle='#d9c398';c.fillRect(0,512,512,256);c.fillStyle='#493b2d';c.font='bold 62px serif';c.fillText('いなりの小径',256,602);c.font='24px sans-serif';c.fillText('TEA · SWEETS · FRESHLY GRILLED',256,683);
- c.fillStyle='#a13d2c';c.fillRect(0,768,512,256);c.fillStyle='#f6eacf';c.font='bold 70px serif';c.fillText('できたて',256,850);c.font='27px sans-serif';c.fillText('FRESH FROM THE COUNTER',256,930);
  c.fillStyle='#faf0da';c.fillRect(512,512,512,512);c.fillStyle='#51432e';c.font='bold 42px serif';c.fillText('本日のおすすめ',768,565);
  for(let i=0;i<3;i++){c.strokeStyle='#a97d45';c.lineWidth=4;c.beginPath();c.moveTo(565,650+i*105);c.lineTo(970,650+i*105);c.stroke();for(let j=0;j<4;j++){c.fillStyle=['#c8954f','#d9b46a','#7c9961'][i];c.beginPath();c.arc(620+j*86,640+i*105,24,0,Math.PI*2);c.fill();}}
+ drawFoodFinish(c);
  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 
-function geometryBatch(group,palette){
+function geometryBatch(group,palette,shift){
  const parts=new Map();
- function put(g,key,color){const geometry=g.index?g.toNonIndexed():g;if(geometry!==g)g.dispose();if(palette[key].vertexColors&&!geometry.hasAttribute('color')){const c=new THREE.Color(color??'#ffffff'),values=new Float32Array(geometry.attributes.position.count*3);for(let i=0;i<values.length;i+=3){values[i]=c.r;values[i+1]=c.g;values[i+2]=c.b;}geometry.setAttribute('color',new THREE.BufferAttribute(values,3));}if(!parts.has(key))parts.set(key,[]);parts.get(key).push(geometry);}
+ function put(g,key,color){
+  if(shift)g.translate(shift.x,shift.y,shift.z);
+  if(palette[key].userData.food)foodUV(g);
+  const geometry=g.index?g.toNonIndexed():g;
+  if(geometry!==g)g.dispose();
+  if(palette[key].vertexColors&&!geometry.hasAttribute('color')){
+   const c=new THREE.Color(color??'#ffffff'),values=new Float32Array(geometry.attributes.position.count*3);
+   for(let i=0;i<values.length;i+=3){values[i]=c.r;values[i+1]=c.g;values[i+2]=c.b;}
+   geometry.setAttribute('color',new THREE.BufferAttribute(values,3));
+  }
+  if(!parts.has(key))parts.set(key,[]);
+  parts.get(key).push(geometry);
+ }
  return {put,box(w,h,d,x,y,z,key,color){const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);put(g,key,color);},
   cylinder(r1,r2,h,x,y,z,key,color,segments=10){const g=new THREE.CylinderGeometry(r1,r2,h,segments);g.translate(x,y,z);put(g,key,color);},
-  plane(w,h,x,y,z,cell=0){const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;const regions=[[0,.5,.5,1],[.5,1,.5,1],[0,.5,0,.5],[.5,1,0,.5]],r=regions[cell];for(let i=0;i<uv.count;i++){uv.setXY(i,r[0]+uv.getX(i)*(r[1]-r[0]),r[2]+uv.getY(i)*(r[3]-r[2]));}g.translate(x,y,z);put(g,'print');},
   finish(){for(const [key,geometries]of parts){const g=mergeGeometries(geometries,false);geometries.forEach(p=>p.dispose());const m=new THREE.Mesh(g,palette[key]);m.name=group.name+' · '+key;m.castShadow=key!=='print'&&key!=='glass'&&key!=='drinkLabel';m.receiveShadow=key!=='glass';group.add(m);}parts.clear();}
  };
 }
@@ -88,27 +100,12 @@ export function planKeihanCommerce(assembly){
   }
   if(s.kind.endsWith('-row')&&s.machineRecess){const p=at(s.kind==='red-awning-row'?s.width-.70:.70,-.43);machines.push({id:`${s.id}-drink-machine`,position:p,yaw:Math.atan2(s.n[0],s.n[1]),existingCollider:false,color:s.kind==='red-awning-row'?'#bd3d31':'#e3ded0'});}
  }
- const yatai=yataiSite(assembly);
- if(yatai){
-  sites.push(yatai);
-  vendorStations.push({id:yatai.id,kind:yatai.kind,position:yatai.vendorPosition,yaw:Math.PI});
+ machines.push(...streetMachines(assembly));
+ for(const stand of [yataiSite(assembly),inaSite(assembly)])if(stand){
+  sites.push(stand);
+  vendorStations.push({id:stand.id,kind:stand.kind,position:stand.vendorPosition,yaw:Math.atan2(stand.focus.nx,stand.focus.nz)});
  }
  return {machines,vendorStations,sites};
-}
-
-// Rear-access pocket at the edge of the case. The dark front screens
-// the prepared portion before the cook lifts it clear of the lip.
-function servingCaddy(batch,owner,site){
- const stock=owner.worldToLocal(new THREE.Vector3(...site.stockPosition));
- const x=stock.x,y=stock.y-.04,z=stock.z,cold=site.kind==='soft-serve';
- const color=cold?'#6a816d':'#57372d';
- const box=(w,h,d,u,v,t,tint)=>batch.box(w,h,d,x+u,y+v,z-t,'color',tint);
- box(.206,.04,.122,0,.02,.035,color);
- box(.206,.22,.014,0,.14,.09,color);
- box(.013,.216,.116,-.097,.14,.034,color);
- box(.214,.018,.021,0,.246,.09,cold?'#d4c895':'#93523a');
- box(.146,.062,.004,0,.142,.099,cold?'#c7d59d':'#a63426');
- for(const side of [-1,1])box(.011,.011,.004,side*.06,.141,.103,'#f3cc89');
 }
 
 export function installKeihanStreetCommerce(assembly){
@@ -121,10 +118,13 @@ export function installKeihanStreetCommerce(assembly){
   metal:new THREE.MeshStandardMaterial({color:'#aab2af',roughness:.32,metalness:.7}),
   dark:new THREE.MeshStandardMaterial({color:'#17252a',roughness:.65}),
   white:new THREE.MeshStandardMaterial({color:'#e9e5d8',roughness:.72}),
-  glaze:new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.28}),
+  glaze:new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.28,map:texture}),
   print:new THREE.MeshStandardMaterial({map:texture,roughness:.65,emissive:'#b8d1c7',emissiveIntensity:.10}),
   drinkLabel:drinkResources.materials.drinkLabel,
  };
+ const servingPalette={...palette,color:palette.color.clone()};
+ servingPalette.color.map=texture;
+ servingPalette.color.userData.food=true;palette.glaze.userData.food=true;
  const machinePalette={...palette,
   color:new THREE.MeshPhysicalMaterial({color:'#ffffff',vertexColors:true,roughness:.42,metalness:.02,clearcoat:.18,clearcoatRoughness:.30}),
   print:new THREE.MeshStandardMaterial({map:texture,roughness:.45,alphaTest:.1,emissive:'#e3f3ed',emissiveIntensity:.38}),
@@ -135,29 +135,37 @@ export function installKeihanStreetCommerce(assembly){
  const stationPalette={...machinePalette,print:machinePalette.print.clone()};
  stationPalette.print.emissiveMap=texture;stationPalette.print.emissiveIntensity=.62;
  const detailGroups=[],machines=[],colliders=[];
- for(const spec of plan.machines){
-  const owner=new THREE.Group();owner.name=spec.id;owner.position.set(...spec.position);owner.rotation.y=spec.yaw;owner.scale.z=.8;owner.userData.detailRadius=34;group.add(owner);detailGroups.push(owner);
-  const b=geometryBatch(owner,spec.existingCollider?stationPalette:machinePalette);
-  const {productButtons,collectionTarget}=appendVendingFace(b,spec,drinkResources,STREET_DRINKS);b.finish();
+ const draw=(owner,station,shift)=>geometryBatch(owner,station?stationPalette:machinePalette,shift);
+ const displays=buildCabinets(plan.machines,group,detailGroups,draw,drinkResources,STREET_DRINKS);
+ const machineGroups=detailGroups.length;
+ for(const {owner,spec,productButtons,collectionTarget}of displays){
   const lamp=createVendingSelectionLamp();owner.add(lamp);
   const can=new THREE.Group();can.position.set(.025,.333,.42);can.rotation.z=Math.PI/2;can.visible=false;can.name='Dispensed drink in collection tray';owner.add(can);
   for(const [i,drink] of STREET_DRINKS.entries()){const model=drinkResources.create(drink.id);model.visible=i===0;model.traverse(o=>{if(o.isMesh)borrowedDrinkGeometry.add(o.geometry);});can.add(model);}
   const controller=createDrinkMachineState(state=>{can.visible=state.phase==='dispensed';can.children.forEach((model,i)=>{model.visible=i===state.selected;});setVendingSelectionLamp(lamp,state.selected);});
-  owner.userData.interactable={language:'en',title:spec.existingCollider?'Platform drink machine':'Street drink machine',description:'Choose a drink, dispense it, then collect it from the lower tray.',note:'Interactive scene prop · no payment required.',actions:[{label:'Next drink',run:()=>controller.select()},{label:'Dispense',run:()=>controller.dispense()},{label:'Collect drink',run:()=>controller.collect()}]};
+  owner.userData.interactable={language:'en',title:spec.existingCollider&&!spec.finish?'Platform drink machine':'Street drink machine',description:'Choose a drink, dispense it, then collect it from the lower tray.',note:'Interactive scene prop · no payment required.',actions:[{label:'Next drink',run:()=>controller.select()},{label:'Dispense',run:()=>controller.dispense()},{label:'Collect drink',run:()=>controller.collect()}]};
   const nx=Math.sin(spec.yaw),nz=Math.cos(spec.yaw),[x,y,z]=spec.position;
   Object.assign(owner.userData.interactable,{proximity:true,cooldownMs:650,
-   focus:{x:x+nx*.41,y:y+1.2,z:z+nz*.41,nx,nz,halfWidth:.48,halfHeight:.85},
+   focus:{x:x+nx*.41,y:y+1.2,z:z+nz*.41,nx,nz,halfWidth:.48*owner.scale.x,halfHeight:.85},
    directAction:createDrinkCollectionAction(controller,spec.id??owner.name)});
   Object.defineProperty(owner.userData.interactable,'prompt',{get:()=>controller.state.phase==='dispensed'?'Collect drink':'Get a drink',enumerable:true});
   if(!spec.existingCollider)colliders.push({type:'box',args:[spec.position[0],spec.position[2],.52,.35,spec.yaw,spec.position[1],spec.position[1]+1.85,'keihan-street-vending']});
   machines.push({group:owner,spec,controller,can,lamp,productButtons,collectionTarget,trayAt:null,lastPhase:null});
+ }
+ const ina=plan.sites.find(s=>s.kind==='ina');
+ if(ina){
+  const owner=new THREE.Group(),{x,y,z,height}=assembly.keihanStreetContext.inaKiosk;
+  owner.name='Counter details '+ina.id;owner.position.set(x,y+height,z);owner.rotation.y=Math.PI/2;
+  owner.userData.detailRadius=26;group.add(owner);detailGroups.push(owner);
+  const b=geometryBatch(owner,palette);
+  servingCaddy(b,owner,ina);inaTray(b,owner,ina);b.finish();compactDisplay(owner);
  }
  const yatai=plan.sites.find(s=>s.kind==='yatai');
  if(yatai){
   const owner=new THREE.Group(),{x,y,z,height}=assembly.keihanStreetContext.grill;
   owner.name='Counter details '+yatai.id;owner.position.set(x,y+height,z);
   owner.userData.detailRadius=26;group.add(owner);detailGroups.push(owner);
-  const b=geometryBatch(owner,palette);
+  const b=geometryBatch(owner,servingPalette);
   yataiWorktop(b);
   servingCaddy(b,owner,yatai);
   b.finish();
@@ -239,18 +247,20 @@ export function installKeihanStreetCommerce(assembly){
  group.traverseVisible(o=>{if(o.isMesh){triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;batches++;}});
  // Templates are prepared once; served/held clones borrow their geometries
  // and materials. The commerce owner alone releases those resources.
+ ownedMaterials.add(servingPalette.color);
  const servingTemplates=new Map();let servingTriangles=0;
  for(const [kind,items] of Object.entries(STREET_FOOD_ITEMS))for(const item of items){
-  if(kind==='yatai'&&!yatai)continue;
+  if(kind==='yatai'&&!yatai||kind==='ina'&&!ina)continue;
   const template=new THREE.Group();template.name=`Street serving ${item}`;
   const bites=kind==='senbei'?2:3,batchesByStage=[];
-  for(let stage=0;stage<=bites;stage++){const part=new THREE.Group();part.name=`Food portion ${stage}`;part.userData.stage=stage;template.add(part);batchesByStage.push(geometryBatch(part,palette));}
+  for(let stage=0;stage<=bites;stage++){const part=new THREE.Group();part.name=`Food portion ${stage}`;part.userData.stage=stage;template.add(part);batchesByStage.push(geometryBatch(part,servingPalette));}
   appendStreetFood({put(geometry,key,color,stage){batchesByStage[stage].put(geometry,key,color);}},kind,item,{packaged:true});
   for(const batch of batchesByStage)batch.finish();
+  if(kind==='ina')for(const part of template.children)compactDisplay(part);
   template.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;ownedGeometry.add(o.geometry);servingTriangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});
   servingTemplates.set(`${kind}:${item}`,{template,bites});
  }
- const stats={machines:machines.length,foodCounters:detailGroups.length-machines.length,drawBatches:batches,triangles,servingTriangles,collidersAdded:colliders.length,textureAtlases:2,pointLights:0};
+ const stats={machines:machines.length,foodCounters:detailGroups.length-machineGroups,drawBatches:batches,triangles,servingTriangles,collidersAdded:colliders.length,textureAtlases:2,pointLights:0};
  let disposed=false;
  const runtime={built:true,group,detailGroups,machines,vendorStations:plan.vendorStations,sites:plan.sites,stats,
   createServing(kind,item){

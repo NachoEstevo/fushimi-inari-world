@@ -30,3 +30,23 @@ test('all four generated GLBs parse through Three with only twelve image loads',
   assert.equal(loads,12);
  }finally{if(previousSelf===undefined)delete globalThis.self;else globalThis.self=previousSelf;}
 });
+
+test('only matching finished shrine roof views share GPU storage across buildings',async()=>{
+ const {reuseRoofTextures}=await import('./shared-precinct-images.mjs');
+ const {Group,Mesh,MeshStandardMaterial}=await import('three');
+ const cache=new WeakMap(),wood=new Texture(),packed=new Texture(),normal=new Texture();
+ const make=(map,normalMap,name='MAT_Hiwadabuki_Bark_Roof')=>{
+  const m=new MeshStandardMaterial({map,normalMap,metalnessMap:packed.clone(),roughnessMap:packed.clone(),name});
+  const scene=new Group();scene.add(new Mesh(undefined,m));reuseRoofTextures(scene,cache);
+  return m;
+ };
+ const a=make(wood,normal),b=make(wood.clone(),normal.clone());
+ assert.notEqual(a,b);assert.equal(a.map,b.map);assert.equal(a.normalMap,b.normalMap);
+ assert.equal(a.roughnessMap,b.metalnessMap);assert.equal(a.roughnessMap,b.roughnessMap);
+ const linear=wood.clone(),shift=normal.clone(),scaled=normal.clone(),other=wood.clone();
+ linear.colorSpace=SRGBColorSpace;shift.offset.x=.5;scaled.repeat.y=3;other.channel=1;
+ const c=make(linear,shift);assert.equal(c.map,linear);assert.equal(c.normalMap,shift);
+ const d=make(other,scaled);assert.equal(d.map,other);assert.equal(d.normalMap,scaled);
+ assert.notEqual(make(wood.clone(),normal,'other').map,a.map);
+ assert.notEqual(make(wood.clone(),normal).map,make(new Texture(),normal).map);
+});

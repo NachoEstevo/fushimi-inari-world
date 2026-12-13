@@ -4,6 +4,8 @@ import {partitionStationStreetTops} from './station-street-path-ownership.mjs';
 import * as THREE from 'three';
 import {omotesandoContextSpecR95} from './omotesando-context-r95.mjs';
 import {spatialMeshWork} from './spatial-mesh.mjs';
+import {cornerGrade} from './hommachi-junction.mjs';
+import {finishRoadSurface} from './street-finish.mjs';
 import {pathFrame,pathFootprint} from './path-frame.mjs?v=10';
 import {fineGranite,senbonPaving} from './surface-materials.mjs';
 import {myobuStones,myobuWay} from './myobu-stones.mjs';
@@ -46,14 +48,14 @@ function clipPathRibbon(quad,masks){
   return pieces;
 }
 
-export function buildPathMeshes(network,legacy,ground){
-  const work=pathMeshWork(network,legacy,ground);let next=work.next();
+export function buildPathMeshes(network,legacy,ground,streetFinish){
+  const work=pathMeshWork(network,legacy,ground,streetFinish);let next=work.next();
   while(!next.done)next=work.next();return next.value;
 }
-export async function buildPathMeshesAsync(network,legacy,ground,{yieldWork,now=()=>performance.now(),budgetMs=32,onStage=()=>{}}={}){
+export async function buildPathMeshesAsync(network,legacy,ground,{streetFinish,yieldWork,now=()=>performance.now(),budgetMs=32,onStage=()=>{}}={}){
   if(typeof yieldWork!=='function')throw new TypeError('Path preparation requires yieldWork');
   if(!(budgetMs>0&&budgetMs<=32))throw new RangeError('Path preparation budget must be between 0 and 32 ms');
-  const work=pathMeshWork(network,legacy,ground);let start=now(),next=work.next();
+  const work=pathMeshWork(network,legacy,ground,streetFinish);let start=now(),next=work.next();
   while(!next.done){
     if(next.value)onStage(next.value);
     if(now()-start>=budgetMs){await yieldWork();start=now();}
@@ -77,7 +79,7 @@ const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const up=(p,h)=>[p[0],p[1]+h,p[2]];
 // Keep material ownership, interpolation and sampling identical. The async
 // caller yields between strips and the existing atomic partition stages.
-function* pathMeshWork(network,legacy,sourceGround){
+function* pathMeshWork(network,legacy,sourceGround,streetFinish){
   const ground=recentGround(sourceGround);
   const trailSoil=network.renderedFloor?(x,z)=>{
     const height=network.renderedFloor(x,z);
@@ -109,7 +111,10 @@ function* pathMeshWork(network,legacy,sourceGround){
     if(s.romonPodium||s.crossing)continue;
     const dx=s.b[0]-s.a[0],dz=s.b[2]-s.a[2],len=Math.hypot(dx,dz);
     const {prev,next,startNormal,endNormal}=pathFrame(network.segments,index);
-    const point=(p,y,offset)=>{const n=p===s.a?startNormal:endNormal;return [p[0]+n[0]*offset,y,p[2]+n[1]*offset];};
+    const point=(p,y,offset)=>{
+      const n=p===s.a?startNormal:endNormal,x=p[0]+n[0]*offset,z=p[2]+n[1]*offset;
+      return [x,s.hommachiLevel!=null?cornerGrade(x,z,y,s.hommachiLevel):y,z];
+    };
     const senbon=['way/260121328','way/377968455'].includes(s.id);
     const mountain=isMountainPathSegment(s)||(s.squareEnds&&s.stair);
     if(mountain){detail.segments++;if(s.stair)detail.treads++;}
@@ -283,6 +288,7 @@ function* pathMeshWork(network,legacy,sourceGround){
     }
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     const material=materials[key].clone();material.side=THREE.DoubleSide;
+    if(key==='street')finishRoadSurface(geo,material,streetFinish);
     if(key==='senbonGravel'&&myobu){myobu.shade(geo);material.vertexColors=true;}
     const cells=yield* spatialMeshWork(geo,material);if(key==='omotesando'){cells.name='Omotesando central slab ribbon';cells.userData={sourcePath:omotesandoContextSpecR95.path,visualWidth:omotesandoContextSpecR95.centralSlabWidth,publicWidth:omotesandoContextSpecR95.totalMappedWidth};}group.add(cells);geo.dispose();
   }

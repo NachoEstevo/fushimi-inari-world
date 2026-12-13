@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {indexStaticTriangles,indexStaticCells} from './static-vertex-index.mjs';
+import {indexStaticTriangles,indexStaticCells,packStaticVectors} from './static-vertex-index.mjs';
 
 function floor(tiles=64){
   const g=new THREE.BufferGeometry(),count=tiles*6;
@@ -70,10 +70,78 @@ test('ineligible or unprofitable buffers remain untouched',()=>{
   }
 });
 
+test('packed display normals and unit-domain attributes preserve linear precision',()=>{
+  const g=floor(),a=g.attributes,p=a.position;
+  const color=new THREE.BufferAttribute(Float32Array.from(a.color.array,v=>v/255),3);
+  g.setAttribute('color',color);
+  for(let i=0;i<p.count;i++){
+    const d=i/17;
+    a.normal.setXYZ(i,Math.sin(d),Math.cos(d),0);
+    a.uv.setXY(i,i/(p.count-1),1-i/(p.count-1));
+    a.color.setZ(i,(i%89)/88);
+  }
+  const before=g.clone();
+  assert.equal(packStaticVectors(g),p.count*12);
+  assert.equal(g.attributes.position,p);
+  for(const key of ['color','normal','uv']){
+    const packed=a[key],original=before.attributes[key];
+    assert.equal(packed.normalized,true);assert.equal(packed.itemSize,original.itemSize);
+    const precision=key==='normal'?32767:65535;
+    for(let i=0;i<p.count;i++)for(const axis of ['getX','getY','getZ'].slice(0,packed.itemSize)){
+      assert.ok(Math.abs(packed[axis](i)-original[axis](i))<=.50001/precision);
+    }
+  }
+  assert.equal(packStaticVectors(g),0);
+});
+
+test('metric UVs, HDR light, interleaved, dynamic and nonfinite data retain the original buffers',()=>{
+  const g=floor(),a=g.attributes;
+  a.uv.setX(0,-.001);a.normal.setZ(8,NaN);
+  g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(a.color.array.length).fill(1.1),3));
+  const before={...a};
+  assert.equal(packStaticVectors(g),0);assert.deepEqual(a,before);
+  a.uv.setX(0,.25);a.uv.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Float32Array(a.position.count*4),4),3,0));
+  assert.equal(packStaticVectors(g),0);
+});
+
 test('only finished static cells are indexed and work yields between cells',async()=>{
   const group=new THREE.Group(),g=floor(),skip=floor();let yields=0;
   group.add(new THREE.Mesh(g),new THREE.Mesh(floor()),new THREE.InstancedMesh(skip,new THREE.MeshBasicMaterial(),4));
   const report=await indexStaticCells([group],async()=>{yields++;});
   assert.equal(report.changed,2);assert.ok(report.bytesSaved>0);assert.equal(yields,2);
   assert.ok(g.index);assert.equal(skip.index,null);
+});
+
+test('independent frozen displays release redundant corners while shared and live buffers stay untouched',async()=>{
+  const {compactFixedLeaves}=await import('./static-vertex-index.mjs');
+  const root=new THREE.Group(),make=(g=floor(180))=>{
+    const m=new THREE.Mesh(g);m.matrixAutoUpdate=false;root.add(m);return m;
+  };
+  const target=make(),source=target.geometry;
+  source.computeBoundingBox();source.computeBoundingSphere();
+  const before=source.attributes.position.array.slice(),shared=make();
+  make(shared.geometry);
+  const whole=make(),live=make(),dynamic=make(),retained=make(),clipped=make(),owner=make();
+  whole.geometry.addGroup(0,30);live.matrixAutoUpdate=true;
+  dynamic.geometry.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+  clipped.geometry.setDrawRange(0,135);
+  owner.add(new THREE.Group());
+  const skip=[whole,shared,live,dynamic,clipped,owner];
+  const originals=[...skip,retained].map(m=>m.geometry);
+  let slices=0;
+  const r=await compactFixedLeaves(root,[target,...skip],()=>{slices++;});
+  assert.equal(slices,1);assert.ok(r.bytesSaved>0&&r.changed===1&&r.packedBytes>0);
+  assert.notEqual(target.geometry,source);assert.equal(source.index,null);
+  assert.deepEqual(source.attributes.position.array,before);
+  assert.ok(target.geometry.boundingBox.equals(source.boundingBox));
+  assert.ok(target.geometry.boundingSphere.equals(source.boundingSphere));
+  for(let i=0;i<source.attributes.position.count;i++){
+    const j=target.geometry.index.getX(i);
+    for(const k of ['position','uv','normal','color'])for(let u=0;u<source.attributes[k].itemSize;u++){
+      const channel=['getX','getY','getZ'][u];
+      assert.equal(target.geometry.attributes[k][channel](j),source.attributes[k][channel](i));
+    }
+  }
+  [...skip,retained].forEach((m,i)=>assert.equal(m.geometry,originals[i]));
 });

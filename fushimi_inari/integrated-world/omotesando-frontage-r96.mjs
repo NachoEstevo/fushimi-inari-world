@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {merchantPrintTexture,applyMerchantPrint} from './keihan-merchant-print.mjs';
+import {apisCorner} from './npc-apis-corner.mjs';
 import {plantingMesh} from './omotesando-planting.mjs';
 import {clippedHedge} from './omotesando-finishes.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
@@ -14,13 +15,25 @@ export function buildOmotesandoFrontageR96(root,features,surfaces,materials={},c
  const seats=points.map(p=>height(p[0],p[2])),floor=[...seats].sort((a,b)=>a-b)[1],overallHeight=Number(feature.tags?.['building:levels'])*3;
  if(overallHeight!==9)throw Error('R96 source three-storey envelope changed');
  const top=floor+overallHeight,group=new THREE.Group();group.name=name;
- const tan=new THREE.MeshStandardMaterial({color:'#a59a78',roughness:.93}),joint=new THREE.MeshStandardMaterial({color:'#686a5e',roughness:1}),glass=new THREE.MeshStandardMaterial({color:'#b1bcb8',map:merchantPrintTexture(root),roughness:.38,metalness:.15}),frame=new THREE.MeshStandardMaterial({color:'#545c58',roughness:.77,metalness:.24}),rail=new THREE.MeshStandardMaterial({color:'#a6a79a',roughness:.8,metalness:.35});
+ const tan=new THREE.MeshStandardMaterial({color:'#b78d79',roughness:.93}),joint=new THREE.MeshStandardMaterial({color:'#686a5e',roughness:1}),glass=new THREE.MeshStandardMaterial({map:merchantPrintTexture(root),vertexColors:true,side:THREE.DoubleSide,roughness:.46,metalness:.11}),frame=new THREE.MeshStandardMaterial({color:'#545c58',roughness:.77,metalness:.24}),rail=new THREE.MeshStandardMaterial({color:'#a6a79a',roughness:.8,metalness:.35});
  // Small ceramic tiles: deterministic DataTexture, real-world UVs on each
  // wall. Recesses below are geometry, never dark rectangles on a solid shell.
  const size=64,data=new Uint8Array(size*size*4);for(let z=0;z<size;z++)for(let x=0;x<size;x++){const i=(z*size+x)*4,mortar=x%16===0||z%8===0,value=mortar?156:225+((x*13+z*17)%18);data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;}
  const map=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);map.wrapS=map.wrapT=THREE.RepeatWrapping;map.magFilter=THREE.LinearFilter;map.needsUpdate=true;tan.map=map;tan.bumpMap=map;tan.bumpScale=.003;
  const batches=new Map(),facades=[],pending=[],hedgeCells=[];
- const put=(geo,mat)=>{if(!batches.has(mat))batches.set(mat,[]);const g=geo.index?geo.toNonIndexed():geo;if(g!==geo)geo.dispose();batches.get(mat).push(g);};
+ const pane=new THREE.Color('#b1bcb8');
+ const put=(geo,mat)=>{
+  if(!batches.has(mat))batches.set(mat,[]);
+  const g=geo.index?geo.toNonIndexed():geo;
+  if(g!==geo)geo.dispose();
+  // Glazing and the pharmacy use the same print sheet and draw call.
+  if(mat===glass&&!g.attributes.color){
+   const c=new Float32Array(g.attributes.position.count*3);
+   for(let j=0;j<c.length;j+=3)pane.toArray(c,j);
+   g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  }
+  batches.get(mat).push(g);
+ };
  const box=(w,h,d,x,y,z,mat,yaw=0)=>{if(w<=0||h<=0||d<=0)return;const g=new THREE.BoxGeometry(w,h,d),uv=g.attributes.uv;if(mat===glass)applyMerchantPrint(g,y<floor+6?'window':'blinds');else for(let i=0;i<uv.count;i++){const face=Math.floor(i/4);uv.setXY(i,uv.getX(i)*(face<2?d:w)/.64,uv.getY(i)*(face===2||face===3?d:h)/.64);}g.rotateY(yaw);g.translate(x,y,z);put(g,mat);};
  for(let edge=0;edge<4;edge++){
   const a=points[edge],b=points[(edge+1)%4],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,nx=uz,nz=-ux,yaw=-Math.atan2(dz,dx),world=(u,v)=>[a[0]+ux*u+nx*v,a[2]+uz*u+nz*v];
@@ -64,6 +77,7 @@ export function buildOmotesandoFrontageR96(root,features,surfaces,materials={},c
   fb(length,.13,.23,length/2,top-.065,.115,frame);
   facades.push({edge,length,bays,recessDepth:recess,publicFacing:edge===1?'south avenue':'west street'});
  }
+ for(const g of apisCorner(points,floor,height,pending))put(g,glass);
  // The mapped hedge starts east of this frontage (way1133052411). Photos
  // show another clipped row in front of this building; do not duplicate that
  // mapped owner. Keep a gap around the separately mapped small open roof.
@@ -85,6 +99,6 @@ export function buildOmotesandoFrontageR96(root,features,surfaces,materials={},c
  // inherited 9m top datum, preserving the mapped silhouette envelope.
  const shape=new THREE.Shape();points.forEach((p,i)=>i?shape.lineTo(p[0],-p[2]):shape.moveTo(p[0],-p[2]));shape.closePath();const roof=new THREE.ShapeGeometry(shape);roof.rotateX(-Math.PI/2);roof.translate(0,top-.17,0);put(roof,joint);
  for(const [mat,parts]of batches){const geometry=mergeGeometries(parts,false);if(!geometry)throw Error('R96 apartment batch mismatch');parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.name='R96 apartment '+(mat===tan?'ceramic shell':mat===glass?'recess glazing':mat===frame?'frames and cap':mat===rail?'gallery rail':mat===hedgeCore?'frontage hedge core':'flat roof');group.add(mesh);}
- group.userData={built:true,sourceId:feature.id,footprint:points,seats,floor,top,overallHeight,facades,hedgeCells,wallColliders:4,drawBatches:group.children.length,triangles:group.children.reduce((sum,mesh)=>sum+mesh.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Townphoto k01102smal.webp and k01111.jpg (2016) inspected: tan small tile, upper window band, recessed middle balcony/windows, ground behind hedge. OSM way305214938 locates north-side frontage west end at first-torii street and tags three storeys.',limits:'Three storeys retained at existing estimated3m/storey; exact windows/bays, recess depth and materials photo-inferred. Existing mapped hedge/gate owners retained; photo-inferred missing frontage row has gaps for mapped open roof, torii and existing colliders; no shop names, ground doors behind occluding hedge, interiors or hidden layouts invented.'};
+ group.userData={built:true,sourceId:feature.id,footprint:points,seats,floor,top,overallHeight,facades,hedgeCells,wallColliders:4,drawBatches:group.children.length,triangles:group.children.reduce((sum,mesh)=>sum+mesh.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Townphoto k01102smal.webp and k01111.jpg (2016) inspected: tan small tile, upper window band, recessed middle balcony/windows, ground behind hedge. OSM way305214938 tags three storeys. West shop and kimono displays from pzqrZKD0eR8 at 14:39 and the APIS shop directory.',limits:'Three storeys retained at existing estimated3m/storey; exact windows/bays, recess depth and materials photo-inferred. Existing mapped hedge/gate owners retained; photo-inferred missing frontage row has gaps for mapped open roof, torii and existing colliders; upper shop access, internal layout and souvenir contents remain unverified. The north service details are estimated.'};
  root.add(group);colliders.push(...pending);return {group,builtIds:[feature.id],...group.userData};
 }

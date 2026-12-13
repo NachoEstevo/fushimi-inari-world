@@ -25,12 +25,14 @@ import {refineRomonGate} from './romon-gate.mjs';
 import {naihaidenLampLocations} from './naihaiden-context-r96.mjs?v=96-release';
 import {gehaidenLampLocations} from './gehaiden-lanterns.mjs';
 import {romonLampLocations} from './romon-lanterns.mjs';
+import {reuseRoofTextures} from './shared-precinct-images.mjs';
 import {loadCompressedGLB} from './compressed-glb.mjs';
 import {refineCourtLanterns} from './court-lanterns.mjs';
 import {registerHondenPerimeter} from './honden-perimeter.mjs';
 import {preparePrayerFront} from './naihaiden-offerings.mjs';
 import {retireIllustrativeGates,buildPrayerApproach,prayerStairBed} from './sanctuary-access.mjs';
 import {compactShrineBuffers} from './shrine-buffer-trim.mjs';
+import {loadStreetFinish} from './street-finish.mjs';
 import {loadKeihanLight} from './keihan-platform-light.mjs';
 import {applyShrineAmbient,loadShrineAmbient} from './shrine-ambient.mjs';
 import {buildOkushaReceptionDisplay} from './okusha-reception-display.mjs';
@@ -49,6 +51,7 @@ import {buildKeihanCrossing} from './keihan-crossing.mjs';
 import {buildKeihanApproach} from './keihan-approach.mjs?v=keihan-street-3';
 import {buildKeihanFrontages} from './keihan-frontages.mjs?v=immersion-20261025c';
 import {buildKeihanEastParking} from './keihan-east-parking.mjs';
+import {jizoShoulder} from './nara-south-alignment.mjs';
 import {keihanYardDetail} from './keihan-rail-background.mjs';
 import {buildKeihanStreetContext} from './keihan-street-context.mjs?v=keihan-street-3';
 import {buildCanalNeighborhood} from './keihan-canal-houses.mjs';
@@ -110,6 +113,8 @@ import {registerSuehiroApproach} from './suehiro-terraces.mjs';
 import {buildSuehiroSanctuary} from './suehiro-sanctuary.mjs';
 import {registerKiyohashi} from './kiyohashi-grade.mjs';
 import {buildKiyohashi} from './kiyohashi.mjs';
+import {registerKiyotaki} from './kiyotaki-grade.mjs';
+import {buildKiyotaki} from './kiyotaki.mjs';
 import {buildNosatsushoPavilion} from './nosatsusho-pavilion.mjs';
 import {buildApproachContextR87} from './approach-context-r87.mjs';
 import {buildSanctuaryContextR87} from './sanctuary-context-r87.mjs';
@@ -152,6 +157,7 @@ import {buildEntranceShrineCourt} from './entrance-shrine-court.mjs?v=62';
 import {buildEntranceCourtMonument} from './entrance-court-monument.mjs?v=62';
 import {buildEntranceRoadsideBasin} from './entrance-roadside-basin.mjs?v=62';
 import {buildEntranceGuardhouseDetails} from './entrance-guardhouse-details.mjs?v=62';
+import {buildInariParking} from './inari-parking.mjs';
 import {buildEntranceAreaSurfaces} from './entrance-area-surfaces.mjs?v=59';
 import {alignFirstOmotesandoTorii} from './first-torii-alignment.mjs?v=58';
 import {placeMappedInariStation,mappedStationId} from './station-placement.mjs?v=54';
@@ -249,7 +255,7 @@ export const legacyProgressEnglish=Object.freeze({
 });
 
 export async function integrate(scene,renderer,terrain,features,callbacks={}){
-  const platformLight=loadKeihanLight();
+  const platformLight=loadKeihanLight(),streetMaps=loadStreetFinish(features);
   const yieldWork=callbacks.yieldWork??yieldStartupTask,checkpoint=createStartupCheckpoint({yieldWork,onStep:callbacks.startupStep});
   const [spec,entranceBarriers,entranceSurfaces,entranceContext]=await Promise.all([
     fetch('anchors.json').then(r=>r.json()),
@@ -525,6 +531,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const nearPrecinctAccess=refineTamayamaOkumiyaAccess(surfaces,features);
   registerSuehiroApproach(surfaces);
   registerKiyohashi(features,surfaces);
+  registerKiyotaki(features,surfaces);
   const lowerApron=okumiyaApron(surfaces);
   const horseCourt=shinmeCourt(surfaces,lowerApron,features);
   const okumiya=legacy.interactables.find(o=>o.parent?.userData?.okumiyaDetail)?.parent;
@@ -565,6 +572,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const gehaidenLamps=gehaidenLampLocations(matrix(byId.gehaiden));
   const naihaidenLamps=naihaidenLampLocations(matrix(byId.naihaiden));
   const hondenLamps=hondenLampLocations(matrix(byId.honden));
+  const roofViews=new WeakMap();
   const deferredBuildings=createDeferredShrineBuildings({anchor:byId.romon.target,
     prefetch:async (id,timing)=>{
       // Fetch the small light field alongside the GLB. A slow or missing
@@ -591,6 +599,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
       telemetry.report(id+'Ambient',{vertices:shaded,removed});
       gltf.scene.applyMatrix4(matrix(byId[id]));gltf.scene.updateMatrixWorld(true);
       await yieldShrineWork();start=performance.now();
+      reuseRoofTextures(gltf.scene,roofViews);
       batchStaticScene(gltf.scene);timing('batch',performance.now()-start);
       // Compile detached visuals ahead of the activation boundary. The live
       // renderer must not discover unprepared materials while this awaits.
@@ -650,7 +659,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   telemetry.report('mountainPathBed',{steps:pathBed.steps,slopes:pathBed.slopes,affected:pathBed.affected,vertices:pathBed.vertices});
   await checkpoint('mountainPathBed');
   const jikkoku=jikkokuPlan(features,surfaces,pathBed.height);
-  const renderedTerrainPositions=await integratedTerrainTrianglesAsync(terrain,anchors,pathDistance,jikkoku?.terrainHeight??pathBed.height,{detailBounds:shinsenjoNorthCourtTerrainDetailR99(features).concat(lowerApron?[[89,105,-40,-7],[115,127,-22,-10]]:[],southernCourt?[southernCourt.bounds]:[],kitoden?[kitoden.bounds]:[],azumamaroLaneDetail(features),keihanYardDetail(features)),yieldWork,cacheHeights:true});
+  const renderedTerrainPositions=await integratedTerrainTrianglesAsync(terrain,anchors,pathDistance,jikkoku?.terrainHeight??pathBed.height,{detailBounds:shinsenjoNorthCourtTerrainDetailR99(features).concat(lowerApron?[[89,105,-40,-7],[115,127,-22,-10]]:[],southernCourt?[southernCourt.bounds]:[],kitoden?[kitoden.bounds]:[],azumamaroLaneDetail(features),keihanYardDetail(features),[jizoShoulder]),yieldWork,cacheHeights:true});
   surfaces.renderedFloor=forestFloor(renderedTerrainPositions,ground);
   const gozendaniCourts=refineGozendani(root,features,surfaces,legacy,colliders);
   telemetry.report('gozendaniPrayerHall',gozendaniCourts);
@@ -781,7 +790,10 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   telemetry.report('entranceCourtMonument',buildEntranceCourtMonument(root,features,surfaces,legacy.materials,colliders));
   await checkpoint('buildEntranceRoadsideBasin');
   telemetry.report('entranceRoadsideBasin',buildEntranceRoadsideBasin(root,entranceBarriers,surfaces,legacy.materials,colliders,features));
-  buildEntranceAreaSurfaces(root,entranceSurfaces,features,surfaces.terrainHeight);
+  const streetFinish=await streetMaps;
+  const parkingAsphalt=buildEntranceAreaSurfaces(root,entranceSurfaces,features,surfaces.terrainHeight,streetFinish,surfaces);
+  const inariParking=buildInariParking(root,features,parkingAsphalt,entranceBarriers,surfaces,streetFinish,colliders);
+  telemetry.report('inariParking',inariParking?.report??null);
   await checkpoint('buildEntranceBicycleSurfaceCollar');
   telemetry.report('bicycleSurfaceCollar',buildEntranceBicycleSurfaceCollar(root,features,surfaces,surfaces.terrainHeight));
   await checkpoint('buildGishikidenAccessSurface');
@@ -849,6 +861,9 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('buildKiyohashi');
   const kiyohashi=buildKiyohashi(root,surfaces,legacy.materials,colliders,features);
   telemetry.report('kiyohashi',kiyohashi);
+  await checkpoint('buildKiyotaki');
+  const kiyotaki=buildKiyotaki(root,surfaces,legacy.materials,colliders,features);
+  telemetry.report('kiyotaki',kiyotaki);
   await checkpoint('buildMitsuFrontageAprons');
   const mitsuFrontageAprons=buildMitsuFrontageAprons(root,features,surfaces,legacy.materials,renderedTerrainPositions);
   telemetry.report('mitsuFrontageAprons',mitsuFrontageAprons);
@@ -998,8 +1013,8 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     let candidate=null,route=null;const routeColliders=[],railColliders=[];
     try{
       const stationSpec=createInariStationArrivalSpec(features,surfaces),crossingSpec=createKeihanJrCrossingSpec(features,surfaces,stationSpec);
-      keihanRail=crossingSpec?buildKeihanJrCrossingDetail(root,features,surfaces,railColliders,{spec:crossingSpec}):null;
-      candidate=buildInariStationArrival(root,legacy.materials,features,surfaces,{spec:stationSpec,northRailStart:keihanRail?.built?crossingSpec.source.northRailStart:undefined});
+      keihanRail=crossingSpec?buildKeihanJrCrossingDetail(root,features,surfaces,railColliders,{spec:crossingSpec,streetFinish}):null;
+      candidate=buildInariStationArrival(root,legacy.materials,features,surfaces,{spec:stationSpec,south:keihanRail?.built?crossingSpec.south:null,streetFinish});
       route=candidate.built?buildInariStationRoute(root,features,surfaces,legacy.materials,routeColliders,candidate.spec):null;
     }catch(error){candidate?.group?.removeFromParent();route?.group?.removeFromParent();keihanRail?.group?.removeFromParent();keihanRail=null;candidate=null;route=null;inariBuildError=error.message;}
     if(candidate?.built&&route?.built){
@@ -1029,7 +1044,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const keihanColliders=[];
   try{
     keihanStation=buildKeihanStation(root,legacy.materials,features,surfaces,{platformLight:await platformLight});
-    keihanApproach=keihanStation.built?buildKeihanApproach(root,features,surfaces,legacy.materials,keihanColliders,keihanStation.spec,{externalCrossingDevices:!!keihanRail?.built}):null;
+    keihanApproach=keihanStation.built?buildKeihanApproach(root,features,surfaces,legacy.materials,keihanColliders,keihanStation.spec,{streetFinish,externalCorner:inariParking?.corner,externalCrossingDevices:!!keihanRail?.built}):null;
     if(!keihanStation.built||!keihanApproach?.built)throw Error('Keihan platform or public approach unavailable');
     keihanCrossing=buildKeihanCrossing(keihanStation.group,keihanStation.spec,features,surfaces,keihanColliders);
     telemetry.report('keihanCrossing',keihanCrossing);
@@ -1046,6 +1061,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('buildKeihanEastParking');
   const keihanEastParking=buildKeihanEastParking(root,features,surfaces,legacy.materials,colliders,keihanStreetContext.merchantEmitters);
   if(keihanEastParking.grill)keihanStreetContext.grill=keihanEastParking.grill;
+  if(entranceNeighborhood.inaKiosk)keihanStreetContext.inaKiosk=entranceNeighborhood.inaKiosk;
   telemetry.report('keihanEastParking',{built:keihanEastParking.built,triangles:keihanEastParking.triangles,reason:keihanEastParking.reason});
   telemetry.report('keihanStation',keihanStation?{built:true,stats:keihanStation.stats,revision:keihanStation.spec.revision}:{built:false,reason:keihanError});
   telemetry.report('keihanApproach',keihanApproach?{built:true,triangles:keihanApproach.triangles,drawBatches:keihanApproach.drawBatches}:{built:false});
@@ -1178,7 +1194,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('registeredZenShelters');
   const zenShelters=registeredZenShelters({features,colliders,mitsurugi:mappedRoofCanopies,okusha:okushaMappedSheltersR102,yotsutsuji:yotsutsujiContextR95});
   const buildingOwners = [
-    kandakaraShrine, yakurikiTrail, mitsurugiCafe, mappedRoofCanopies, azumamaroAnnexes, peakCourts, gozendaniCourts, kiyohashi,
+    kandakaraShrine, yakurikiTrail, mitsurugiCafe, mappedRoofCanopies, azumamaroAnnexes, peakCourts, gozendaniCourts, kiyohashi, kiyotaki,
     keihanUrasando, keihanStreetContext, canalNeighborhood, keihanStation, keihanFrontages,
     inariStationFrontage, inariStation, inariStationRoute, okushaMappedSheltersR102, okushaHillside,
     kumatakaRegistrationR97, restBoundaryR96, shinkosuiWellR96, mappedChojaR95,
@@ -1193,6 +1209,6 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     stationPlacement.placed ? [mappedStationId] : [], omatsuAltar ? [omatsuAltar.osm] : [],
     teaHouses.map(shop => shop.id), yotsutsuji.westBuilding?[yotsutsuji.westBuilding.id]:[]
   ], anchors);
-  return {root,architecturalSurfaces,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(stationHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
+  return {root,streetFinish,inariParking,architecturalSurfaces,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(stationHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
     excludesBuilding};
 }

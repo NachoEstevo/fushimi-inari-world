@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {SUN_DIRECTIONS,GOLDEN_ATMOSPHERE} from './atmosphere-profile.mjs';
 import {normalizeVisualLook} from './visual-look.mjs';
 import {cloudScattering,loadSkyScatter,paintSkyLight} from './sky-scattering.mjs';
+import {createInariRidge} from './inari-ridge.mjs';
 import {createPaintedClouds} from './aozora-clouds.mjs';
 import {HORIZON_COLORS,HAZE_COLORS} from './viewing-distance.mjs';
 import {float,vec3,mix,sin,exp,smoothstep,uv,uniform,instancedBufferAttribute,varying,screenDPR} from 'three/tsl';
@@ -42,20 +43,34 @@ export function skyPalette(mode,look){
   const [zenith,middle,authored,lit,shade]=(CREATIVE_SKY_PALETTES[normalizeVisualLook(look)]??SKY_PALETTES)[key];
   return {mode:key,zenith,middle,horizon:authored===HORIZON_COLORS[key]?HAZE_COLORS[key]:authored,lit,shade};
 }
-export function installSky(scene,camera){
-  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=1024;
+// Keep the original angular texel density and discard the blank southern
+// hemisphere. The furthest painted bank reaches row 528, below the horizon.
+// Clamp-to-edge samples zero coverage outside it, including under the camera.
+const domeRows=640,cloudRows=544;
+function skySphere(radius,rows){
+  const sphere=new THREE.SphereGeometry(radius,48,24);
+  const tex=sphere.attributes.uv;
+  for(let i=0;i<tex.count;i++)tex.setY(i,1-(1-tex.getY(i))*1024/rows);
+  return sphere;
+}
+
+export function installSky(scene,camera,terrain){
+  const ridge=createInariRidge(camera,terrain);
+  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=domeRows;
   const ctx=canvas.getContext('2d'),texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
+  // This layer is a smooth gradient, a halo and one small lunar disc.
+  texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
   const material=new THREE.MeshBasicMaterial({map:texture,side:THREE.BackSide,depthWrite:false,toneMapped:false,fog:false});
-  const dome=new THREE.Mesh(new THREE.SphereGeometry(6000,48,24),material);
+  const dome=new THREE.Mesh(skySphere(6000,domeRows),material);
   dome.name='Atmosphere · sparse clouds';dome.frustumCulled=false;dome.renderOrder=-100;
   scene.add(dome);
-  const cloudCanvas=document.createElement('canvas');cloudCanvas.width=2048;cloudCanvas.height=1024;
+  const cloudCanvas=document.createElement('canvas');cloudCanvas.width=2048;cloudCanvas.height=cloudRows;
   const cloudCtx=cloudCanvas.getContext('2d'),cloudTexture=new THREE.CanvasTexture(cloudCanvas);
   cloudTexture.colorSpace=THREE.SRGBColorSpace;
   const scatter=cloudScattering(cloudTexture),cloudMaterial=scatter.material;
-  let volume=null,volumeStatus='loading';
-  const clouds=new THREE.Mesh(new THREE.SphereGeometry(5800,48,24),cloudMaterial);
+  let volume=null,volumeStatus='loading',cloudSource=null;
+  const clouds=new THREE.Mesh(skySphere(5800,cloudRows),cloudMaterial);
   clouds.name='Drifting sky clouds';clouds.frustumCulled=false;clouds.renderOrder=-95;scene.add(clouds);
   const sunRadius=uv().sub(.5).length();
   const sunCore=float(1).sub(smoothstep(SUN_CORE_RADIUS_UV-.006,SUN_CORE_RADIUS_UV+.005,sunRadius));
@@ -109,6 +124,7 @@ export function installSky(scene,camera){
     gradientRange.value.set(.015+.013*weight,.115-.019*weight);
   }
   function paint(){
+    ridge?.set(mode,look);
     stars.visible=mode==='night';sunDisc.visible=mode!=='night';
     baseTint.set(mode==='gold'?GOLDEN_ATMOSPHERE.disc:'#fff4d0');
     baseCenter.set(mode==='gold'?'#ffb16a':'#fff9e6');
@@ -129,11 +145,17 @@ export function installSky(scene,camera){
     gradient.addColorStop(.51,horizon);gradient.addColorStop(1,horizon);
     ctx.fillStyle=gradient;ctx.fillRect(0,0,2048,1024);
     paintSkyLight(ctx,SKY_SUN_DIRECTIONS[mode],mode);
-    cloudCtx.clearRect(0,0,2048,1024);
-    const painted=look==='aozora'&&paintedClouds.paint(cloudCtx);
-    if(!painted&&volume)cloudCtx.drawImage(volume,0,0,2048,512);
+    const painted=look==='aozora'&&paintedClouds.stats.status==='ready';
+    const source=painted?paintedClouds:volume;
+    // The time of day relights the same cloud data entirely with uniforms.
+    if(cloudSource!==source){
+      cloudCtx.clearRect(0,0,2048,cloudRows);
+      if(painted)paintedClouds.paint(cloudCtx);
+      else if(volume)cloudCtx.drawImage(volume,0,0,2048,512);
+      cloudSource=source;cloudTexture.needsUpdate=true;
+    }
     scatter.set(mode,painted,lit,shade);
-    texture.needsUpdate=true;cloudTexture.needsUpdate=true;
+    texture.needsUpdate=true;
   }
   function setMode(value){
     const next=Object.hasOwn(SKY_PALETTES,value)?value:'day';
@@ -152,13 +174,14 @@ export function installSky(scene,camera){
     volume=bitmap;volumeStatus=bitmap?'ready':'unsupported';
     if(bitmap&&!(look==='aozora'&&paintedClouds.stats.status==='ready'))paint();
   }).catch(()=>{volumeStatus='unavailable';});
-  return {setMode,setLook,sunDisc,get naturalSunset(){return mode==='gold'&&look==='natural';},
+  return {setMode,setLook,sunDisc,ridge,get naturalSunset(){return mode==='gold'&&look==='natural';},
     setSpriteHaloStrength(value){if(value!==spriteHaloStrength.value){spriteHaloStrength.value=value;updateDiscColors();}},
-    get stats(){return {...paintedClouds.stats,look,mode,volumeStatus,canvasBytes:2*2048*1024*4};},dispose(){
+    get stats(){return {...paintedClouds.stats,look,mode,volumeStatus,canvasBytes:(domeRows+cloudRows)*2048*4};},dispose(){
     if(disposed)return;disposed=true;paintedClouds.dispose();volume?.close?.();volume=null;
     for(const object of [dome,clouds,sunDisc,stars]){scene.remove(object);if(object===dome||object===clouds)object.geometry.dispose();object.material.dispose();}
-    texture.dispose();cloudTexture.dispose();
+    ridge?.dispose();texture.dispose();cloudTexture.dispose();
   },update(){
+    ridge?.update();
     const seconds=performance.now()/1000,scale=skyDistanceScale(camera.far);
     dome.scale.setScalar(scale);clouds.scale.setScalar(scale);distanceScale.value=scale;
     // The opaque core occupies 22% of the sprite. Enlarge that core at sunset

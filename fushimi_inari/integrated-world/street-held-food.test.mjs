@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {appendStreetFood} from './keihan-street-food.mjs';
 import {createStreetHeldFood} from './street-held-food.mjs';
 
 test('replacing a snack during a bite restores Eat; blocked views pause consumption and disposal borrows GPU resources',()=>{
@@ -24,4 +25,37 @@ test('a failing consumption listener cannot count another bite or leave the anim
  food.collect({kind:'senbei',itemId:'fox-senbei'});food.eat();
  for(let i=0;i<15;i++)try{food.update(.1);}catch(error){assert.equal(error.message,'listener');}
  assert.equal(notices,1);assert.equal(food.stats.bites,1);assert.equal(food.stats.eating,false);food.dispose();
+});
+
+
+test('all servings fit above narrow phone prompts without covering the thumb pad',()=>{
+ const camera=new THREE.PerspectiveCamera(45,1,.2,12000),scene=new THREE.Scene();
+ const material=new THREE.MeshBasicMaterial(),items=[];
+ const commerce={createServing(kind,itemId){
+  const model=new THREE.Group();
+  appendStreetFood({put:g=>model.add(new THREE.Mesh(g,material))},kind,itemId,{packaged:true});
+  items.push({kind,itemId});return model;
+ }};
+ const food=createStreetHeldFood({scene,camera,commerce,document:null});
+ const point=new THREE.Vector3();
+ for(const [w,h] of [[320,568],[390,844],[540,720],[844,390],[1364,720]]){
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  for(const item of items){
+   food.collect(item);food.update(0);
+   for(const raised of [false,true]){
+    if(raised){food.eat();for(let i=0;i<11;i++)food.update(.05);}
+    scene.updateMatrixWorld(true);
+    food.group.traverseVisible(o=>{
+     if(!o.isMesh)return;
+     const p=o.geometry.attributes.position;
+     for(let i=0;i<p.count;i++){
+      point.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).project(camera);
+      assert.ok(Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1,item.kind+' in frame');
+      if(!raised&&w<h)assert.ok(point.y>-.40&&point.y<.60&&point.x>0,item.kind+' above touch actions');
+     }
+    });
+   }
+  }
+ }
+ food.group.traverse(o=>o.geometry?.dispose());food.dispose();material.dispose();
 });

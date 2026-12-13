@@ -24,6 +24,7 @@ const visitorLines={
  default:['Hello. Enjoy your walk.','Have you been up the mountain before?','I think I’ll walk a little farther today.']
 };
 const vendorLines={
+ ina:['Here you go. Uji matcha, cool and a little bitter.','See that little peak? A quick twist does it.','You’re back! Try a bite of the cone with it.'],
  senbei:['Mind the ears. They’re the crispiest part.','Another fox! My daughter always saves the nose for last.','I always start with the ears.'],
  'soft-serve':['There you go. Catch that little drip!','I hold my breath for the last little curl.','The last bit in the cone is my favorite.'],
  grill:['Still warm from the grill. The glaze is sticky.','Hear that sizzle? That’s the second coat.','I save the toasty ones for myself.'],
@@ -31,6 +32,7 @@ const vendorLines={
  default:['Welcome. Take your time.','A little snack for the walk?','I’ll have that ready in a moment.']
 };
 const eveningLines={
+ ina:['Matcha for a quiet evening.','I can hear trains between orders.','Here you are. Watch that little drip.'],
  yatai:['A warm bite under the lanterns.','I can hear the train between batches.','The edges get crisp first. Try one.'],
  senbei:['A fox cracker for the train ride?','I wrap the ears first so they don’t break.','I save the little pieces for my tea.'],
  'soft-serve':['It’s cooler now. I can take my time with the swirl.','The last turn makes that little peak.','My first cone leaned so far it fell over.'],

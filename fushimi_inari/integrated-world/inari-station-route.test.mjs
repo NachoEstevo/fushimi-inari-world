@@ -61,6 +61,26 @@ test('visible tops support continuous outbound and return walks with no rail col
  const again=buildInariStationRoute(root,features,surfaces,{},colliders);assert.equal(again.group,result.group);assert.equal(root.children.length,1);assert.equal(colliders.length,result.collidersAdded);
 });
 
+test('the oblique warning strip continues from the last tread to the street apron',()=>{
+ const layout=inariStationRouteLayout(features,surfaces);
+ const route=buildInariStationRoute(new THREE.Group(),features,surfaces);
+ route.group.updateMatrixWorld(true);
+ const stone=route.group.getObjectByName('Exit landing three steps and south ramp');
+ assert.ok(stone.geometry.attributes.uv.array.every(v=>v>0&&v<1));
+ const down=new THREE.Vector3(0,-1,0);
+ for(const v of [-1.6,0,1.6]){
+  const samples=[];
+  for(const u of [1.4995,1.5005]){
+   const [x,z]=layout.local(u,v),y=route.surfaceHeight(x,z);
+   const ray=new THREE.Raycaster(new THREE.Vector3(x,y+.5,z),down);
+   const hit=ray.intersectObject(stone)[0];
+   assert.ok(hit&&Math.abs(y-hit.point.y)<.001);
+   samples.push(hit.uv);
+  }
+  assert.ok(samples[0].distanceTo(samples[1])<.0003);
+ }
+});
+
 test('ramp stays walkable between observed rails and has matching visual support',()=>{
  const layout=inariStationRouteLayout(features,surfaces),root=new THREE.Group(),colliders=[],result=buildInariStationRoute(root,features,surfaces,{},colliders),world=new SpatialCollisionWorld();for(const c of colliders)world.addCylinder(...c.args);
  for(let v=3.3;v<=12.6;v+=.1){const [x,z]=layout.local(.6,v),y=result.surfaceHeight(x,z),solved=world.resolvePlayer(x,y+1.7,z);assert.ok(Number.isFinite(y));assert.ok(Math.hypot(solved.x-x,solved.z-z)<1e-7);assert.ok(result.topTriangles.some(t=>{const h=triangleHeight(x,z,t);return h!==null&&Math.abs(h-y)<.001;}));}

@@ -48,3 +48,23 @@ test('terrain-only gravel streams into the Texture already captured by TSL', {sk
  assert.equal(requests.length,1);assert.equal(map.image.width,8);assert.equal(material.terrainGravelMap,map);
  assert.equal(stream.stats.users,1);
 });
+
+test('three final terrain weights share a vertex word after the stone shoulders are set',
+ {skip:Number(THREE.REVISION)<180},async()=>{
+ const {packTerrainWeights}=await import('./terrain-weights.mjs');
+ const n=80001,geometry=new THREE.BufferGeometry(),position=new THREE.BufferAttribute(new Float32Array(n*3),3);
+ const w=Float32Array.from({length:n},(_,i)=>i/(n-1)),grass=w.slice().reverse();
+ const apron=w.map((v,i)=>i%3?.065:1);
+ geometry.setAttribute('position',position);
+ geometry.setAttribute('entranceGround',new THREE.BufferAttribute(apron,1));
+ let slices=0;
+ await packTerrainWeights(geometry,w,grass,async()=>{slices++;});
+ assert.equal(slices,3);assert.equal(geometry.attributes.position,position);
+ assert.equal(geometry.attributes.entranceGround,undefined);
+ const t=geometry.attributes.terrainWeights;
+ assert.equal(t.array.byteLength,n*4);
+ for(let i=0;i<n;i++){
+  if(Math.max(Math.abs(t.getX(i)-w[i]),Math.abs(t.getY(i)-grass[i]),Math.abs(t.getZ(i)-apron[i]))>.501/255)
+   assert.fail('incorrect terrain channel at '+i);
+ }
+});

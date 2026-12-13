@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {finishRoadSurface} from './street-finish.mjs';
+import {pathFootprint} from './path-frame.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
 import {clipConvex,subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
 
@@ -12,13 +14,20 @@ function triangles(points){
 }
 // Mapped vehicle and bicycle parking footprints only. Ground remains unchanged: the thin paved
 // surface follows it; buildings and all existing path corridors have precedence.
-export function buildEntranceAreaSurfaces(root,data,features,ground){
+export function buildEntranceAreaSurfaces(root,data,features,ground,streetFinish,network){
   const ways=(Array.isArray(data)?data:data.ways??[]).filter(w=>entranceParkingIds.includes(w.id));
   if(!ways.length)return null;
   const exclusions=[];
   const exclude=p=>exclusions.push({points:p,bounds:bounds(p)});
   for(const building of features.buildings)for(const triangle of triangles(building.points.map(p=>[p[0],p[2]])))exclude(triangle);
+  // Remove precisely the same mitres that the street renderer emits.
+  // Otherwise a 13 cm stripe of excavated ground shows along every aisle.
+  const aisles=new Set(features.paths.filter(p=>p.tags.service==='parking_aisle').map(p=>p.id));
+  for(const [i,s]of (network?.segments??[]).entries()){
+    if(aisles.has(s.id))exclude(pathFootprint(network.segments,i));
+  }
   for(const path of features.paths){
+    if(network?.segments&&aisles.has(path.id))continue;
     const radius=pathWidth(path.tags)/2+.13;
     for(let i=1;i<path.points.length;i++){
       const a=path.points[i-1],b=path.points[i],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);if(length<.01)continue;
@@ -26,7 +35,7 @@ export function buildEntranceAreaSurfaces(root,data,features,ground){
       exclude([[a[0]+nx,a[2]+nz],[b[0]+nx,b[2]+nz],[b[0]-nx,b[2]-nz],[a[0]-nx,a[2]-nz]]);
     }
   }
-  const positions=[],uv=[],reports=[],grid=2,offset=.025;
+  const positions=[],reports=[],grid=2,offset=.025;
   for(const way of ways){
     const source=triangles(way.points),wayBounds=bounds(way.points),cuts=exclusions.filter(e=>overlaps(wayBounds,e.bounds));
     let area=0,triangleCount=0;
@@ -47,8 +56,12 @@ export function buildEntranceAreaSurfaces(root,data,features,ground){
             if(Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))<1e-5)continue;
             // Counterclockwise x/z order faces down in Three's y-up coordinates.
             for(const p of [piece[0],piece[i+1],piece[i]]){
-              const y=ground(p[0],p[1])+offset;if(!Number.isFinite(y))throw Error('Nonfinite mapped parking surface elevation');
-              positions.push(p[0],y,p[1]);uv.push(p[0]/3,p[1]/3);
+              // End at the existing road lip. The DEM roadbed is cut
+              // lower than its visible ribbon, even just outside it.
+              const edge=network?.sample(p[0],p[1]);
+              const y=edge&&aisles.has(edge.segment.id)?edge.height:ground(p[0],p[1])+offset;
+              if(!Number.isFinite(y))throw Error('Nonfinite mapped parking surface elevation');
+              positions.push(p[0],y,p[1]);
             }
             triangleCount++;
           }
@@ -58,12 +71,18 @@ export function buildEntranceAreaSurfaces(root,data,features,ground){
     reports.push({id:way.id,area,triangles:triangleCount,materialSource:way.id==='way/264074614'?'2021 photograph IMG_7698_20210405 shows dark asphalt inside bicycle entrance; extending finish across mapped recess is inferred':way.tags.surface==='asphalt'?'OSM surface tag':'inferred asphalt from four mapped asphalt parking aisles'});
   }
   if(!positions.length)return null;
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');
-  let seed=541;const pixels=ctx.createImageData(128,128);
-  for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const value=92+(seed%15);pixels.data[i]=value;pixels.data[i+1]=value+1;pixels.data[i+2]=value;pixels.data[i+3]=255;}ctx.putImageData(pixels,0,0);
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4;
-  const material=new THREE.MeshStandardMaterial({color:'#ffffff',map,roughness:1,side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.computeVertexNormals();geometry.computeBoundingSphere();
-  const mesh=new THREE.Mesh(geometry,material);mesh.name='Mapped entrance parking terrain-conforming asphalt';mesh.castShadow=mesh.receiveShadow=false;
-  mesh.userData={ways:reports,grid,offset,precedence:'Existing paths and building footprints subtracted exactly; parking sits 0.025m above unchanged ground, below ordinary roadbed offsets',provenance:'entrance-surfaces-r54.json OSM parking polygons; NPC asphalt explicit, south parking material inferred from mapped asphalt aisles. No terrain flattening or new grass.'};root.add(mesh);return mesh;
+  // Reuse the same mineral grain as the access lane, continuous in metres.
+  // A neutral average keeps the paved recess legible if its map is absent.
+  const material=new THREE.MeshStandardMaterial({
+    color:'#626665',roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+  });
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.computeVertexNormals();geometry.computeBoundingSphere();
+  finishRoadSurface(geometry,material,streetFinish);
+  if(streetFinish?.aggregate)material.color.set('#c9cfcb');
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.name='Mapped entrance parking terrain-conforming asphalt';
+  mesh.receiveShadow=true;
+  mesh.userData={ways:reports,grid,offset,precedence:'Existing paths and building footprints subtracted exactly; parking sits 0.025m above unchanged ground except where it joins a service-aisle edge',provenance:'entrance-surfaces-r54.json OSM parking polygons; NPC asphalt explicit, south parking material inferred from mapped asphalt aisles. No terrain flattening or new grass.'};root.add(mesh);return mesh;
 }

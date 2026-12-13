@@ -21,7 +21,8 @@ function assertStreetBudget(built){
  assert.equal(local.drawBatches,1);
  assert.ok(local.triangles>0&&local.triangles<6500);
  assert.equal(built.drawBatches-local.drawBatches,6);
- assert.ok(built.triangles-local.triangles<32000);
+ assert.ok(built.northTriangles>=0&&built.northTriangles<5000);
+ assert.ok(built.triangles-local.triangles-built.northTriangles<32000);
 }
 
 test('walking neighborhood retains complete mapped footprints without taking other owners',()=>{
@@ -29,7 +30,13 @@ test('walking neighborhood retains complete mapped footprints without taking oth
  assert.equal(built.built,true);assert.ok(built.builtIds.length>=110);assertStreetBudget(built);assert.ok(built.drawBatches<=8);
  const otherOwners=[...KEIHAN_BUILDING_IDS,...keihanFrontageIds,'way/795552041','way/952687107',...entranceNeighborhoodLayout(features).records.map(r=>r.id)];
  assert.ok(otherOwners.every(id=>!built.builtIds.includes(id)));
- for(const r of built.records){assert.deepEqual(r.points,features.buildings.find(b=>b.id===r.id).points.slice(0,-1));assert.ok(r.center[0]>=-360&&r.center[0]<-160);assert.ok(r.center[1]>=-320&&r.center[1]<=35);}
+ const north=[295577529,295577530,295577532,295577539,295577540].map(n=>'way/'+n);
+ assert.deepEqual(built.records.filter(r=>r.center[0]>=-160).map(r=>r.id).sort(),north);
+ for(const r of built.records){
+  assert.deepEqual(r.points,features.buildings.find(b=>b.id===r.id).points.slice(0,-1));
+  assert.ok(r.center[0]>=-360&&(r.center[0]<-160||north.includes(r.id)));
+  assert.ok(r.center[1]>=-320&&r.center[1]<=35);
+ }
  assert.equal(JSON.stringify(features),before);assert.equal(buildKeihanStreetContext(root,features,surfaces,{},colliders).group,built.group);assert.equal(root.children.length,1);assert.equal(colliders.length,built.collidersAdded);
  let lights=0;root.traverse(o=>{if(o.isLight)lights++;if(o.isMesh)assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite));});assert.equal(lights,0);
 });

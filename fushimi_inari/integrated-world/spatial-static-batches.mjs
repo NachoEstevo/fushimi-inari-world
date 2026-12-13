@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {indexStaticTriangles} from './static-vertex-index.mjs';
+import {indexStaticTriangles,packStaticVectors} from './static-vertex-index.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Late builders can attach translated groups after an earlier world update.
@@ -46,6 +46,7 @@ export function batchStaticScene(root,retained=new Set(),cellSize=128,residencyR
   // Only new batches are ours to rewrite. Singletons may still serve as
   // original sources for colliders, animation or other placements.
   indexStaticTriangles(merged);
+  packStaticVectors(merged);
   const mesh=new THREE.Mesh(merged,objects[0].material);
   mesh.name=`Static sector ${cell.join(',')}`;mesh.userData.staticSector=cell;
   mesh.castShadow=objects[0].castShadow;mesh.receiveShadow=objects[0].receiveShadow;

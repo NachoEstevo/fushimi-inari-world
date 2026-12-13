@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installDrinkMachineService} from './drink-machine-service.mjs';
-function fixture(doc=null){
+function fixture(doc=null,announce){
  const sounds=[],state={selected:0,phase:'ready'},events=[],original={directAction(){state.phase='ready';events.push(state.selected);return {event:{type:'drink.collected'}};}};
  const machine={spec:{id:'station',position:[0,0,0]},group:{userData:{interactable:original}},controller:{state,select(){state.selected=(state.selected+1)%4;},dispense(){state.phase='dispensed';}}};
- let blocked=false;const api=installDrinkMachineService({commerce:{machines:[machine]},camera:{position:{x:0,y:1.7,z:1}},walker:{mode:'walk',pause(){}},document:doc,onSound:event=>sounds.push(event),getBlocked:()=>blocked});
+ let blocked=false;const api=installDrinkMachineService({commerce:{machines:[machine]},camera:{position:{x:0,y:1.7,z:1}},walker:{mode:'walk',pause(){}},document:doc,announce,onSound:event=>sounds.push(event),getBlocked:()=>blocked});
  return {api,machine,original,events,sounds,blocked:v=>blocked=v};
 }
 test('selection dispenses the chosen product only after preparation and collection remains owned by commerce',()=>{
@@ -32,4 +32,30 @@ test('physical collection and foley follow accepted actions, never cancelled or 
  f.api.update(.1,{blocked:true});assert.equal(f.sounds.length,1);for(let i=0;i<18;i++)f.api.update(.1);
  assert.deepEqual(f.sounds.map(s=>s.type),['vending.select','vending.dispense']);assert.deepEqual(f.sounds[0].position,[0,0,0]);
  assert.equal(f.api.collect('station').event.type,'drink.collected');assert.equal(f.api.collect('station'),null);f.api.dispose();
+});
+
+test('the live walking prompt replaces timed notices and repeated preparation messages',()=>{
+ const d=documentFixture(),messages=[];
+ d.doc.getElementById=id=>id==='interaction-hint'?{}:null;
+ const f=fixture(d.doc,text=>messages.push(text)),data=f.machine.group.userData.interactable;
+ assert.equal(data.vending,true);
+ assert.equal(f.api.open('station'),true);
+ d.nodes.find(n=>n.tag==='div').children[2].onclick();
+ assert.equal(data.prompt,'Preparing drink');
+ assert.equal(data.directAction(),'');
+ for(let i=0;i<18;i++)f.api.update(.1);
+ assert.equal(data.prompt,'Collect drink');
+ assert.equal(data.directAction().event.type,'drink.collected');
+ assert.equal(data.prompt,'Choose a drink');
+ assert.deepEqual(messages,[]);
+ f.api.dispose();
+});
+
+test('a host without walking prompts still hears preparation and collection once',()=>{
+ const messages=[],f=fixture(null,text=>messages.push(text));
+ assert.equal(f.api.order('station','coffee'),true);
+ assert.equal(f.api.order('station','coffee'),false);
+ for(let i=0;i<23;i++)f.api.update(.1);
+ assert.deepEqual(messages,['Your drink is on its way.','Your drink is ready.']);
+ f.api.dispose();
 });

@@ -1,14 +1,38 @@
+import {matchesStreetSurvey} from './keihan-street-survey.mjs';
 import {inariStreetParcel} from './inari-street-survey.mjs';
+
+// Survey controls for the little metal shed and the returns on the alley.
+// The shed has no CityGML match. The 103 match has under 50% overlap.
+const parking={
+ 'way/305215301':[-84.428,53.578,-90.467,50.25,4,3.16,'shed',true],
+ 'way/795552619':[-115.134,80.384,-111.038,80.406,8,4.6,'wing'],
+ 'way/795552102':[-109.25,79.571,-101.067,87.497,10,3.5,'store'],
+ 'way/795552103':[-95.065,79.749,-87.721,82.321,8,6.2,'house',true],
+ 'way/795552622':[-95.183,85.928,-90.412,94.132,4,6.6,'return']
+};
+
+function parkingRecord(b,points,alley){
+ const row=parking[b.id];
+ if(!row||b.tags?.building!=='yes'||b.tags.height||b.tags['building:levels']||!matchesStreetSurvey(points,row))return null;
+ if(row[6]!=='shed'&&!alley)return null;
+ const height=row[5],heightSource=row[7]?'estimated from roof and adjacent lots':'PLATEAU 2025 measured height';
+ return {id:b.id,points,height,heightSource,parking:row[6],publicFacadeEdge:null};
+}
 
 // Retain the three remaining authored southern shop assets pending source-led replacement.
 // These positions are only an overlap exclusion, never geographic authority.
 const oldShopCenters=[[-89.16,20.07],[-78.68,19.45],[-68.70,18.85]];
 export function entranceNeighborhoodLayout(features){
  const records=[],skipped=[];
+ const alley=features.paths?.find(p=>p.id==='way/305218202')?.points;
+ const verified=alley?.length===5&&alley[1][0]===-119.458&&alley[1][2]===78.035&&alley[2][0]===-95.968&&
+  alley[2][2]===78.903&&alley[3][0]===-96.223&&alley[3][2]===97.182;
  for(const building of features.buildings){
   if(building.tags?.building==='roof')continue; // An open mapped canopy does not justify solid walls.
   const points=building.points.slice(0,-1);if(points.length<3)continue;
   const cx=points.reduce((n,p)=>n+p[0],0)/points.length,cz=points.reduce((n,p)=>n+p[2],0)/points.length;
+  const lot=parkingRecord(building,points,verified);
+  if(lot){records.push({...lot,center:[cx,cz]});continue;}
   const station=inariStreetParcel(building.id,points);
   const north=cx>=-160&&cx<=-18&&cz>=-100&&cz<=0,south=cx>=-160&&cx<=-20&&cz>=20&&cz<=65;if(!north&&!south&&!station)continue;
   // Conservative rectangle tests cover each retained shop's approximately

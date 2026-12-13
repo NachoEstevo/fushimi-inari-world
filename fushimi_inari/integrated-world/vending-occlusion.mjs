@@ -10,7 +10,7 @@ export function createVendingOcclusion(colliders=[],machines=[]){
    const a=collider.args;if(!Array.isArray(a))continue;
    if(collider.type==='box'){
     const [x,z,w,d,yaw=0,lo=-100,hi=500,tag]=a;
-    if((tag==='keihan-platform-vending'||tag==='keihan-street-vending')&&Math.hypot(x-mx,z-mz)<.03)continue;
+    if((tag==='keihan-platform-vending'||tag==='keihan-street-vending'||tag==='photo_mio_drinks_machine')&&Math.hypot(x-mx,z-mz)<.03)continue;
     if(Math.hypot(x-mx,z-mz)>Math.hypot(w,d)+4)continue;
     near.push({inverse:new Matrix4().compose(new Vector3(x,0,z),new Quaternion().setFromAxisAngle(axis,yaw),scale).invert(),box:new Box3(new Vector3(-w,lo,-d),new Vector3(w,hi,d))});
    }else if(collider.type==='cylinder'){

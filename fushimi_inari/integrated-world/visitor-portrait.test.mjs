@@ -88,3 +88,26 @@ test('a close conversation keeps the gaze on a listener at different heights and
   for(const m of materials)m.dispose();asset.dispose();
  }
 });
+
+test('the three rigs carry warm shade under the fringe, jaw and sleeves in their original color slots',async()=>{
+ for(const name of visitorFiles){
+  const asset=await portrait(name,1),surfaces={};
+  asset.scene.traverse(o=>{if(o.isMesh)surfaces[o.material.name]=o;});
+  const sample=(mesh,y,x=0)=>{
+   const {position:p,color}=mesh.geometry.attributes;
+   assert.ok(color.normalized&&color.array instanceof Uint8Array);
+   for(let i=0;i<p.count;i++){
+    if(Math.abs(p.getY(i)-y)<.001&&Math.abs(p.getX(i)-x)<.004&&p.getZ(i)>0){
+     assert.equal(color.getW(i),1);return color.getY(i);
+    }
+   }
+   assert.fail('missing profile sample at '+x+', '+y);
+  };
+  const skin=surfaces.Skin,top=surfaces.Shirt??surfaces.Clothes;
+  const cheek=sample(skin,2.247),forehead=sample(skin,2.422),neck=sample(skin,2.024);
+  for(const shade of [forehead,neck])assert.ok(shade>cheek*.25&&shade<cheek*.72);
+  assert.ok(sample(top,1.69,.315)<sample(top,1.69)*.62);
+  assert.equal(skin.material.map,null);
+  asset.dispose();
+ }
+});

@@ -41,6 +41,26 @@ test('physical corridor supports both directions and shoulder offsets with no co
  assert.ok(count>10000);assert.ok(maxStep<.06,'height discontinuity '+maxStep);
 });
 
+test('both oblique abutments meet the street without exposed wedges of terrain',()=>{
+ const {result}=make(),b=keihanApproachLayout(features,surfaces).bridge;
+ for(const [x,z]of [[-212.17,-83.005],[-212.091,-82.978],b.local(-.4,3.54),b.local(b.length+.18,2.77)]){
+  const h=result.surfaceHeight(x,z);
+  assert.ok(Number.isFinite(h)&&Math.abs(h-b.height(x,z))<.045);
+ }
+ assert.equal(result.drawBatches,8);
+ assert.ok(result.triangles<6000);
+ const fixtures=result.group.getObjectByName('Keihan approach dark').geometry.attributes.position;
+ for(let u=2;u<b.length;u+=3.4){
+  const [x,z]=b.local(u,3.2);
+  let foot=0;
+  for(let i=0;i<fixtures.count;i++){
+   const radial=Math.hypot(x-fixtures.getX(i),z-fixtures.getZ(i));
+   if(radial>.11&&radial<.14&&Math.abs(fixtures.getY(i)-b.height(x,z))<.03)foot++;
+  }
+  assert.ok(foot>=8,'support plate on deck');
+ }
+});
+
 test('bridge floor sampler matches downward rays and rail colliders block canal-side exits',()=>{
  const {root,result:r,world}=make(),layout=keihanApproachLayout(features,surfaces),b=layout.bridge;
  for(let u=1;u<b.length-1;u+=.7)for(const v of [-2,0,2,4.5,5.5]){const [x,z]=b.local(u,v),y=r.surfaceHeight(x,z);if(y===null)continue;const ray=new THREE.Raycaster(new THREE.Vector3(x,y+.1,z),new THREE.Vector3(0,-1,0),0,.2),hit=ray.intersectObject(root,true)[0];assert.ok(hit,'no rendered support '+[x,z]);assert.ok(Math.abs(hit.point.y-y)<.015);}

@@ -50,12 +50,12 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
   const state=createStreetFoodOrder(site.kind),owner=new THREE.Group(),models=new Map();owner.name='Street food service · '+site.id;owner.position.fromArray(site.position);
   for(const item of state.menu){const model=commerce.createServing(site.kind,item.id);if(!model)continue;place(model,site);model.rotation.y=Math.atan2(site.position[0]-site.counterPosition[0],site.position[2]-site.counterPosition[2]);model.visible=false;owner.add(model);models.set(item.id,model);preparationRoots.push(...(model.userData.preparationRoots??[model]));}
   if(!models.size)continue;
-  const data={language:'en',title:site.name,proximity:true,focus:site.focus,reach:3.1,cooldownMs:450,directAction:()=>interact(site.id)};
+  const data={language:'en',title:site.name,proximity:true,focus:site.focus,reach:site.reach??3.1,cooldownMs:450,directAction:()=>interact(site.id)};
   Object.defineProperty(data,'prompt',{enumerable:true,get:()=>{
    if(state.phase==='preparing')return 'Preparing your snack';
    const carrying=held.group.visible;
    if(state.phase==='served')return (carrying?'Swap for ':'Take ')+state.item.name;
-   return carrying?'Order another snack':'Order a snack';
+   return carrying?'Order another snack':site.prompt??'Order a snack';
   }});
   owner.userData.interactable=data;owner.userData.detailRadius=30;assembly.root.add(owner);assembly.legacy.interactables.push(owner);detailGroups.push(owner);entries.set(site.id,{site,state,owner,models});
   const vendor=assembly.root.getObjectByName('Food attendant · '+site.id);

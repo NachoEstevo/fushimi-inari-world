@@ -20,7 +20,12 @@ export function clipConvex(subject,boundary){
 export function subtractConvex(subject,boundary){
   let remainder=subject;const pieces=[],clip=ccw(boundary);
   for(let i=0;i<clip.length&&remainder.length;i++){
-    const a=clip[i],b=clip[(i+1)%clip.length],outside=halfPlane(remainder,a,b,false);
+    const a=clip[i],b=clip[(i+1)%clip.length];
+    // A previous clip at an existing corner can emit that corner twice.
+    // A zero-length edge puts every point on BOTH half-planes and would
+    // copy the entire remainder into the outside, reintroducing overlap.
+    if((a[0]-b[0])**2+(a[1]-b[1])**2<1e-20)continue;
+    const outside=halfPlane(remainder,a,b,false);
     if(Math.abs(polygonArea(outside))>1e-8)pieces.push(outside);
     remainder=halfPlane(remainder,a,b,true);
   }

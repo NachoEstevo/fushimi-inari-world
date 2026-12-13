@@ -1,3 +1,4 @@
+import {visitorContacts} from './visitor-contacts.mjs';
 import {AnimationMixer} from 'three';
 import {poseWalkingVisitor,bindVisitorRig,captureVisitorPose,resetVisitorRig} from './visitor-rig.mjs';
 import {trackWalker,preparePassing,yieldToWalker} from './visitor-yield.mjs';
@@ -14,7 +15,8 @@ export function animateAki(group,model,clip,assembly,clear){
  const rig=bindPersonPresence(bindVisitorRig(model),model);
  const checkCamera=bindAkiCamera(model,rig);
  const walker={},state={phase:0,travel:0};
- const traveller={mixer,bones:rig,index:0,state,blockers:[]};
+ const traveller={root:group,mixer,bones:rig,index:0,state,blockers:[]};
+ const unwatch=visitorContacts(assembly?.root)?.watch(traveller);
  if(assembly?.isWalkable&&clear){
   preparePassing(traveller,assembly,clear,walker);
  }
@@ -84,5 +86,5 @@ export function animateAki(group,model,clip,assembly,clear){
    rig.Head.bone.rotateY((-.04-gaze)*focus);
    rig.Head.bone.rotateZ(.105*focus);
   }
- },dispose(){mixer.stopAllAction();mixer.uncacheRoot(model);}};
+ },dispose(){unwatch?.();mixer.stopAllAction();mixer.uncacheRoot(model);}};
 }

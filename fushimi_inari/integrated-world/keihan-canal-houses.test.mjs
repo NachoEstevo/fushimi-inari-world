@@ -11,6 +11,7 @@ import {canalSurvey} from './keihan-canal-survey.mjs';
 import {inariCanal} from './keihan-canal.mjs';
 import {merchantPrintTexture} from './keihan-merchant-print.mjs';
 import {finishCrossingShoulders} from './keihan-street-ground.mjs';
+import {canalUtilityLines} from './inari-utility-lines.mjs';
 
 const read=name=>JSON.parse(readFileSync(new URL('../geography/'+name+'.json',import.meta.url)));
 const features=read('features'),terrain=read('terrain');
@@ -41,7 +42,9 @@ test('each canal lot has exactly one owner, retaining the distinct heritage hut 
 
 test('six bounded sectors share existing surface and crown materials, with no new lights or update loops',()=>{
  assert.equal(record.drawBatches,12);
- assert.ok(record.triangles-record.canopyTriangles<29000);
+ assert.ok(record.triangles-record.canopyTriangles-record.serviceTriangles<29000);
+ assert.ok(record.serviceTriangles>0&&record.serviceTriangles<2500);
+ assert.ok(record.triangles-record.canopyTriangles<31500);
  const material=street.group.children.find(m=>m.material?.map===merchantPrintTexture(root)).material;
  let instances=0;
  for(const m of group.children){
@@ -58,9 +61,41 @@ test('six bounded sectors share existing surface and crown materials, with no ne
   const n=g.attributes.normal;
   for(let i=0;i<n.count;i+=3)assert.ok(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))>.98,m.name+' '+i);
  }
- assert.equal(instances,177);
+ assert.equal(instances,177+12); // Existing tree sprays plus the low bank crowns.
  assert.equal(record.canopyTriangles,12*instances);
  assert.equal(record.update,undefined);
+});
+
+test('eleven street posts stay off the pavement and each span belongs to exactly one sector',()=>{
+ const parts=[],ground=surfaces.terrainHeight;
+ const owners=record.builtIds.map(id=>({id:Number(id.slice(4))}));
+ const section=(a,b)=>canalUtilityLines(parts,a,b,ground,street,owners);
+ const triangles=section(-342,-224)+section(-224,-112)+section(-112,4);
+ assert.equal(triangles,record.serviceTriangles);
+ assert.equal(parts.length,3);
+ assert.equal(canalUtilityLines([],4,103,ground,street,owners),0);
+ assert.equal(canalUtilityLines([],-341,-112,ground,street,[]),0);
+ assert.equal(canalUtilityLines([],-343,4,ground,{records:[]},owners),0);
+ const posts=[[-231.454,-107.92],[-233.473,-132.501],[-234.17,-149.93],[-236.22,-176.18],
+  [-238.77,-200.2],[-241.27,-229.63],[-242.36,-255.6],[-243.04,-281.12],
+  [-196.26,-79.44],[-182.66,-88.38],[-161.742,-79.56]];
+ for(const [x,z] of posts){
+  assert.ok(!surfaces.sample(x,z));
+  const y=ground(x,z);
+  let poleOwners=0;
+  for(const g of parts){
+   const p=g.attributes.position;
+   let base=false,top=false;
+   for(let i=0;i<p.count;i++){
+    if(Math.hypot(p.getX(i)-x,p.getZ(i)-z)>.159)continue;
+    if(p.getY(i)<y-.27)base=true;
+    if(p.getY(i)>y+9.15)top=true;
+   }
+   if(base&&top)poleOwners++;
+  }
+  assert.equal(poleOwners,1);
+ }
+ parts.forEach(g=>g.dispose());
 });
 
 test('a missing span, displaced frontage, prior owner or revised religious lot retains its previous representation',()=>{

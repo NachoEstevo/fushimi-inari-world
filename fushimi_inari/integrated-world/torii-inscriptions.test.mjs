@@ -206,3 +206,13 @@ test('on the trail built downhill from Ichinomine the entire painted pair turns 
   else assert.equal(toriiInkTiles[toriiInkTile(entry,side,false)],x<0?toriiInscriptionRecords[pairedIndex].date:toriiInscriptionRecords[pairedIndex].donorLines[0]);
  }
 });
+
+test('ink coverage preserves every alpha and flips atlas rows exactly once for both shader paths',async()=>{
+ const {inkCoverage}=await import('./torii-inscriptions.mjs');
+ const pixels=new Uint8Array([0,0,0,3,0,0,0,117,0,0,0,255,0,0,0,72]);
+ const texture=inkCoverage(pixels,2,2);
+ assert.equal(texture.format,THREE.RGFormat);assert.equal(texture.flipY,false);
+ assert.equal(texture.generateMipmaps,true);
+ assert.deepEqual([...texture.image.data],[255,255,72,72,3,3,117,117]);
+ texture.dispose();
+});

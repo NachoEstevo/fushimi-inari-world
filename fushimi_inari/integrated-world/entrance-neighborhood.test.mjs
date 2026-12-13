@@ -34,12 +34,18 @@ test('photographed Minami detail is limited to the uniquely closest NE public ed
 test('only the photographed Gishikiden receives the explicit16m massing estimate',()=>{
  const records=entranceNeighborhoodLayout(features).records,gishikiden=records.find(r=>r.id==='way/223276575'),source=features.buildings.find(b=>b.id===gishikiden.id);
  assert.equal(gishikiden.height,16);assert.match(gishikiden.heightSource,/estimated16m/);assert.match(gishikiden.heightSource,/not storeys/);assert.deepEqual(gishikiden.points,source.points.slice(0,-1));
- const measured=new Map([[1325611854,6.8],[305215298,11.9],[305215308,13.5],[305215309,8.5],[305215287,12.2],[305215290,10.5],[305215320,16.4],[305286270,5],[305286245,2.9]].map(([id,h])=>['way/'+id,h]));
+ const measured=new Map([[1325611854,6.8],[305215298,11.9],[305215308,13.5],[305215309,8.5],[305215287,12.2],[305215290,10.5],[305215320,16.4],[305286270,5],[305286245,2.9],
+  [795552619,4.6],[795552102,3.5],[795552622,6.6],[795552055,8.6],[305214940,6.4]].map(([id,h])=>['way/'+id,h]));
  for(const [id,h]of measured){
   const source=records.find(r=>r.id===id);
   assert.equal(source.height,h);assert.match(source.heightSource,/PLATEAU/);
  }
- for(const r of records.filter(r=>!measured.has(r.id)&&!['way/223276575','way/260121332'].includes(r.id))){const b=features.buildings.find(b=>b.id===r.id),h=Number.parseFloat(b.tags.height),levels=Number.parseFloat(b.tags['building:levels']);assert.equal(r.height,Number.isFinite(h)&&h>0?h:Number.isFinite(levels)&&levels>0?levels*3:4.5);}
+ const estimated=new Map([['way/305215301',3.16],['way/795552103',6.2]]);
+ for(const [id,h]of estimated){
+  const study=records.find(r=>r.id===id);
+  assert.equal(study.height,h);assert.match(study.heightSource,/estimated/);
+ }
+ for(const r of records.filter(r=>!measured.has(r.id)&&!estimated.has(r.id)&&!['way/223276575','way/260121332'].includes(r.id))){const b=features.buildings.find(b=>b.id===r.id),h=Number.parseFloat(b.tags.height),levels=Number.parseFloat(b.tags['building:levels']);assert.equal(r.height,Number.isFinite(h)&&h>0?h:Number.isFinite(levels)&&levels>0?levels*3:4.5);}
 });
 
 // A mapped canopy, rather than camera interpretation, determines the entrance.

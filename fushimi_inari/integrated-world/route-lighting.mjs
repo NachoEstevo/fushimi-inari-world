@@ -1,3 +1,4 @@
+import {seatRouteMarkers} from './route-marker-sites.mjs';
 import * as THREE from 'three';
 
 export const LIGHT_PRESETS={
@@ -23,6 +24,7 @@ export function routeLightPositions(route,ground,spacing=28){
 export function installRouteLighting(scene,route,ground,{extraRoutes=[],existingLights=[],extraEmitters=[]}={}){
  const positions=routeLightPositions(route,ground);
  for(const extra of extraRoutes)for(const p of routeLightPositions(extra,ground,20))if(positions.every(q=>Math.hypot(p[0]-q[0],p[2]-q[2])>12))positions.push(p);
+ seatRouteMarkers(positions,ground);
  const emitters=[...positions.map(([x,y,z])=>[x,y+.9,z]),...extraEmitters];
  for(const light of existingLights){const p=light.getWorldPosition(new THREE.Vector3());emitters.push(p.toArray());light.visible=false;light.intensity=0;}
  const group=new THREE.Group();group.name='Interpretive trail light markers';scene.add(group);

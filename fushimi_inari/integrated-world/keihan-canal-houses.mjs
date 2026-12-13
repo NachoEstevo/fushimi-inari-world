@@ -5,6 +5,7 @@ import {merchantPrintTexture} from './keihan-merchant-print.mjs';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
 import {gable} from './keihan-bridge-houses.mjs';
 import {canalFittings,canalTrees} from './keihan-canal-banks.mjs';
+import {canalUtilityLines} from './inari-utility-lines.mjs';
 import {canalSurvey} from './keihan-canal-survey.mjs';
 import {southRail,stationShed} from './inari-south-rail.mjs';
 
@@ -157,7 +158,7 @@ export function buildCanalNeighborhood(root,features,surfaces,approach,street){
  }
  if(!houses.length)return missing;
  group.name=label;
- let triangles=0,canopyTriangles=0;
+ let triangles=0,canopyTriangles=0,serviceTriangles=0;
  const bank=approach.canal.ring.map(p=>p[1]);
  const sections=[Math.min(...bank),-341.75,-224,-112,4,164,Math.max(...bank)];
  for(let i=1;i<sections.length;i++){
@@ -168,6 +169,7 @@ export function buildCanalNeighborhood(root,features,surfaces,approach,street){
    if(house.id===360055801)southRail(parts,features,ground);
   }
   canalFittings(parts,a,b,ground,approach.canal.waterY);
+  serviceTriangles+=canalUtilityLines(parts,a,b,ground,street,houses);
   canopyTriangles+=canalTrees(root,group,parts,a,b,ground);
   const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());
   const mesh=new THREE.Mesh(geometry,material);
@@ -175,7 +177,7 @@ export function buildCanalNeighborhood(root,features,surfaces,approach,street){
   mesh.receiveShadow=true;group.add(mesh);
   triangles+=geometry.attributes.position.count/3;
  }
- group.userData={built:true,builtIds,drawBatches:group.children.length,triangles:triangles+canopyTriangles,canopyTriangles,
+ group.userData={built:true,builtIds,drawBatches:group.children.length,triangles:triangles+canopyTriangles,canopyTriangles,serviceTriangles,
   measuredHeights:matches,provenance:'OSM bank walks and parcels, PLATEAU 2025, GSI seamless aerial and canal walks. Estimated facade detailing and bank foliage. See docs/keihan-canal.md.'};
  root.add(group);return group.userData;
 }

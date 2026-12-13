@@ -16,6 +16,11 @@ import {approachCells,bridgeCells} from './keihan-merchant-approach-print.mjs';
 import {inariStreetCells} from './inari-street-print.mjs';
 import {marketCells} from './keihan-market-print.mjs';
 import {merchantPrintTexture,printBounds} from './keihan-merchant-print.mjs';
+import {merchantDisplay} from './keihan-merchant-display.mjs';
+import {parkedCycles} from './keihan-parked-cycles.mjs';
+import {inariStreetFacade} from './inari-street-facades.mjs';
+import {entranceNeighborhoodLayout} from './entrance-neighborhood-layout.mjs';
+import {hasDistantGravel,makeEntranceGroundFinish,makeEntranceGroundMask} from './entrance-ground.mjs';
 
 const read=name=>JSON.parse(readFileSync(new URL('../geography/'+name+'.json',import.meta.url)));
 const features=read('features'),terrain=read('terrain'),surfaces=makePathSurfaces(features,(x,z)=>heightAt(terrain,x,z));
@@ -88,8 +93,124 @@ test('the first visible sign hits read left to right from the street and remain 
  }
 });
 
+test('four tyres touch the HTO step, with unobstructed pavement beside both parked bicycles',()=>{
+ const site=street.records.find(s=>s.id==='way/776238684'),a=site.points[2],b=site.points[3];
+ const left=(a[0]+b[0])/2,z=(a[2]+b[2])/2;
+ const n=new THREE.Vector3(b[2]-a[2],0,a[0]-b[0]).normalize();
+ const d=merchantDisplay([0,0],[0,1],0);
+ parkedCycles(d);
+ const g=d.finish(),p=g.attributes.position;
+ assert.ok(p.count/3<550);
+ const contacts=[];
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),v=p.getZ(i);
+  if(x<.09||x>3.1||Math.abs(y+.26)>.001)continue;
+  const worldX=left+n.z*x+n.x*v,worldZ=z-n.x*x+n.z*v;
+  assert.ok(!surfaces.sample(worldX,worldZ));
+  assert.ok(surfaces.terrainHeight(worldX,worldZ)<=site.floor+y+.018);
+  if(!contacts.some(([u,w])=>Math.hypot(u-x,w-v)<.06))contacts.push([x,v]);
+ }
+ assert.equal(contacts.length,4);
+ g.dispose();
+});
+
+test('the three reconstructed roofs preserve their PLATEAU crown and their original closed frontage',()=>{
+ const {records}=entranceNeighborhoodLayout(features);
+ for(const [id,h] of [[305215320,16.4],[305286270,5],[305286245,2.9]]){
+  const spec=records.find(s=>s.id==='way/'+id),detail=inariStreetFacade(spec,0);
+  assert.equal(spec.height,h);
+  assert.equal(detail.openEdge,null);
+  assert.ok(detail.eaveHeight>2&&detail.eaveHeight<h);
+  let max=-Infinity;
+  for(const g of detail.parts){
+   const p=g.attributes.position,n=g.attributes.normal;
+   for(let i=0;i<p.count;i+=3){
+    max=Math.max(max,p.getY(i),p.getY(i+1),p.getY(i+2));
+    assert.ok(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))>.98,id+' '+i);
+   }
+   g.dispose();
+  }
+  assert.ok(Math.abs(h-max)<.001,id+' '+max);
+  assert.equal(inariStreetFacade({...spec,height:h+.5},0),null);
+ }
+});
+
+test('the staggered vents are open along the railway and the wall clears the track and its mast',()=>{
+ const gate=entranceNeighborhoodLayout(features).records.find(s=>s.id==='way/305286245');
+ const study=inariStreetFacade(gate,0);
+ const wall=study.parts.at(-1),p=wall.attributes.position;
+ const [x,,z]=gate.points[1],dx=-135.487-x,dz=152.96-z,w=Math.hypot(dx,dz);
+ const n=new THREE.Vector3(-dz/w,0,dx/w);
+ const mesh=new THREE.Mesh(wall,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+ function closed(u,y){
+  const at=new THREE.Vector3(x+u*n.z,y,z-u*n.x).addScaledVector(n,.42);
+  return new THREE.Raycaster(at,n.clone().negate(),0,.59).intersectObject(mesh).length>0;
+ }
+ assert.ok(p.count/3<850);
+ for(let i=0;i<p.count;i++){
+  const a=p.getX(i),b=p.getZ(i);
+  assert.ok((a+145.22-.465*(b-141.209))/1.103>3.3);
+  assert.ok(Math.hypot(a+137.88,b-150.75)>.82);
+  assert.ok(!surfaces.sample(a,b));
+ }
+ for(const [u,y,other] of [[w/12,.561,1.384],[w/6,1.384,.561]]){
+  assert.ok(closed(u,y));
+  for(const side of [-1,1]){
+   assert.ok(!closed(u+side*.204,y));
+   assert.ok(closed(u+side*.204,other));
+  }
+ }
+ mesh.material.dispose();
+ for(const part of study.parts)part.dispose();
+});
+
+test('the chapel exposes the downward inscription and the lantern paper to the street',()=>{
+ const a=features.buildings.find(b=>b.id==='way/305286270').points;
+ const n=new THREE.Vector3(a[0][2]-a[3][2],0,a[3][0]-a[0][0]).normalize();
+ const y=(surfaces.terrainHeight(a[0][0],a[0][2])+surfaces.terrainHeight(a[3][0],a[3][2]))/2;
+ function hit(u,h){
+  const p=new THREE.Vector3((a[0][0]+a[3][0])/2+n.z*u,y+h,(a[0][2]+a[3][2])/2-n.x*u);
+  return new THREE.Raycaster(p.addScaledVector(n,4.1),n.clone().negate(),0,4.15).intersectObject(east.group,true)[0];
+ }
+ for(const [id,h] of [['jizoTop',.867],['jizoBase',.48]]){
+  const top=hit(.269,h+.09),bottom=hit(.269,h-.09),[l,b,r,t]=printBounds(id);
+  assert.ok(top&&bottom&&top.uv.x>l&&bottom.uv.x<r&&top.uv.x<bottom.uv.x,id);
+  assert.ok(top.uv.y>b&&top.uv.y<t);
+ }
+ const pane=hit(-1.577,1.002),[l,b,r,t]=printBounds('lantern');
+ assert.ok(pane?.uv.x>l&&pane.uv.x<r&&pane.uv.y>b&&pane.uv.y<t);
+});
+
+test('the south shoulder stops on surveyed property, outside the railway and the public floor',()=>{
+ const anchor={target:[0,0,0],source:[0,0,0],yaw:0},mask=makeEntranceGroundMask(anchor,features);
+ const finish=makeEntranceGroundFinish(anchor,features);
+ const absent=makeEntranceGroundFinish(anchor,{...features,buildings:features.buildings.filter(b=>b.id!=='way/305286270')});
+ for(const [x,z] of [[-150,110],[-140,130],[-140,140],[-130,150]]){
+  assert.ok(hasDistantGravel(x,z));
+  assert.ok(finish(x,z)>.96);
+  assert.equal(mask(x,z),0);assert.equal(absent(x,z),0);
+ }
+ for(const [x,z] of [[-156,112],[-150,130],[-150,140],[-130,161]])assert.equal(finish(x,z),0);
+});
+
+test('Sujikaibashi shoulders follow the road west of the railway up to the last shop returns',()=>{
+ const anchor={target:[0,0,0],source:[0,0,0],yaw:0};
+ const finish=makeEntranceGroundFinish(anchor,features);
+ const missing=makeEntranceGroundFinish(anchor,{...features,paths:features.paths.filter(p=>p.id!=='way/58060491')});
+ for(const [x,z] of [[-160,160],[-150,160],[-140,170],[-150,180],[-150,200]]){
+  assert.ok(hasDistantGravel(x,z));
+  assert.ok(finish(x,z)>.91);
+  assert.equal(missing(x,z),0);
+ }
+ for(const [x,z] of [[-150,150],[-140,160],[-137,170],[-150,205],[-165,160],[-134,181]]){
+  assert.equal(finish(x,z),0);
+ }
+});
+
 test('night sources are seated outside the shop wall and share the route light budget',()=>{
- assert.equal(street.merchantEmitters.length,9);
+ const {x,y,z}=east.inaKiosk;
+ assert.equal(street.merchantEmitters.length,9+1);
+ assert.ok(street.merchantEmitters.some(([a,b,c])=>a===x-.754&&b===y+2.307&&c===z+1.465));
  for(const [i,[x,y,z]]of street.merchantEmitters.entries()){
   assert.ok(y-surfaces.height(x,z)>1.76&&y-surfaces.height(x,z)<2.8);
   for(const [u,,v]of street.merchantEmitters.slice(0,i))assert.ok(Math.hypot(x-u,z-v)>5);
@@ -114,7 +235,7 @@ test('both mapped walking axes remain clear of static storefront blockers at adu
    const a=points[i-1],b=points[i],count=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/.1);
    for(let j=0;j<count;j++){
     const x=a[0]+(b[0]-a[0])*j/count,z=a[2]+(b[2]-a[2])*j/count;
-    if(z>87||x< -247||x> -179&&z<0)continue;
+    if(x< -247||x> -179&&z<0)continue;
     const y=approach.surfaceHeight(x,z)??surfaces.sample(x,z)?.height;
     assert.ok(Number.isFinite(y));
     const r=world.resolvePlayer(x,y+1.7,z);

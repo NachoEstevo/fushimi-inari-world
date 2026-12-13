@@ -2,6 +2,7 @@ import {officeApproach} from './gonden-office-terrace.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
 import {rotateXZ} from './spatial.mjs';
 import {entryWallRuns,entryGardenTiers} from './entrance-layout.mjs';
+import {atInariBend,inariBendFinish} from './inari-street-survey.mjs';
 
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 function segmentDistance(x,z,a,b){
@@ -206,7 +207,7 @@ export function makeHondenGravel(features){
 const isMitsurugiLanding=(x,z)=>x>1192&&x<1204&&z> -181&&z< -171;
 const isArakiCourt=(x,z)=>x>282&&x<318&&z> -291&&z< -253;
 const isUpperCourt=(x,z)=>x>88&&x<132&&z> -35&&z<5;
-export const hasDistantGravel=(x,z)=>isMitsurugiLanding(x,z)||isArakiCourt(x,z)||isUpperCourt(x,z);
+export const hasDistantGravel=(x,z)=>isMitsurugiLanding(x,z)||isArakiCourt(x,z)||isUpperCourt(x,z)||atInariBend(x,z);
 
 // Mineral ground wraps the base of the horse pavilion and the two shrine
 // courts, stopping at the green banks flanking the staircase. See the
@@ -249,11 +250,13 @@ export function makeEntranceGroundFinish(romon,features){
   const cafe=features.buildings?.find(f=>f.id==='way/626313723'&&f.points?.length===11);
   const basin=cafe&&features.buildings.find(f=>f.id==='way/1270763274'&&f.points?.length===5);
   const upper=features.buildings?.some(b=>b.id==='way/305214599')&&features.buildings.some(b=>b.id==='way/301527733');
-  if(!apron&&!lane&&!honden&&!cafe&&!araki&&!upper)return mask;
+  const bend=inariBendFinish(features,smooth);
+  if(!apron&&!lane&&!honden&&!cafe&&!araki&&!upper&&!bend)return mask;
   const office=apron&&features.buildings.some(p=>p.id==='way/1263632487')&&features.buildings.some(p=>p.id==='way/305214361');
   return (x,z)=>{
     if(upper&&isUpperCourt(x,z))return upperCourtFinish(x,z);
     if(araki&&isArakiCourt(x,z))return araki(x,z);
+    if(bend&&atInariBend(x,z))return bend(x,z);
     if(cafe&&isMitsurugiLanding(x,z)){
       const d=segmentDistance(x,z,cafe.points[1],cafe.points[2]);
       const f=basin?segmentDistance(x,z,basin.points[0],basin.points[2]):Infinity;

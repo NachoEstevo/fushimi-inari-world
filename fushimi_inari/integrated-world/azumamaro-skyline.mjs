@@ -32,15 +32,19 @@ function roof(d,[id,x,z,w,h,a,peak,rise]){
  const p=(u,y,v)=>[x+u*along-v*side,y,z+u*side+v*along];
  // The apartment block has pale, deep eaves and the other houses have
  // charcoal edge tiles. A short ridge leaves a hip at each corner.
- const apartment=id===795552602;
- const half=w/2+(apartment?.68:.42),t=h/2+(apartment?.74:.41),r=half-Math.min(half*.78,t*.98);
+ const apartment=id===795552602,gable=id===626313856||id===795552625;
+ const half=w/2+(apartment?.68:.42),t=h/2+(apartment?.74:.41),r=gable?half:half-Math.min(half*.78,t*.98);
  const dark=apartment?'#463334':'#464849',fascia=apartment?'#eee8d8':'#675644';
- const tile=id%2?'#71797b':apartment?'#7e7773':'#596060';
+ const tile=gable?'#454e56':id%2?'#71797b':apartment?'#7e7773':'#596060';
  const l=p(-r,peak,0),u=p(r,peak,0);
  for(const s of [-1,1]){
   const a=p(-half,eave,s*t),b=p(half,eave,s*t);
   d.quad(a,b,u,l,tile,'tile');
-  d.triangle(p(s*half,eave,-t),p(s*half,eave,t),s<0?l:u,tile);
+  d.triangle(p(s*half,eave,-t),p(s*half,eave,t),s<0?l:u,gable?'#9c8e7d':tile);
+  if(gable)for(const k of [-t,t]){
+   const x=s*(half+.048);
+   d.quad(p(x,eave-.144,k),p(x,peak-.144,0),p(x,peak+.033,0),p(x,eave+.033,k),dark);
+  }
   d.quad(p(-half,eave-.185,s*t),p(half,eave-.185,s*t),b,a,dark,'paper');
   d.quad(p(s*half,eave-.185,-t),p(s*half,eave-.185,t),p(s*half,eave,t),p(s*half,eave,-t),dark);
   d.quad(p(-r,peak-.006,.082*s),p(r,peak-.006,.082*s),p(r,peak+.079,0),p(-r,peak+.079,0),dark);
@@ -48,7 +52,73 @@ function roof(d,[id,x,z,w,h,a,peak,rise]){
  d.quad(p(-half,eave-.185,-t),p(half,eave-.185,-t),p(half,eave-.185,t),p(-half,eave-.185,t),fascia,'paper',.59,.77);
 }
 
-function frontage(d,ring,lo,eave,levels,shade){
+// The dark tiled storehouse, warmer plaster and narrow balcony break up
+// the southern edge seen in the visitor lot panorama. Bay counts, shutters
+// and the precise assignment of finishes to mapped houses are estimates.
+function parkingSide(d,id,front,w,h,p,band){
+ const shutter='#7f7167',wood='#4c3930',metal='#635c53';
+ const pane=(x,y,width,height,screen)=>{
+  const l=x-width/2,r=x+width/2,t=y+height;
+  band(l-.072,r+.072,y-.073,t+.073,.06,wood);
+  band(l,r,y,t,.098,'#d0d2d0',screen?'blinds':'window');
+  band(x-.036,x+.036,y,t,.135,metal);
+ };
+ const canopy=(x,b,y,k)=>{
+  d.quad(p(x,y),p(b,y),p(b,y-.147,k),p(x,y-.147,k),'#677178','board');
+  band(x,b,y-.235,y-.146,k,'#433f3b');
+ };
+ if(id===626313856){
+  const n=Math.max(1,Math.round(w/3.177));
+  band(0,w,.37,1.381,.067,'#877765','board');
+  band(0,w,2.849,3.138,.096,wood,'board');
+  for(let i=0;i<n;i++){
+   const x=w*(i+.5)/n;
+   band(w*i/n,w*i/n+.093,.373,h-.103,.118,wood);
+   if(i===0||i===n-1||i%2===1)pane(x,h-2.037,1.217,.892,i!==n-1);
+   if(i%2===1)band(x-1.21,x+1.21,1.291,2.804,.104,shutter,'slats');
+  }
+  canopy(0,w,3.19,.661);
+ }else if(id===795552625){
+  const n=w>8?3:w>4?2:1;
+  band(0,w,.379,2.791,.046,'#856557','slats');
+  band(0,w,2.771,3.044,.087,wood,'board');
+  for(let i=0;i<n;i++){
+   const x=(i+.5)*w/n;
+   band(i*w/n,i*w/n+.091,.291,h-.104,.101,wood);
+   if(w>3)pane(x,h-2.366,1.64,1.481,i!==1);
+  }
+  if(w>4)canopy(0,w,3.122,.493);
+ }else if(id===795552624){
+  pane(.63*w,1.086,1.978,1.146,!front);
+  pane(.29*w,h-2.547,1.976,1.894,!front);
+  pane(.706*w,h-2.343,1.522,1.401,front);
+  band(.12,.221,.303,h-.083,.074,metal);
+  if(front){
+   const a=.459,b=w-.4,y=h-2.686;
+   band(a,b,y-.114,y+.814,.711,'#d7cdbc','wall');
+   band(a-.033,b+.033,y+.806,y+.878,.762,metal);
+   d.quad(p(a,y-.114),p(b,y-.114),p(b,y-.114,.711),p(a,y-.114,.711),'#756656');
+   for(const u of [a,b])d.quad(p(u,y-.114),p(u,y-.114,.711),p(u,y+.814,.711),p(u,y+.814),'#c1b6a6');
+   canopy(a-.088,b+.088,h-.516,.761);
+  }else canopy(.168,w-.168,h-2.747,.416);
+ }else if(id===795552601){
+  const n=w>8?4:2;
+  band(.123,w-.123,.394,1.664,.068,shutter,'board');
+  for(let i=0;i<n;i++)pane((i+.5)*w/n,2.337,2.072,1.194,i%2===0);
+  canopy(.073,w-.073,3.851,.514);
+ }else if(id===795552100){
+  const n=w>8?3:1;
+  for(let i=0;i<n;i++){
+   const x=w*(i+.418)/n;
+   pane(x,h-1.969,1.286,.969,i===2);
+   if(i%2===0)band(x-1.14,x+1.14,.535,2.416,.068,shutter,'slats');
+  }
+  if(w>4)canopy(.25,w-.268,2.872,.462);
+ }else return false;
+ return true;
+}
+
+function frontage(d,ring,lo,eave,levels,shade,id){
  const sign=Math.sign(polygonArea(ring));
  for(const [i,[x,z]]of ring.entries()){
   const [a,b]=ring[(i+1)%ring.length],dx=a-x,dz=b-z,w=Math.hypot(dx,dz);
@@ -64,6 +134,7 @@ function frontage(d,ring,lo,eave,levels,shade){
    if(w>3)band(.43,w-.43,eave*.63,eave*.84,.046,'#7e807c','blinds');
    continue;
   }
+  if(parkingSide(d,id,dx*sign>.85*w,w,eave,p,band))continue;
   if(w>5){
    band(.098,.17,.38,eave-.11,.056,'#655950');
    if(levels<3)band(w-.122,w-.053,.38,eave-.11,.059,'#766659');
@@ -109,7 +180,8 @@ export function skylineHouses(features,surfaces,append){
   if(!heights.every(Number.isFinite))continue;
   const floor=heights[Math.floor(heights.length/2)];
   const d=merchantDisplay([0,0],[0,1],floor);
-  frontage(d,ring,heights[0]-floor-.51,peak-rise-.137,levels,levels===3?'#f1eee3':walls[n%walls.length]);
+  const tint=n===795552624?'#ede9dd':n===795552100?'#ceaa90':levels===3?'#f1eee3':walls[n%walls.length];
+  frontage(d,ring,heights[0]-floor-.51,peak-rise-.137,levels,tint,n);
   roof(d,spec);
   append(d.finish(),'Southern roofline '+n,id);
  }

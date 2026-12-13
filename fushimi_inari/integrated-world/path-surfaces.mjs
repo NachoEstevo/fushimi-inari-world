@@ -1,4 +1,5 @@
 import {pathWidth,isRestricted} from '../geography/geo-core.mjs';
+import {hommachiJunction,cornerSegment,cornerGrade} from './hommachi-junction.mjs';
 import {pathSampler} from './spatial.mjs';
 import {stairProfile,inferredTreads,mappedTreads,sampledStairAlignment} from './stair-profile.mjs?v=13';
 import {senbonEntranceGrades} from './senbon-entrance-grade.mjs';
@@ -9,6 +10,7 @@ const sourceCornerPaths=new Set(['way/105449724','way/260121354','way/260121328'
 
 export function makePathSurfaces(features,ground){
   const entranceGrade=senbonEntranceGrades(features.paths,ground);
+  const corner=hommachiJunction(features.paths,ground);
   const junctions=new Map(),pathNodes=new Map();
   for(const path of features.paths){
     pathNodes.set(path.id,new Set(path.nodeIds??[]));
@@ -83,6 +85,11 @@ export function makePathSurfaces(features,ground){
       const segment={a,b,ya,yb,width,kind,stair,rise,lowApproach,curbLip:lowApproach ? .01 : .025,
         riserAt:tread?.riserAt??(stair?(h1>=h0?'a':'b'):null),
         id:path.id,profileStatus:profile?.status,distance:tread?.distance??i*length/count,handrail:stair&&path.tags.handrail==='yes'};
+      if(corner!=null&&cornerSegment(segment)){
+        segment.hommachiLevel=corner;
+        // The two little pedestrian connectors run across active asphalt.
+        if(kind==='stone'&&path.id!=='way/1057050895')segment.flushApron=true;
+      }
       segments.push(segment);
       const pad=width/2+.3;
       for(let x=Math.floor((Math.min(a[0],b[0])-pad)/size);x<=Math.floor((Math.max(a[0],b[0])+pad)/size);x++)
@@ -90,6 +97,16 @@ export function makePathSurfaces(features,ground){
           const key=`${x},${z}`;if(!cells.has(key))cells.set(key,[]);cells.get(key).push(segment);
         }
     }
+  }
+  // The two directions of Hommachi share a crown at the car park.
+  // Carry it across the 3 m half-road, then regain the surveyed driveway
+  // grade in 10.5 m. Both collision sampling and paving read these heights.
+  const drive=segments.filter(s=>s.id==='way/626313863'&&s.distance<13.48);
+  if(drive.length===9&&Math.hypot(drive[0].a[0]+157.198,drive[0].a[2]-31.926,
+    drive[8].b[0]+143.727,drive[8].b[2]-31.234)<.02){
+    const start=drive[0].ya,end=drive[8].yb;
+    const at=i=>start+(end-start)*Math.max(0,i-2)/7;
+    drive.forEach((s,i)=>{s.ya=at(i);s.yb=at(i+1);});
   }
   function sample(x,z){
     let best=null;
@@ -106,6 +123,8 @@ export function makePathSurfaces(features,ground){
       if(s.squareEnds&&(t===0||t===1)&&Math.abs((x-s.a[0]-dx*t)*dx+(z-s.a[2]-dz*t)*dz)>1e-6)continue;
       if(d<=radius&&(!best||d<best.distance))best={height:s.ya+(s.yb-s.ya)*t,distance:d,segment:s};
     }
+    const level=best?.segment.hommachiLevel;
+    if(level!=null)best.height=cornerGrade(x,z,best.height,level);
     return best;
   }
   function edgeCovered(x,z,y,pathId){

@@ -71,3 +71,24 @@ test('sun follows sunset horizon, clouds drift without repainting and night pres
     for(const object of scene.children)assert.equal(object.material.fog,false);
   }finally{globalThis.document=previous;}
 });
+
+test('relighting keeps the cloud raster resident and the active sky at its original angular resolution',()=>{
+ const old=globalThis.document;
+ globalThis.document={createElement:()=>({getContext:()=>({
+  createLinearGradient(){return {addColorStop(){}};},fillRect(){},clearRect(){}
+ })})};
+ try{
+  const scene=new THREE.Scene(),sky=installSky(scene,new THREE.PerspectiveCamera());
+  const cloud=scene.getObjectByName('Drifting sky clouds');
+  const revision=cloud.material.map.version;
+  sky.setMode('gold');sky.setMode('night');sky.setMode('day');
+  assert.equal(cloud.material.map.version,revision);
+  assert.ok(sky.stats.canvasBytes<10*1024**2);
+  for(const mesh of [cloud,scene.getObjectByName('Atmosphere · sparse clouds')]){
+   const tex=mesh.material.map.image,uv=mesh.geometry.attributes.uv;
+   assert.equal(tex.width,2048);assert.ok(tex.height>=536);
+   for(let j=0;j<=12;j++)assert.ok(Math.abs(tex.height*(1-uv.getY(49*j))-1024*j/24)<1e-4);
+  }
+  sky.dispose();
+ }finally{globalThis.document=old;}
+});

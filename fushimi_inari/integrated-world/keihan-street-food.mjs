@@ -38,13 +38,13 @@ function pressedHeight(x,y){
  return .00368+face*(.007+.013*muzzle+.006*brow);
 }
 function maskRelief(bitten,variant){
- const pos=[],color=[],uv=[],index=[],gold=new THREE.Color('#e6b473'),brown=new THREE.Color('#aa6738'),shade=new THREE.Color();
+ const pos=[],color=[],uv=[],index=[],gold=new THREE.Color('#f3c079'),brown=new THREE.Color('#aa6738'),shade=new THREE.Color();
  const rings=5,steps=bitten?10:20;
  for(let row=0;row<=rings;row++)for(let j=0;j<=steps;j++){
   const r=row/rings,angle=bitten?Math.PI+j*Math.PI/steps:j*2*Math.PI/steps;
   const x=.046*r*Math.cos(angle),y=.061+.049*r*Math.sin(angle);
   pos.push(x,y,pressedHeight(x,y));uv.push((x+.06)/.12,y/.133);
-  const toast=.17+.47*r**3+.12*Math.sin(x*135+variant)*Math.cos(y*123+variant*.8);
+  const toast=.07+.59*r**3+.14*Math.sin(x*135+variant)*Math.cos(y*123+variant*.8);
   shade.copy(gold).lerp(brown,toast);color.push(shade.r,shade.g,shade.b);
   if(row&&j){
    const a=row*(steps+1)+j-1,b=a+1,c=a-(steps+1),d=c+1;
@@ -78,15 +78,18 @@ function foxSenbei(add,packaged,variant){
  // Intact and bitten wafers are prebuilt; changing bites only toggles stages.
  for(const [bitten,stage] of packaged?[[true,1],[false,2]]:[[false,2]]){
   const body=new THREE.ExtrudeGeometry(foxWaferOutline(bitten),{depth:.006,bevelEnabled:true,bevelThickness:.0007,bevelSize:.0007,bevelSegments:1,steps:1,curveSegments:3}).translate(0,0,-.003);
-  const p=body.attributes.position,colors=[],light=new THREE.Color('#deb076'),toast=new THREE.Color('#975527'),shade=new THREE.Color();
+  const p=body.attributes.position,colors=[],light=new THREE.Color('#e5b06b'),toast=new THREE.Color('#975527'),shade=new THREE.Color();
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+   body.attributes.uv.setXY(i,(x+.06)/.12,y/.133);
    const t=(z<.003?.61:.15)+.13*Math.sin(90*x+variant)*Math.cos(70*y-variant);
    shade.copy(light).lerp(toast,t);colors.push(shade.r,shade.g,shade.b);
   }
   body.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  const relief=maskRelief(bitten,variant);
+  body.userData.foodFinish=relief.userData.foodFinish='senbei';
   add(body,'color','#cfa168',stage);
-  add(maskRelief(bitten,variant),'color','#d3a873',stage);
+  add(relief,'color','#d3a873',stage);
  }
  for(const side of [-1,1]){
   add(faceRibbon(side,'eye'),'color','#704728',2);
@@ -96,24 +99,76 @@ function foxSenbei(add,packaged,variant){
  }
  const nose=()=>new THREE.CircleGeometry(.0035,6).scale(1,.72,1).translate(0,.036,pressedHeight(0,.036)+.0005);
  add(nose(),'color','#704728',2);if(packaged)add(nose(),'color','#704728',1);
- if(packaged)add(new THREE.BoxGeometry(.078,.025,.020).translate(0,.0125,0),'white',undefined,0);
+ if(packaged){
+  const paper=new THREE.BoxGeometry(.085,.023,.02).translate(0,.0115,0);
+  const p=paper.attributes.position;
+  for(let i=0;i<p.count;i++)if(p.getY(i)<.001)p.setX(i,p.getX(i)*.84);
+  paper.computeVertexNormals();paper.userData.foodFinish='paper';
+  add(paper,'color','#fcebd4',0);
+ }
 }
 
-function softServe(add,item){
+// The three bite stages share one continuous helical seam. Use a
+// radial frame through the whole spiral so that the section does not
+// rotate independently on each turn. A small curl hides the cone tip.
+function creamTurn(tier,tint,packaged){
+ const points=[],shades=[],cream=new THREE.Color(tint);
+ const angle=t=>7*Math.PI*(t-.46*Math.max(0,t-.86)**2/.14);
+ for(let i=0;i<=16;i++){
+  const t=(tier+i/16)/3,r=.0295*(1-t),a=angle(t);
+  const curl=THREE.MathUtils.smoothstep(t,.905,1);
+  points.push(new THREE.Vector3(Math.cos(a)*r+.005*curl,.1+.094*t*(1.18-.18*t)+.007*curl,Math.sin(a)*r));
+ }
+ const tube=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),16,1,6,false);
+ const {position,normal}=tube.attributes;
+ for(let i=0;i<=16;i++){
+  const t=(tier+i/16)/3,a=angle(t),center=points[i];
+  const lift=Math.PI*.5*THREE.MathUtils.smoothstep(t,.77,.97);
+  const taper=Math.min(1,(1-t)*7.4+.009);
+  const radius=.014*(1-.34*t)*taper,height=.022*(1-.20*t)*taper;
+  for(let j=0;j<=6;j++){
+   const v=j*Math.PI/3,n=i*7+j,up=-Math.sin(v)*Math.cos(lift);
+   const along=Math.sin(v)*Math.sin(lift);
+   const dx=Math.cos(a)*Math.cos(v)-Math.sin(a)*along,dz=Math.sin(a)*Math.cos(v)+Math.cos(a)*along;
+   position.setXYZ(n,center.x+dx*radius,center.y+up*height,center.z+dz*radius);
+   normal.setXYZ(n,dx,up,dz);
+   const light=1.08+.27*up-.15*Math.max(0,-up);
+   shades.push(Math.min(1,cream.r*light),Math.min(1,cream.g*light),Math.min(1,cream.b*light));
+  }
+ }
+ if(packaged&&tier<2){
+  // Close the end that becomes visible after the next bite.
+  const index=Array.from(tube.index.array),k=16*7;
+  for(let i=1;i<5;i++)index.push(k,k+i+1,k+i);
+  tube.setIndex(index);
+ }
+ tube.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
+ return tube;
+}
+
+function softServe(add,item,packaged,ina){
  // Original molded wafer cup, with a narrower foot and a flared collar,
  // like the Fushimi store's own upside-down cone photograph.
- const profile=[[.021,0],[.022,.008],[.029,.020],[.031,.055],[.039,.065],[.046,.074],[.045,.084],[.048,.089],[.046,.094],[.042,.094]];
+ // The Hommachi kiosk serves a taller, lighter matcha swirl in a
+ // paper-wrapped fluted cone. See https://kyotopi.jp/articles/Dnvop
+ const profile=ina?[[.011,0],[.021,.058],[.025,.068],[.028,.069],[.031,.084],[.041,.102],
+  [.047,.109],[.048,.114],[.046,.117],[.042,.117]]:[[.021,0],[.022,.008],[.029,.020],[.031,.055],[.039,.065],[.046,.074],[.045,.084],[.048,.089],[.046,.094],[.042,.094]];
  const cup=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),18);
- const p=cup.attributes.position,colors=[],biscuit=new THREE.Color('#dbb57c'),baked=new THREE.Color('#a87645'),shade=new THREE.Color();
+ const p=cup.attributes.position,colors=[],biscuit=new THREE.Color('#eebf77'),baked=new THREE.Color('#a66037'),shade=new THREE.Color();
  for(let i=0;i<p.count;i++){
   const a=Math.atan2(p.getZ(i),p.getX(i)),y=p.getY(i),rib=.5+.5*Math.sin(a*9);
   const r=y>.018&&y<.068?1+.035*rib:1;
-  p.setXYZ(i,p.getX(i)*r,y,p.getZ(i)*r);
-  shade.copy(biscuit).lerp(baked,.12+.30*rib+(y>.07?.10:0));colors.push(shade.r,shade.g,shade.b);
+  p.setXYZ(i,p.getX(i)*r,y,p.getZ(i)*r);cup.attributes.uv.setY(i,y/(ina?.117:.094));
+  shade.copy(biscuit).lerp(baked,.05+.35*rib+(Math.abs(y-.074)<.001||Math.abs(y-.084)<.001||y<.009?.31:0));colors.push(shade.r,shade.g,shade.b);
  }
  cup.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));cup.computeVertexNormals();
- add(cup,'color','#dbc5a1',0);
- const tint=item==='matcha'?'#8a9c6a':'#f2ebd6',radius=t=>.030*(1-.90*t);
+ cup.userData.foodFinish='wafer';add(cup,'color','#dbc5a1',0);
+ if(ina){
+  const sleeve=new THREE.CylinderGeometry(.026,.0125,.065,18).translate(0,.033,0);
+  add(sleeve,'color','#fdf6e8',0);
+  add(new THREE.CylinderGeometry(.0258,.025,.004,18).translate(0,.060,0),'color','#719364',0);
+ }
+ const tint=ina?'#aac664':item==='matcha'?'#8a9c6a':'#f2ebd6',radius=t=>.027*(1-t);
  for(let tier=0;tier<3;tier++){
   const from=tier/3,to=(tier+1)/3,h=.095/3;
   if(tier===0){
@@ -123,19 +178,7 @@ function softServe(add,item){
     [radius(to),.1+h],[0,.1+h]];
    add(new THREE.LatheGeometry(shoulder.map(([r,y])=>new THREE.Vector2(r,y)),18),'color',tint,1);
   }else add(new THREE.CylinderGeometry(radius(to),radius(from),h,10).translate(0,.10+(tier+.5)*h,0),'color',tint,tier+1);
-  const points=[];for(let i=0;i<=16;i++){
-   const t=(tier+i/16)/3,r=.030*(1-t),a=t*Math.PI*7;
-   points.push(new THREE.Vector3(Math.cos(a)*r,.10+t*.095,Math.sin(a)*r));
-  }
-  const curve=new THREE.CatmullRomCurve3(points),tube=new THREE.TubeGeometry(curve,16,1,6,false),vertices=tube.attributes.position;
-  // Taper each cross-section toward a pointed tip while keeping three stages.
-  for(let section=0;section<=16;section++){
-   const center=curve.getPointAt(section/16),t=(tier+section/16)/3,r=.013*(1-.65*t)*Math.min(1,(1-t)*8+.08);
-   for(let side=0;side<=6;side++){const i=section*7+side;
-    vertices.setXYZ(i,center.x+(vertices.getX(i)-center.x)*r,center.y+(vertices.getY(i)-center.y)*r,center.z+(vertices.getZ(i)-center.z)*r);
-   }
-  }
-  tube.computeVertexNormals();add(tube,'color',tint,tier+1);
+  add(creamTurn(tier,tint,packaged),'color',tint,tier+1);
  }
 }
 
@@ -192,10 +235,14 @@ function dango(add,packaged){
    const color=cream.clone().lerp(caramel,tint);colors.push(color.r,color.g,color.b);
   }
   g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+  g.userData.foodFinish='senbei';
   add(g,'glaze',i===1?'#c58e4f':'#dbb979',stage);
   add(grillMarks(g,y,i),'color','#8b5b32',stage);
  }
- if(packaged)add(new THREE.CylinderGeometry(.019,.017,.028,8).translate(0,.014,0),'white',undefined,0);
+ if(packaged){
+  const grip=new THREE.CylinderGeometry(.019,.017,.028,8).translate(0,.014,0);
+  grip.userData.foodFinish='paper';add(grip,'color','#fcebd4',0);
+ }
 }
 
 // Only the exposed outer edge of each lower biscuit in the pile is visible.
@@ -222,11 +269,12 @@ export function appendStreetFood(batch,kind,item,{position=[0,0,0],pose='upright
  if(!STREET_FOOD_ITEMS[kind]?.includes(item))return false;
  const pieces=[],add=(geometry,key,color,stage=0)=>pieces.push({geometry,key,color,stage});
  if(kind==='senbei')foxSenbei(add,packaged,variant);
- else if(kind==='soft-serve')softServe(add,item);
+ else if(kind==='soft-serve'||kind==='ina')softServe(add,item,packaged,kind==='ina');
  else if(kind==='yatai')beefSkewer(add,packaged,variant);
  else dango(add,packaged);
  if(kind==='senbei'&&pose==='stack')add(waferStackRims(),'color','#ad7849');
  for(const {geometry,key,color,stage} of pieces){
+  if(kind==='ina'&&stage>0)geometry.translate(0,-.094,0).scale(1,1.105,1).translate(0,.117,0);
   if(kind==='grill')geometry.scale(.8,.8,.8);
   if(pose==='flat')geometry.rotateX(-Math.PI/2).translate(0,.0037,0);
   else if(pose==='stack')geometry.rotateY(Math.PI).rotateX(Math.PI/2).translate(0,.016,0);

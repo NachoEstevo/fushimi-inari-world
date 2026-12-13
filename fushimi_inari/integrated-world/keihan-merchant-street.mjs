@@ -27,7 +27,7 @@ const shops=[
  [305214374,2,-170.1,-80.8,'sushi','#40604a','#574535','nezameya','nezameSide'],
  [305214374,4,-161.5,-75.9,'meal','#40604a','#574535','sushi'],
  [305213553,3,-168.5,-88,'chopsticks','#5c4a39','#352a26','chopsticks'],
- [305213553,2,-162,-89.9,'preserves','#503743','#514237','suguki','pickle'],
+ [305213553,2,-162,-89.9,'preserves','#256d57','#dbb580','suguki','pickle'],
  [305214363,1,-161.6,-72.2,'preserves','#c52b25','#efe8d5'],
  [305214838,3,-161.8,-46,'espresso','#392e2c','#33302e','coffee'],
  [795552031,1,-163.49,-9.64,'nishi','#243448','#abaeb4','nishi'],
@@ -173,7 +173,11 @@ export function streetShop(d,shop,w,h){
  const upper=['mako','gou','pharmacy'].includes(kind)?'brick':espresso||kind==='sushi'?'slats':null;
  if(upper)d.panel(0,(h+2.50)/2,.068,w-.03,h-2.51,upper,wall);
  if(kind==='wedding')for(let i=0;i<2;i++)d.panel((i-.5)*w*.499,(h+2.50)/2,.068,w*.499,h-2.51,'brick',wall);
- if(!espresso&&!uji){
+ if(board==='suguki'){
+  d.panel(0,(h+2.44)/2,.068,w-.019,h-2.458,'linen',wall);
+  d.block(.145,4.163,.118,1.971,1.208,.121,ink,'slats');
+  d.block(.145,3.545,.135,2.039,.069,.245,trim,'board','rail');
+ }else if(!espresso&&!uji){
   const bays=Math.max(1,Math.round(w/3.7)),width=(w-.42)/bays;
   for(let i=0;i<bays;i++){
    const x=(i-(bays-1)/2)*width,y=Math.min(4.31,h-.77),v=width*.80;

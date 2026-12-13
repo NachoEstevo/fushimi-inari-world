@@ -12,9 +12,9 @@ export function presentServing(person,order,model,stock){
  const cold=person.state.kind==='soft-serve';
  const start=root.worldToLocal(new Vector3().fromArray(stock));
  const localToCase=model.parent.matrixWorld.clone().invert().multiply(root.matrixWorld);
- if(person.state.kind==='grill'||person.state.kind==='yatai'){
+ if(person.state.kind==='grill'||person.state.kind==='yatai'||person.state.kind==='ina'){
   const deliver=bindContactHand(rig,'L',new Vector3(-.135,.453,.882),new Vector3(.893,-.33,.306),1.8);
-  return serveSkewer(person,order,model,start,end,localToCase,deliver);
+  return serveOverCounter(person,order,model,start,end,localToCase,deliver);
  }
  const deliver=bindContactHand(rig,'L',new Vector3(-.36,0,.933).normalize(),new Vector3(.933,0,.36).normalize(),.36);
  if(end.x<.53||end.x>.70||end.z<.39||end.z>.53)return null;
@@ -53,13 +53,14 @@ export function presentServing(person,order,model,stock){
  };
 }
 
-// The griddles have a continuous worktop. Fold the elbow on the staff
+// The griddles and tea kiosk have continuous worktops. Fold the elbow on the staff
 // side, lift the paper holder, arc around the lip, and set it down.
-function serveSkewer(person,order,model,start,end,toOwner,deliver){
+function serveOverCounter(person,order,model,start,end,toOwner,deliver){
  const {root,bones:rig}=person;
  if(Math.abs(end.x)>.10||end.z<.42||end.z>.56)return null;
  const smooth=MathUtils.smoothstep;
- const snack=new Vector3();
+ // Lift the grip on the paper sleeve just enough to clear the cone stand.
+ const snack=new Vector3(),grip=person.state.kind==='ina' ? .089 : .077;
  let release=0;
  return dt=>{
   if(!model.parent)return false;
@@ -85,7 +86,7 @@ function serveSkewer(person,order,model,start,end,toOwner,deliver){
   const reach=smooth(t,0,.17)*(1-smooth(release,.52,1));
   const retract=1-smooth(t,.14,.27)+smooth(release,0,.54);
   const wristX=MathUtils.lerp(snack.x-.097,.366,retract);
-  const wristY=.09*Math.sin(Math.PI*retract)+MathUtils.lerp(snack.y+.077,1.135,retract);
+  const wristY=.09*Math.sin(Math.PI*retract)+MathUtils.lerp(snack.y+grip,1.135,retract);
   const wristZ=MathUtils.lerp(snack.z-.080,.008,retract);
   deliver(root,reach,wristX,wristY,wristZ);
   return true;

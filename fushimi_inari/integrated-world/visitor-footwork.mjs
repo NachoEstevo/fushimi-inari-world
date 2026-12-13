@@ -11,15 +11,15 @@ function landing(out,foot,person,yaw,advance,state=person.state){
  const lateral=foot.x*(advance ? .8 : 1.045),along=foot.z+advance;
  out.x=state.x+cos*lateral+sin*along;
  out.z=state.z-sin*lateral+cos*along;
- out.yaw=yaw;out.y=state.y;out.pitch=0;out.roll=0;
+ out.yaw=yaw;out.floor=out.y=state.y;out.grade=out.pitch=0;out.roll=0;
  if(!person.paving)return;
  // The three rigs put the sole 5.5 cm behind and 15.5 cm ahead of
  // the ankle. Sample its longitudinal grade and cross slope on landing.
  const heel=person.paving(out.x-.055*sin,out.z-.055*cos);
  const toe=person.paving(out.x+.155*sin,out.z+.155*cos);
  if(!Number.isFinite(heel)||!Number.isFinite(toe)||Math.abs(heel-state.y)>.16||Math.abs(toe-heel)>.06)return;
- out.y=lerp(heel,toe,.055/.21);
- out.pitch=-Math.atan((toe-heel)/.21);
+ out.floor=out.y=lerp(heel,toe,.055/.21);
+ out.grade=out.pitch=-Math.atan((toe-heel)/.21);
  const side=person.paving(out.x+.06*cos,out.z-.06*sin);
  if(Number.isFinite(side)&&Math.abs(side-out.y)<.015)out.roll=Math.atan((side-out.y)/.06);
 }
@@ -88,6 +88,9 @@ function moveShoe(pose,a,b,t,height,tilt){
  pose.x=lerp(a.x,b.x,u);pose.z=lerp(a.z,b.z,u);pose.y=lerp(a.y,b.y,u)+height*lift;
  pose.yaw=lerp(a.yaw,b.yaw,u);pose.roll=lerp(a.roll,b.roll,u);
  pose.pitch=lerp(a.pitch,b.pitch,u)+tilt*lift*Math.cos(t*Math.PI);
+ // A greeting can interrupt the swing. Interpolate the paving itself
+ // even when the starting pose is above it.
+ pose.floor=lerp(a.floor,b.floor,u);pose.grade=lerp(a.grade,b.grade,u);
  return wave;
 }
 

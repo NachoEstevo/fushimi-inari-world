@@ -1,17 +1,15 @@
 import * as THREE from 'three';
+import {buildStoppedInariTrain} from './inari-stopped-train.mjs';
+import {buildNaraSouth} from './nara-south-track.mjs';
 import {ticketHallSign,ticketHallTrim} from './inari-street-hall.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {createInariStationArrivalSpec,inariStationSurfaceHeight} from './inari-station-arrival-spec.mjs';
 import {subtractConvex} from './entrance-area-surfaces-layout.mjs';
+import {buildNaraConcourse,ticketCases} from './nara-concourse.mjs';
+import {buildInariPlatforms} from './inari-platform-decks.mjs';
 
 const NAME='JR Inari east arrival';
 const clamp=n=>Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
-function signMaterial(text,background='#14252b',color='#f6f4e6'){
- const m=new THREE.MeshStandardMaterial({color:background,roughness:.65,emissive:background,emissiveIntensity:.2});
- m.userData.label=text;
- if(globalThis.document?.createElement){const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=192;const ctx=canvas.getContext('2d');if(ctx){ctx.fillStyle=background;ctx.fillRect(0,0,1024,192);ctx.fillStyle=color;ctx.font='bold 75px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,100,990);const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;m.map=tex;m.color.set('#ffffff');}}
- return m;
-}
 function polygonSlab(parts,ring,top,bottom,material){
  const triangles=THREE.ShapeUtils.triangulateShape(ring.map(q=>new THREE.Vector2(...q)),[]);
  for(const face of triangles){const [a,b,c]=face.map(i=>ring[i]);parts.sheet([a[0],top,a[1],c[0],top,c[1],b[0],top,b[1]],material);}
@@ -51,10 +49,11 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  let foundationBottom=spec.streetFloor-.12;
  if(typeof surfaces.terrainHeight==='function')for(const u of [-w/2,0,w/2])for(const v of [-d/2,0,d/2]){const q=spec.local(u,v),support=surfaces.terrainHeight(...q);if(Number.isFinite(support))foundationBottom=Math.min(foundationBottom,support-.12);}
  const foundationDepth=spec.publicFloor-foundationBottom;
- p.box(w,foundationDepth,d,0,-foundationDepth/2,0,palette.floor);
+ // The dressed floor owns the walking datum. Stop the concrete just below.
+ p.box(w,foundationDepth-.012,d,0,-(foundationDepth+.012)/2,0,palette.floor);
  // Two external tongues own only gaps OUTSIDE the hall footprint. A single
  // bridging box across the hall would duplicate its top and cause z-fighting.
- for(const [lo,hi]of [[-4.2,-w/2],[w/2,3.7]])p.box(hi-lo,foundationDepth,2.7,(lo+hi)/2,-foundationDepth/2,0,palette.floor);
+ for(const [lo,hi]of [[-4.2,-w/2],[w/2,3.7]])p.box(hi-lo,foundationDepth-.012,2.7,(lo+hi)/2,-(foundationDepth+.012)/2,0,palette.floor);
  for(const side of [-1,1]){
   p.box(w,3.9,.18,0,1.95,side*d/2,palette.cream);
   p.box(.16,3.9,d/2-2,side*w/2,1.95,-d/4-1,palette.cream);
@@ -90,21 +89,24 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  p.box(.14,.13,6.7,canopyFront,canopyEave-.045,0,palette.fascia);
  ticketHallTrim(root,p,b,palette);
  // Four gate housings leave usable 0.9m lanes. Route uses v=0 central lane.
- for(const v of [-2.25,-.75,.75,2.25]){p.box(1.55,.92,.42,.15,.46,v,palette.metal);p.box(.55,.045,.40,.40,.94,v,palette.dark);p.box(.20,.05,.36,.55,.98,v,palette.green);const q=spec.local(.15,v);addCollider(...q,1.55,.42,spec.frame.yaw,spec.publicFloor,spec.publicFloor+.96,'inari-ticket-gate');}
+ for(const v of ticketCases)addCollider(...spec.local(.15,v),1.55,.42,spec.frame.yaw,spec.publicFloor,spec.publicFloor+.966,'inari-ticket-gate');
  // Gate2019: cylindrical vermilion supports, red headers and exposed gray
  // service pipes. No new object enters the center exit lane or stair envelope.
- for(const v of [-3.4,-1.5,1.5,3.4]){
+ for(const v of [-3.4,-2.25,2.25,3.4]){
   p.beam([-.8,.25,v],[-.8,3.30,v],.095,palette.red,.095,10);p.beam([-.8,0,v],[-.8,.25,v],.108,palette.dark,.108,10);
   const q=spec.local(-.8,v);addCollider(...q,.22,.22,spec.frame.yaw,spec.publicFloor,spec.publicFloor+3.3,'inari-gate-red-support');
  }
  p.box(.20,.20,7.25,-.8,3.22,0,palette.red);
  for(const v of [-2.8,2.8]){p.beam([-2.8,3.02,v],[2.7,3.02,v],.065,palette.metal,.065,8);p.beam([2.7,3.02,v],[2.7,2.72,v],.065,palette.metal,.065,8);}
- // Fare adjustment cabinet sits north/right when exiting, as photographed.
+ // Fare adjustment is on the north side of the hall.
  const fareU=-2.25,fareV=-4.3;
- p.box(.64,1.55,.75,fareU,.775,fareV,palette.metal);p.box(.025,1.13,.72,fareU-.335,.995,fareV,palette.tactile);
- p.box(.035,.40,.48,fareU-.36,1.10,fareV,palette.dark);p.box(.04,.055,.27,fareU-.365,.74,fareV+.10,palette.dark);p.box(.035,.10,.31,fareU-.365,.30,fareV,palette.dark);
- const fareLabel=signMaterial('Fare Adjustment','#ead346','#1f2826'),fareMesh=new THREE.Mesh(new THREE.BoxGeometry(.04,.18,.70),fareLabel);fareMesh.position.set(fareU-.36,1.43,fareV);fareMesh.name='Observed north fare adjustment cabinet label';building.add(fareMesh);
- const fareWorld=spec.local(fareU,fareV);addCollider(...fareWorld,.66,.77,spec.frame.yaw,spec.publicFloor,spec.publicFloor+1.55,'inari-fare-adjustment');
+ // Face the landing. A west-facing reader would be against the return wall.
+ p.box(.75,1.55,.64,fareU,.775,fareV,palette.metal);
+ p.box(.744,1.23,.04,fareU,.968,fareV+.339,palette.tactile);
+ p.box(.71,.126,.653,fareU,.064,fareV,palette.dark);
+ p.box(.565,.077,.069,fareU,.479,fareV+.371,palette.dark);
+ p.box(.532,.023,.076,fareU,.49,fareV+.381,palette.metal);
+ const fareWorld=spec.local(fareU,fareV);addCollider(...fareWorld,.763,.74,spec.frame.yaw,spec.publicFloor,spec.publicFloor+1.55,'inari-fare-adjustment');
  // North facade telephone enclosure and red postbox from the 2016 facade.
  // They sit tightly against the wall, west of the public street-margin route.
  const boothU=3.94,boothV=-4.70,streetBase=spec.streetFloor-spec.publicFloor;
@@ -116,15 +118,19 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  const postU=4.02,postV=-3.38;
  p.box(.12,.64,.12,postU,streetBase+.32,postV,palette.dark);p.box(.45,.63,.48,postU,streetBase+.96,postV,palette.red);p.box(.025,.045,.29,postU+.24,streetBase+1.12,postV,palette.dark);p.box(.027,.11,.29,postU+.245,streetBase+.92,postV,palette.fascia);
  const postWorld=spec.local(postU,postV);addCollider(...postWorld,.48,.50,spec.frame.yaw,spec.streetFloor,spec.streetFloor+1.28,'inari-source-postbox');
- // Platform lower landing and six inferred risers; count/height are documented.
- const stairLength=4.6,stairStart=-8.8;
- // The upper landing already belongs to the mapped P2 slab. Only the
- // descending risers need solids; another top here would be coplanar.
- for(let i=0;i<6;i++){const top=.90-(i+1)*.15,run=stairLength/6;p.box(run,Math.max(.10,top+.20),2.7,stairStart+(i+.5)*run,(top-.20)/2,0,palette.floor);}
- for(const side of [-1,1]){for(const u of [-9.1,-7,-4.3])p.box(.07,1,.07,u,.95+(u<-8.8?.90:Math.max(0,.90-(u+8.8)/4.6*.90)),side*1.48,palette.metal);p.beam([-9.1,1.9,side*1.48],[-4.2,1,side*1.48],.035,palette.metal,.035,8);}
- const sign=ticketHallSign(w),stationSign=sign.material,exitSign=signMaterial('出口  Exit  →','#d9b533','#202720');
+ addCollider(...spec.local(5.086,2.703),.156,.713,spec.frame.yaw,spec.streetFloor,spec.streetFloor+2.13,'inari-station-guide');
+ // The fitted surfaces now own the landing, treads and grouted hall floor.
+ const concourse=buildNaraConcourse(building,p,palette,spec);
+ const sign=ticketHallSign(w),stationSign=sign.material;
  building.add(sign);
- const exit=new THREE.Mesh(new THREE.BoxGeometry(.08,.48,3.3),exitSign);exit.position.set(-1.3,2.65,0);exit.name='Exit sign above actual gate opening';building.add(exit);
+ for(const s of [-1,1]){
+  addCollider(...spec.local(-6.37,1.497*s),4.805,.264,spec.frame.yaw,spec.publicFloor,spec.publicFloor+1.88,'inari-hand-rail');
+  addCollider(...spec.local(2.216,2.691*s),2.198,1.252,spec.frame.yaw,spec.publicFloor,spec.publicFloor+3.35,'inari-window');
+  addCollider(...spec.local(-2.19,5.07*s),2.112,.364,spec.frame.yaw,spec.publicFloor,spec.publicFloor+3.35,'inari-services');
+  addCollider(...spec.local(-.22,4.46*s),1.748,.368,spec.frame.yaw,spec.publicFloor,spec.publicFloor+3.12,'inari-door');
+  addCollider(...spec.local(1.89,3.474*s),2.104,.514,spec.frame.yaw,spec.publicFloor,spec.publicFloor+3.31,'inari-booth');
+  addCollider(...spec.local(2.316,2.172*s),2.101,.265,spec.frame.yaw,spec.publicFloor,spec.publicFloor+1.123,'inari-counter');
+ }
  p.box(2.8,.07,.18,0,3.353,0,palette.light);
  const buildingStats=p.flush();
 
@@ -141,15 +147,13 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  const railParts=new THREE.Group();railParts.name='JR rail bed and platform canopy';railParts.position.set(...[spec.track.origin[0],spec.railTop,spec.track.origin[1]]);railParts.rotation.y=railYaw;group.add(railParts);const r=staticParts(railParts);
  const railStart=Number.isFinite(options.northRailStart)?options.northRailStart:15-spec.track.length/2;
  const railEnd=15+spec.track.length/2,railLength=railEnd-railStart,railCenter=(railStart+railEnd)/2;
- for(const trackU of [0,-spec.track.trackSpacing]){
+ const southLine=options.south?buildNaraSouth(group,options.south,options.streetFinish,colliders):null;
+ if(!southLine)for(const trackU of [0,-spec.track.trackSpacing]){
   r.box(3.0,.26,railLength,trackU,-.35,railCenter,palette.asphalt);
   for(const side of [-1,1])r.box(.065,.14,railLength,trackU+side*spec.track.gauge/2,-.035,railCenter,palette.metal);
   for(let v=Number.isFinite(options.northRailStart)?railStart:-100;v<135;v+=.65)r.box(2.1,.13,.18,trackU,-.18,v,palette.dark);
  }
- // P2 photographed tactile edge, open canopy, red columns. Dimensions inferred.
- r.box(.36,.022,92,2.03,1.11,13,palette.tactile);
- for(let v=-25;v<=65;v+=10){r.box(.13,3.25,.13,4.0,2.72,v,palette.red);r.box(3.8,.14,.16,3.65,4.28,v,palette.metal);r.box(2.5,.055,.12,3.65,4.10,v,palette.light);}
- r.box(3.8,.13,98,3.65,4.42,18,palette.roof);
+ // P2 photographed tactile edge is built with the other platform details below.
  // Closed west edge + selected doorway gap: no free walk onto active rails.
  // These are safety colliders rather than invented physical platform fences.
  for(const platform of [spec.platform2,spec.platform1])for(let i=0;i<platform.points.length;i++){
@@ -162,58 +166,12 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
    addCollider(x,z,length/steps+.04,.12,-Math.atan2(q[1]-a[1],q[0]-a[0]),spec.platformFloor-.2,spec.platformFloor+2,'inari-platform-safe-edge');
   }
  }
- // Two official-plan footbridges, positions/heights inferred, off egress path.
- for(const v of [-24,-8]){r.box(11.5,.24,2.1,-1.5,6.0,v,palette.metal);r.box(11.5,1.1,.09,-1.5,6.65,v-1.05,palette.cream);r.box(11.5,1.1,.09,-1.5,6.65,v+1.05,palette.cream);r.box(12.0,.16,2.5,-1.5,8.0,v,palette.roof);for(const u of [-6.8,3.8]){r.box(.16,6,.16,u,3.0,v,palette.red);for(let i=0;i<18;i++)r.box(1.8,.18,.31,u,1.1+(i+1)*.27,v-6+(i+.5)*.31,palette.stone);}}
+ // Two official-plan footbridges and their platform finishes.
+ const platformDetails=buildInariPlatforms(railParts,r,palette,spec,surfaces,stairOpening);
  const platformStats=staticGeometry.flush(),railStats=r.flush();
+ if(southLine){railStats.batches+=southLine.batches;railStats.triangles+=southLine.triangles;}
 
- const trainGroup=new THREE.Group();trainGroup.name='JR Nara local 205 appearance train';trainGroup.position.set(spec.track.origin[0],spec.train.floor,spec.track.origin[1]);trainGroup.rotation.y=railYaw;trainGroup.userData.dynamic=true;group.add(trainGroup);
- const trainParts=staticParts(trainGroup),doors=[];
- for(const [carIndex,carCenter] of spec.train.carCenters.entries()){
-  const L=spec.train.carLength,W=spec.train.carWidth;
-  trainParts.box(W,.16,L,0,-.08,carCenter,palette.asphalt);
-  trainParts.box(W+.02,.16,L,0,3.0,carCenter,palette.cream);
-  trainParts.box(2.15,.34,L-.9,0,3.23,carCenter,palette.metal);
-  for(const end of [-1,1]){trainParts.box(W,2.95,.13,0,1.45,carCenter+end*L/2,palette.metal);trainParts.box(.78,1.85,.03,0,1.1,carCenter+end*(L/2+.08),palette.dark);trainParts.box(.60,.55,.05,0,1.56,carCenter+end*(L/2+.11),palette.glass);}
-  for(const side of [-1,1]){
-   // Continuous lower band, clear actual window/door holes above it.
-   trainParts.box(.10,.32,L,side*W/2,2.79,carCenter,palette.metal);
-   const boundaries=[-L/2,...spec.train.doorOffsets.flatMap(v=>[v-.65,v+.65]),L/2];
-   for(let i=0;i<boundaries.length-1;i+=2){const lo=boundaries[i],hi=boundaries[i+1],span=hi-lo,mid=(hi+lo)/2;
-    trainParts.box(.10,.73,span,side*W/2,.36,carCenter+mid,palette.metal);
-    trainParts.box(.11,.20,span,side*(W/2+.007),.76,carCenter+mid,palette.green);
-    trainParts.box(.10,.39,span,side*W/2,1.01,carCenter+mid,palette.metal);
-    trainParts.box(.10,.28,span,side*W/2,2.50,carCenter+mid,palette.metal);
-    for(const edge of [lo+.06,hi-.06])trainParts.box(.12,1.25,.12,side*W/2,1.79,carCenter+edge,palette.metal);
-    trainParts.box(.025,1.12,Math.max(.05,span-.24),side*(W/2+.015),1.80,carCenter+mid,palette.glass);
-    // Bench and backrest between doors. All doors retain a clear vestibule.
-    if(span>1){trainParts.box(.48,.20,Math.max(.4,span-.24),side*.99,.48,carCenter+mid,palette.seat);trainParts.box(.15,.62,Math.max(.4,span-.24),side*1.18,.84,carCenter+mid,palette.seat);}
-   }
-   for(const [doorIndex,v]of spec.train.doorOffsets.entries()){
-    const selected=carIndex===spec.train.selectedCar&&doorIndex===spec.train.selectedDoor&&side===1;
-    for(const half of [-1,1]){
-     const leaf=new THREE.Group();leaf.name=`Car ${carIndex+1} door ${doorIndex+1} ${side} ${half}`;leaf.position.set(side*(W/2+.018),0,carCenter+v+half*.325);
-     // Only the selected pair is independently animated. The other 62 leaves
-     // merge with the carriage materials instead of costing four draws each.
-     const leafParts=selected?staticParts(leaf):trainParts;
-     const leafBox=(bw,bh,bd,bx,by,bz,mat)=>leafParts.box(bw,bh,bd,bx+(selected?0:leaf.position.x),by,bz+(selected?0:leaf.position.z),mat);
-     leafBox(.07,1.22,.64,0,.61,0,palette.metal);leafBox(.07,.30,.64,0,2.25,0,palette.metal);
-     for(const edge of [-1,1])leafBox(.07,.88,.085,0,1.66,edge*.2775,palette.metal);
-     leafBox(.025,.88,.47,0,1.66,0,palette.glass);leafBox(.085,.20,.64,0,.76,0,palette.green);
-     if(selected){leafParts.flush();trainGroup.add(leaf);doors.push({leaf,base:leaf.position.z,half});}
-    }
-   }
-  }
-  for(const u of [-.75,.75]){trainParts.box(.045,.045,L-1,u,2.5,carCenter,palette.metal);for(let v=-8;v<=8;v+=1.15){trainParts.beam([u,2.5,carCenter+v],[u,2.25,carCenter+v],.016,palette.metal,.016,6);const ring=new THREE.TorusGeometry(.065,.012,5,10);ring.rotateY(Math.PI/2);ring.translate(u,2.18,carCenter+v);trainParts.put(ring,palette.cream);}}
-  for(const u of [-.65,.65])trainParts.box(.10,.04,L-1,u,2.89,carCenter,palette.light);
-  for(const bogie of [-6.7,6.7]){trainParts.box(2.10,.40,2.2,0,-.48,carCenter+bogie,palette.dark);for(const side of [-1,1])for(const off of [-.67,.67]){const wheel=new THREE.CylinderGeometry(.36,.36,.15,12);wheel.rotateZ(Math.PI/2);wheel.translate(side*.85,-.76,carCenter+bogie+off);trainParts.put(wheel,palette.dark);}}
- }
- // South cab destination and windows keep the chosen Kyoto->Nara direction legible.
- const cabV=spec.train.carCenters.at(-1)+spec.train.carLength/2+.10;
- trainParts.box(2.35,.9,.05,0,1.92,cabV,palette.dark);
- for(const side of [-1,1]){trainParts.box(.75,.63,.055,side*.64,1.94,cabV+.04,palette.glass);trainParts.box(.25,.16,.10,side*.95,.95,cabV+.08,palette.light);}
- const trainStats=trainParts.flush();
- trainGroup.traverse(o=>{if(o.material===palette.glass)o.castShadow=false;});
- const destination=signMaterial('普通  Local   奈良 Nara');const dest=new THREE.Mesh(new THREE.BoxGeometry(1.7,.28,.065),destination);dest.position.set(0,2.66,cabV+.06);trainGroup.add(dest);
+ const {trainGroup,doors,trainStats,destination}=buildStoppedInariTrain(group,spec,railYaw,palette.light);
  // Selected vestibule walls have a genuine 1.3m opening toward platform2.
  const selectedV=spec.train.carCenters[spec.train.selectedCar]+spec.train.doorOffsets[spec.train.selectedDoor];
  for(const side of [-1,1]){const a=railLocal(side*1.4,selectedV);if(side===-1)addCollider(...a,.15,19.5,railYaw,spec.train.floor,spec.train.floor+2.7,'inari-train-wall');else for(const v of [selectedV-5.2,selectedV+5.2]){const q=railLocal(1.4,v);addCollider(...q,.15,9.1,railYaw,spec.train.floor,spec.train.floor+2.7,'inari-train-door-jamb');}}
@@ -221,7 +179,10 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  const trainStop=trainGroup.position.clone();
  const setDoorOpen=f=>{const amount=clamp(f);for(const {leaf,base,half}of doors)leaf.position.z=base+half*.68*amount;return amount;};
  const setTrainOffset=offset=>{if(!Array.isArray(offset)||offset.length!==3||!offset.every(Number.isFinite))throw Error('Train offset must be three finite world meters');trainGroup.position.copy(trainStop).add(new THREE.Vector3(...offset));threshold.visible=Math.hypot(...offset)<.05;};
- const setMode=mode=>{const night=mode==='night';palette.interior.emissiveIntensity=night?.32:.13;palette.light.emissiveIntensity=night?1.65:.75;stationSign.emissiveIntensity=exitSign.emissiveIntensity=destination.emissiveIntensity=night?.8:.2;};
+ const setMode=mode=>{const night=mode==='night';palette.interior.emissiveIntensity=night?.32:.13;palette.light.emissiveIntensity=night?1.65:.75;stationSign.emissiveIntensity=destination.emissiveIntensity=night?.8:.2;
+  concourse.material.emissiveIntensity=night?.83:mode==='gold'?.56:.37;
+  api.lightMode=mode;api.gates?.setMode(mode);
+ };
  // Own only physically built surfaces; never return arbitrary terrain as support.
  const surfaceHeight=(x,z)=>{
   const base=inariStationSurfaceHeight(spec,x,z);if(base!==null)return base;
@@ -236,7 +197,7 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  landmarks.push({id:'jr_inari_station',label:'JR Inari — east exit',position:spec.publicExit.position},{id:'inari_platform2',label:'2 · Uji / Nara',position:spec.route.platformDoor});
  const routePoints=[spec.train.doorPosition,spec.route.platformDoor,spec.route.stairTop,spec.route.stairBottom,spec.route.gate,spec.route.exit];
  const doorCenter=railLocal(spec.train.carWidth/2,selectedV),closedDoorCollider={type:'box',args:[...doorCenter,.07,.65,railYaw,spec.train.floor,spec.train.floor+2.4,'inari-closed-train-door']};
- const api={built:true,group,trainGroup,thresholdGroup:threshold,sign,spec,colliders,closedDoorCollider,landmarks,routePoints,foundationBottom,builtIds:[spec.sourceFeature,spec.platform1.id,spec.platform2.id],setDoorOpen,setTrainOffset,setMode,surfaceHeight,sampleHeight:surfaceHeight,stats:{building:buildingStats,platform:platformStats,rail:railStats,train:trainStats},update(snapshot){setDoorOpen(snapshot.doorOpen??0);if(snapshot.trainOffset)setTrainOffset(snapshot.trainOffset);}};
+ const api={built:true,group,trainGroup,thresholdGroup:threshold,sign,spec,colliders,closedDoorCollider,landmarks,routePoints,foundationBottom,builtIds:[spec.sourceFeature,spec.platform1.id,spec.platform2.id],setDoorOpen,setTrainOffset,setMode,surfaceHeight,sampleHeight:surfaceHeight,stats:{building:buildingStats,concourse:concourse.stats,platform:platformStats,platformDetails,rail:railStats,train:trainStats},update(snapshot){setDoorOpen(snapshot.doorOpen??0);if(snapshot.trainOffset)setTrainOffset(snapshot.trainOffset);}};
  const [canopyX,canopyZ]=spec.local(w/2+.77,0);
  api.merchantEmitters=[[canopyX,spec.publicFloor+2.51,canopyZ]];
  group.userData={built:true,revision:spec.revision,sourceFeature:spec.sourceFeature,provenance:spec.provenance,stats:api.stats};Object.defineProperty(group.userData,'api',{value:api,enumerable:false});

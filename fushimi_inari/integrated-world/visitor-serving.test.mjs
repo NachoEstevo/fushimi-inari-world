@@ -8,7 +8,12 @@ import {makePathSurfaces} from './path-surfaces.mjs';
 import {buildKeihanEastParking} from './keihan-east-parking.mjs';
 import {buildKeihanFrontages} from './keihan-frontages.mjs';
 import {installKeihanStreetCommerce} from './keihan-street-commerce.mjs';
-import {installKeihanStreetLife} from './keihan-street-life.mjs';
+import {installKeihanStreetLife,planKeihanStreetLife} from './keihan-street-life.mjs';
+import {inaSite} from './ina-matcha-counter.mjs';
+import {inaKiosk} from './npc-ina-kiosk.mjs';
+import {entranceNeighborhoodLayout} from './entrance-neighborhood-layout.mjs';
+import {SpatialCollisionWorld} from './collision.mjs';
+import {createProximityInteractions} from './proximity-interaction.mjs';
 import {installStreetFoodService} from './street-food-service.mjs';
 
 async function shop(kind='senbei',item=0){
@@ -18,7 +23,13 @@ async function shop(kind='senbei',item=0){
  scene.add(root);
  const colliders=[],surfaces=makePathSurfaces(features,(x,z)=>heightAt(terrain,x,z));
  const frontages=buildKeihanFrontages(root,features,surfaces,{},colliders);
- const market=kind==='yatai'?buildKeihanEastParking(root,features,surfaces,{},colliders):null;
+ const market=kind==='yatai'?buildKeihanEastParking(root,features,surfaces,{},colliders):{};
+ if(kind==='ina'){
+  const kiosk=inaKiosk(entranceNeighborhoodLayout(features).records,features.paths,surfaces.terrainHeight,colliders);
+  market.inaKiosk=kiosk.counter;
+  market.group=new THREE.Mesh(kiosk.geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+  root.add(market.group);
+ }
  const assembly={keihanStreetContext:market,root,surfaces,colliders,legacy:{interactables:[]},keihanFrontages:frontages,
   walkHeight:(x,z)=>frontages.surfaceHeight(x,z)??surfaces.height(x,z)};
  const commerce=installKeihanStreetCommerce(assembly),site=commerce.sites.find(s=>s.kind===kind);
@@ -150,15 +161,16 @@ test('three walkers face the displays in their respective storefronts before mov
  dispose();
 });
 
-for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-skewer']]){
+for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-skewer'],['ina','matcha']]){
  test(kind+': grip the holder, clear the worktop and land on the actual counter at several rates',async()=>{
-  const {site,vendor,food,serving,market,frontages,advance,dispose}=await shop(kind);
+  const {site,vendor,food,serving,market,frontages,advance,dispose,assembly}=await shop(kind);
   const hands=handVertices(vendor.model),point=new THREE.Vector3(),snack=new THREE.Vector3();
   const staff=vendor.root.matrixWorld.clone().invert(),origin=new THREE.Vector3(...site.counterPosition);
-  const height=origin.y-vendor.root.position.y,cold=kind==='soft-serve',dango=kind==='grill';
-  const edge=cold?.39:dango?.25:.29,gripHeight=cold?.057:dango?.0224:.045;
+  const height=origin.y-vendor.root.position.y,cold=kind==='soft-serve',dango=kind==='grill',tea=kind==='ina';
+  const edge=cold?.39:dango?.25:.29,gripHeight=cold?.057:tea?.064:dango?.0224:.045;
   const stock=new THREE.Vector3(...site.stockPosition).applyMatrix4(staff);
-  const lip=new THREE.Box3().setFromCenterAndSize(stock.clone().add(new THREE.Vector3(0,.10,.09)),new THREE.Vector3(.206,.22,.014));
+  const rise=tea ? .061 : 0;
+  const lip=new THREE.Box3().setFromCenterAndSize(stock.clone().add(new THREE.Vector3(0,.10+rise/2,.09)),new THREE.Vector3(.206,.22+rise,.014));
   const base=new THREE.Box3().setFromCenterAndSize(stock.clone().add(new THREE.Vector3(0,-.02,.035)),new THREE.Vector3(.206,.04,.122));
   const replies=new Set();
   for(const dt of [.05,.037,1/60]){
@@ -174,11 +186,12 @@ for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-
       mesh.getVertexPosition(index,point).applyMatrix4(mesh.matrixWorld).applyMatrix4(staff);
       assert.ok(point.z<edge||point.y>=height||cold&&point.x<.5169,'arm clears the worktop');
       assert.ok(!base.containsPoint(point)&&!lip.containsPoint(point),'hand clears the packet holder');
+      if(tea&&Math.hypot(point.x-.075,point.z-.52)<.043)assert.ok(point.y>height+.013,'fingers clear the cone stand');
       if(bone!=='FistL'||!serving.visible)continue;
       point.sub(snack);
-      const r=Math.hypot(point.x,point.z),holder=cold?.03:dango?.014:.017;
+      const r=Math.hypot(point.x,point.z),holder=cold?.03:tea?.022:dango?.014:.017;
       gap=Math.min(gap,Math.hypot(Math.max(0,r-holder),Math.max(0,-point.y,point.y-gripHeight)));
-      if(point.y>(cold?.10:dango?.049:.069))assert.ok(r>(cold?.042:dango?.022:.024),'fingers clear the edible portion');
+      if(point.y>(cold?.10:tea?.117:dango?.049:.069))assert.ok(r>(cold||tea?.042:dango?.022:.024),'fingers clear the edible portion');
      }
     }
     if(serving.visible&&t<1.075){assert.ok(gap<.008,'hand stays against the holder');held++;}
@@ -187,7 +200,8 @@ for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-
    assert.equal(vendor.serving,null);
    assert.ok(serving.getWorldPosition(point).distanceTo(origin)<.0001);
    const ray=new THREE.Raycaster(origin.clone().add(new THREE.Vector3(0,.015,0)),new THREE.Vector3(0,-1,0),0,.03);
-   assert.ok(ray.intersectObject((market??frontages).group).some(h=>Math.abs(h.point.y-origin.y)<.0001));
+   const support=tea?assembly.root.getObjectByName('Counter details '+site.id):market.group??frontages.group;
+   assert.ok(ray.intersectObject(support).some(h=>Math.abs(h.point.y-origin.y)<.0001));
    const response=food.interact(site.id);replies.add(response.message);
    assert.equal(response.event.itemId,item);
    assert.ok(food.collect(response.event));
@@ -234,4 +248,47 @@ test('the yatai cook skims the griddle beside the skewers and releases the tool 
  assert.ok(nearest<.004&&high>.04);
  camera.position.x+=90;advance(.05);assert.equal(tool.visible,false);
  dispose();
+});
+
+
+test('the Hommachi tea kiosk serves only Uji matcha and reuses a nearby patrol when the public approach is clear',async()=>{
+ const {camera,site,market,assembly,vendor,street,food,commerce,dispose}=await shop('ina');
+ try{
+  assert.equal(street.people.length,17);
+  assert.equal(street.stats.assetRequests,3);
+  assert.equal(street.stats.loadErrors,0);
+  assert.equal(street.stats.attendants,4);
+  assert.equal(food.stats.boundVendors,4);
+  assert.equal(site.kind,'ina');
+  assert.equal(food.order(site.id,'tofu'),false);
+  assert.ok(assembly.surfaces.sample(site.position[0],site.position[2]));
+  assert.equal(vendor.root.userData.interactable.prompt,'Order matcha soft serve');
+  assert.equal(commerce.createServing('ina','tofu'),null);
+  const old=commerce.sites.find(s=>s.kind==='soft-serve');
+  assert.equal(old.prompt,undefined);
+  assert.ok(commerce.createServing('soft-serve','tofu'));
+  const grille=street.people.find(p=>p.state.kind==='grill');
+  const apron=p=>p.model.getObjectByName('Body').children.find(o=>o.material.name==='Apron');
+  const original=apron(grille),tea=apron(vendor);
+  assert.notEqual(tea.geometry,original.geometry);
+  assert.equal(tea.material,original.material);
+  assert.ok(tea.geometry.attributes.position.count>original.geometry.attributes.position.count);
+  let leaves=0;vendor.model.traverseVisible(o=>{if(o.isMesh)leaves++;});assert.ok(leaves<=6);
+  const obstacles=new SpatialCollisionWorld();
+  for(const c of assembly.colliders)c.type==='box'?obstacles.addBox(...c.args):obstacles.addCylinder(...c.args);
+  const {focus}=site;
+  camera.lookAt(focus.x,focus.y,focus.z);
+  const input=createProximityInteractions({targets:assembly.legacy.interactables,obstacles,camera});
+  assert.equal(input.find(true)?.userData.interactable,vendor.root.userData.interactable);
+  const center=new THREE.Vector3(...site.counterPosition).add(new THREE.Vector3(0,.02,0));
+  const surface=new THREE.Raycaster(center,new THREE.Vector3(0,-1,0),0,.04).intersectObject(market.group)[0];
+  assert.ok(surface&&Math.abs(surface.distance-.036)<.0001);
+  const [x,y,z]=site.vendorPosition;
+  assembly.colliders.push({type:'cylinder',args:[x,z,.2,y,y+1.99,'service-post']});
+  assert.equal(inaSite(assembly),null);
+  assert.ok(planKeihanStreetLife(assembly).routes.some(r=>r.zone==='hommachi-south-rest'));
+  assembly.colliders.pop();
+  assert.equal(inaSite({...assembly,isWalkable:()=>false}),null);
+  assert.equal(inaSite({...assembly,keihanStreetContext:{}}),null);
+ }finally{dispose();}
 });

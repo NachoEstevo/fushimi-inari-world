@@ -10,7 +10,7 @@ const noise=p=>{
 
 // Synchronous TSL counterpart of courtyard-ground.mjs. The caller supplies a
 // MeshStandardNodeMaterial with the original maps and physical properties.
-export function blendCourtyardGround(material,gravel,romon){
+export function blendCourtyardGround(material,gravel,romon,weights){
  // Streaming indexes direct material texture references. Keep this same
  // Texture visible to that index while the graph samples its updated image.
  material.terrainGravelMap=gravel.map;
@@ -19,8 +19,8 @@ export function blendCourtyardGround(material,gravel,romon){
  const local=vec2(offset.x.mul(c).sub(offset.y.mul(s)),offset.x.mul(s).add(offset.y.mul(c)));
  const court=float(1).sub(smoothstep(29.7,30.3,local.x.abs()))
   .mul(smoothstep(-55.3,-54.7,local.y)).mul(float(1).sub(smoothstep(21.7,22.3,local.y)));
- const grass=varying(attribute('precinctGrass','float'),'precinctGrassWeight');
- const cover=varying(attribute('groundCover','float'),'groundCoverWeight');
+ const grass=weights?.y??varying(attribute('precinctGrass','float'),'precinctGrassWeight');
+ const cover=weights?.x??varying(attribute('groundCover','float'),'groundCoverWeight');
  const base=material.colorNode??materialColor;
  const fleck=dot(base.rgb,vec3(.299,.587,.114));
  const patch=float(.5).add(sin(terrainXZ.x.mul(.17).add(sin(terrainXZ.y.mul(.11)))).mul(sin(terrainXZ.y.mul(.19))).mul(.5));

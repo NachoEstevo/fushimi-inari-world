@@ -1,4 +1,5 @@
 import {merchantDisplay} from './keihan-merchant-display.mjs';
+import {npcRoofRise,tiledReturn} from './npc-parking-returns.mjs';
 
 const steel='#aeb5b2',ink='#312f2d',paper='#f8efdc',iron='#665951',slate='#4b5159',cedar='#634535';
 
@@ -125,9 +126,10 @@ export function hommachiFront(d,s,f,w){
   d.quad([-w/2,2.681,.507],[w/2,2.681,.507],[w/2,2.93,.066],[-w/2,2.93,.066],'#868282','slats');
   d.block(.521,2.292,.243,1.238,.335,.127,'#915340','linen');
  }else if(s.id==='way/795552055'&&f.edge===0){
-  d.panel(0,h*.5,.087,w,h-.021,'brick','#ebcbb2');
+  const eave=h>8?h-npcRoofRise:h;
+  tiledReturn(d,w,eave-.021);
   windows(d,-1.165,1.279,2.947,2.216,3,'glass',iron);
-  windows(d,.142,4.174,4.407,1.393,3);
+  windows(d,.142,h>8?4.638:4.174,4.407,1.393,3);
   d.block(-.074,3.217,.334,w-.148,1.082,.561,'#ddbba0','brick');
   d.block(-.074,3.771,.347,w-.165,.067,.611,steel,'paper','rail');
  }else if(s.id==='way/305214945'&&f.edge===0){

@@ -120,7 +120,8 @@ test('shifted street edges lose the merchant assignment before cutting any reces
 
 test('the same static print surface serves all three owners without malformed UVs or collapsed triangles',()=>{
  const atlas=merchantPrintTexture(root);
- for(const [built,batches,limit]of [[street,6+street.jrBridge.drawBatches,32000+street.jrBridge.triangles],[frontages,10,19000],[ura,8,20000]]){
+ assert.ok(street.northTriangles>2000&&street.northTriangles<3200);
+ for(const [built,batches,limit]of [[street,6+street.jrBridge.drawBatches,32000+street.jrBridge.triangles+street.northTriangles],[frontages,10,19000],[ura,8,20000]]){
   assert.equal(built.drawBatches,batches);assert.ok(built.triangles<limit);
   const sheets=built.group.children.filter(o=>o.material.map===atlas);
   assert.ok(sheets.length>0);

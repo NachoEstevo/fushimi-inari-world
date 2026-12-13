@@ -5,6 +5,9 @@ import {pathWidth} from '../geography/geo-core.mjs';
 import {clipConvex,subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
 import {approachBuilding} from './omotesando-fronts.mjs';
 import {merchantPrintTexture,merchantLitPrint} from './keihan-merchant-print.mjs';
+import {parkingEdge} from './pilgrim-parking-edge.mjs';
+import {southStreet} from './inari-south-street.mjs';
+import {inaKiosk} from './npc-ina-kiosk.mjs';
 import {shrineStreetCorner} from './inari-street-corner.mjs';
 import {limePlaster} from './omotesando-finishes.mjs';
 
@@ -30,8 +33,9 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
  const box=(w,h,d,x,y,z,mat,yaw)=>{if(h<=0)return;part(new THREE.BoxGeometry(w,h,d).rotateY(yaw).translate(x,y,z),mat);};
  for(const spec of layout.records){
   const gishikiden=spec.id==='way/223276575',upperRailZone=gishikiden?spec.height*.103125:0;
-  const heights=spec.points.map(p=>ground(p[0],p[2])),sorted=[...heights].sort((a,b)=>a-b),floor=spec.publicFacadeEdge!==null?(ground(spec.points[spec.publicFacadeEdge][0],spec.points[spec.publicFacadeEdge][2])+ground(spec.points[(spec.publicFacadeEdge+1)%spec.points.length][0],spec.points[(spec.publicFacadeEdge+1)%spec.points.length][2]))/2:sorted[Math.floor((sorted.length-1)/2)],overallTop=floor+spec.height,top=overallTop-upperRailZone;
-  const study=approachBuilding(spec,floor);
+  const heights=spec.points.map(p=>ground(p[0],p[2])),sorted=[...heights].sort((a,b)=>a-b),floor=spec.publicFacadeEdge!==null?(ground(spec.points[spec.publicFacadeEdge][0],spec.points[spec.publicFacadeEdge][2])+ground(spec.points[(spec.publicFacadeEdge+1)%spec.points.length][0],spec.points[(spec.publicFacadeEdge+1)%spec.points.length][2]))/2:sorted[Math.floor((sorted.length-1)/2)],overallTop=floor+spec.height;
+  const study=spec.parking?parkingEdge(spec,floor,ground,barriers,colliders):approachBuilding(spec,floor);
+  const top=study?.eaveHeight?floor+study.eaveHeight:overallTop-upperRailZone;
   if(study){
    for(const geometry of study.parts)part(geometry,avenue);
    for(const geometry of study.litParts??[])part(geometry,merchantLitPrint(root));
@@ -39,9 +43,13 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
   }
   // Wall bottoms follow local terrain; a shared roof plane never introduces
   // an artificial multi-metre stone podium on the sloping neighborhood.
-  for(let i=0;i<spec.points.length;i++){
-   const a=spec.points[i],b=spec.points[(i+1)%spec.points.length],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);if(length<.01)continue;
-   const sections=Math.max(1,Math.ceil(length/2));
+  // The alley under the surveyed eaves retains both paved shoulders.
+  const walls=study?.walls??spec.points;
+  for(let i=0;i<walls.length;i++){
+   const a=walls[i],b=walls[(i+1)%walls.length],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz);if(length<.01)continue;
+   // Along the gently graded parking edge a continuous panel seats at
+   // the low end of each wall. Keep sectioned footings on the hill.
+   const sections=spec.parking?1:Math.max(1,Math.ceil(length/2));
    for(let j=0;j<sections;j++){
     const t0=j/sections,t1=(j+1)/sections,x0=a[0]+dx*t0,z0=a[2]+dz*t0,x1=a[0]+dx*t1,z1=a[2]+dz*t1,cx=(x0+x1)/2,cz=(z0+z1)/2,base=Math.min(ground(x0,z0),ground(x1,z1),ground(cx,cz))-.04,yaw=Math.atan2(-dz,dx),w=length/sections;
     if(gishikiden){
@@ -246,12 +254,22 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
   }
   builtIds.push(spec.id);
  }
- const corner=shrineStreetCorner(group,features,ground,colliders,barriers,interactables,stone);
+ const ina=inaKiosk(layout.records,features.paths,ground,colliders);
+ if(ina){
+  const {x,y,z}=ina.counter;
+  part(ina.geometry,avenue);
+  facadeDetails.push({id:'ina_kiosk',reference:'https://kyotopi.jp/articles/Dnvop',merchantLight:[x-.754,y+2.307,z+1.465]});
+ }
+ const corner=shrineStreetCorner(group,features,ground,colliders,barriers,interactables,stone,facadeDetails);
  if(corner){
   for(const geometry of corner.parts)part(geometry,avenue);
   for(const geometry of corner.litParts)part(geometry,merchantLitPrint(root));
  }
- for(const [material,parts]of batches){const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}
- group.userData={sourceIds:builtIds,roofDetails,facadeDetails,heights:layout.records.map(r=>({id:r.id,height:r.height,source:r.heightSource})),skippedLegacyShopOverlap:layout.skippedLegacyShopOverlap,provenance:'Exact OSM wall/roof footprints; selected PLATEAU 2025 JR heights and photo studies, otherwise tag heights/storeys or estimated 4.5 m. Roof details and secondary faces inferred.'};
- root.add(group);return {group,builtIds,skippedLegacyShopOverlap:layout.skippedLegacyShopOverlap};
+ // Share the print material. A separate mesh keeps the southern lots in
+ // cell (-2, 1) and the original avenue in (-1, 0) for independent culling.
+ const south=southStreet(features.buildings,ground,colliders),sectors=[...batches];
+ if(south.length)sectors.push([avenue,south]);
+ for(const [material,parts]of sectors){const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}
+ group.userData={sourceIds:builtIds,roofDetails,facadeDetails,heights:layout.records.map(r=>({id:r.id,height:r.height,source:r.heightSource})),skippedLegacyShopOverlap:layout.skippedLegacyShopOverlap,provenance:'OSM outlines, alley walls inset under surveyed eaves. PLATEAU 2025, tag or estimated heights. Roof details and secondary faces inferred.'};
+ root.add(group);return {group,builtIds,inaKiosk:ina?.counter,skippedLegacyShopOverlap:layout.skippedLegacyShopOverlap};
 }

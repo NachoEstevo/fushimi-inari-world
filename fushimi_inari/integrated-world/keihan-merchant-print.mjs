@@ -33,20 +33,26 @@ for(const [i,[id]]of signs.entries())cells.set(id,[i%6*256,Math.floor(i/6)*96,25
 for(const [i,[id]]of hangings.entries())cells.set(id,[i*64,384,64,208]);
 for(const [i,id]of surfaces.entries()){
  const slot=i<17?i:i+1;
- const width=slot<12?166:256;
- cells.set(id,[slot%6*width,592+Math.floor(slot/6)*108,width,108]);
+ const pitch=slot<14?166:256;
+ cells.set(id,[slot%6*pitch,592+Math.floor(slot/6)*108,id==='wrappers'?128:pitch,108]);
 }
 // The crosswise patterns and white swatch need less horizontal resolution.
 // Pack the narrow sign and the bridge shop boards next to these five cells.
 for(const [id,x,y,w]of [
- ['linen',1280,808,96],['shutter',1376,808,64],['paper',1440,808,24],
- ['reed',512,916,128],['lantern',640,916,96]
+ ['linen',1280,808,96],['shutter',1376,808,32],['lantern',1408,808,32],
+ ['paper',1440,808,24],['reed',512,916,32]
 ]){
  cells.set(id,[x,y,w,108]);surfaces.push(id);
 }
 
 // Padded bounds avoid colour bleeding into oblique views of projecting signs.
 export function printBounds(id){
+ // Tall tiled returns repeat the field without the dark perimeter that
+ // belongs on a single recessed panel. Keep the original brick swatch.
+ if(id==='brickField'){
+  const [x,y,w,h]=cells.get('brick');
+  return [(x+.14*w)/W,1-(y+81)/H,(x+.86*w)/W,1-(y+21)/H];
+ }
  const [x,y,w,h]=cells.get(id);
  return [(x+3)/W,1-(y+h-3)/H,(x+w-3)/W,1-(y+3)/H];
 }
@@ -189,9 +195,10 @@ function paint(c){
   if(approachCells.has(id)||bridgeCells.has(id))paintApproach(c,id,w,h);
   else if(inariStreetCells.has(id))paintInariStreet(c,id,w,h);
   else if(marketCells.has(id)||id==='pharmacy'||id==='drug'||id==='daruma')paintMarket(c,id,w,h);
-  else if(w===166&&surfaces.includes(id)){
-   // Preserve the original pattern pitch on the twelve compressed swatches.
-   c.transform(w/256,0,0,1,0,0);pattern(c,id,256,h);
+  else if((w===166||id==='wrappers'||id==='reed')&&surfaces.includes(id)){
+   // Preserve the original pattern pitch on the compressed swatches.
+   const full=id==='reed'?128:256;
+   c.transform(w/full,0,0,1,0,0);pattern(c,id,full,h);
   }
   else if(surfaces.includes(id))pattern(c,id,w,h);
   else{

@@ -24,7 +24,20 @@ export function createStreetHeldFood({scene,camera,commerce,document:doc=globalT
  update(dt,{blocked=false}={}){
   if(disposed||!carrying)return;group.visible=!blocked;if(panel)panel.hidden=blocked;if(blocked)return;
   if(eating){elapsed+=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;if(elapsed>=1.1){bites--;consumed++;currentModel?.userData.setBitesRemaining?.(bites);eating=false;elapsed=0;if(eat)eat.disabled=false;const event={...currentEvent,remaining:bites};if(!bites)api.stow();onConsume(event);if(!carrying)return;}}
-  const lift=eating?Math.sin(Math.PI*Math.min(1,elapsed/1.1)):0;offset.set(Math.min(.18,Math.tan(camera.fov*Math.PI/360)*.54*camera.aspect-.08)-lift*.14,-.19+lift*.13,-.54+lift*.16).applyQuaternion(camera.quaternion);
+  const lift=eating?Math.sin(Math.PI*Math.min(1,elapsed/1.1)):0;
+  // On a narrow phone, hold the cone to the right of the vendor, above
+  // the pickup hint. A shallower lift keeps the tip in the frame.
+  const portrait=camera.aspect<1,depth=portrait ? .82 : .54;
+  const edge=Math.tan(camera.fov*Math.PI/360)*depth*camera.aspect;
+  const x=Math.min(portrait ? .27 : .18,edge-(portrait ? .075 : .08));
+  const tall=currentEvent.kind==='ina'||currentEvent.kind==='yatai';
+  const raisedDepth=portrait ? .53 : tall ? .48 : .38;
+  const raisedY=portrait||tall ? -.09 : -.062;
+  offset.set(
+   THREE.MathUtils.lerp(x,portrait ? .018 : x-.14,lift),
+   THREE.MathUtils.lerp(portrait ? -.11 : -.19,raisedY,lift),
+   THREE.MathUtils.lerp(-depth,-raisedDepth,lift)
+  ).applyQuaternion(camera.quaternion);
   group.position.copy(camera.position).add(offset);group.quaternion.copy(camera.quaternion);group.rotateX(.06+lift*.35);
  },get stats(){return {carrying,eating,bites,consumed};},dispose(){if(disposed)return;api.stow();disposed=true;group.removeFromParent();group.clear();models.clear();api.preparationRoots.length=0;panel?.remove();doc?.defaultView?.removeEventListener('keydown',onKey);}};
  return api;

@@ -14,7 +14,9 @@ Selected sources: Casual_Male.blend, Casual_Female.blend, Kimono_Female.blend.
 The visible characters are original designs for this viewer. The visitor
 exporter sculpts indexed meshes, colors and skin weights over the adapted CC0
 armatures. It keeps the 69 original body animation channels, fits the legs and
-adds facial controls, eyewear and travel accessories. The runtime varies
+adds facial controls, eyewear and travel accessories. At export time the
+fringe is sampled over each face. Its soft shadow, the warm shading of hands
+and the folds of the garments use the existing vertex colors. The runtime varies
 wardrobe, stride, gaze, blink, expression and gestures per person. The reception
 attendant uses the ivory and red robe with a two-bone reach for the commemorative
 stamp. The characters and dress are interpretive. They do not depict actual

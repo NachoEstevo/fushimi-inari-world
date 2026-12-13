@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {shadeCanalMasonry} from './keihan-canal-masonry.mjs';
 import {applyMetricUVs} from './keihan-context-materials.mjs';
 
 // OSM way 310960824, projected from /api/0.6/way/310960824/full at the
@@ -68,19 +69,6 @@ export function canalSurface(canal,top){
  }
 }
 
-export function shadeCanalWater(geometry,material){
- const p=geometry.attributes.position,colors=[];
- for(let i=0;i<p.count;i++){
-  const x=p.getX(i),z=p.getZ(i);
-  const edge=Math.min(x-bankX(west,z),bankX(east,z)-x);
-  const bridge=Math.abs(z+87-(x+221)*.287);
-  const shade=edge<.13?.42:.93;
-  const light=shade*(bridge<5?.44:bridge<10?.79:1);
-  colors.push(light*.89,light,light*.91);
- }
- geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));material.vertexColors=true;
-}
-
 // The three outer spans have no path-surface owner. Only their surveyed
 // crossing axes and visual abutments continue the view along the banks.
 // No deck is registered here as walkable support.
@@ -107,9 +95,17 @@ export function outerBridges(canal,box){
  }
 }
 
+// The sidewalk makes this deck asymmetric. The wet walls, water shadow
+// and reflection must use the two authored outer edges, including grade.
+export function deckSpan(bridge){
+ const [,a]=bridge.relative(...bridge.polygon[0]);
+ const [,b]=bridge.relative(...bridge.polygon[2]);
+ return {...bridge,mid:(a+b)/2,halfWidth:Math.abs(b-a)/2};
+}
+
 // Pale decking, a darker mineral bank and a wet toe share one concrete draw.
 // The projected UVs follow the rendered rim and use the existing texture.
-export function finishCanalStone(mesh,start,canal,materials){
+export function finishCanalStone(mesh,start,canal,materials,bridge){
  const {geometry,material}=mesh,p=geometry.attributes.position;
  const maps=materials?.architecturalSurfaceLibrary?.getMaps?.('mineral');
  if(maps){
@@ -121,7 +117,8 @@ export function finishCanalStone(mesh,start,canal,materials){
   if(i<start){colors.push(1,1,1);continue;}
   const z=p.getZ(i),high=p.getY(i)>canal.waterY;
   const value=high?.49+.10*Math.sin(z*.734):.106;
-  colors.push(value*.989,value,value*.864);
+  colors.push(value*1.10,value*1.14,value*1.15);
  }
  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));material.vertexColors=true;
+ shadeCanalMasonry(geometry,start,canal.waterY,material,deckSpan(bridge));
 }

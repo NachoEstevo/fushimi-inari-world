@@ -5,14 +5,29 @@ import {mappedStationPlacement,mappedStationId} from './station-placement-layout
 export const INARI_RAIL_SOURCE={platform2:'way/626177633',platform1:'way/626177634',track2:'way/837464094',track1:'way/1284432119',url:'https://api.openstreetmap.org/api/0.6/map?bbox=135.7698,34.9658,135.7711,34.9683'};
 export const INARI_PLATFORM2=[[-176.373,47.266],[-157.699,104.896],[-155.437,104.462],[-172.441,46.810],[-175.880,34.888],[-177.604,28.487],[-182.011,12.846],[-191.799,-27.908],[-194.125,-27.507],[-185.012,13.292]];
 export const INARI_PLATFORM1=[[-183.607,49.704],[-192.939,12.312],[-199.179,-13.503],[-203.813,-12.590],[-197.345,13.559],[-193.076,31.014],[-196.479,32.127],[-193.797,44.038],[-188.697,43.949],[-186.617,50.316],[-165.408,113.780],[-162.653,112.611]];
-function platform2RailEdge(origin,east,direction,longitudinal){
- const points=INARI_PLATFORM2.map(p=>{const dx=p[0]-origin[0],dz=p[1]-origin[1];return [dx*east[0]+dz*east[1],dx*direction[0]+dz*direction[1]];}),crossings=[];
+function platform2RailEdge(origin,east,direction,longitudinal,ring=INARI_PLATFORM2){
+ const points=ring.map(p=>{const dx=p[0]-origin[0],dz=p[1]-origin[1];return [dx*east[0]+dz*east[1],dx*direction[0]+dz*direction[1]];}),crossings=[];
  for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];if((a[1]>longitudinal)!==(b[1]>longitudinal))crossings.push(a[0]+(b[0]-a[0])*(longitudinal-a[1])/(b[1]-a[1]));}
  return crossings.length?Math.min(...crossings):null;
 }
 export function inariTrainPlatformGap(spec,longitudinal){
- const edge=platform2RailEdge(spec.track.origin,spec.track.east,spec.track.direction,longitudinal);
+ const edge=platform2RailEdge(spec.track.origin,spec.track.east,spec.track.direction,longitudinal,spec.platform2.points);
  return edge===null?null:edge-spec.train.bodyHalfWidth;
+}
+// The station and platform are separately mapped. The kink on the rail
+// side around the third car would overlap its shell. Clip only that corner
+// to the same 16 cm clearance as the registered fourth door of car two.
+function platformEdgeClearance(origin,east,limit){
+ const offset=([x,z])=>(x-origin[0])*east[0]+(z-origin[1])*east[1]-limit;
+ const result=[];
+ let a=INARI_PLATFORM2.at(-1);
+ for(const b of INARI_PLATFORM2){
+  const l=offset(a),r=offset(b);
+  if((l<0)!==(r<0))result.push(a.map((v,i)=>v+(b[i]-v)*l/(l-r)));
+  if(r>=0)result.push(b);
+  a=b;
+ }
+ return result;
 }
 export function pointInStationPolygon(x,z,ring){
  let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -47,9 +62,9 @@ export function createInariStationArrivalSpec(features,surfaces){
   building:{center:[x,z],width:6.724,length:27.658,halfWidth:3.362,halfLength:13.829,roofEave:4.0,roofRidge:5.25},
   streetFloor,publicFloor,platformFloor,railTop,publicExit,stationGate:{position:[gate[0],publicFloor,gate[1]]},
   stair:{west:stairWest,east:stairEast,width:2.7,count:6,rise:.15},
-  platform2:{id:INARI_RAIL_SOURCE.platform2,points:INARI_PLATFORM2},platform1:{id:INARI_RAIL_SOURCE.platform1,points:INARI_PLATFORM1},
+  platform2:{id:INARI_RAIL_SOURCE.platform2,sourcePoints:INARI_PLATFORM2,points:platformEdgeClearance(trainOrigin,railEast,bodyHalfWidth+doorGap)},platform1:{id:INARI_RAIL_SOURCE.platform1,points:INARI_PLATFORM1},
   track:{origin:trainOrigin,sourceOrigin:railA,lateralResolution,sourcePlatformEdge,direction:travel,east:railEast,gauge:1.067,trackSpacing:3.67,length:240,local:trainLocal},
-  train:{carLength:19.5,carWidth:2.8,bodyHalfWidth,doorGap,carHeight:3.5,carCenters:[-20,0,20,40],doorOffsets,doorWidth:1.3,floor:platformFloor+.025,selectedCar,selectedDoor,selectedOffset,doorPosition:[doorAt[0],platformFloor+.025,doorAt[1]],appearance:'Interpretive JR 205-series stainless/green local; dimensions and current assignment unverified'},
+  train:{carLength:19.5,carWidth:2.8,bodyHalfWidth,doorGap,carHeight:3.5,carCenters:[-20,0,20,40],doorOffsets,doorWidth:1.3,floor:platformFloor+.025,selectedCar,selectedDoor,selectedOffset,doorPosition:[doorAt[0],platformFloor+.025,doorAt[1]],appearance:'Interpretive JR 205-1000, stainless with sky-blue bands, for Uji and Nara. Illustrative service and dimensions.'},
   arrival:{interiorPose:{position:[interiorAt[0],platformFloor+1.725,interiorAt[1]],target:[platformAt[0],platformFloor+1.7,platformAt[1]]},platformPose:{position:[platformAt[0],platformFloor+1.7,platformAt[1]],target:[stairEast[0],platformFloor+1.6,stairEast[1]]},travelDirection:[travel[0],0,travel[1]],travelDistance:24},
   route:{platformDoor:[platformAt[0],platformFloor,platformAt[1]],stairTop:[stairWest[0],platformFloor,stairWest[1]],stairBottom:[stairEast[0],publicFloor,stairEast[1]],gate:[gate[0],publicFloor,gate[1]],exit:publicExit.position},
   provenance:{mapped:'OSM station footprint; OSM P1/P2 polygons and rail tangent; local equirectangular projection',observed:'JR-West official plan: P2 Uji/Nara, P1 Kyoto, east exit, two footbridges. Official photos: vermilion supports and metal gates. Townphoto2016: three front steps and south ramp.',inferred:'Every vertical level, door/stop placement, stair count, roof section, train dimensions and canopy/bridge attachment locations are inferred; no dimensional survey.',period:'Historical east-entrance baseline (photos 2016/2019; operator plan 2020). West-exit works 2025/2026 not represented.'}};

@@ -21,7 +21,7 @@ import {planFieldNoteSites} from './zen-field-notes.mjs';
 // Connect optional activities through explicit completions. Existing walking,
 // journal and route owners retain their responsibilities and their data.
 export function installZenExperience({scene,camera,cameraElement,walker,controls,assembly,shop,visitors,streetCommerce,audio,onPhoto,openJournal,onIntention,onTimeOfDay,getTimeOfDay,getQuality,audit=false,getBlocked=()=>false}){
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./zen-experience.css?v=prompts-2',import.meta.url).href;document.head.append(style);
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./zen-experience.css?v=prompts-4',import.meta.url).href;document.head.append(style);
  let storage=null;try{storage=localStorage;}catch{}
  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  const fieldNoteSites=planFieldNoteSites(assembly);
@@ -73,7 +73,7 @@ export function installZenExperience({scene,camera,cameraElement,walker,controls
  const heldLook=new THREE.Euler(0,0,0,'YXZ');
  const dragHeld=(dx,dy)=>{heldLook.setFromQuaternion(camera.quaternion);heldLook.y-=dx*.003;heldLook.x=THREE.MathUtils.clamp(heldLook.x-dy*.003,-1.45,1.45);camera.quaternion.setFromEuler(heldLook);};
  const canvasActionsEnabled=()=>walker.mode==='walk'&&!walker.paused&&!getBlocked()&&!world.active&&!seat.active&&!returning.cameraOwned&&!food.active&&!vending.active&&!document.hidden;
- const vendingInput=installVendingPointerInput({element:cameraElement,camera,machines:streetCommerce?.machines??[],document,enabled:canvasActionsEnabled,onDrag:dragHeld,onClaimUnlocked:()=>walker.releasePointerLock(),isOccluded:createVendingOcclusion(assembly.colliders,streetCommerce?.machines??[]),onSelect:(machine,productId)=>{if(vending.order(machine.spec.id??machine.group.name,productId))announce('Your drink is on its way.');},onCollect:machine=>{const result=vending.collect(machine.spec.id??machine.group.name);if(result?.event&&runtime.collectDrink(result.event))announce(result.message);}});
+ const vendingInput=installVendingPointerInput({element:cameraElement,camera,machines:streetCommerce?.machines??[],document,enabled:canvasActionsEnabled,onDrag:dragHeld,onClaimUnlocked:()=>walker.releasePointerLock(),isOccluded:createVendingOcclusion(assembly.colliders,streetCommerce?.machines??[]),onSelect:(machine,productId)=>vending.order(machine.spec.id??machine.group.name,productId),onCollect:machine=>{const result=vending.collect(machine.spec.id??machine.group.name);if(result?.event&&runtime.collectDrink(result.event))announce(result.message);}});
  const heldInput=installHeldPropInput({element:cameraElement,camera,document,onClaimUnlocked:()=>walker.releasePointerLock(),onDrag:dragHeld,getItem:()=>food.held.group.visible?heldFood:drink.group.visible?heldDrink:null,enabled:canvasActionsEnabled});
  let inputBlocked=false;
  const seatedLook=installZenSeatedLook({element:cameraElement,document,seat,enabled:()=>seat.active&&!inputBlocked&&!getBlocked()&&!world.active&&!returning.cameraOwned&&!food.active&&!vending.active});
@@ -102,7 +102,7 @@ export function installZenExperience({scene,camera,cameraElement,walker,controls
  const returnState={paused:false},seatState={paused:false},worldState={blocked:false,mode:walker.mode,weather:journeyState.weather},weatherState={blocked:false},drinkState={blocked:false};
  let capturedPrompt=null,lastInteractHidden=true,lastDepartureHidden=true,lastDepartureDisabled=false;
  const runtime={journey,album,weather,world,returning,seat,get active(){return seat.active||world.active||returning.cameraOwned||food.active||vending.active;},get cameraOwned(){return seat.active||returning.cameraOwned;},
-  get preparationRoots(){return [...world.interactionRoots,...world.interactionRoots.map(root=>root.userData.teaSurface).filter(Boolean),...(streetCommerce?.machines??[]).flatMap(machine=>machine.can.children.length?machine.can.children:[machine.can]),returning.interactionRoot,...drink.preparationRoots,...food.preparationRoots,weather.group].filter(Boolean);},
+  get preparationRoots(){return [...world.interactionRoots,...world.interactionRoots.map(root=>root.userData.teaSurface).filter(Boolean),...(streetCommerce?.machines??[]).flatMap(machine=>machine.can.children.length?machine.can.children:[machine.can]),returning.interactionRoot,...drink.preparationRoots,...food.preparationRoots,visitors?.contactMesh,weather.group].filter(Boolean);},
   async prepare(compile){await world.ready;if(disposed)return;world.update(0,performance.now()/1000,{blocked:true,mode:walker.mode,weather:journeyState.weather});await compile(runtime.preparationRoots.filter(root=>root!==weather.group));await weather.prepare(()=>compile([weather.group]));},
   async recordPhoto(details){
    if(disposed)return '';if(!journey.canRecordPhoto(details))return 'This view cannot be kept in the journal.';let thumbnail=null;try{thumbnail=await album.save(details.blob);}catch(error){announce(error.message);}

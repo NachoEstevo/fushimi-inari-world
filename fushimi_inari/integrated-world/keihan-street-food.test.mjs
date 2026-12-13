@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {skewerTilt,yataiPlates,yataiWorktop} from './keihan-yatai-grill.mjs';
 import {appendStreetFood} from './keihan-street-food.mjs';
 
 function capture(kind,item,options){
@@ -149,4 +150,48 @@ test('the market skewer has a paper grip, a flat bamboo stick and three browned 
  }
  for(const {geometry}of food){triangles+=(geometry.index?.count??geometry.attributes.position.count)/3;geometry.dispose();}
  assert.ok(triangles<=650);
+});
+
+test('the piped turns meet at the same position, light and winding, including at a bite boundary',()=>{
+ for(const item of ['tofu','matcha']){
+  const pieces=capture('soft-serve',item,{packaged:true});
+  const turns=pieces.filter(p=>p.geometry.isBufferGeometry&&p.geometry.type==='TubeGeometry').map(p=>p.geometry);
+  assert.equal(turns.length,3);
+  const vector=(attr,i)=>new THREE.Vector3().fromBufferAttribute(attr,i);
+  for(let i=0;i<turns.length;i++){
+   const {index,attributes:{position:p,normal}}=turns[i];
+   const [a,b,c]=[0,1,2].map(j=>vector(p,index.getX(j)));
+   const front=new THREE.Triangle(a,b,c).getNormal(new THREE.Vector3());
+   assert.ok(front.dot(vector(normal,0))>.4);
+   if(i===0)continue;
+   for(const key of ['position','normal','color']){
+    const last=turns[i-1].attributes[key],next=turns[i].attributes[key];
+    for(let side=0;side<7;side++)assert.ok(vector(last,last.count-7+side).distanceTo(vector(next,side))<1e-6);
+   }
+  }
+  for(const p of pieces)p.geometry.dispose();
+ }
+});
+
+test('the griddle contact marks track the position, angle and support of all nine skewers',()=>{
+ const geometry=[];
+ yataiWorktop({cylinder(){},put:g=>geometry.push(g)});
+ const skewers=geometry.filter(g=>['beef','raw'].includes(g.userData.foodFinish));
+ assert.equal(skewers.length,27);
+ let index=0;
+ for(const [material,plate]of Object.entries(yataiPlates)){
+  const surface=geometry.find(g=>g.userData.foodFinish===material);
+  surface.computeBoundingBox();
+  for(const [x,z]of plate.skewers){
+   const [a,b,c]=skewers.slice(index,index+3).map(g=>{
+    g.computeBoundingBox();
+    assert.ok(Math.abs(g.boundingBox.min.y-surface.boundingBox.max.y)<1e-6);
+    return g.boundingBox.getCenter(new THREE.Vector3());
+   });
+   assert.ok(Math.hypot(x-b.x,z-b.z)<.004);
+   assert.ok(Math.abs(Math.atan2(c.z-a.z,c.x-a.x)-skewerTilt)<.075);
+   index+=3;
+  }
+ }
+ for(const g of geometry)g.dispose();
 });

@@ -1,4 +1,6 @@
+import {visitorContacts} from './visitor-contacts.mjs';
 import {trackWalker,preparePassing} from './visitor-yield.mjs';
+import {inaSite} from './ina-matcha-counter.mjs';
 import {yataiSite} from './keihan-yatai-grill.mjs';
 import {presentServing,bindYataiCook} from './visitor-serving.mjs';
 import {dressVisitor,visitorFiles,visitorTemplate} from './visitor-wardrobe.mjs';
@@ -41,13 +43,14 @@ export function planKeihanStreetLife(assembly,patrols=STREET_PATROLS,clear){
  const routes=[],vendors=[],omitted=[];
  if(typeof assembly?.walkHeight!=='function')return {routes,vendors,omitted:['walking surfaces unavailable']};
  clear??=streetPersonClearance(assembly);
- // Trade the arrival walker's slot for the stall attendant only where
- // there is a fitted grill with a clear staff recess.
- const grill=yataiSite(assembly);
+ // Convert a nearby patrol into an attendant only when the real
+ // opening, staff space and public approach are usable.
+ const grill=yataiSite(assembly),ina=inaSite(assembly);
  for(const [zone,id,cx,cz]of patrols){
-  if(grill&&zone==='west-food-street-arrival'){
-   const [x,y,z]=grill.vendorPosition;
-   vendors.push({id:grill.id,kind:grill.kind,x,y,z,yaw:Math.PI,radius:.20});
+  const stand=zone==='west-food-street-arrival'?grill:zone==='hommachi-south-rest'?ina:null;
+  if(stand){
+   const [x,y,z]=stand.vendorPosition,slot=STREET_PATROLS.findIndex(t=>t[0]===zone);
+   vendors.push({id:stand.id,kind:stand.kind,x,y,z,slot,yaw:Math.atan2(stand.focus.nx,stand.focus.nz),radius:.20});
    continue;
   }
   const segments=(assembly.surfaces?.segments??[]).filter(s=>s.id===id&&!s.stair&&s.kind!=='restricted'&&s.width>=2.2).sort((a,b)=>a.distance-b.distance);
@@ -172,22 +175,22 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
  plan??=planKeihanStreetLife(assembly,STREET_PATROLS,clear);
  const owner=new THREE.Group();owner.name='Keihan street pedestrians and food attendants';assembly.root.add(owner);
  const views=streetViews(assembly);
- const grill=plan.vendors.find(v=>v.kind==='yatai');
- const arrival=grill?STREET_PATROLS.findIndex(([zone])=>zone==='west-food-street-arrival'):-1;
+ const slots=plan.vendors.map(v=>v.slot).filter(Number.isInteger).sort((a,b)=>a-b);
  const people=plan.routes.map((route,slot)=>{
-  const i=grill&&slot>=arrival?slot+1:slot;
+  let i=slot;
+  for(const reserved of slots)if(i>=reserved)i++;
   const start=Math.min(route.points.length-2,Math.floor(route.points.length*((i%3)/3)));
   const state=createVisitorState(route,i,start);state.pause=.4+i*.21;
   const landmark=views.get(route.zone);
   return {state,vendor:false,index:i,paving:assembly.surfaces?.height,landmark,stop:planViewStop(route,landmark)};
  });
  for(const vendor of plan.vendors){
-  const index=vendor===grill?Math.min(arrival,people.length):people.length;
+  const index=Math.min(vendor.slot??people.length,people.length);
   people.splice(index,0,{state:{...vendor,travel:0,phase:0},vendor:true,index});
  }
  for(const p of people){
   p.root=new THREE.Group();p.root.name=p.vendor?`Food attendant · ${p.state.id}`:`Street visitor · ${p.state.route.zone}`;
-  const caseFloor=p.vendor&&p.state.kind!=='yatai' ? .015 : 0;
+  const caseFloor=p.vendor&&p.state.slot==null ? .015 : 0;
   p.root.position.set(p.state.x,p.state.y+caseFloor,p.state.z);p.root.rotation.y=p.state.yaw;p.root.visible=false;
   p.interaction=createPersonInteraction({vendor:p.vendor,seed:p.index,zone:p.state.route?.zone,kind:p.state.kind});p.root.userData.interactable=p.interaction.data;
   if(p.vendor)p.root.userData.presentServing=(order,model,stock)=>{
@@ -262,12 +265,13 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
     if(p.serving&&!p.serving(animationDt))p.serving=null;
     p.cook?.pose(animationDt,d,greeting);
    }
+   visitorContacts(assembly.root)?.update(camera,time,people);
    if(time-lastReport>1){lastReport=time;onStats?.({...stats});}
   },dispose(){
    if(disposed)return;disposed=true;owner.removeFromParent();
    for(const p of people){const targets=assembly.legacy?.interactables,index=targets?.indexOf(p.root);if(index>=0)targets.splice(index,1);if(p.cook)p.cook.tool.visible=false;p.mixer?.stopAllAction();if(p.model)p.mixer?.uncacheRoot(p.model);
     const skeletons=new Set();p.root.traverse(o=>{if(o.isSkinnedMesh)skeletons.add(o.skeleton);});for(const skeleton of skeletons)skeleton.dispose();}
-   for(const material of wardrobe)material.dispose();models.dispose();
+   for(const part of wardrobe)part.dispose();models.dispose();
   }
  };
 }

@@ -1,4 +1,5 @@
 import {merchantDisplay} from './keihan-merchant-display.mjs';
+import {matchesStreetSurvey} from './keihan-street-survey.mjs';
 
 // The chamfer is the thing a pedestrian sees head-on at the Hommachi turn.
 // Wrap its existing plaster, matching the shutters and eaves of the returns.
@@ -67,6 +68,22 @@ function oicyCourt(d,w,edge){
 }
 
 export function streetReturn(s,i,mid,n,w){
+ // The first north-facing wall is visible almost head-on in the southbound
+ // canal turn. Keep the street owner's cap and retain its existing openings.
+ if(s.height===6&&(s.id==='way/831207326'&&i<3&&matchesStreetSurvey(s.points,[-244.955,-175.117,-237.101,-168.326,4])||
+   s.id==='way/831207327'&&i===0&&matchesStreetSurvey(s.points,[-245.667,-165.053,-237.311,-159.666,4]))){
+  if(s.frontages.some(f=>f.edge===i))return null;
+  const d=merchantDisplay(mid,n,s.floor);
+  d.panel(0,2.946,.07,w+.019,5.866,'linen',i===1?'#d5c4af':'#bda78d');
+  d.panel(0,-.085,.078,w+.019,.82,'tile','#736c63');
+  d.block(0,3.006,.119,w,.099,.181,'#695a4a','board','rail');
+  for(const x of [-.23*w,.23*w])for(const y of [1.52,4.43]){
+   d.panel(x,y,.099,w*.267,1.397,y<2?'blinds':'window');
+   d.panel(x,y,.117,.066,1.404,'paper','#545551');
+  }
+  d.block(.184-w*.5,2.713,.128,.078,6.42,.117,'#555659','paper','post');
+  return d.finish();
+ }
  if(s.id==='way/305213542'&&i===3&&s.height===6.6&&Math.hypot(mid[0]+296.552,mid[1]+107.056)<.026){
   const d=merchantDisplay(mid,n,s.floor);
   for(const sign of [-1,1])d.panel(sign*w/4,3.26,.071,w/2,6.52,'slats','#907962');

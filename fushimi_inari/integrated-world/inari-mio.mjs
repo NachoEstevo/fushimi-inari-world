@@ -67,23 +67,6 @@ function capsules(d,x,y){
  d.block(x-.018,y-.082,.080,.121,.033,.037,white);
 }
 
-function cabinet(d,lit,x,z){
- lit.panel(x,1.318,z+.002,.673,.813,'cabinet');
- for(let j=0;j<3;j++){
-  const y=.912+.26*j;
-  d.block(x,y,z+.008,.71,.039,.042,white,'paper','rail');
-  for(let i=-3;i<=3;i++)d.panel(x+.095*i,y,.032+z,.06,.018,'paper','#3864b2');
- }
- d.block(x+.21,.78,z+.005,.252,.135,.057,ink);
- d.block(x+.22,.81,z+.044,.106,.023,.053,'#a9ac78');
- d.block(x-.14,.766,z,.22,.098,.038,metal);
- d.block(x,.503,z+.034,.58,.21,.023,'#c7d9e0','linen');
- lit.panel(x,.514,z+.05,.27,.138,'cabinet');
- d.block(x,.264,z+.055,.594,.159,.069,frame);
- d.panel(x,.277,z+.092,.504,.087,'blinds');
- d.block(x,.06,z+.022,.86,.113,.054,ink,'paper','rail');
-}
-
 function passage(d,lit,bay){
  const x=-(bay.u0+bay.u1)/2;
  d.block(x,2.852,.033,1.11,.328,.10,white);
@@ -125,12 +108,11 @@ function galleries(d,length){
 }
 
 // The MIO entrance retains the photographed 2021 equipment program. The
-// capsule machines, drinks cabinet and floor samplers keep their old anchors.
-export function mioDisplays(a,n,floor,daily,mio,machineU,machineV,length){
+// active drink panel is supplied by commerce at the registered shell.
+export function mioDisplays(a,n,floor,daily,mio,length){
  const d=merchantDisplay([a[0],a[2]],n,floor),lit=merchantDisplay([a[0],a[2]],n,floor);
  bakery(d,lit,daily);
  passage(d,lit,mio);
- cabinet(d,lit,-machineU,machineV+.364);
  for(const u of [2.15,2.76])for(const y of [.39,1.11])capsules(d,-u,y);
  galleries(d,length);
  return [d.finish(),lit.finish()];

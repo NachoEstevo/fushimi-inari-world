@@ -18,7 +18,7 @@ export function textureTierURL(url,mode,highTextures=HIGH_TEXTURES){
 export function createTextureStreaming({loadImage=url=>new THREE.ImageLoader().loadAsync(url),report=()=>{},audit=false,maxSourceGroupsPerTick=1,highTextures=HIGH_TEXTURES}={}){
  const records=new Map(),sources=new Map();let mode='balanced',users=[],elapsed=1,active=0,queue=[],revision=0,maxUploadGroupTextures=0,maxUploadGroupPixels=0;
  const cells=new Map(),largeUsers=[],ready=[],indexedObjects=new Set();let lastPosition=null,timer=null,lastApply=-Infinity,lastReport=-Infinity,lastReportedPending=0;
- let indexGeneration=0,revisionCache=null;
+ let indexGeneration=0,revisionCache=null,uploadFoliage=null;
  const wanted=r=>textureTierURL(r.url,mode,highTextures);
  const tierOf=url=>url==null?null:/\/assets\/textures\/high\//.test(url)?'high':'balanced';
  const pending=()=>queue.length+active+ready.length;
@@ -55,6 +55,13 @@ export function createTextureStreaming({loadImage=url=>new THREE.ImageLoader().l
    // would expose new dimensions through still-allocated immutable GL storage.
    for(const texture of textures)if(texture.image?.width!==image.width||texture.image?.height!==image.height)texture.dispose();
    for(const texture of textures){texture.image=image;texture.needsUpdate=true;}
+   // Several species first enter the frustum together at Rōmon. Submit one
+   // decoded image per streaming tick instead of paying for all their colour
+   // and normal maps during that draw. Leave shared clones to the renderer.
+   if(uploadFoliage&&textures.size===1&&r.userCount&&/\/foliage_[^/]+\.png$/i.test(r.url)){
+    try{uploadFoliage(textures.values().next().value);}
+    catch(error){console.warn('Foliage upload deferred',error);}
+   }
   }
   return false;
  }
@@ -154,6 +161,8 @@ export function createTextureStreaming({loadImage=url=>new THREE.ImageLoader().l
   }
   drain();
  }
- return {load,index,update,prefetch,prepareAt,revisionAt,setMode(next){mode=next==='high'||next==='ultra'?'high':'balanced';elapsed=1;lastPosition=null;for(const r of records.values())r.error=null;},async prepare(scene,position){index(scene);update(position);while(pending())await new Promise(resolve=>setTimeout(resolve,25));emit(true);},get stats(){return {registered:records.size,users:users.length,revision,pending:pending(),maxUploadGroupTextures,maxUploadGroupPixels};}};
+ return {load,index,update,prefetch,prepareAt,revisionAt,
+  setFoliageUploader(fn){uploadFoliage=fn;},
+  setMode(next){mode=next==='high'||next==='ultra'?'high':'balanced';elapsed=1;lastPosition=null;for(const r of records.values())r.error=null;},async prepare(scene,position){index(scene);update(position);while(pending())await new Promise(resolve=>setTimeout(resolve,25));emit(true);},get stats(){return {registered:records.size,users:users.length,revision,pending:pending(),maxUploadGroupTextures,maxUploadGroupPixels};}};
 }
 export const textureStreaming=createTextureStreaming({audit:typeof location!=='undefined'&&(new URLSearchParams(location.search).has('audit')||new URLSearchParams(location.search).has('textureAudit')),report:value=>{if(typeof document!=='undefined')document.body.dataset.textureStreaming=JSON.stringify(value);}});

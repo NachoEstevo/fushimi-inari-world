@@ -166,23 +166,8 @@ export function ticketHallTrim(root,parts,b,palette){
  d.panel(4.70,1.474,1.024,.709,.171,'blinds','#99af9c');
  for(const x of [4.426,4.936])d.block(x,.532,.952,.028,1.583,.033,steel,'paper','post');
 
- // The open doorway frames the backs of four gates. Cover the visible
- // faces within their steel housings. The gaps and line of travel stay clear.
- const gate=.925-w/2;
- for(const x of [-2.25,-.75,.75,2.25]){
-  d.block(x,.446,gate+.005,.397,.864,.024,'#7b7b77','paper','post');
-  d.block(x,.117,gate+.016,.385,.226,.026,dark,'paper','post');
-  d.block(x,.686,gate+.026,.383,.367,.018,'#df5d24','paper','post');
-  d.block(x,.881,gate-.186,.417,.153,.446,'#252727');
-  d.panel(x,.691,gate+.038,.246,.145,'paper','#201f21');
-  d.panel(x,.695,gate+.042,.162,.035,'paper','#dfca7b');
-  for(const u of [-.163,.163])d.block(x+u,.53,gate+.018,.019,.842,.037,steel,'paper','post');
- }
- // Same destination grouping as 09_jr_inari_station_front.jpg. The board
- // identifies directions only and avoids suggesting live service or times.
- d.block(0,2.682,.28-w/2,3.087,.756,.174,slate,'paper','rail');
- d.panel(0,2.68,.193-w/2,3.087,.756,'shutter',slate);
- d.panel(0,2.684,.376-w/2,2.947,.678,'platforms');
+ // The concourse atlas covers both faces of the suspended board.
+ d.block(0,2.684,.28-w/2,3.618,.791,.174,dark,'paper','rail');
  for(const x of [-1.194,1.194])d.block(x,3.241,.258-w/2,.066,.582,.081,steel,'paper','post');
  d.quad([-5.81,3.404,-w],[5.81,3.404,-w],[5.81,3.404,0],[-5.81,3.404,0],cream,'reed');
  for(const x of [-3.192,3.192])parts.box(4.4,.05,.157,0,3.362,x,palette.light);

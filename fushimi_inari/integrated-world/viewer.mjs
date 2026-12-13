@@ -32,7 +32,10 @@ import {buildKeihanStationDetailPolish} from './keihan-station-detail-polish.mjs
 import {createPublicWalkDomain} from './public-walk-domain.mjs?v=repair-20261025b';
 import {textureStreaming} from './texture-streaming.mjs?v=usability-9';
 import {createRenderQuality} from './render-quality.mjs?v=ultra-2';
+import {cutJizoShoulder} from './nara-south-alignment.mjs';
+import {installEveningStreet} from './evening-street.mjs';
 import {LIGHT_PRESETS,installRouteLighting} from './route-lighting.mjs';
+import {installNaraGates} from './nara-fare-gates.mjs';
 import {installKeihanFareGates} from './keihan-fare-gates.mjs?v=suica-2';
 import {buildKeihanVideoMerchandise} from './keihan-video-merchandise.mjs?v=repair-20261025b';
 import {buildKeihanStreetObservedDetails} from './keihan-street-observed-details.mjs?v=repair-20261025b';
@@ -62,12 +65,13 @@ import {installSky} from './sky.mjs?v=ambience-4';
 import {installFlashlight} from './flashlight.mjs?v=welcome-hud-1';
 import {installVisitors} from './visitors.mjs?v=immersion-20261025c';
 import {landmarkView} from './landmark-views.mjs';
-import {indexStaticCells} from './static-vertex-index.mjs';
+import {indexStaticCells,compactFixedLeaves} from './static-vertex-index.mjs';
 import {spatialMeshesAsync} from './spatial-mesh.mjs';
 import {createSunShadowSchedule} from './sun-shadow-schedule.mjs';
 import {renderStats} from './render-stats.mjs?v=usability-9';
 import {installCandleFlameInstances} from './candle-flame-instances.mjs';
 import {distantCanopy} from './distant-canopy.mjs?v=33';
+import {packTerrainWeights,terrainWeights} from './terrain-weights.mjs';
 import {blendCourtyardGround} from './courtyard-ground-nodes.mjs';
 import {blendEntranceGroundAsync} from './entrance-ground-nodes.mjs';
 import {blendKeihanStreetGround} from './keihan-street-ground-nodes.mjs';
@@ -118,6 +122,10 @@ try {
   const renderer=new THREE.WebGPURenderer({antialias:true,forceWebGL:query.get('backend')==='webgl',trackTimestamp:profileGpu});
   document.body.dataset.bootPhase='graphics device';
   await renderer.init();
+  if(renderer.backend.isWebGPUBackend){
+    textureStreaming.setFoliageUploader(texture=>renderer.initTexture(texture));
+    addEventListener('pagehide',event=>{if(!event.persisted)textureStreaming.setFoliageUploader(null);});
+  }
   const gpuSample=profileGpu?(await import('./gpu-frame-sample.mjs')).createGpuFrameSample(renderer):null;
   await startupCheckpoint('installShadowMaterialSource');
   const shadowMaterialSource=installShadowMaterialSource(renderer);
@@ -161,7 +169,7 @@ try {
   await startupCheckpoint('createViewingDistance');
   const viewingDistance=createViewingDistance({scene,camera,debugCamera:allowDebugCamera});
   await startupCheckpoint('installSky');
-  const sky=installSky(scene,camera);
+  const sky=installSky(scene,camera,terrain);
   const controls=new OrbitControls(camera,renderer.domElement);
   controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=3;controls.maxDistance=6000;
   const hemi=new THREE.HemisphereLight(0xe9f1e3,0x61765f,1.6);scene.add(hemi);
@@ -211,6 +219,7 @@ try {
     startupStep?.(`${label} terrain cut`);
     pos=await prepareTerrainClip(owner,pos);
   }
+  if(assembly.keihanRail?.built)cutJizoShoulder(pos,assembly.keihanRail.spec.south);
   await startupCheckpoint('terrain attributes and UVs');
   telemetry.report('officePonds',assembly.officePonds);
   telemetry.report('yashimaga',assembly.yashimaga);
@@ -228,8 +237,6 @@ try {
   loadingStage('Finishing the forest floor…',3);await yieldStartupTask();
   const groundCover=makePrecinctGroundCover(features,{surfaceAreas:assembly.entranceSurfaces});
   const {cover,precinctGrass}=await terrainGroundCoverAsync(pos,{ground,cacheHeights:true,pathDistance:assembly.pathDistance,cover:groundCover,checkpoint:startupCheckpoint});
-  terrainGeo.setAttribute('groundCover',new THREE.Float32BufferAttribute(cover,1));
-  terrainGeo.setAttribute('precinctGrass',new THREE.Float32BufferAttribute(precinctGrass,1));
   loadingStage('Preparing nearby streets…',4);await yieldStartupTask();
   const terrainMaterial=new THREE.MeshStandardNodeMaterial({map:soil,normalMap:soilNormal,normalScale:new THREE.Vector2(.35,.35),roughness:1});
   // Reuse the terrain's streamed earth maps, with matching world-space UVs.
@@ -241,11 +248,12 @@ try {
   }
   const courtyard=assembly.legacy.materials.gravelMat;
   const romon=assembly.spatial.byId.romon;
-  blendCourtyardGround(terrainMaterial,courtyard,romon);
+  blendCourtyardGround(terrainMaterial,courtyard,romon,terrainWeights);
   await startupCheckpoint('blendEntranceGround');
-  await blendEntranceGroundAsync(terrainGeo,terrainMaterial,courtyard,romon,features,{yieldWork:yieldStartupTask});
+  await blendEntranceGroundAsync(terrainGeo,terrainMaterial,courtyard,romon,features,{yieldWork:yieldStartupTask,weight:terrainWeights.z});
   await startupCheckpoint('blendKeihanStreetGround');
-  blendKeihanStreetGround(terrainGeo,terrainMaterial,features);
+  blendKeihanStreetGround(terrainGeo,terrainMaterial,features,assembly.streetFinish);
+  await packTerrainWeights(terrainGeo,cover,precinctGrass,startupCheckpoint);
   const cloudShade=attachCloudShade(terrainMaterial);
   await startupCheckpoint('spatialMeshes');
   const landscape=await spatialMeshesAsync(terrainGeo,terrainMaterial,160,null,{yieldWork:yieldStartupTask});scene.add(landscape);terrainGeo.dispose();
@@ -265,7 +273,7 @@ try {
     }
   }
   await startupCheckpoint('buildPathMeshes');
-  const pathGroup=await buildPathMeshesAsync(assembly.surfaces,assembly.legacy,assembly.ground,{yieldWork:yieldStartupTask,onStage:startupStep});scene.add(pathGroup);
+  const pathGroup=await buildPathMeshesAsync(assembly.surfaces,assembly.legacy,assembly.ground,{streetFinish:assembly.streetFinish,yieldWork:yieldStartupTask,onStage:startupStep});scene.add(pathGroup);
   await startupCheckpoint('buildStationApproachSurfaceFixes');
   const approachFloors=buildStationApproachSurfaceFixes(assembly,pathGroup,features);
   assembly.walkHeight=approachFloors.walkHeight;
@@ -341,6 +349,8 @@ try {
   await startupCheckpoint('indexStaticCells');
   const packedCells=await indexStaticCells([landscape,pathGroup,buildingGroup],startupCheckpoint);
   telemetry.report('staticCellIndices',packedCells);
+  const fixed=await compactFixedLeaves(assembly.root,assembly.staticBatches.meshes,startupCheckpoint);
+  telemetry.report('fixedDisplayBuffers',fixed);
   buildingGroup.updateWorldMatrix(true,true);
   const mappedBuildingEntries=[];buildingGroup.traverse(object=>{if(object.isMesh)mappedBuildingEntries.push({object,bounds:new THREE.Box3().setFromObject(object)});});
   telemetry.report('mappedProxyPolicy',{omittedShrineProxies,includeMappedProxies,provenance:'Unmodeled religious extrusions omitted; source footprints and POIs retained'});
@@ -517,9 +527,11 @@ try {
   $('summary').textContent=`${(width/1000).toFixed(2)} × ${(depth/1000).toFixed(2)} km study area · ${features.paths.length.toLocaleString('es')} mapped segments · ${landmarks.length} identified landmarks`;
   await startupCheckpoint('installKeihanFareGates');
   const fareGates=installKeihanFareGates(assembly.keihanStation);
+  const jrGates=installNaraGates(assembly.inariStation);
+  const gateAudio={sequence:0};
   await startupCheckpoint('createPublicWalkDomain');
   const publicWalkDomain=createPublicWalkDomain(assembly);
-  const canMove=(from,to)=>(fareGates?.canMove(from,to)??true)&&(assembly.keihanRail?.canMove(from,to)??true);
+  const canMove=(from,to)=>(fareGates?.canMove(from,to)??true)&&(jrGates?.canMove(from,to)??true)&&(assembly.keihanRail?.canMove(from,to)??true);
   let journal=null,sectorPreparation=null,sectorPause=null,checkpointRequest=0,qualityPending=0;
   await startupCheckpoint();
   const walker=installWalking({camera,renderer,controls,ground,assembly,audio,canMove,allowDebugCamera,resolveMove:allowDebugCamera?undefined:publicWalkDomain.resolveMove,onInteraction:(object,event)=>{if(!object?.userData?.fieldNote)zen?.world.cancelFieldNote();journal?.recordInteraction(object);if(event?.type==='drink.collected')zen?.collectDrink(event);if(event?.type==='food.collected')zen?.collectFood(event);},onStart:()=>{walking=false;$('stop').disabled=true;}});
@@ -618,13 +630,15 @@ try {
   };
   $('panels').onclick=()=>{const hidden=document.body.classList.toggle('panels-hidden');$('panels').textContent=hidden?'Show panels':'Hide panels';};
   await startupCheckpoint('>path.at');
+  const streetEmitters=[...(assembly.keihanFrontages.lightPositions??[]),...(assembly.keihanFrontages.alleyEmitters??[]),
+    ...(assembly.keihanStreetContext.merchantEmitters??[]),...(assembly.keihanUrasando.merchantEmitters??[]),
+    ...(assembly.keihanCrossing?.emitters??[]),
+    ...(assembly.inariStationFrontage?.merchantEmitters??[]),...(assembly.inariStation?.merchantEmitters??[])];
+  const eveningStreet=installEveningStreet(scene,assembly,streetEmitters);
+  telemetry.report('eveningStreet',eveningStreet.stats);
   const routeLighting=installRouteLighting(scene,assembly.spatial.main,assembly.ground,{
     extraRoutes:[assembly.spatial.returning,...assembly.spatial.twins.map(path=>Array.from({length:81},(_,i)=>path.at(i/80).point))],
-    extraEmitters:[...(assembly.keihanFrontages.lightPositions??[]),...(assembly.keihanFrontages.alleyEmitters??[]),
-      ...(assembly.keihanStreetContext.merchantEmitters??[]),...(assembly.keihanUrasando.merchantEmitters??[]),
-      ...(assembly.keihanCrossing?.emitters??[]),
-      ...(assembly.inariStationFrontage?.merchantEmitters??[]),...(assembly.inariStation?.merchantEmitters??[]),
-      ...(assembly.inventory.reception?.merchantEmitters??[]),...assembly.romonLamps.standing,...(assembly.okumiyaStandards?.lights??[])],
+    extraEmitters:[...streetEmitters,...(assembly.inventory.reception?.merchantEmitters??[]),...assembly.romonLamps.standing,...(assembly.okumiyaStandards?.lights??[])],
     hangingEmitters:[...assembly.senbonEmitters,...assembly.teaHouses.emitters,...assembly.romonLamps.hanging,...assembly.gehaidenLamps,...assembly.naihaidenLamps,...assembly.hondenLamps],
     lanternMaterial:assembly.legacy.materials.lanternGlowMat,existingLights:assembly.legacy.lanternPointLights
   });
@@ -636,7 +650,9 @@ try {
     sun.intensity=preset.sun;sun.color.set(preset.color);sunOffset.fromArray(preset.offset);
     hemi.intensity=preset.fill;hemi.color.set(preset.sky);hemi.groundColor.set(preset.ground);
     sunShadows.invalidate();renderer.toneMappingExposure=preset.exposure;sky.setMode(mode);routeLighting.setMode(mode);viewingDistance.setTimeOfDay(mode);panorama.setMode(mode);
+    eveningStreet.setMode(mode);
     assembly.inariStation?.setMode(mode);
+    assembly.inariParking?.setMode(mode);
     assembly.inariStationFrontage?.setMode?.(mode);
     assembly.inventory.reception?.setMode?.(mode);
     assembly.keihanStation?.setMode(mode);
@@ -644,7 +660,8 @@ try {
     assembly.teaHouses.setMode(mode);
     for(const water of waterControllers)water.setMode(mode);
   };$('light').onchange();
-  const cityHorizon=await panorama.createHorizonPass({renderer,camera});
+  const cityHorizon=await panorama.createHorizonPass({renderer,camera,ridge:sky.ridge});
+  if(sky.ridge)await cityHorizon.prepare(camera);
   await startupCheckpoint('createRenderQuality');
   const shaftVolumeScene=query.get('shaftVolumes')!=='0'&&renderer.backend.isWebGPUBackend?new THREE.Scene():null;
   const quality=createRenderQuality({renderer,scene,camera,sun,sky:query.get('sunsetHalo')==='0'?null:sky,cityHorizon,shaftScene:shaftVolumeScene,aoEarlyOut:query.get('aoEarlyOut')!=='0',projectedCrowns:query.get('projectedCrowns')==='1'});
@@ -1011,7 +1028,7 @@ try {
     }
     return pondKeyState.key;
   }
-  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
+  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();jrGates?.dispose();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
   telemetry.report('inventory',assembly.inventory);
   loadingStage('Preparing materials for the arrival…',6);
   await textureStreaming.prepare(scene,new THREE.Vector3().fromArray(assembly.keihanStation?.spec.arrival.interiorPose.position??[-355,32,-100]));
@@ -1193,11 +1210,17 @@ try {
     routeLighting.update(camera,dt);
     candleFlames.update(time);
 
-    for(const water of waterControllers)water.update(time/1000);
-    fareGates?.update(camera.position.toArray(),time/1000,document.hidden||zen.active||menu.active||photo.active||journal.active);
+    const reducedMotion=!!(arrivalUI?.reducedMotion||shaftReducedMotion?.matches);
+    const waterSpeed=reducedMotion?0:zen.active?.5:1;
+    for(const water of waterControllers)water.update(time/1000,waterSpeed);
+    const gatePaused=document.hidden||zen.active||menu.active||photo.active||journal.active||sectorPreparation.busy||qualityPending>0;
+    fareGates?.update(camera.position.toArray(),time/1000,gatePaused);
+    jrGates?.update(camera.position,dt,gatePaused);
+    gateAudio.sequence=(fareGates?.state.sequence??0)+(jrGates?.state.sequence??0);
+    const gateSource=jrGates&&Math.abs(camera.position.x-jrGates.center[0])<16&&Math.abs(camera.position.z-jrGates.center[2])<16?jrGates:assembly.keihanStation?.spec.gate;
     peopleFrameState.light=$('light').value;
     peopleFrameState.blocked=document.hidden||menu.active||photo.active||journal.active||zen.food.active||zen.vending.active||!!arrival?.active||renderPreparation.busy||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open');
-    sunShafts.setReducedMotion(arrivalUI?.reducedMotion??shaftReducedMotion?.matches??false);sunShafts.update(camera,time/1000);sky.update();flashlight.update();visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000,peopleFrameState.blocked,$('light').value);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
+    sunShafts.setReducedMotion(reducedMotion);sunShafts.update(camera,time/1000);sky.update();flashlight.update();visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000,peopleFrameState.blocked,$('light').value);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
     cloudShade.update(time/1000,$('light').value);
     if(!showcase?.active&&!arrival?.active&&!renderPreparation.busy&&!(sectorPreparation.busy||qualityPending>0)&&!document.body.classList.contains('welcome-open'))assembly.deferredBuildings.update(camera.position);
     if(!arrival?.active&&!document.body.classList.contains('welcome-open'))textureStreaming.update(camera.position,dt);
@@ -1238,6 +1261,7 @@ try {
     if(telemetry.enabled){
       if(time-horizonAuditAt>1000){horizonAuditAt=time;document.body.dataset.architecturalSurfaces=JSON.stringify(assembly.architecturalSurfaces.stats);document.body.dataset.cityHorizon=JSON.stringify(cityHorizon.stats);document.body.dataset.worldAppearance=JSON.stringify(appearance.stats);document.body.dataset.skyAppearance=JSON.stringify(sky.stats);document.body.dataset.walkingPrewarm=JSON.stringify(walkingPrewarm.stats);document.body.dataset.sunShafts=JSON.stringify(sunShaftReport());if(query.get('gpuAudit')==='1')document.body.dataset.pipelineReadiness=JSON.stringify(quality.pipelineStats);if(renderBuildAudit){document.body.dataset.renderBuildAudit=JSON.stringify(renderBuildAudit.stats);document.body.dataset.frameStalls=JSON.stringify(frameStallAudit.stats);document.body.dataset.frameScheduling=JSON.stringify(frameSchedulingAudit.stats);document.body.dataset.backendWork=JSON.stringify(backendWorkAudit.stats);}}
       if(fareGates)document.body.dataset.fareGates=JSON.stringify(fareGates.state);
+      if(jrGates)document.body.dataset.jrGates=JSON.stringify(jrGates.state);
       document.body.dataset.shinikeReflection=JSON.stringify(pondReflections.stats);
       if(assembly.keihanRail)document.body.dataset.jrCrossing=JSON.stringify(assembly.keihanRail.group.userData.crossingState);
       document.body.dataset.textureBindingRepairs=textureBindings.stats.repaired;
@@ -1245,7 +1269,7 @@ try {
       document.body.dataset.drawCalls=renderer.info.render.drawCalls??renderer.info.render.calls;
       document.body.dataset.camera=[camera.position.x,camera.position.y,camera.position.z].map(v=>v.toFixed(2)).join(',');
     }
-    menu.update(time);journal.update(time);hud.update(time);audio.update(camera,$('light').value==='night',{commerce:commerceAudioSites,commercePaused:document.hidden||menu.active||photo.active||journal.active||(sectorPreparation.busy||qualityPending>0),gate:assembly.keihanStation?.spec.gate,gateState:fareGates?.state,arrival:arrival?.snapshot,rail:assembly.keihanRail,time:time/1000,paused:document.hidden||zen.active||menu.active||photo.active||journal.active||(sectorPreparation.busy||qualityPending>0),musicPaused:document.hidden||menu.active||photo.active||journal.active||(sectorPreparation.busy||qualityPending>0)});
+    menu.update(time);journal.update(time);hud.update(time);audio.update(camera,$('light').value==='night',{commerce:commerceAudioSites,commercePaused:document.hidden||menu.active||photo.active||journal.active||(sectorPreparation.busy||qualityPending>0),gate:gateSource,gateState:gateAudio,arrival:arrival?.snapshot,rail:assembly.keihanRail,time:time/1000,paused:document.hidden||zen.active||menu.active||photo.active||journal.active||(sectorPreparation.busy||qualityPending>0),musicPaused:document.hidden||menu.active||photo.active||journal.active||(sectorPreparation.busy||qualityPending>0)});
     if(movementFrameAudit?.active)movementFrameAudit.afterRender(time,submitMs,Math.max(0,performance.now()-updateStart-submitMs),callbackEntryMs);
 
   }

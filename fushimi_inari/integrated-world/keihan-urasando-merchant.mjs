@@ -77,8 +77,9 @@ export function merchantUpper(d,s,m,bays){
  if(m.blade)d.blade(.25-w/2,3.85,m.blade,1.34,.42);
 }
 
-// The two Hommachi end walls frame the view of the red gate when arriving
-// from Keihan. Use the measured returns. No items are placed in the street.
+// Gori Lion 05:42–05:51. The south side has a long rain hood, a sign on
+// light wood and a fabric poster. The north window contains a reed shade
+// and pinned notices. Its southern end is behind the two vending machines.
 export function hommachiReturn(s){
  const north=s.kind==='entry-north',edge=north?3:0,a=s.points[edge],b=s.points[(edge+1)%s.points.length];
  const dx=b[0]-a[0],dz=b[2]-a[2],w=Math.hypot(dx,dz),h=s.height;
@@ -88,11 +89,23 @@ export function hommachiReturn(s){
  d.block(0,.19,.082,w,.38,.045,'#82776d','tile','rail');
  for(let i=-1;i<=1;i++){
   const x=w*.31*i,span=w*.29;
-  d.panel(x,north?4.19:3.63,.083,span,north?1.56:1.31,north?'slats':'lattice',north?'#846459':'#9d6851');
+  d.panel(x,north?4.19:3.63,.083,span,north?1.56:1.31,'slats',north?'#846459':'#584640');
   for(const sign of [-1,1])d.block(x+sign*span/2,north?4.19:3.63,.117,.085,north?1.68:1.40,.128,dark,'board','post');
-  d.panel(x,1.48,.083,span,2.14,north?(i===1?'floral':'glass'):i===-1?'screen':'lattice');
+  const opaque=i===1;
+  d.panel(x,1.48,.083,span,2.14,opaque?'shutter':north?'reed':'glass',opaque?'#635957':north?'#9e8566':'#a79178');
   for(const sign of [-1,1])d.block(x+sign*span/2,1.49,.093,.079,2.39,.067,wood,'board','post');
-  if(!north)d.panel(x,2.33,.13,span,.50,'reed','#c7976b');
+  if(i===1)continue;
+  d.block(x,.503,north?.102:.129,span,.353,north?.113:.138,dark,'board','rail');
+  d.block(x,.717,north?.116:.167,span+.051,.073,north?.112:.199,wood,'board','rail');
+  if(north){
+   const u=x-(i?.063:.524);
+   d.block(u,1.62,.097,.305,.419,.024,'#ece9db','paper','post');
+   for(let k=0;k<4;k++)d.panel(u,1.746-.065*k,.117,k===3?.147:.238,.021,'paper',k===0?'#965033':'#7e6955');
+   d.panel(x+.307,1.339,.112,.078,1.198,'board',wood);
+  }else{
+   for(const u of [x-.527,x+.312])d.block(u,1.614,.121,.057,1.876,.103,dark,'board','post');
+   d.block(x,2.279,.125,span,.075,.109,dark,'board','rail');
+  }
  }
  if(north){
   for(const i of [-1,0]){
@@ -100,9 +113,24 @@ export function hommachiReturn(s){
    d.panel(i*1.05-.18,3.67,.437,.45,.45,'lattice','#d7d2bd');
   }
   d.block(0,3.32,.24,3.15,.094,.48,dark,'board');
+  // March 2026 at 05:32. Leave the service wall under the small
+  // overhang, between the equipment and the corner column.
+  d.block(3.089,1.421,.145,1.433,2.476,.113,'#e9dac0','paper','post');
+  d.panel(3.089,1.59,.211,1.348,1.348,'entryRound');
+  d.block(3.089,2.304,.277,.127,.132,.176,dark,'paper');
+  d.block(3.089,2.261,.346,.206,.071,.243,dark,'board');
  }else{
-  d.block(0,2.79,.37,2.20,.68,.12,wood,'board');
-  d.panel(0,2.79,.435,2.09,.57,'senbei');
+  d.panel(0,2.936,.412,w-.096,.716,'board','#604d44',.247);
+  d.block(0,2.564,.625,w,.077,.114,dark,'board','rail');
+  for(let k=-5;k<=5;k++)d.panel(k*w/11,2.926,.436,.047,.738,'paper',dark,.248);
+  d.block(-1.944,2.941,.616,2.571,.683,.159,wood,'board');
+  d.panel(-1.944,2.941,.707,2.512,.612,'terakoya');
+  d.block(-3.001,2.361,.217,1.108,.035,.055,wood);
+  d.panel(-3.001,1.463,.244,1.016,1.736,'senbeiPoster','#ffffff',.03);
+  d.block(2.476,1.298,.142,.948,2.282,.146,dark,'paper','post');
+  d.panel(2.476,1.477,.226,.783,1.811,'window','#9f9280');
+  d.panel(2.476,1.656,.235,.197,.252,'paper','#ebe6d6');
+  d.block(2.187,1.11,.247,.042,.511,.074,'#b9b1a7','paper','post');
  }
  return d.finish();
 }

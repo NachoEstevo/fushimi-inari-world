@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {Matrix4,Quaternion,Vector3} from 'three';
 import {drawPortrait} from './portrait.mjs';
 import {drawOutfit} from './outfit.mjs';
+import {bakePigment} from './pigment.mjs';
 import {createSculpture} from './sculpture.mjs';
 
 const defaultDir=fileURLToPath(new URL('../../assets/models/visitors/',import.meta.url));
@@ -84,7 +85,8 @@ function build(file){
   return accessors.push(accessor)-1;
  }
  const boneIds=Object.fromEntries(skin.joints.map((node,i)=>[nodes[node].name,i]));
- for(const [material,mesh]of pen.batches()){
+ const batches=pen.batches();bakePigment(batches);
+ for(const [material,mesh]of batches){
   const {position,normal,color,joints,weights,index,base}=mesh;
   const ids=joints.map(n=>{if(!(n in boneIds))throw Error(n);return boneIds[n];});
   const attributes={
@@ -95,7 +97,7 @@ function build(file){
    WEIGHTS_0:add(new Uint8Array(weights),'VEC4',34962)
   };
   primitives.push({attributes,indices:add(new Uint16Array(index),'SCALAR',34963),material:materials.length});
-  materials.push({name:material,pbrMetallicRoughness:{baseColorFactor:[...base,1],metallicFactor:0,roughnessFactor:.87}});
+  materials.push({name:material,pbrMetallicRoughness:{baseColorFactor:[...base,1],metallicFactor:0,roughnessFactor:material==='Hair'?.55:.87}});
  }
  skin.inverseBindMatrices=add(new Float32Array(skin.joints.flatMap(i=>world[i].clone().invert().toArray())),'MAT4');
  const times=new Map();

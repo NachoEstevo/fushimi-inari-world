@@ -1,3 +1,4 @@
+import {seatRouteMarkers} from './route-marker-sites.mjs';
 import * as THREE from 'three';
 import {routeLanternFrame} from './route-lantern.mjs';
 import {createRouteLightPool} from './route-light-pool.mjs';
@@ -51,6 +52,7 @@ export function installRouteLighting(scene,route,ground,{extraRoutes=[],existing
   const [x,y,z]=positions[i];
   if(extraEmitters.some(p=>Math.hypot(p[0]-x,p[2]-z)<5.25&&Math.abs(p[1]-y)<4.5))positions.splice(i,1);
  }
+ seatRouteMarkers(positions,ground);
  const emitters=[...positions.map(([x,y,z])=>[x,y+.9,z]),...extraEmitters];
  for(const light of existingLights){const p=light.getWorldPosition(new THREE.Vector3());emitters.push(p.toArray());light.visible=false;light.intensity=0;}
  // Small paper lamps sit only a few centimetres from the painted timber.

@@ -1,3 +1,4 @@
+import {visitorContacts} from './visitor-contacts.mjs';
 import * as THREE from 'three';
 import {loadCompressedGLB} from './compressed-glb.mjs';
 import {withinZenInteractionReach} from './zen-interaction-reach.mjs';
@@ -13,6 +14,8 @@ export function createZenCat({assembly,camera,journey,onAction=()=>{},loadAsset=
  let gazeYaw=0,gazePitch=0,earTilt=0;
  const stats={cats:0,loadedModels:0,batches:0,triangles:0,materials:0,lights:0,textures:0,bones:0,clips:0,pose:'idle',loadError:null,get familiar(){return familiar;}};
  if(!Number.isFinite(floor))return {group,interactionRoots:roots,stats,ready:Promise.resolve(),update(){},dispose(){}};
+ group.visible=false;
+ const unwatch=visitorContacts(assembly.root)?.watch({root:group,cat:true});
  const recognize=state=>{if(state?.moments?.cat){familiar=true;recorded=true;}};recognize(journey?.snapshot?.());const unsubscribe=journey?.subscribe?.(recognize);
  // The molded seat's back is +Z; its open front and Mugi both face -Z.
  // Leave room for the animated tail in front of the backrest's inset ribs.
@@ -81,5 +84,5 @@ export function createZenCat({assembly,camera,journey,onAction=()=>{},loadAsset=
   gazePitch=THREE.MathUtils.damp(gazePitch,target*attention,4.7,step);
   earTilt=THREE.MathUtils.damp(earTilt,tilt,7,step);
   head.rotation.set(gazePitch,gazeYaw,earTilt,'YXZ');
- },dispose(){if(disposed)return;disposed=true;unsubscribe?.();loaded=false;const index=assembly.legacy.interactables.indexOf(group);if(index>=0)assembly.legacy.interactables.splice(index,1);delete group.userData.interactable;group.removeFromParent();releaseModel();}};
+ },dispose(){if(disposed)return;disposed=true;unwatch?.();unsubscribe?.();loaded=false;const index=assembly.legacy.interactables.indexOf(group);if(index>=0)assembly.legacy.interactables.splice(index,1);delete group.userData.interactable;group.removeFromParent();releaseModel();}};
 }

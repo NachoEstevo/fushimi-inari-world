@@ -52,8 +52,14 @@ export function buildInariStationFrontage(root,features,surfaces,materials={},co
  fb(fasciaW,.86,.17,fasciaCenter,3.43,.02,charcoal);
  // Source-visible equipment is seated INSIDE the MIO recess so its uncertain
  // exact projection cannot consume the narrow public walking margin.
- const machineU=.89,machineV=-.38;fb(.88,1.87,.65,machineU,.935,machineV,white);wallCollider(machineU,.88,machineV,.65,0,1.87,'photo_mio_drinks_machine');
- fb(.69,.83,.025,machineU,1.31,machineV+.34,glass);fb(.50,.29,.025,machineU,.36,machineV+.34,charcoal);
+ const machineU=.89,machineV=-.38,[mx,mz]=at(machineU,machineV);
+ const shell={width:.88,height:1.87,depth:.65};
+ fb(shell.width,shell.height,shell.depth,machineU,shell.height/2,machineV,white);
+ wallCollider(machineU,shell.width,machineV,shell.depth,0,shell.height,'photo_mio_drinks_machine');
+ // The interactive panel faces outward. The wall boxes use the opposite
+ // normal, so use the measured street normal rather than their rotation.
+ const drinkMachine={id:'mio-park-vending',position:[mx,floor,mz],yaw:Math.atan2(n[0],n[1]),
+  existingCollider:true,color:'#e0e3d9',shell};
  for(const u of [2.15,2.76]){
   fb(.54,1.48,.46,u,.74,-.25,white);wallCollider(u,.54,-.25,.46,0,1.48,'photo_mio_capsule_stack');
   for(const y of [.39,1.11]){
@@ -61,7 +67,7 @@ export function buildInariStationFrontage(root,features,surfaces,materials={},co
    fb(.32,.25,.025,u,y-.19,-.006,white);
   }
  }
- const [displays,lights]=mioDisplays(a,n,floor,daily,mio,machineU,machineV,length);
+ const [displays,lights]=mioDisplays(a,n,floor,daily,mio,length);
  put(displays,printed);put(lights,luminous);
  for(const i of [1,5])put(mioReturn(points[i],points[i+1],floor,i===5),printed);
  const merchantEmitters=[1.58,8.45].map(u=>{const [x,z]=at(u,.535);return [x,floor+2.51,z];});
@@ -76,6 +82,6 @@ export function buildInariStationFrontage(root,features,surfaces,materials={},co
  const shape=new THREE.Shape();points.forEach((p,i)=>i?shape.lineTo(p[0],-p[2]):shape.moveTo(p[0],-p[2]));shape.closePath();put(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,floor+height,0),charcoal);
  for(const [mat,parts]of batches){const g=mergeGeometries(parts,false);parts.forEach(p=>p.dispose());const mesh=new THREE.Mesh(g,mat);if(mat===printed)mesh.name='MIO and Daily street displays';mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);}
  const surfaceHeight=(x,z)=>{const dx=x-a[0],dz=z-a[2],u=dx*t[0]+dz*t[1],v=dx*n[0]+dz*n[1];return [daily,mio].some(b=>u>=b.u0&&u<=b.u1&&v<=0&&v>=-b.recess)?floor:null;};
- group.userData={built:true,merchantEmitters,setMode,builtIds:[inariStationFrontageId],surfaceHeight,sourceFeature:inariStationFrontageId,footprint:points,floor,height,publicEdge:6,publicLength:length,storefronts:[{name:'Daily Yamazaki 京都伏見稲荷大社前店',...daily},{name:'MIO Park ミオパーク',...mio}],equipment:['one observed white drinks cabinet','two observed stacked capsule cabinets'],collidersAdded:pending.length,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),provenance:'OSM way795552041 mio表参道, three levels. Townphoto2016 k01102/k01105/k01106 situate the building north of JR and directly west of the first torii. Inspected primary 2021 visitor photographs IMG_5720_20210418.jpg and IMG_5722_20210418.jpg establish Daily Yamazaki fascia/glazing, MIO opening and drinks/capsule cabinets.',inferred:'9m envelope retains existing 3m/storey estimate. Bay widths, gallery depth, glazing subdivisions, equipment dimensions and inset equipment placement are inferred. Hand-drawn typography, generic shelf and bakery artwork, equipment finishes and upper-level services interpret the photographed frontage.',limits:'Shop exterior reflects the dated 2021 photos, not verified 2026 conditions. Interior behind the glass, specific advertising, prices and hidden rear elevations are not reconstructed. Equipment is inset to preserve public clearance. Render review remains root-owned.'};
+ group.userData={built:true,drinkMachine,merchantEmitters,setMode,builtIds:[inariStationFrontageId],surfaceHeight,sourceFeature:inariStationFrontageId,footprint:points,floor,height,publicEdge:6,publicLength:length,storefronts:[{name:'Daily Yamazaki 京都伏見稲荷大社前店',...daily},{name:'MIO Park ミオパーク',...mio}],equipment:['one observed white drinks cabinet','two observed stacked capsule cabinets'],collidersAdded:pending.length,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),provenance:'OSM way795552041 mio表参道, three levels. Townphoto2016 k01102/k01105/k01106 situate the building north of JR and directly west of the first torii. Inspected primary 2021 visitor photographs IMG_5720_20210418.jpg and IMG_5722_20210418.jpg establish Daily Yamazaki fascia/glazing, MIO opening and drinks/capsule cabinets.',inferred:'9m envelope retains existing 3m/storey estimate. Bay widths, gallery depth, glazing subdivisions, equipment dimensions and inset equipment placement are inferred. Hand-drawn typography, generic shelf and bakery artwork, equipment finishes and upper-level services interpret the photographed frontage.',limits:'Shop exterior reflects the dated 2021 photos, not verified 2026 conditions. Interior behind the glass, specific advertising, prices and hidden rear elevations are not reconstructed. Equipment is inset to preserve public clearance. Render review remains root-owned.'};
  root.add(group);colliders.push(...pending);return {group,...group.userData};
 }
