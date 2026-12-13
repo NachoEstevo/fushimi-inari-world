@@ -6,7 +6,7 @@ export function tamayamaLandingRail({face,box},side,network,colliders){
   const start=side.find(p=>p[2]>-22.55),bend=side.find(p=>p[2]>-17.22);
   const end=side.find(p=>p[2]>-16.45);
   const stone=0xa5a59b,light=0xbeb9aa,shade=0x656963;
-  const rail=(a,b,half,tint,low,high)=>{
+  const rail=(a,b,half,tint,low,high,through=false)=>{
     const [x,y,z]=a,[xx,yy,zz]=b;
     const length=Math.hypot(xx-x,zz-z),dx=(xx-x)/length,dz=(zz-z)/length;
     const xy=(p,h,v)=>[p[0]+dz*v,p[1]+h,p[2]-dx*v];
@@ -15,7 +15,7 @@ export function tamayamaLandingRail({face,box},side,network,colliders){
       const [h,v]=ring[i],[H,V]=ring[(i+1)%4];
       face([xy(a,h,v),xy(b,h,v),xy(b,H,V),xy(a,H,V)],tint,i===1?1.13:.93);
     }
-    for(const p of [a,b])face(ring.map(([h,v])=>xy(p,h,v)),tint);
+    if(!through)for(const p of [a,b])face(ring.map(([h,v])=>xy(p,h,v)),tint);
   };
   const south=[93.013,network.height(93.201,-29.26),-29.26];
   const move=([x,y,z],w)=>[x+w,y,z];
@@ -38,8 +38,8 @@ export function tamayamaLandingRail({face,box},side,network,colliders){
     if(prev){
       rail(prev,p,.235,shade,-1.214,.06);
       rail(prev,p,.259,stone,.06,.15);
-      rail(prev,p,.051,stone,.386,.482);
-      rail(prev,p,.074,light,.894,1.014);
+      rail(prev,p,.051,stone,.386,.482,true);
+      rail(prev,p,.074,light,.894,1.014,true);
     }
     prev=p;
   }
@@ -52,7 +52,11 @@ export function tamayamaLandingRail({face,box},side,network,colliders){
   rail(l,r,.098,0x282e2c,-.025,.015);
   for(let i=0;i<=19;i++){
     const p=edge(l[0]+(r[0]-l[0])*i/19);
-    box(p[0],p[1]+.014,p[2],.018,.01,.182,0x5b605c);
+    // The top of each slat is four millimetres above the channel.
+    // Fold each exposed ridge into it. Its bottom is buried.
+    const pt=(u,v,h)=>[p[0]+u,p[1]+h,p[2]+v];
+    for(const s of [-1,1])face([pt(.01*s,-.091,.014),pt(.01*s,.091,.014),
+      pt(0,.091,.019),pt(0,-.091,.019)],0x696f6b,s<0?.88:1.13);
   }
   rail([94.213,r[1]-.005,r[2]-.097],[94.121,network.height(94.121,-29.316),-29.316],.074,shade,-.062,.013);
 }

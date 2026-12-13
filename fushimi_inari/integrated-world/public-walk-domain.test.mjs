@@ -81,6 +81,18 @@ test('actual floor query excludes terrain/roofs, raised decorative faces and low
   assert.ok(Math.abs(hit(16,0,.4).point.y-.5)<1e-6);
 });
 
+test('the higher riser is local to its marked landing and cannot admit a wall',()=>{
+  const f=floorFixture();
+  const landing=f.face(0,.28,0),other=f.face(5,.28,0),wall=f.face(10,.51,0);
+  landing.userData.publicWalkSupport=wall.userData.publicWalkSupport=true;
+  landing.userData.publicWalkRise=other.userData.publicWalkRise=.282;
+  wall.userData.publicWalkRise=1;
+  const hit=f.query();
+  assert.ok(hit(0,0));
+  assert.equal(hit(5,0),null);
+  assert.equal(hit(10,0),null);
+});
+
 test('actual floor query respects transformed paving and does not infer support from its bounding box',()=>{
   const f=floorFixture(),mesh=f.face(16,.1,16,4);mesh.rotation.z=Math.PI/4;
   const hit=f.query();assert.ok(hit(16,16));assert.equal(hit(18.7,18.7),null);

@@ -2,7 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {buildMountainTorii} from './mountain-torii.mjs';
+import {buildMountainTorii,setMountainGrain} from './mountain-torii.mjs';
+
+test('cedar wraps once around each post and runs lengthwise on the nuki without changing relief UVs',()=>{
+ const posts=[-1,1].map(s=>new THREE.CylinderGeometry(.122,.135,2.62,16).translate(s*1.24,1.96,0));
+ const beam=new THREE.BoxGeometry(3.32,.17,.15).translate(0,2.64,0);
+ const g=mergeGeometries([...posts,beam]),n=posts[0].attributes.position.count;
+ const original=g.attributes.uv.array.slice();
+ setMountainGrain(g,n*2);
+ const {cedarUv:uv,position}=g.attributes;
+ assert.deepEqual(g.attributes.uv.array,original);
+ assert.equal(uv.count,position.count);assert.ok(uv.array.every(Number.isFinite));
+ for(const k of [0,n]){
+  assert.ok(Math.abs(1-uv.getX(k+16)+uv.getX(k))<1e-6);
+  assert.equal(uv.getY(k),uv.getY(k+16));
+  assert.ok(uv.getY(k)-uv.getY(k+17)>1.7);
+ }
+ assert.notEqual(uv.getY(0),uv.getY(n),'opposite timbers need separate knots');
+ const left=2*n+4,right=n*2;
+ assert.ok(Math.abs(uv.getY(right)-uv.getY(left))>1.6);
+ assert.ok(Math.abs(uv.getX(right)-uv.getX(left))<.17);
+ for(const mesh of [...posts,beam,g])mesh.dispose();
+});
 
 function fixture(){
  const material=()=>new THREE.MeshPhysicalMaterial();

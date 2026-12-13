@@ -1,3 +1,5 @@
+import {teaSeller,visibleAtTeaCounter} from './visitor-hommachi.mjs';
+import {fitCounterPose} from './visitor-counter.mjs';
 import {visitorContacts} from './visitor-contacts.mjs';
 import {trackWalker,preparePassing} from './visitor-yield.mjs';
 import {inaSite} from './ina-matcha-counter.mjs';
@@ -36,7 +38,7 @@ export const STREET_PATROLS=[
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 
 export function streetPersonClearance(assembly){
- return visitorClearance(assembly,(x,z)=>x>=-345&&x<=5&&z>=-155&&z<=45,STREET_PERSON_RADIUS);
+ return visitorClearance(assembly,(x,z)=>x>=-345&&x<=5&&z>=-155&&z<=45||x>=-174&&x<=-141&&z>=-226&&z<=-196,STREET_PERSON_RADIUS);
 }
 
 export function planKeihanStreetLife(assembly,patrols=STREET_PATROLS,clear){
@@ -46,6 +48,8 @@ export function planKeihanStreetLife(assembly,patrols=STREET_PATROLS,clear){
  // Convert a nearby patrol into an attendant only when the real
  // opening, staff space and public approach are usable.
  const grill=yataiSite(assembly),ina=inaSite(assembly);
+ const tea=patrols===STREET_PATROLS&&teaSeller(assembly,clear);
+ if(tea)patrols=patrols.concat([['hommachi-neighbor','way/57832384',-154.9,-208.5]]);
  for(const [zone,id,cx,cz]of patrols){
   const stand=zone==='west-food-street-arrival'?grill:zone==='hommachi-south-rest'?ina:null;
   if(stand){
@@ -56,7 +60,9 @@ export function planKeihanStreetLife(assembly,patrols=STREET_PATROLS,clear){
   const segments=(assembly.surfaces?.segments??[]).filter(s=>s.id===id&&!s.stair&&s.kind!=='restricted'&&s.width>=2.2).sort((a,b)=>a.distance-b.distance);
   let best=null;
   const outbound=zone==='west-food-street-1';
-  for(const offset of outbound?[-1.2,1.2,-.65,.65,0]:[1.2,-1.2,.65,-.65,0]){
+  const verge=zone==='hommachi-neighbor';
+  const offsets=outbound?[-1.2,1.2,-.65,.65,0]:[1.2,-1.2,.65,-.65,0];
+  for(const offset of verge?[2.37]:offsets){
    let run=[];
    const consider=()=>{
     // Each candidate is eight metres long and entirely sampled at <=20 cm.
@@ -94,6 +100,16 @@ export function planKeihanStreetLife(assembly,patrols=STREET_PATROLS,clear){
    if(best)break;
   }
   if(best&&outbound)best.points.reverse();
+  if(best&&verge){
+   best.landmark=tea.awning;
+   // The painted verge starts two metres from the centre line. A
+   // sidestep away from the shop can land on the lower asphalt.
+   const sample=assembly.surfaces.sample;
+   if(sample)best.paving=(x,z)=>{
+    const p=sample(x,z);
+    if(p)return p.height+(p.distance<2 ? 0 : .012);
+   };
+  }
   if(best)routes.push(best);else omitted.push(zone);
  }
  for(const s of assembly.keihanFrontages?.storefronts??[]){
@@ -105,6 +121,7 @@ export function planKeihanStreetLife(assembly,patrols=STREET_PATROLS,clear){
   if(!clear(x,z,.20,s.floor)){omitted.push('vendor-'+s.id);continue;}
   vendors.push({id:s.id,kind:s.kind,x,y:s.floor,z,yaw:Math.atan2(s.n[0],s.n[1]),radius:.20});
  }
+ if(tea)vendors.push({...tea,slot:routes.length+vendors.length});
  return {routes,vendors,omitted};
 }
 
@@ -175,25 +192,32 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
  plan??=planKeihanStreetLife(assembly,STREET_PATROLS,clear);
  const owner=new THREE.Group();owner.name='Keihan street pedestrians and food attendants';assembly.root.add(owner);
  const views=streetViews(assembly);
- const slots=plan.vendors.map(v=>v.slot).filter(Number.isInteger).sort((a,b)=>a-b);
+ // Append the neighbor after the original market staff so everyone's
+ // existing idle timing, starting point and first greeting stay the same.
+ const walkers=plan.routes.length-Number(plan.routes.at(-1)?.zone==='hommachi-neighbor');
+ const seats=plan.vendors.map((v,i)=>v.slot??walkers+i),slots=[...seats].sort((a,b)=>a-b);
  const people=plan.routes.map((route,slot)=>{
   let i=slot;
   for(const reserved of slots)if(i>=reserved)i++;
   const start=Math.min(route.points.length-2,Math.floor(route.points.length*((i%3)/3)));
   const state=createVisitorState(route,i,start);state.pause=.4+i*.21;
-  const landmark=views.get(route.zone);
-  return {state,vendor:false,index:i,paving:assembly.surfaces?.height,landmark,stop:planViewStop(route,landmark)};
+  const landmark=route.landmark??views.get(route.zone);
+  return {state,vendor:false,index:i,paving:route.paving??assembly.surfaces?.height,landmark,stop:planViewStop(route,landmark)};
  });
- for(const vendor of plan.vendors){
-  const index=Math.min(vendor.slot??people.length,people.length);
+ for(const [i,vendor] of plan.vendors.entries()){
+  const index=Math.min(seats[i],people.length);
   people.splice(index,0,{state:{...vendor,travel:0,phase:0},vendor:true,index});
  }
+ const cameraBlocker={x:0,y:0,z:0},teaVisit={replies:0};
  for(const p of people){
-  p.root=new THREE.Group();p.root.name=p.vendor?`Food attendant · ${p.state.id}`:`Street visitor · ${p.state.route.zone}`;
+  const tea=p.state.kind==='otani';
+  p.root=new THREE.Group();p.root.name=tea?'Tea shop · Ōtani':p.vendor?`Food attendant · ${p.state.id}`:`Street visitor · ${p.state.route.zone}`;
   const caseFloor=p.vendor&&p.state.slot==null ? .015 : 0;
   p.root.position.set(p.state.x,p.state.y+caseFloor,p.state.z);p.root.rotation.y=p.state.yaw;p.root.visible=false;
-  p.interaction=createPersonInteraction({vendor:p.vendor,seed:p.index,zone:p.state.route?.zone,kind:p.state.kind});p.root.userData.interactable=p.interaction.data;
-  if(p.vendor)p.root.userData.presentServing=(order,model,stock)=>{
+  p.interaction=createPersonInteraction({vendor:p.vendor,seed:p.index,zone:p.state.route?.zone,kind:p.state.kind,teaVisit});
+  p.root.userData.interactable=p.interaction.data;
+  if(tea)Object.assign(p.interaction.data,{focus:p.state.focus,isAvailable:()=>visibleAtTeaCounter(p.state,cameraBlocker)});
+  else if(p.vendor)p.root.userData.presentServing=(order,model,stock)=>{
    if(!p.root.visible||!p.bones)return false;
    p.serving=presentServing(p,order,model,stock);
    return !!p.serving;
@@ -201,7 +225,6 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
   assembly.legacy?.interactables?.push(p.root);
   p.root.matrixAutoUpdate=false;p.root.updateMatrix();owner.add(p.root);
  }
- const cameraBlocker={x:0,y:0,z:0};
  for(const p of people){
   p.blockers=people.filter(q=>q!==p).map(q=>q.state).concat(cameraBlocker);
   if(!p.vendor)preparePassing(p,assembly,clear,cameraBlocker);
@@ -221,13 +244,21 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
     const asset=models.fit(source,p.vendor?1:.85),model=clone(asset.scene),bounds=asset.bounds,height=bounds.max.y-bounds.min.y,scale=(p.vendor?1.65:p.index%2?1.64:1.76)/height;
     if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid street visitor dimensions');
     p.eyeHeight=height*scale*.874;model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;p.root.add(model);
-    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+    // All fitted pieces use the template's local frame. Keep one generous
+    // rest-pose envelope for the entire outfit, including a raised arm.
+    const hull=bounds.getBoundingSphere(new THREE.Sphere());
+    model.traverse(o=>{
+     if(!o.isMesh)return;
+     o.castShadow=o.receiveShadow=true;
+     if(o.isSkinnedMesh){o.boundingSphere=hull;o.frustumCulled=true;}
+    });
     p.elder=dressVisitor(model,p.vendor?p.state.kind:p.state.route.zone,wardrobe);
     if(!p.vendor)setVisitorStride(p.state,model,p.elder);
     p.mixer=new THREE.AnimationMixer(model);
     const idle=asset.animations.find(a=>/idle/i.test(a.name))??asset.animations[0];
     if(idle){const action=p.mixer.clipAction(idle);action.play();action.time=p.index*.63%idle.duration;action.timeScale=.85+(p.index%3)*.05;}
     p.mixer.update(0);p.bones=bindStreetPersonRig(model);p.model=model;stats.loadedModels++;
+    if(p.vendor)fitCounterPose(p,assembly.keihanStreetContext?.inaKiosk?.height);
     if(p.state.kind==='yatai')p.cook=bindYataiCook(p,assembly.root.getObjectByName('Yatai · turner'));
    }catch(error){stats.loadErrors++;p.root.visible=false;p.mixer=null;console.warn('Street visitor unavailable',error);}
   })).then(()=>{stats.loading=false;return stats;});
@@ -262,7 +293,9 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
     else poseWalkingVisitor(p,animationDt,d);
     observePasserby(p,eye,animationDt,greeting);
     posePersonGreeting(p.bones,greeting,p.interaction.gesture);
+    p.foldHands?.(d,animationDt,greeting);
     if(p.serving&&!p.serving(animationDt))p.serving=null;
+    p.restHand?.(d,animationDt,greeting);
     p.cook?.pose(animationDt,d,greeting);
    }
    visitorContacts(assembly.root)?.update(camera,time,people);

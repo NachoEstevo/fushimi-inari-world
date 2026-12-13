@@ -64,7 +64,10 @@ export function senbonRibbon(s,point,fork,buckets,quad){
     }
   }
   const at=(offset,t,u,period)=>[...mix(point(s.a,s.ya,offset),point(s.b,s.yb,offset),t),u,(s.distance+run*t)/period];
-  const strip=(out,l,r,period)=>quad(out,at(l,start,0,period),at(l,stop,0,period),at(r,stop,1,period),at(r,start,1,period));
+  // Preserve the arm and shoulder through the existing polygon clippers.
+  // Whole repeats leave the grain unchanged. Decode only after clipping.
+  const arm=!fork?0:s.id===second?12:8;
+  const strip=(out,l,r,period,u=arm)=>quad(out,at(l,start,u,period),at(l,stop,u,period),at(r,stop,u+1,period),at(r,start,u+1,period));
   strip(buckets.senbon,-w,w,.65);
   if(!fork){
     // Isolated arm fragments use the ordinary untrimmed earth shoulder.
@@ -72,7 +75,20 @@ export function senbonRibbon(s,point,fork,buckets,quad){
     return;
   }
   strip(buckets.senbonGravel,-s.width/2,-w,1.84);
-  strip(buckets.senbonGravel,w,s.width/2,1.84);
+  strip(buckets.senbonGravel,w,s.width/2,1.84,arm+2);
+}
+
+// Each lane keeps the surveyed way's original direction, including the
+// reversed one. Both pebbled edges sit on the same chart as the paving.
+export const SENBON_ATLAS=Object.freeze({width:4096,height:192,length:86,span:2.24});
+export function senbonLightUV(u,v,gravel){
+  // Myobu shares these two materials. Keep its old UVs at full light,
+  // sampling the unused part of the first chart under the fork landing.
+  if(u<7.5)return [.04,.25];
+  const arm=u>11.5?1:0,side=gravel&&u-8-4*arm>1.5?1:0;
+  const t=u-8-4*arm-2*side;
+  const offset=gravel?(side?.66:-1)+t*.34:(t-.5)*1.32;
+  return [v*(gravel?1.84:.65)/SENBON_ATLAS.length,(arm+.5+offset/SENBON_ATLAS.span)*.5];
 }
 
 // A one-metre terrain cell can straddle both the landing and the steep bank

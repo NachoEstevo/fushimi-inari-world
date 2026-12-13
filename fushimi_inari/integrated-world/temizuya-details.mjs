@@ -1,6 +1,35 @@
 import * as THREE from 'three';
 import {basinGranite} from './temizuya-textures.mjs';
 
+export function temizuyaDeck(group){
+  return group?.children.find(o=>{
+    const p=o.geometry?.parameters;
+    return p?.width===5.2&&p.height===.28&&p.depth===3.8;
+  });
+}
+
+// Register after the pavilion has moved. The damp stone replacement uses
+// its own material, so the generic flagstone lookup cannot see the deck.
+export function temizuyaFooting(group){
+  if(group?.userData.zone!=='temizuya')return [];
+  const deck=temizuyaDeck(group);
+  if(!deck)return [];
+  deck.userData.publicWalkSupport=true;
+  deck.userData.publicWalkRise=deck.geometry.parameters.height+.002;
+  group.updateWorldMatrix(true,true);
+  const posts=[];
+  for(const mesh of group.children){
+    const p=mesh.geometry?.parameters;
+    if(p?.height!==2.65||p.radiusBottom!==.15)continue;
+    const center=mesh.getWorldPosition(new THREE.Vector3());
+    const scale=mesh.getWorldScale(new THREE.Vector3());
+    const radius=p.radiusBottom*Math.max(scale.x,scale.z);
+    const half=p.height*scale.y/2;
+    posts.push({type:'cylinder',args:[center.x,center.z,radius,center.y-half,center.y+half,'temizuya_column']});
+  }
+  return posts;
+}
+
 // A close-up finish for the existing basin, in pavilion-local metres. The photo
 // is an appearance reference; these dimensions retain the inherited footprint.
 // Call after refineEntranceObjects, before precinct-life registers the ladles.

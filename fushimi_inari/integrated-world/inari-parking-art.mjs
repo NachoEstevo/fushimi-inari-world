@@ -2,7 +2,10 @@ import * as THREE from 'three';
 
 // Original signs drawn for the props at the Hommachi entrance. White paint
 // and black type sit inside the same three-pixel gutter as the solid swatch.
+const printWidth=832;
 const plates={
+ speed:[768,0,64,64],noParking:[768,64,64,64],school:[768,128,64,64],
+ slow0:[768,192,64,80],slow1:[768,272,64,80],slow2:[768,352,64,80],slow3:[768,432,64,80],
  visitors:[0,0,152,368],stop:[152,0,128,368],timber:[280,0,168,172],
  glass:[280,172,168,130],paper:[448,48,32,16],park:[448,64,64,96],
  rail:[448,0,64,48],lamp:[480,48,32,16],prohib:[448,160,64,64],metal:[448,224,64,80],roof:[280,304,232,64],
@@ -13,7 +16,7 @@ const plates={
  stop1:[152,245,128,122],stop2:[152,123,128,122],stop3:[152,1,128,122]
 };
 export const lotUV=Object.fromEntries(Object.entries(plates).map(([id,[x,y,w,h]])=>
- [id,[(x+3)/768,1-(y+h-3)/512,(x+w-3)/768,1-(y+3)/512]]));
+ [id,[(x+3)/printWidth,1-(y+h-3)/512,(x+w-3)/printWidth,1-(y+3)/512]]));
 
 // Hommachi roadside typography follows the photographed arrangement. The
 // tariff is period scenery. It is not used by the guide or any interaction.
@@ -150,12 +153,30 @@ function junction(c,fill){
  for(const x of [714,721,728,735,742])fill(x,467,6,2,blue);
  fill(694,482,74,30,blue);fill(698,486,66,22,paper);
  letters(731,497,15,57,'本町通',blue);
+ const dot=(x,y,r,ink)=>{c.fillStyle=ink;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill();};
+ dot(800,32,27,red);dot(800,32,22,paper);letters(800,34,28,36,'30',blue);
+ dot(800,96,27,red);dot(800,96,21,blue);
+ poly(red,[[782,82],[785,78],[818,111],[814,115]]);
+ poly('#302e2c',[[800,133],[827,160],[800,187],[773,160]]);
+ poly('#ecb542',[[800,135],[825,160],[800,185],[775,160]]);
+ const ink='#32302b';
+ dot(793,151,3.65,ink);dot(808,154,3.12,ink);
+ poly(ink,[[790,155],[796,155],[801,161],[806,157],[812,157],[815,164],[812,163],[813,171],[808,166],[804,173],
+  [802,171],[806,162],[801,164],[796,161],[799,175],[795,175],[792,165],[786,172],[784,170],[790,162],[785,164]]);
+ // The paint is read from the station towards the crossing. Wear lives
+ // in alpha so the asphalt itself shows through the broken strokes.
+ for(const [i,letter]of [...'速度注意'].entries()){
+  const y=233+i*80;
+  c.save();c.translate(800,y);c.scale(1,1.28);
+  letters(0,1,51,53,letter,'#f7f2e6');c.restore();
+  for(let j=0;j<94;j++)c.clearRect(774+j*29%51,y-33+j*23%64,.7+j%3,.75);
+ }
 }
 
 function lotPrint(){
  if(!globalThis.document?.createElementNS)return null;
  const canvas=document.createElement('canvas');
- canvas.width=768;canvas.height=512;
+ canvas.width=printWidth;canvas.height=512;
  const c=canvas.getContext('2d');
  const fill=(x,y,w,h,m)=>{c.fillStyle=m;c.fillRect(x,y,w,h);};
  const type=(x,y,size,value,ink)=>{
@@ -220,7 +241,7 @@ function lotPrint(){
 function backlight(image){
  if(!image)return null;
  const c=document.createElement('canvas');
- c.width=384;c.height=256;
+ c.width=printWidth/2;c.height=256;
  const ctx=c.getContext('2d');
  ctx.fillStyle='#000';ctx.fillRect(0,0,c.width,c.height);
  ctx.scale(.5,.5);

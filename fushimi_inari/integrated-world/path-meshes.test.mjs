@@ -44,6 +44,24 @@ test('paced path construction retains geometry, UVs, normals, colors and samplin
   }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });
 
+test('deriving flat normals in the renderer preserves walking triangles, projection and material boundaries',async()=>{
+  const previous=globalThis.document;globalThis.document=canvasDocument();
+  try{
+    const a=fixture(),direct=paths.buildPathMeshes(a.network,a.legacy,a.ground),b=fixture();
+    const compact=await paths.buildPathMeshesAsync(b.network,b.legacy,b.ground,{yieldWork:async()=>{},deriveNormals:true});
+    const reference=snapshot(direct);
+    let count=0;
+    for(const mesh of reference)if(mesh.attributes){
+      assert.equal(mesh.attributes.normal.length,mesh.attributes.position.length);
+      delete mesh.attributes.normal;count++;
+    }
+    assert.ok(count>3);
+    compact.traverse(mesh=>{if(mesh.isMesh)assert.equal(mesh.material.flatShading,true);});
+    assert.deepEqual(snapshot(compact),reference);
+    assert.deepEqual(b.calls,a.calls);
+  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});
+
 test('path fixture preserves the bevel, landing courses and colour-free curb batches',()=>{
   const previous=globalThis.document;globalThis.document=canvasDocument();
   try{

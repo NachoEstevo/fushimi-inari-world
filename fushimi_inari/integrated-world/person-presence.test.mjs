@@ -1,7 +1,8 @@
+import {moveVisitor} from './visitor-navigation.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {bindFace,animateFace,focusEyes,speechBeat,bindPersonPresence,personGazeTarget,updatePersonGaze,posePersonPresence} from './person-presence.mjs';
+import {bindFace,animateFace,focusEyes,speechBeat,bindPersonPresence,personGazeTarget,updatePersonGaze,posePersonPresence,observePasserby} from './person-presence.mjs';
 import {resetVisitorRig,captureVisitorPose} from './visitor-rig.mjs';
 
 function fixture(){
@@ -82,4 +83,41 @@ test('a visitor who is already facing the listener holds their gaze during a rep
  resetVisitorRig(rig);
  posePersonPresence(rig,time,1,0,0,0,{vendor:false},.5);
  assert.ok(Math.abs(head.rotation.y)<.001);
+});
+
+test('eyes and shoulders lead a turn, then disengage gradually from a stationary passerby',()=>{
+ const {rig,torso,head}=fixture(),state={x:0,y:0,z:0,yaw:0,state:'turn',turnRate:2.8};
+ const person={bones:rig,state,eyeHeight:1.5,animationTime:1,index:0,gaze:0,pitch:0};
+ const eye={x:-1,y:1.5,z:2};
+ captureVisitorPose(rig);
+ function step(){
+  resetVisitorRig(rig);observePasserby(person,eye,.04,null);
+ }
+ for(let i=0;i<6;i++)step();
+ assert.ok(torso.rotation.y>.05&&head.rotation.y>torso.rotation.y);
+ state.state='pause';state.turnRate=0;
+ for(let i=0;i<33;i++)step();
+ assert.ok(person.gaze<-.29);
+ for(let i=0;i<72;i++){
+  const previous=person.gaze;step();
+  assert.ok(Math.abs(previous-person.gaze)<.015);
+ }
+ assert.ok(person.gaze>-.12&&person.gaze<-.06);
+});
+
+test('greeting a guest on either side turns toward them without looking past them',()=>{
+ for(const sign of [-1,1])for(const dt of [1/60,1/30,.05]){
+  const {rig,torso,head}=fixture(),state={x:0,y:0,z:0,yaw:0,state:'walk'};
+  const person={bones:rig,state,eyeHeight:1.5,animationTime:0,index:0,gaze:0,pitch:0};
+  const eye={x:sign*2,y:1.5,z:0};
+  captureVisitorPose(rig);
+  for(let t=dt;t<1.80;t+=dt){
+   resetVisitorRig(rig);person.animationTime=t;
+   moveVisitor(person,eye,dt,t/1.8);
+   observePasserby(person,eye,dt,t/1.8);
+   const offset=sign*(state.yaw+torso.rotation.y+head.rotation.y)-Math.PI/2;
+   assert.ok(offset<.055,'turn stops on the player');
+   if(t>.56)assert.ok(Math.abs(offset)<.055,'held gaze stays within three degrees');
+  }
+ }
 });

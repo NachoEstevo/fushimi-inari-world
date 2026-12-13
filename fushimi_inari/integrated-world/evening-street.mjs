@@ -1,26 +1,28 @@
 import * as THREE from 'three';
-import {merchantPrintTexture,printBounds} from './keihan-merchant-print.mjs';
+import {merchantPrintTexture,printBounds,printSize} from './keihan-merchant-print.mjs';
 import {panes,shopPrints,windowBox,letteringBox,eveningShopPrint} from './evening-shop-print.mjs';
 import {roadField} from './street-finish.mjs';
 
 // Index just the illuminated areas of the shared print. At this scale even
 // the 3px inset survives the rounding of normalized, packed UVs.
-const cols=384,rows=320;
+const [cols,rows]=printSize.map(n=>n/4);
+const cell=(v,size)=>Math.round(v*size*4)>>2;
 function printIndex(){
  const grid=new Uint8Array(cols*rows),entries=[null];
  for(const id of shopPrints){
   const box=printBounds(id),[u,v,s,t]=box;
   const index=entries.push({id,box,lit:letteringBox(id),pane:panes.includes(id)})-1;
-  for(let j=Math.floor(v*rows);j<=Math.floor(t*rows);j++)
-   grid.fill(index,j*cols+Math.floor(u*cols),j*cols+Math.floor(s*cols)+1);
+  for(let j=cell(v,rows);j<=cell(t,rows);j++)
+   grid.fill(index,j*cols+cell(u,cols),j*cols+cell(s,cols)+1);
  }
  // Snap to the source texel first. A corner exactly at a 4px boundary
  // can round either way in Float32 or in the normalized sector buffers.
- return (u,v)=>entries[grid[(Math.round(u*cols*4)>>2)+(Math.round(v*rows*4)>>2)*cols]];
+ return (u,v)=>entries[grid[cell(u,cols)+cell(v,rows)*cols]];
 }
 
 const findPrint=printIndex(),plain={id:'window',box:[0,0,1,1],pane:true};
-const darkU=Math.round(65535*.938),darkV=Math.round(65535*.47);
+// Unprinted linen swatch, away from the room strip even as signs are added.
+const darkU=Math.round(65535*.938),darkV=Math.round(65535*(1-431/(printSize[1]/2+96)));
 const stamps=Array.from({length:8},(_,i)=>windowBox(i));
 function roomChoice(x,y,z){
  let h=Math.imul(Math.round(x*4),374761393)^Math.imul(Math.round(z*4),668265263)^Math.round(y*2);

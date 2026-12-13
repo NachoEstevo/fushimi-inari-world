@@ -53,6 +53,23 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,
   yield;
   const denboike=locateDenboikeGrove(buckets,features,pathDistance);
   const floor=forestFloor(terrainPositions,ground);
+  // The near forest stops 45 m short of the bend on way/1148288542.
+  // Infill its existing 80 m cell. Conifers without random ground sprays
+  // leave every later cell's seed intact. Positions inferred from GSI cover.
+  const north=buckets.get('11,-8');
+  if(north&&terrainPositions?.length&&features.paths?.some(p=>p.id==='way/1148288542')){
+    const bend=[
+      [883.1,-627.6,1.24],[881.95,-620.4,.8],[888.46,-617.3,1.15],[895.54,-623.4,1.27],
+      [898.41,-627.96,.93],[902.86,-622.25,1.08],[900.35,-617.14,.92],[905.81,-617.3,1.27],
+      [903.72,-611.2,1.19],[892.82,-612.63,1.07],[890.7,-605.95,.84],[895.94,-605.4,1.15],
+      [905.3,-603.2,.92],[909.56,-599.8,1.28],[893.57,-599.5,.98],[902.81,-597.9,.76]
+    ];
+    for(const [i,[x,z,scale]] of bend.entries()){
+      const edge=pathDistance(x,z),y=floor(x,z);
+      if(!edge||edge.distance<3.05||!Number.isFinite(y)||blocked(x,z))continue;
+      north.push({x,z,y,scale,yaw:i*2.4,broad:false,under:false,edge});
+    }
+  }
   // Appending a final cell preserves the original random sequence for
   // every pre-existing trunk, branch, patch and collider across the map.
   const upper=okumiyaGrove(features,floor,pathDistance,blocked,colliders);

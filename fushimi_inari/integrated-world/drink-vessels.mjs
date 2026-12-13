@@ -77,9 +77,36 @@ function capGeometry(radius,height,y,radial,detail){
  return geometry.translate(0,y,0);
 }
 
+// Only a drink in the tray or the player's hand needs the rolled neck.
+// Recess the drink below the inner rim and tint the meniscus at its edge.
+function bottleMouth(put,water,citrus,radial){
+ const r=citrus?.012:.014,y=citrus?.113:.184,inside=r-.0031,top=y+.004;
+ const ring=[[r,y],[r+.0005,y+.001],[r-.0002,top],[inside,top],[inside,y-.002]];
+ const rim=new THREE.LatheGeometry(ring.map(([x,h])=>new THREE.Vector2(x,h)),radial);
+ put(rim,'drinkBody',citrus?'#96a95a':water?'#e3f3f2':'#eee1bb');
+ const shade=new THREE.RingGeometry(inside*.84,inside,radial);
+ put(shade.rotateX(-Math.PI/2).translate(0,y-.0015,0),'drinkBody','#14251b');
+ const liquid=new THREE.CircleGeometry(inside*.84,radial).rotateX(-Math.PI/2).translate(0,y-.0015,0);
+ put(liquid,'drinkBody',citrus?'#a39327':water?'#316b82':'#965621');
+ const shine=new THREE.RingGeometry(inside*.63,inside*.79,6,1,.08,1.82);
+ put(shine.rotateX(-Math.PI/2).translate(0,y-.0012,0),'drinkBody',citrus?'#fde669':water?'#96c8d2':'#fcd688');
+}
+
+// A scored oval covers the pour opening. When the ring is lifted the
+// hinged piece tips down through the lid, uncovering the dark oval.
+function canOpening(put){
+ const oval=()=>new THREE.CircleGeometry(.0068,12).scale(1.12,1,1).rotateX(-Math.PI/2);
+ put(oval().translate(0,.1065,.011),'drinkMetal','#35241e');
+ put(oval().translate(0,0,.011),'drinkTab','#c3c3ba');
+ const handle=new THREE.RingGeometry(.0034,.0063,12).scale(.85,1,1).rotateX(-Math.PI/2);
+ put(handle.translate(0,.0007,-.008),'drinkTab','#ffffff');
+ put(new THREE.BoxGeometry(.008,.001,.009).translate(0,.00035,.001),'drinkTab','#ebebeb');
+ put(new THREE.CylinderGeometry(.002,.002,.001,8).translate(0,.001,0),'drinkTab','#aaa89f');
+}
+
 function vesselParts(product,index,display=false){
  const pieces=[],put=(geometry,key,color)=>pieces.push({geometry,key,color});
- const radial=display?8:12;
+ const radial=display?8:16;
  if(product.vessel==='bottle'){
   const citrus=product.id==='citrus',water=product.id==='water',radius=citrus?.0235:water?.031:.033;
   const body=citrus?'#52742f':water?'#d0e3e6':'#c2a964';
@@ -99,17 +126,17 @@ function vesselParts(product,index,display=false){
   put(new THREE.LatheGeometry(points.map(([r,y])=>new THREE.Vector2(r,y)),radial),'drinkBody',body);
   const capRadius=citrus?.013:.015,capHeight=citrus?.010:.015,capY=citrus?.117:.1915;
   put(capGeometry(capRadius,capHeight,capY,display?radial:16,!display),display?'drinkBody':'drinkCap',cap);
-  // The cap hides this recessed opening until the first sip; reuse the body batch.
-  if(!display){const [neckRadius,neckY]=points.at(-1);put(new THREE.CircleGeometry(neckRadius*.86,radial).rotateX(-Math.PI/2).translate(0,neckY-.0015,0),'drinkBody','#14251b');}
+  if(!display)bottleMouth(put,water,citrus,radial);
   const label=new THREE.CylinderGeometry(radius+.00035,radius+.00035,labelHeight,radial,1,true).rotateY(Math.PI).translate(0,labelBottom+labelHeight/2,0);
   put(applyAtlas(label,index),'drinkLabel');
  }else{
   const radius=.026;
   // Rolled metal rims, a subtly inset lid and a printed, nonmetallic sleeve.
   const points=[[.022,0],[.025,.002],[radius,.006],[radius,.097],[.024,.102],[.025,.104],[.023,.105]];
-  put(new THREE.LatheGeometry(points.map(([r,y])=>new THREE.Vector2(r,y)),radial),'drinkMetal');
-  put(new THREE.CylinderGeometry(.0225,.0225,.0015,radial).translate(0,.1055,0),'drinkMetal');
-  if(!display)put(new THREE.RingGeometry(.0035,.006,8).scale(.75,1,1).rotateX(-Math.PI/2).translate(0,0,.003),'drinkTab');
+  if(!display)points.push([.0254,.1063],[.0245,.1075],[.0228,.1072],[.022,.1062]);
+  put(new THREE.LatheGeometry(points.map(([r,y])=>new THREE.Vector2(r,y)),radial),'drinkMetal',display?null:'#ffffff');
+  put(new THREE.CylinderGeometry(.0225,.0225,.0015,radial).translate(0,.1055,0),'drinkMetal',display?null:'#ffffff');
+  if(!display)canOpening(put);
   const label=new THREE.CylinderGeometry(radius+.00035,radius+.00035,.089,radial,1,true).rotateY(Math.PI).translate(0,.052,0);
   put(applyAtlas(label,index),'drinkLabel');
  }
@@ -119,7 +146,7 @@ function vesselParts(product,index,display=false){
 function makeTemplate(product,index,materials,display=false){
  const byMaterial=new Map();
  for(const {geometry:source,key,color} of vesselParts(product,index,display)){
-  const geometry=source.index?source.toNonIndexed():source;if(geometry!==source)source.dispose();
+  const geometry=display&&source.index?source.toNonIndexed():source;if(geometry!==source)source.dispose();
   if(color){const c=new THREE.Color(color),values=new Float32Array(geometry.attributes.position.count*3);for(let i=0;i<values.length;i+=3){values[i]=c.r;values[i+1]=c.g;values[i+2]=c.b;}geometry.setAttribute('color',new THREE.BufferAttribute(values,3));}
   if(!byMaterial.has(key))byMaterial.set(key,[]);byMaterial.get(key).push(geometry);
  }
@@ -137,7 +164,7 @@ function makeTemplate(product,index,materials,display=false){
 export function createDrinkVesselResources({document:doc=globalThis.document}={}){
  const atlas=createAtlas(doc),materials={
   drinkBody:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:0}),
-  drinkMetal:new THREE.MeshStandardMaterial({color:'#c7cbc7',roughness:.3,metalness:.72}),
+  drinkMetal:new THREE.MeshStandardMaterial({color:'#c7cbc7',vertexColors:true,roughness:.3,metalness:.72}),
   drinkLabel:new THREE.MeshStandardMaterial({map:atlas,roughness:.66}),
  };
  const templates=new Map(DRINK_PRODUCTS.map((product,index)=>[product.id,makeTemplate(product,index,materials)]));
@@ -149,8 +176,14 @@ export function createDrinkVesselResources({document:doc=globalThis.document}={}
    // Closure geometry/materials are shared; updates only change transforms.
    model.userData.setOpenProgress=value=>{
     const progress=Math.max(0,Math.min(1,Number(value)||0));
-    if(cap){cap.position.x=.012*progress;cap.position.y=.014*progress;cap.rotation.y=-Math.PI*progress;cap.visible=progress<1;}
-    if(tab){tab.rotation.x=-.85*progress;tab.position.y=.107+.001*progress;}
+    if(cap){
+     // Keep the cap on the bottle axis until it clears the raised lip.
+     const free=THREE.MathUtils.smoothstep(progress,.53,1);
+     cap.position.set(.016*free,.010*progress+.008*free,0);
+     cap.rotation.y=-Math.PI*progress;
+     cap.visible=progress<1;
+    }
+    if(tab)tab.rotation.x=.16*progress+1.02*Math.sin(Math.PI*progress);
    };
    return model;
   },

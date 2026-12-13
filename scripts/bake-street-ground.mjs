@@ -7,6 +7,9 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import * as THREE from 'three';
 import {heightAt} from '../fushimi_inari/geography/geo-core.mjs';
+import {createInariStationArrivalSpec} from '../fushimi_inari/integrated-world/inari-station-arrival-spec.mjs';
+import {districtTrace,boundaryLanes} from '../fushimi_inari/integrated-world/hommachi-lanes.mjs';
+import {hommachiVerge,northTrace} from '../fushimi_inari/integrated-world/hommachi-verge.mjs';
 import {buildInariParking} from '../fushimi_inari/integrated-world/inari-parking.mjs';
 import {visitorParkingLayout} from '../fushimi_inari/integrated-world/inari-parking-bays.mjs';
 import {buildEntranceAreaSurfaces} from '../fushimi_inari/integrated-world/entrance-area-surfaces.mjs';
@@ -116,11 +119,26 @@ const area=new THREE.Group(),solids=[];
 const ground=buildEntranceAreaSurfaces(area,lots,features,network.terrainHeight,null,network);
 const park=buildInariParking(area,features,ground,await json('sources/entrance-barriers'),network,null,solids);
 if(!park)throw Error('Expected both mapped car parks');
+const trace=northTrace(features,network);
+if(!trace)throw Error('Missing north street. Check its painted verges before baking.');
+hommachiVerge(area,trace,park,network,solids,[]);
+const boundary=districtTrace(features,network);
+if(!boundary)throw Error('Missing Han’eikai lanes');
+boundaryLanes(area,boundary,park,network,solids);
 function shadeFoot(a,b,r,opacity){
  band(a,b,r*3,(i,d)=>{
   contact[i]=Math.max(contact[i],opacity*pulse(d,r)+.13*pulse(d,r*2.36));
   apron[i]=1;
  });
+}
+// The recessed service apron, ramp wall and station guide are outside
+// the generic street band. Keep their contact registered to the hall.
+const {local}=createInariStationArrivalSpec(features,network);
+shadeFoot(local(3.362,-13.829),local(3.362,-2.21),.541,.41);
+shadeFoot(local(4.9,2.21),local(4.9,12.563),.271,.47);
+shadeFoot(local(3.94,-4.93),local(3.94,-4.46),.538,.66);
+for(const [u,v,r]of [[4.02,-3.38,.242],[5.086,2.376,.185],[5.086,3.028,.185]]){
+ shadeFoot(local(u,v),local(u,v),r,.55);
 }
 for(const {type,args}of solids){
  const [x,z,w,d,yaw]=args;

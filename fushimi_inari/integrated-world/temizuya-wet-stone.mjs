@@ -1,5 +1,6 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu';
 import {Fn, If, materialColor, materialNormal, materialRoughness, mix, normalViewGeometry, normalWorldGeometry, positionLocal, sin, smoothstep, uniform, vec2, vec3} from 'three/tsl';
+import {temizuyaDeck} from './temizuya-details.mjs';
 import {createMineralSurfaceFinish} from './mineral-surface-finish.mjs';
 
 function fade(near, far, distance) {
@@ -75,10 +76,8 @@ const finishes = new WeakMap();
 export function installTemizuyaWetStone(pavilion, basin, sourceFlagstone) {
   if (pavilion?.userData.zone !== 'temizuya' || basin?.parent !== pavilion) return null;
   if (finishes.has(pavilion)) return finishes.get(pavilion);
-  const deck = pavilion.children.find(mesh =>
-    mesh.material === sourceFlagstone && mesh.geometry?.parameters?.width === 5.2 &&
-    mesh.geometry.parameters.height === .28 && mesh.geometry.parameters.depth === 3.8
-  );
+  const deck = temizuyaDeck(pavilion);
+  if (!deck || deck.material !== sourceFlagstone) return null;
   const calibrated = createMineralSurfaceFinish(deck?.material,sourceFlagstone);
   if (!calibrated || !basin.material?.isMeshStandardMaterial) return null;
   const highQuality = uniform(false);

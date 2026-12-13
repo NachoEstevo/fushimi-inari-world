@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {vec2,vec3} from 'three/tsl';
-import {sampleStreetField,keihanStreetWeight,blendKeihanStreetGround,makeKeihanStreetGroundMask} from './keihan-street-ground-nodes.mjs';
+import {gunzipSync} from 'node:zlib';
+import {apronGrid,loadKyotoAprons} from './kyoto-aprons.mjs';
+import {sampleKyotoApron,sampleStreetField,keihanStreetWeight,blendKeihanStreetGround,makeKeihanStreetGroundMask} from './keihan-street-ground-nodes.mjs';
 
 const features=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url)));
 
@@ -47,6 +49,51 @@ test('the baked street variant samples once inside bounds with an explicit level
  assert.equal((flow.code.match(/sampleLevel\(/g)??[]).length,1);
  assert.match(flow.code.slice(opening,closing),/sampleLevel\(/);
  assert.doesNotMatch(flow.code,/length\(|smoothstep\(|\/\/ return/);
+});
+
+test('the town contact field stays outside the authored core and survives HTTP decompression',async t=>{
+ const packed=readFileSync(new URL('./kyoto-aprons-v1.gz',import.meta.url));
+ const unpacked=gunzipSync(packed);
+ const {x,z,width,depth}=apronGrid;
+ assert.equal(unpacked.length,width*depth);
+ const at=(a,b)=>unpacked[(b-z)*width+a-x];
+ // Full paving at the lane centre, stronger near the two mapped walls.
+ assert.equal(at(-157,-273),128);
+ assert.ok(at(-162,-273)>210&&at(-153,-273)>210);
+ for(let b=-251;b<166;b++)for(let a=-365;a<-48;a++)assert.equal(at(a,b),0);
+ for(let b=-207;b<207;b++)assert.equal(at(0,b),0);
+ for(let i=0;i<width;i++)assert.equal(unpacked[i]+unpacked[(depth-1)*width+i],0);
+ const queue=[packed,unpacked,packed.subarray(0,60),new Uint8Array(100)];
+ t.mock.method(globalThis,'fetch',async()=>new Response(queue.shift()));
+ for(let i=0;i<2;i++){
+  const map=await loadKyotoAprons();
+  assert.equal(map.format,THREE.RedFormat);
+  assert.equal(map.image.width,width);
+  assert.equal(map.image.height,depth);
+  assert.equal(map.magFilter,THREE.LinearFilter);
+  assert.equal(map.generateMipmaps,false);
+  assert.ok(unpacked.equals(map.image.data));
+  map.dispose();
+ }
+ assert.equal(await loadKyotoAprons(),null);
+ assert.equal(await loadKyotoAprons(),null);
+});
+
+test('the apron lookup stays inside bounds with no derivative or extra sample',()=>{
+ const field=new THREE.Texture();
+ const builder=new THREE.NodeBuilder(null,{backend:{isWebGPUBackend:true},debug:{diagnostics:false}});
+ builder.setShaderStage('fragment');
+ builder.generateTextureLevel=(map,sampler,coords,level)=>{
+  assert.equal(map,field);
+  assert.equal(level,'0.0');
+  return 'contact('+sampler+', '+coords+', '+level+')';
+ };
+ const {code}=builder.flowStagesNode(sampleKyotoApron(field,vec2(-156,-273)),'float');
+ const open=code.indexOf('if ('),end=code.lastIndexOf('}');
+ assert.ok(open>0);
+ assert.match(code.slice(0,open),/= 0\.0;/);
+ assert.equal((code.match(/contact\(/g)??[]).length,1);
+ assert.match(code.slice(open,end),/contact\(/);
 });
 
 test('bounded node blend preserves existing terrain geometry and composes its appearance',()=>{

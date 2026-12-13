@@ -53,6 +53,9 @@ import {buildKeihanFrontages} from './keihan-frontages.mjs?v=immersion-20261025c
 import {buildKeihanEastParking} from './keihan-east-parking.mjs';
 import {jizoShoulder} from './nara-south-alignment.mjs';
 import {keihanYardDetail} from './keihan-rail-background.mjs';
+import {buildHommachiTanka} from './hommachi-tanka.mjs';
+import {buildHommachiBoundary} from './hommachi-boundary.mjs';
+import {buildHommachiShops} from './hommachi-shops.mjs';
 import {buildKeihanStreetContext} from './keihan-street-context.mjs?v=keihan-street-3';
 import {buildCanalNeighborhood} from './keihan-canal-houses.mjs';
 import {buildKeihanUrasando} from './keihan-urasando.mjs?v=video-shops-3';
@@ -177,7 +180,7 @@ import {refineKumatakasha} from './mountain-landmarks-kumataka.mjs';
 import {okushaCourtGrade} from './okusha-court.mjs?v=25';
 import {buildOkushaCourt} from './okusha-details.mjs?v=95-release';
 import {refineEntranceObjects,buildReception} from './entrance-refinements.mjs?v=86';
-import {refineTemizuyaDetails} from './temizuya-details.mjs?v=40b';
+import {refineTemizuyaDetails,temizuyaFooting} from './temizuya-details.mjs?v=40b';
 import {installTemizuyaWetStone} from './temizuya-wet-stone.mjs';
 import {buildPathMargins} from './path-margins.mjs';
 import * as THREE from 'three';
@@ -555,7 +558,8 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const senbonStart=root.children.length;
   await checkpoint('buildSenbon');
   const senbonEmitters=[];
-  const senbon=buildSenbon(root,legacy,spatial,surfaces.height,twinColliders,senbonEmitters);
+  const senbonFinish=await callbacks.senbonFinish;
+  const senbon=buildSenbon(root,legacy,spatial,surfaces.height,twinColliders,senbonEmitters,senbonFinish);
   const toriiPrewarmRoots=root.children.slice(senbonStart).filter(object=>object.isInstancedMesh);
 
   // Architectural visuals stream independently of permanent physical owners.
@@ -633,6 +637,8 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     return {type:c.type,args};
   }).filter(Boolean);
   colliders.push(...entrySteps.colliders);
+  const pavilion=root.children.find(o=>o.isGroup&&o.userData.zone==='temizuya');
+  colliders.push(...temizuyaFooting(pavilion));
   byakkoShrine?.adaptCollider(colliders);
   upperTerrace?.adaptCollider(colliders);
   if(ichinomineRefinement)colliders.push(...ichinomineRefinement.getColliders());
@@ -885,7 +891,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const excludeShopLane=iseyaShopLane(features,ainomine?.plan);
   const excludeTrailCounter=trailShopLaneExclusion(features);
   telemetry.report('hyoteiBamboo',clearHyoteiBamboo(legacy,features));
-  const mountainTorii=buildMountainTorii(root,legacy,spatial,surfaces,colliders,{terrainPositions:renderedTerrainPositions,excludeGate:gate=>ainomine?.excludeGate?.(gate)||excludeShopLane?.(gate)||excludeTrailCounter(gate)||mitsutsujiFrontages.excludeGate?.(gate)||excludeDistanceStone(gate)});
+  const mountainTorii=buildMountainTorii(root,legacy,spatial,surfaces,colliders,{mountainWood:senbonFinish?.wood,terrainPositions:renderedTerrainPositions,excludeGate:gate=>ainomine?.excludeGate?.(gate)||excludeShopLane?.(gate)||excludeTrailCounter(gate)||mitsutsujiFrontages.excludeGate?.(gate)||excludeDistanceStone(gate)});
   await checkpoint('buildMyobuGates');
   const myobu=buildMyobuGates(root,legacy,surfaces,colliders,senbonEmitters);
   if(myobu)telemetry.report('myobuGates',myobu.stats);
@@ -974,7 +980,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const okushaDetailsR101=buildOkushaDetailsR101(root,features,byId.okusha,legacy.materials);
   telemetry.report('okushaDetailsR101',okushaDetailsR101?(({group,...report})=>report)(okushaDetailsR101):null);
   await checkpoint('buildRestBoundaryR96');
-  const restBoundaryR96=buildRestBoundaryR96(root,features,legacy.materials,colliders,ground);
+  const restBoundaryR96=buildRestBoundaryR96(root,features,legacy.materials,colliders,ground,surfaces);
   telemetry.report('okushaBoundaryR96',restBoundaryR96?(({group,...report})=>report)(restBoundaryR96):null);
   telemetry.report('okushaArchitecture',okushaCourt??null);
   const terraces=supportTerraces(root,legacy,ground);
@@ -1015,7 +1021,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
       const stationSpec=createInariStationArrivalSpec(features,surfaces),crossingSpec=createKeihanJrCrossingSpec(features,surfaces,stationSpec);
       keihanRail=crossingSpec?buildKeihanJrCrossingDetail(root,features,surfaces,railColliders,{spec:crossingSpec,streetFinish}):null;
       candidate=buildInariStationArrival(root,legacy.materials,features,surfaces,{spec:stationSpec,south:keihanRail?.built?crossingSpec.south:null,streetFinish});
-      route=candidate.built?buildInariStationRoute(root,features,surfaces,legacy.materials,routeColliders,candidate.spec):null;
+      route=candidate.built?buildInariStationRoute(root,features,surfaces,streetFinish,routeColliders,candidate.spec):null;
     }catch(error){candidate?.group?.removeFromParent();route?.group?.removeFromParent();keihanRail?.group?.removeFromParent();keihanRail=null;candidate=null;route=null;inariBuildError=error.message;}
     if(candidate?.built&&route?.built){
       const sign=stationSigns[0],replacement=candidate.sign;
@@ -1056,6 +1062,9 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const keihanFrontages=buildKeihanFrontages(root,features,surfaces,legacy.materials,colliders);
   await checkpoint('buildKeihanStreetContext');
   const keihanStreetContext=buildKeihanStreetContext(root,features,surfaces,legacy.materials,colliders);
+  const hommachiShops=buildHommachiShops(root,features,surfaces,keihanStreetContext,inariParking,colliders);
+  const hommachiBoundary=buildHommachiBoundary(root,features,surfaces,hommachiShops,inariParking,colliders);
+  const hommachiTanka=buildHommachiTanka(root,features,surfaces,hommachiShops,inariParking,colliders);
   const canalNeighborhood=buildCanalNeighborhood(root,features,surfaces,keihanApproach,keihanStreetContext);
   telemetry.report('canalNeighborhood',canalNeighborhood);
   await checkpoint('buildKeihanEastParking');
@@ -1185,7 +1194,18 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   if(keihanStation){const y=keihanStation.spec.platformFloor;registerCheckpoint('keihan_drinks','Keihan · Drink machines',[-302.0,y,-169.0],[-299.65,y+1.35,-169.0]);}
   if(keihanApproach){
     registerCheckpoint('jr_crossing','JR · Street crossing',[-220.5,walkHeight(-220.5,-86.5),-86.5],[-201,walkHeight(-201,-85)+1.7,-85]);
-    registerCheckpoint('hommachi_turn','Hommachi · Right turn',[-157.252,walkHeight(-157.252,-85.95),-85.95],[-157.407,walkHeight(-157.407,10.342)+1.7,10.342]);
+    registerCheckpoint('hommachi_turn','Hommachi · Bank junction',[-157.252,walkHeight(-157.252,-85.95),-85.95],[-157.407,walkHeight(-157.407,10.342)+1.7,10.342]);
+  }
+  for(const [id,label,ready,x,z,tx,tz,h]of [
+    ['futaba','Inari Futaba · Sweets',hommachiShops.builtIds.includes('way/305218191'),-158.31,-143.146,-161.872,-143.203,1.52],
+    ['otani','Ōtani · Tea shop',hommachiShops.teaShop,-159.934,-216.455,-162.458,-216.598,1.594],
+    ['haneikai','Hommachi · Market end',hommachiBoundary.built,-155.873,-308.28,-155.94,-323.933,2.45],
+    ['tanka','Tanka · Clay figures',hommachiTanka.built,-156.12,-363.796,-162.82,-363.82,2.414]
+  ]){
+    if(!ready)continue;
+    const floor=walkHeight(x,z);
+    registerCheckpoint(id,label,[x,floor,z],[tx,floor+h,tz]);
+    spatial.byId[id].aimHeight=true;
   }
   const foodCounter=keihanFrontages.storefronts?.find(s=>s.kind==='grill');
   if(foodCounter){const a=foodCounter.points[foodCounter.edge],u=foodCounter.width/2,x=a[0]+foodCounter.t[0]*u,z=a[2]+foodCounter.t[1]*u,px=x+foodCounter.n[0]*2.6,pz=z+foodCounter.n[1]*2.6;registerCheckpoint('keihan_food','Inari-shinmichi · Food counter',[px,walkHeight(px,pz),pz],[x,foodCounter.floor+1.3,z]);}
@@ -1195,7 +1215,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const zenShelters=registeredZenShelters({features,colliders,mitsurugi:mappedRoofCanopies,okusha:okushaMappedSheltersR102,yotsutsuji:yotsutsujiContextR95});
   const buildingOwners = [
     kandakaraShrine, yakurikiTrail, mitsurugiCafe, mappedRoofCanopies, azumamaroAnnexes, peakCourts, gozendaniCourts, kiyohashi, kiyotaki,
-    keihanUrasando, keihanStreetContext, canalNeighborhood, keihanStation, keihanFrontages,
+    keihanUrasando, keihanStreetContext, hommachiShops, hommachiBoundary, hommachiTanka, canalNeighborhood, keihanStation, keihanFrontages,
     inariStationFrontage, inariStation, inariStationRoute, okushaMappedSheltersR102, okushaHillside,
     kumatakaRegistrationR97, restBoundaryR96, shinkosuiWellR96, mappedChojaR95,
     okumiyaStairLanternsR95, mikoshiko, shinsenjo, ochaya, southShinmesha, takeyaFrontage,
@@ -1209,6 +1229,6 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     stationPlacement.placed ? [mappedStationId] : [], omatsuAltar ? [omatsuAltar.osm] : [],
     teaHouses.map(shop => shop.id), yotsutsuji.westBuilding?[yotsutsuji.westBuilding.id]:[]
   ], anchors);
-  return {root,streetFinish,inariParking,architecturalSurfaces,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(stationHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
+  return {root,streetFinish,inariParking,architecturalSurfaces,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,hommachiShops,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(stationHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
     excludesBuilding};
 }

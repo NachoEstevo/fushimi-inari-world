@@ -26,7 +26,7 @@ export function replaceSummitMarker(canopy,createCanvas){
   sign.position.set(0,.012,.312);pedestal.add(sign);
   const removed=[post,cap].map(mesh=>({mesh,index:compound.children.indexOf(mesh)}));
   for(const {mesh} of removed)mesh.removeFromParent();
-  return {source:'https://livingkyo.com/wp-content/uploads/2019/08/500_2.png',dispose(){
+  return {sign,source:'https://livingkyo.com/wp-content/uploads/2019/08/500_2.png',dispose(){
     sign.removeFromParent();sign.geometry.dispose();material.dispose();map.dispose();
     for(const {mesh,index} of removed)if(!mesh.parent){compound.add(mesh);compound.children.splice(compound.children.indexOf(mesh),1);compound.children.splice(index,0,mesh);}
   }};

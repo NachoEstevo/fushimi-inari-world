@@ -56,9 +56,9 @@ export function staticParts(group){
     batches.get(material).push(geometry);primitiveCount++;return geometry;
   }
   const box=(w,h,d,x,y,z,material)=>put(new THREE.BoxGeometry(w,h,d).translate(x,y,z),material);
-  const beam=(a,b,r,material,topRadius=r,radialSegments=10)=>{
+  const beam=(a,b,r,material,topRadius=r,radialSegments=10,openEnded=false)=>{
     const p=new THREE.Vector3(...a),q=new THREE.Vector3(...b),delta=q.clone().sub(p);
-    const geometry=new THREE.CylinderGeometry(topRadius,r,delta.length(),radialSegments);
+    const geometry=new THREE.CylinderGeometry(topRadius,r,delta.length(),radialSegments,1,openEnded);
     geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));
     return put(geometry.translate(...p.add(q).multiplyScalar(.5).toArray()),material);
   };

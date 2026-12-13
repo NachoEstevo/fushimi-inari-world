@@ -7,7 +7,7 @@ import {keihanFrontageIds} from './keihan-frontages.mjs';
 import {applyMerchantPrint,merchantPrintTexture} from './keihan-merchant-print.mjs';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
 import {streetMerchant,streetShop} from './keihan-merchant-street.mjs';
-import {streetReturn} from './keihan-merchant-returns.mjs';
+import {streetReturn,inariSides} from './keihan-merchant-returns.mjs';
 import {hommachiFront,hommachiReturn} from './keihan-merchant-hommachi.mjs';
 import {hommachiMachines,hommachiNorth,northHeight,parkingWall} from './hommachi-north.mjs';
 import {crossingFacade} from './keihan-merchant-crossing.mjs';
@@ -15,6 +15,8 @@ import {bridgeParcel,bridgeFacade} from './keihan-bridge.mjs';
 import {stationSide as stationSideDetails,marketCanopy} from './keihan-market-street.mjs';
 import {stationParcel} from './keihan-street-survey.mjs';
 import {bridgeBank} from './keihan-bridge-bank.mjs';
+import {inariTerrace} from './keihan-bridge-terrace.mjs';
+import {streetEaves} from './keihan-street-eaves.mjs';
 
 const streets=['way/946510942','way/79699849','way/79699850'];
 // Mapped east-gate alley and the canal-bank approach around the bridge.
@@ -135,10 +137,16 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
   if(!batches.has(mat))batches.set(mat,[]);batches.get(mat).push(geo);
  }
  const box=(w,h,d,x,y,z,mat,yaw=0,tint)=>{if(w>0&&h>0&&d>0)part(new THREE.BoxGeometry(w,h,d).rotateY(yaw).translate(x,y,z),mat,tint);};
+ const terrace=inariTerrace(records,features,surfaces,pending);
+ if(terrace){
+  bridgeParts.push(terrace.stand);
+  part(terrace.fence,palette.cloth);part(terrace.apron,palette.cloth);part(terrace.north,palette.cloth);
+ }
  const tints=['#d6d0bc','#c5c4b8','#e2dfd0','#bfb6a7','#cfc9b8'];
  for(const [index,s]of [...records,...finishRecords,...north].entries()){
   northOwner=index>=records.length+finishRecords.length;
-  const {points,floor,height}=s,top=floor+height;
+  if(s===terrace?.stall){s.bridgeFinish='terrace';s.height=2.716;s.heightSource='parked food truck estimate';continue;}
+  const {floor,height}=s,top=floor+height,points=s===terrace?.rear?terrace.shell:s.points;
   for(const frontage of s.frontages){
    if(streets.includes(frontage.road.id)){
     const shop=streetMerchant(s,frontage.edge);if(shop)frontage.merchant=shop;
@@ -156,7 +164,7 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
    wall.setIndex([...wall.index.array.slice(0,12),...wall.index.array.slice(24)]);
    part(wall.rotateY(yaw).translate(mx,(top+bottom)/2,mz),palette.plaster,tint);
    const mid=[mx,mz],normal=[dz/length,-dx/length];
-   const bridge=bridgeFacade(s,i,mid,normal,length,merchantEmitters),crossing=crossingFacade(s,i,mid,normal,length);
+   const bridge=bridgeFacade(s,i,mid,normal,length,merchantEmitters,s===terrace?.rear),crossing=crossingFacade(s,i,mid,normal,length);
    if(bridge)bridgeParts.push(bridge);
    if(bridge||crossing)(s.crossingEdges??=[]).push(i);
    const wrapped=crossing??streetReturn(s,i,mid,normal,length)??hommachiReturn(s,i,mid,normal,length);
@@ -165,10 +173,9 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
     box(length,floor+.12-base,.12,mx,(floor+.12+base)/2,mz,palette.roof,yaw);
     box(.116,2.40,.12,mx,floor+1.30,mz,palette.timber,yaw);
    }
-   // Small cadastral notches keep the exact cap without adding a heavy eave.
-   if(length>=4||s.frontages.some(f=>f.edge===i&&length>=2))box(length,.15,.22,mx,top-.02,mz,palette.roof,yaw);
    pending.push({type:'box',args:[mx,mz,length/2,.06,yaw,base,top,'keihan_context_'+s.id.split('/')[1]]});
   }
+  for(const cap of streetEaves(points,s.frontages,top))part(cap,palette.roof);
   const shape=new THREE.Shape();points.forEach((p,i)=>i?shape.lineTo(p[0],-p[2]):shape.moveTo(p[0],-p[2]));shape.closePath();part(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,top+.065,0),palette.roof);
   }
   for(const frontage of s.frontages){
@@ -199,8 +206,8 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
    if(shop?.kind==='doraimon')merchantEmitters.push([mid[0]+n[0]*.65,floor+2.26,mid[1]+n[1]*.65]);
    part(d.finish(),palette.cloth);continue;
   }
+  const customUpper=shop&&streetShop(d,shop,length,height);
   if(shop){
-   streetShop(d,shop,length,height);
    if(['ramen','uji','pharmacy','sushi'].includes(shop.kind))merchantEmitters.push([mid[0]+n[0]*.97,floor+2.19,mid[1]+n[1]*.97]);
   }
   const bays=Math.max(1,Math.min(4,Math.floor(length/2.25))),bay=length/bays;
@@ -226,7 +233,7 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
     for(const y of [upper-.56,upper+.56])d.block(x,y,.10,w*.88,.055,.055,'#564a3c','board','rail');
    }
   }
-  if(height>7.25&&s.storeys!==2){
+  if(height>7.25&&s.storeys!==2&&!customUpper){
    const upper=Math.min(height-1.18,7.16),slots=Math.max(1,Math.floor(length/2.94));
    for(let i=0;i<slots;i++){
     const x=((i+.5)/slots-.5)*length,w=Math.min(length/slots-.405,1.86);
@@ -265,9 +272,11 @@ export function buildKeihanStreetContext(root,features,surfaces,materials={},col
  records.push(...north);
  northOwner=true;
  for(const g of hommachiNorth(records,finishRecords,northRoad.length?surfaces:null))part(g,palette.cloth);
+ if(terrace?.flats)part(terrace.flats,palette.cloth);
  const machines=northRoad.length&&hommachiMachines(root,surfaces);
  if(machines)part(machines.geometry,palette.cloth);
  northOwner=false;
+ const slots=inariSides(records);if(slots)part(slots,palette.cloth);
  function append(material,parts,label){
   const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());
   const mesh=new THREE.Mesh(geometry,material);

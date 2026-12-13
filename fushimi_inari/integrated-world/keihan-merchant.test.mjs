@@ -115,6 +115,7 @@ test('shifted street edges lose the merchant assignment before cutting any reces
   const points=s.points.map(([x,y,z])=>[x+.5,y,z]);
   assert.equal(streetMerchant({...s,points},f.edge),null);
   assert.equal(streetMerchant({...s,finishOnly:true},f.edge),null);
+  if(['mako','pharmacy','screen','uji'].includes(f.merchant.kind))assert.equal(streetMerchant({...s,height:6},f.edge),null);
  }
 });
 
@@ -160,6 +161,7 @@ test('registered lettering faces the reader and the sales displays sit behind th
   [305214374,'sushi',3.29,'nezameya'],[305213553,'chopsticks',3.29,'chopsticks'],
   [305213544,'owl',3.751,'owl'],[305213542,'wedding',6.02,'yomeiri'],
   [305213561,'mako',3.192,'mako'],[305213545,'gou',3.054,'gou'],
+  [305213540,'inari',1.627,'inariBar',-.67,.232],[305213540,'inari',1.448,'rice',1.014,.074],
   [626177640,'confections',1.983,'mochiCloth',-.48,.276],[626177640,'confections',1.304,'maru',1.22,.173],
   [305213537,'pharmacy',3.29,'pharmacy'],[305213535,'ippachi',3.29,'ippachi'],
   [305213548,'ohana',2.326,'ohanabatake'],[295577531,'post',6.044,'kanoko']
@@ -177,6 +179,20 @@ test('registered lettering faces the reader and the sales displays sit behind th
   assert.ok(left.uv.x>u&&right.uv.x<s&&left.uv.x<right.uv.x,kind);
   assert.ok(left.uv.y>v&&left.uv.y<t,kind);
   if(['ramen','uji','sushi','chopsticks'].includes(kind))assert.ok(sample(.81,1.52).distance>2.14,kind+' needs real display depth');
+  if(kind==='inari'){
+   assert.ok(sample(.418,1.421).distance>2.42,'glazing behind the scooter');
+   assert.ok(sample(1.59,.81).distance<1.93,'saddle in front of the sliding door');
+   assert.ok(sample(-1.27,.833).distance<2.08,'upper tier of food samples');
+  }
+  if(kind==='mako'){
+   assert.ok(sample(.421,7.01).distance>1.89,'inset windows behind the arched reveal');
+   assert.ok(sample(.421,6.803).distance<1.6,'upper railing');
+  }
+  if(kind==='pharmacy'){
+   assert.ok(sample(.809,4.544).distance>1.84,'balcony glazing');
+   assert.ok(sample(.809,3.95).distance<1.64,'stand-off rail');
+   assert.ok(sample(1.202,.682).distance<1.9,'wire display');
+  }
  }
 });
 

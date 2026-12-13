@@ -157,11 +157,8 @@ export function ticketHallTrim(root,parts,b,palette){
   d.quad([x,2.325,.162],[x,2.426,.146],[x,2.86,1.037],[x,2.783,1.052],cream);
   parts.box(.055,.041,1.382,w/2+.504,2.851,x*.747,palette.light);
  }
- // The phone and postbox are the original collidable fixtures at street level.
- const post=4.02-w/2+.255;
- d.block(3.38,.498,post,.446,.18,.028,red,'paper','rail');
- for(const y of [.517,.56])d.panel(3.38,y,post+.019,.118,.019,'paper',cream);
- d.panel(3.38,.488,post+.019,.019,.061,'paper',cream);
+ // Telephone frame. The printed street-facing mail slots are on the
+ // concourse sheet, clear of the cabinet and both sides of its pole.
  d.block(4.70,1.472,.97,.829,.285,.101,dark,'paper','rail');
  d.panel(4.70,1.474,1.024,.709,.171,'blinds','#99af9c');
  for(const x of [4.426,4.936])d.block(x,.532,.952,.028,1.583,.033,steel,'paper','post');

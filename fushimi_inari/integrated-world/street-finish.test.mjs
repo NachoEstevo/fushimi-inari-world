@@ -18,6 +18,8 @@ test('atlas covers the entire Keihan street mask within a neutral border and rej
  const [w,e,n,s]=mask.bounds;
  assert.ok(w>x+3&&n>z+3&&e<x+width-3&&s<z+depth-3);
  assert.equal(streetSignature(mask),'91398a07');
+ const north=features.paths.find(p=>p.id==='way/57832384').points[6];
+ assert.ok(north[2]>z+4&&north[0]>x+4&&north[0]<x+width-4);
  const changed=structuredClone(mask.segments);
  changed[0].a[0]+=.05;
  assert.notEqual(streetSignature({segments:changed}),streetSignature(mask));
@@ -40,7 +42,7 @@ test('street and bridge share albedo, roughness and occlusion across different o
   assert.equal(uv.getX(1)-uv.getX(0),1);
   assert.equal(uv.getY(2)-uv.getY(1),1);
   assert.ok(Math.abs(uv1.getX(0)-.2)<.000001);
-  assert.ok(Math.abs(uv1.getY(2)-67/roadField.depth)<.000001);
+  assert.ok(Math.abs(uv1.getY(2)-(-117-roadField.z)/roadField.depth)<.000001);
  }
  assert.deepEqual(first.attributes.uv.array,second.attributes.uv.array);
  assert.deepEqual(first.attributes.uv1.array,second.attributes.uv1.array);

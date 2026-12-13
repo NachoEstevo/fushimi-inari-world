@@ -25,7 +25,11 @@ export function buildSenbonGuardians(root,surfaces,colliders){
     contacts.push({side,x:px,z:pz,bottom:lo-y-.136,lo,hi});
   }
   const {carving,fabric}=senbonCarvings(offset,2.206);
-  const base=senbonPedestals(contacts,offset);
+  // Project the two separate pavement edges into the guardian frame.
+  // Neither is square to the plinth at this bend.
+  const local=([u,,v])=>[(u-x)*c-(v-z)*s,(u-x)*s+(v-z)*c];
+  const toes=surfaces.senbonCrossing?.toes?.map(edge=>edge.map(local));
+  const base=senbonPedestals(contacts,offset,toes,local(fork.mouth[1]));
   const g=mergeGeometries([base,carving]);
   base.dispose();carving.dispose();
   const group=new THREE.Group(),pair=new THREE.Mesh(g,pedestalMaterial());

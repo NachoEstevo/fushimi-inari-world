@@ -1,3 +1,4 @@
+import {fitShopKimono} from './visitor-senbei-cloth.mjs';
 import {fitTeaApron} from './visitor-tea-apron.mjs';
 import {Quaternion,Vector3} from 'three';
 // Each site has a stable silhouette and palette, including after a route is
@@ -8,7 +9,9 @@ export const visitorFiles=['Casual_Male','Casual_Female','Kimono_Female'];
 export const visitorAssetURL=file=>`../assets/models/visitors/${file}.glb?v=portrait-3`;
 const male=0,female=1,kimono=2;
 const outfits={
- ina:{cut:female,style:'Tee',top:0xf3e6c3,bottom:0x363744,hair:0x332735,kit:'Apron',locks:.568,pin:false},
+ otani:{cut:kimono,top:0xb35568,bottom:0xdfad58,hair:0x8f8889,glasses:true,elder:true,lowBun:true,locks:.89},
+ 'hommachi-neighbor':{cut:male,style:'Cardigan',top:0x375e87,bottom:0x9b826d,hair:0x42313a,kit:'Satchel',locks:.95},
+ ina:{cut:female,style:'Tee',top:0xf3e6c3,bottom:0x363744,hair:0x513749,kit:'Apron',locks:.626,pin:false},
  aki:{cut:male,top:0x24776b,bottom:0x344353,hair:0x372c38,kit:'Camera',glasses:true},
  reception:{cut:male,style:'Tee',top:0xf0dfbf,bottom:0x38485a,hair:0x804631,kit:'Backpack',locks:1.29},
  entrance:{cut:kimono,top:0x99435f,bottom:0xe5b151,hair:0x292433,locks:1.14},
@@ -33,13 +36,15 @@ const outfits={
  'soft-serve':{cut:male,style:'Tee',top:0xf6dfbd,bottom:0x403745,hair:0x643831,kit:'Apron',locks:.7},
  yatai:{cut:male,style:'Tee',top:0x4f3640,bottom:0x332d37,hair:0xb3aba2,glasses:true,elder:true,kit:'Apron',locks:.58},
  grill:{cut:female,style:'Tee',top:0xb7654c,bottom:0x363940,hair:0x332630,kit:'Apron',locks:.77},
- senbei:{cut:kimono,style:'Tee',top:0x3b786f,bottom:0xf2b149,hair:0x342636,kit:'Apron',lowBun:true,locks:.65,pin:false}
+ senbei:{cut:kimono,style:'Tee',top:0x3b786f,bottom:0xf2b149,hair:0x4c353f,kit:'Apron',lowBun:true,locks:.65,pin:false}
 };
 export const visitorTemplate=site=>outfits[site]?.cut??male;
 
 // Keep a traveler's proportions and resting expression across appearances.
 // All adjustments are relative to the authored face, never to the last outfit.
 const portraits={
+ otani:{shape:[1.033,1.02],open:.79,level:.003,frames:.79,width:1.048,curve:1.15,brows:.84,sweep:.26},
+ 'hommachi-neighbor':{shape:[1.053,.973],open:.89,level:.004,width:1.03,brows:1.11,sweep:-.18},
  ina:{shape:[.976,1.032],open:.97,level:.005,brows:.89,sweep:.19,width:1.033,curve:1.091},
  aki:{open:.98,level:.006,width:1.04,curve:.94},
  reception:{level:-.004,width:.93,curve:.79},
@@ -57,12 +62,25 @@ const portraits={
  'soft-serve':{shape:[.966,1.048],open:.97,brows:.73,level:.004,width:1.06,curve:1.06},
  grill:{shape:[1.045,.966],open:.9,level:-.005,width:.94,curve:.92,sweep:-.26},
  yatai:{shape:[1.067,1.01],open:.76,level:.001,brows:1.29,frames:.83,width:1.05,curve:.78},
- senbei:{shape:[.964,1.083],open:.87,level:.004,width:.97,curve:1.08,brows:1.22,sweep:-.32}
+ senbei:{shape:[.964,1.083],open:.87,level:.004,width:.97,curve:1.08,brows:1.22,sweep:.096}
 };
 
 const pieces=new Set(['Camera','Backpack','Visor','Scarf','Apron','Satchel']);
 
 const layers={Shirt:'Shirt',Thread:'Shirt',Cardigan:'Cardigan',Buttons:'Cardigan',Tee:'Tee'};
+
+// The canvas strap was fitted to the thin shirt. It needs room for
+// the cardigan lapel across the chest, tapering back to the bag.
+function fitStrap(mesh,owned){
+ const geometry=mesh.geometry.clone(),p=geometry.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const y=p.getY(i),z=p.getZ(i);
+  if(y<1.47||z<.06)continue;
+  p.setZ(i,z+(y>1.74&&y<1.88?.019:.034));
+ }
+ geometry.computeBoundingBox();geometry.computeBoundingSphere();
+ mesh.geometry=geometry;owned.add(geometry);
+}
 
 export function dressVisitor(model,site,owned){
  const {top,bottom,hair,kit,glasses,elder,style='Shirt',locks=1,pin=true,lowBun=false,plain=false}=outfits[site]??{};
@@ -71,7 +89,11 @@ export function dressVisitor(model,site,owned){
  const [cheek=1,jaw=1]=portrait.shape??[];
  model.getObjectByName('Face')?.scale.set(cheek,jaw,1);
  const bangs=model.getObjectByName('Fringe');
- if(bangs)bangs.rotation.z=portrait.sweep??0;
+ if(bangs){
+  bangs.rotation.z=portrait.sweep??0;
+  if(site==='ina')bangs.scale.set(1.14,1.13,1.14);
+  if(site==='senbei')bangs.scale.set(1.08,1.16,1.16);
+ }
  const brows=model.getObjectByName('Brows');
  if(brows)brows.scale.y=portrait.brows??1;
  const colors={[style]:top,Clothes:top,Pants:bottom,Band:bottom,Hair:hair};
@@ -85,6 +107,8 @@ export function dressVisitor(model,site,owned){
    if(skeleton!==o.skeleton&&skeleton.bones.length===o.skeleton.bones.length&&skeleton.bones.every((b,i)=>b===o.skeleton.bones[i]))o.skeleton=skeleton;
   }
   const name=o.material.name;
+  if((site==='senbei'||site==='otani')&&(name==='Hair'||name==='Clothes'))fitShopKimono(o,owned);
+  if(site==='hommachi-neighbor'&&name==='Satchel')fitStrap(o,owned);
   if(site==='ina'&&name==='Apron')fitTeaApron(o,owned);
   if(layers[name])o.visible=layers[name]===style&&!(plain&&name==='Thread');
   if(pieces.has(name))o.visible=name===kit;

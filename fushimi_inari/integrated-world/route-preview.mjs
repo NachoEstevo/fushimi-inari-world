@@ -1,4 +1,5 @@
 import {createWalkingMap,mapBounds} from './walking-map.mjs';
+import {installLandmarkPicker,routeLandmarks,nearestRoutePoint} from './route-landmarks.mjs';
 import {profileData,profileX} from './route-profile.mjs';
 
 export function routeFrame(points){
@@ -27,6 +28,7 @@ export function installRoutePreview({assembly,features,getRoute}){
   const el=id=>document.getElementById(id);
   const details=el('route-preview'),canvas=el('map'),slider=el('route-distance');
   const pin=el('route-pin'),label=el('route-height'),cursor=el('profile-position');
+  const picker=installLandmarkPicker(slider);
   let painted,frame,data,draw;
 
   function sample(){
@@ -37,6 +39,7 @@ export function installRoutePreview({assembly,features,getRoute}){
     const width=el('profile').width;
     cursor.style.left=profileX(width,f)/width*100+'%';
     const position=distance>=1000?(distance/1000).toFixed(2)+' km':Math.round(distance)+' m';
+    picker.sync(Number(slider.value));
     label.textContent=position+' · '+Math.round(y)+' m ASL';
     slider.setAttribute('aria-valuetext',position+' along the route, '+Math.round(y)+' metres above sea level');
   }
@@ -51,22 +54,40 @@ export function installRoutePreview({assembly,features,getRoute}){
     draw??=createWalkingMap({canvas,features,assembly});
     data=profileData(points);
     frame=routeFrame(points);
+    const stops=routeLandmarks(points,data.stations,assembly.spatial.anchors);
+    frame.stopIds=new Set(stops.map(s=>s.id));
     draw(null,null,points,frame);
     painted=points;
     slider.max=Math.max(1,Math.round(data.length));
+    picker.refresh(stops);
     sample();
   }
-  details.ontoggle=()=>{
-    refresh();
+  function revealPreview(){
     if(!details.open||details.hidden)return;
     const pane=details.closest?.('[role=tabpanel]');
     if(!pane?.clientHeight)return;
-    // Keep elevation, preview and scrubber together if the panel has room.
-    const top=pane.getBoundingClientRect().top;
-    const profile=el('route-elevation').getBoundingClientRect().top;
-    const remaining=details.getBoundingClientRect().bottom-top-pane.clientHeight;
-    if(remaining>0)pane.scrollTop+=Math.min(remaining+14,Math.max(0,profile-top-12));
-  };
+    const top=pane.getBoundingClientRect().top,rect=details.getBoundingClientRect();
+    // Fit the slider above the sticky footer. On rotation, also recover
+    // a map that was pushed above the tab bar by the new column layout.
+    const start=el('route-elevation').getBoundingClientRect().top;
+    const fits=rect.bottom-start+10<=pane.clientHeight;
+    const inset=(fits?start-2:rect.top)-top;
+    const excess=rect.bottom+8-top-pane.clientHeight;
+    if(!fits||inset<0||excess>0)pane.scrollTop+=inset;
+  }
+  details.ontoggle=()=>{refresh();revealPreview();};
+  globalThis.addEventListener?.('resize',()=>{
+    if(details.open&&!details.hidden)requestAnimationFrame(revealPreview);
+  });
   slider.oninput=()=>{if(painted)sample();};
+  canvas.onclick=event=>{
+    if(!painted||!data.length)return;
+    const rect=canvas.getBoundingClientRect();
+    const x=frame.x+((event.clientX-rect.left)/rect.width-.5)*400/frame.scale;
+    const z=frame.z+((event.clientY-rect.top)/rect.height-.5)*240/frame.scale;
+    const hit=nearestRoutePoint(painted,data.stations,x,z);
+    slider.value=Math.round(hit.distance/data.length*slider.max);
+    sample();
+  };
   return refresh;
 }

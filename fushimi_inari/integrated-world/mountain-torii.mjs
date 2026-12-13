@@ -55,11 +55,32 @@ export function mountainToriiSupportTriangles(positions,posts){
   return local;
 }
 
+// Six source meshes cover every size and finish along the mountain.
+// The colour map follows the wood, with a separate start for each post.
+// Keep the existing UVs for fine relief and the original source unchanged.
+export function setMountainGrain(g,postVertices){
+  const {position:p,normal:n,uv}=g.attributes;
+  const grain=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    if(i<postVertices){
+      grain[2*i]=uv.getX(i)+(x>0?.354:0);
+      grain[2*i+1]=y*.655+(x>0?.59:0);
+    }else{
+      // Continuous along a bent beam and on its underside. A tiny
+      // skew offsets the annual rings on adjacent planks.
+      grain[2*i]=(Math.abs(n.getY(i))>.68?z:y)*1.18+x*.033;
+      grain[2*i+1]=x*.542+z*.143;
+    }
+  }
+  g.setAttribute('cedarUv',new THREE.BufferAttribute(grain,2));
+}
+
 // Original large torii assets on connected mountain paths. The corridor
 // coverage follows the official pilgrimage route; individual gate stations
 // remain inferred until each segment is visually surveyed.
-export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{excludeGate,terrainPositions}={}){
-  const finishes=toriiMaterials(legacy,{separateInk:true});
+export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{excludeGate,terrainPositions,mountainWood}={}){
+  const finishes=toriiMaterials(legacy,{separateInk:true,mountainWood});
   const sections=[
     {from:'okusha',to:'kumataka',spacing:1.35,scale:1.16},
     {from:'kumataka',to:'mitsu',spacing:1.6,scale:1.12},
@@ -93,7 +114,9 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
       const center=p.getX(i)<0?-1.24:1.24;
       p.setXYZ(i,center+(p.getX(i)-center)*thickness,p.getY(i),p.getZ(i)*thickness);
     }
-    g.computeVertexNormals();g.computeBoundingSphere();variants.set(key,g);return g;
+    g.computeVertexNormals();
+    if(finishes.sleeve)setMountainGrain(g,pillarVertices);
+    g.computeBoundingSphere();variants.set(key,g);return g;
   }
   const visualBoundsByThickness=new Map();
   const layout=mountainGateLayout(nearestPath);
@@ -175,7 +198,7 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
     for(const [source,material,list] of [
     [legacy.torii.geometry,finishes.fresh,entries.filter(e=>!e.variation.weathered)],
     [legacy.torii.geometry,finishes.weathered,entries.filter(e=>e.variation.weathered)],
-    [legacy.torii.blackGeometry,legacy.materials.blackNemakiMat,entries]]){
+    [legacy.torii.blackGeometry,finishes.sleeve??legacy.materials.blackNemakiMat,entries]]){
     if(!list.length)continue;
     const geometry=geometryFor(source,thickness);
     const mesh=new THREE.InstancedMesh(geometry,material,list.length);
@@ -185,5 +208,5 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
   buildToriiInscriptions(root,matrices,{halfSpan:1.24,bottomRadius:.135,topRadius:.122,bottomY:.65,topY:3.27});
   return {sizeCohorts:3,inscriptionVariants:toriiInscriptionVariantCount,count:matrices.length,supportCount,supportTerrainTriangles:supportTerrain.length/9,maxSupportDepth:Math.max(0,...matrices.flatMap(e=>e.feet.map(f=>f.top-f.bottom))),omittedForAccess,
     spacing:layout.stats,omittedForLandmarks:landmarkExclusions.length,landmarkExclusions,
-    weathered:matrices.filter(e=>e.variation.weathered).length,sections:sections.length,provenance:'Original geometry, unlettered timber maps, three inferred size cohorts; photographed inscription excerpts, reused in inferred positions; individual gates not surveyed.'};
+    weathered:matrices.filter(e=>e.variation.weathered).length,sections:sections.length,provenance:'Original geometry, unlettered timber and three inferred size cohorts. Photographed inscription excerpts are reused in inferred positions.'};
 }

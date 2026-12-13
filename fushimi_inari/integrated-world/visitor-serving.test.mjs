@@ -175,7 +175,7 @@ for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-
   const replies=new Set();
   for(const dt of [.05,.037,1/60]){
    assert.ok(food.order(site.id,item));
-   let held=0;
+   let held=0,rest=0;
    for(let t=dt;t<2.38;t+=dt){
     advance(dt);
     serving.getWorldPosition(snack).applyMatrix4(staff);
@@ -186,6 +186,7 @@ for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-
       mesh.getVertexPosition(index,point).applyMatrix4(mesh.matrixWorld).applyMatrix4(staff);
       assert.ok(point.z<edge||point.y>=height||cold&&point.x<.5169,'arm clears the worktop');
       assert.ok(!base.containsPoint(point)&&!lip.containsPoint(point),'hand clears the packet holder');
+      if(tea&&bone==='FistR'&&point.y<height+.001&&Math.hypot(point.x-.075,point.z-.52)<.131)rest++;
       if(tea&&Math.hypot(point.x-.075,point.z-.52)<.043)assert.ok(point.y>height+.013,'fingers clear the cone stand');
       if(bone!=='FistL'||!serving.visible)continue;
       point.sub(snack);
@@ -197,6 +198,7 @@ for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-
     if(serving.visible&&t<1.075){assert.ok(gap<.008,'hand stays against the holder');held++;}
    }
    assert.ok(held>13);
+   if(tea)assert.ok(rest>0,'the free fingers rest on the lacquer tray');
    assert.equal(vendor.serving,null);
    assert.ok(serving.getWorldPosition(point).distanceTo(origin)<.0001);
    const ray=new THREE.Raycaster(origin.clone().add(new THREE.Vector3(0,.015,0)),new THREE.Vector3(0,-1,0),0,.03);

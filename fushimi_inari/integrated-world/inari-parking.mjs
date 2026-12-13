@@ -49,6 +49,6 @@ export function buildInariParking(root,features,asphalt,barriers,surfaces,maps,c
  let triangles=0;
  for(const obj of group.children)triangles+=(obj.geometry.index??obj.geometry.attributes.position).count/3*(obj.isInstancedMesh?obj.count:1);
  colliders.push(...pending);root.add(group);
- return {group,drinkMachine,pools,corner,report:{triangles,vehicles,draws:group.children.length,stalls:layout.bays.reduce((a,b)=>a+b.n,0),solids:pending.length},
+ return {group,drinkMachine,pools,corner,streetMaterial:mat,report:{triangles,vehicles,draws:group.children.length,stalls:layout.bays.reduce((a,b)=>a+b.n,0),solids:pending.length},
   setMode(mode){mat.emissiveIntensity=mode==='night'?2.44:mode==='gold'?1.28:.24;}};
 }

@@ -34,13 +34,26 @@ export function graniteLantern(boards,out,m,x,y,z,tall){
       boards.face([point(j,.058),point(j+1,.058),point(j+1,.051,.18),point(j,.051,.18)],rock,.65);
     }
   }
-  out.put(new THREE.CylinderGeometry(.114*k,.114*k,.269*k,8).translate(x,mid,z),m.lanternGlowMat);
+  out.put(new THREE.CylinderGeometry(.114*k,.114*k,.269*k,8,1,true).translate(x,mid,z),m.lanternGlowMat);
   return mid;
 }
 
 export function timberLantern(boards,out,m,x,y,z){
   const box=(u,h,v,...args)=>boards.box(x+u,y+h,z+v,...args);
   const face=points=>points.map(([u,h,v])=>[x+u,y+h,z+v]);
+  // Three visible folds per thin sash. Ends enter the surrounding
+  // frame and the back lies inside the glowing paper.
+  function sash(axis,sign,u,v,w,h,vertical){
+    const left=u-w/2,right=u+w/2,bottom=v-h/2,top=v+h/2;
+    const front=vertical ? .2625 : .27;
+    const corner=(i,d)=>{
+      const a=[left,left,right,right][i%4],y=[bottom,top,top,bottom][i%4];
+      return axis?[d*sign,y,a]:[a,y,d*sign];
+    };
+    boards.face(face([0,1,2,3].map(i=>corner(i,front))),green);
+    for(const i of vertical?[0,2]:[1,3])boards.face(face([corner(i,.236),corner(i+1,.236),
+      corner(i+1,front),corner(i,front)]),green,.85);
+  }
   box(0,.028,0,.536,.214,.536,rock);box(0,.157,0,.388,.082,.388,0xa49f84);
   box(0,1.124,0,.189,1.917,.189,red);
   box(0,.254,0,.207,.104,.207,carmine);
@@ -57,13 +70,9 @@ export function timberLantern(boards,out,m,x,y,z){
       box(0,v,.244*sign,.553,.054,.071,green);
       box(.244*sign,v,0,.071,.054,.553,green);
     }
-    for(const i of [-1,0,1]){
-      box(i*.109,2.358,.252*sign,.018,.48,.021,green);
-      box(.252*sign,2.358,i*.109,.021,.48,.018,green);
-    }
-    for(const v of [2.274,2.451]){
-      box(0,v,.259*sign,.448,.02,.022,green);
-      box(.259*sign,v,0,.022,.02,.448,green);
+    for(const axis of [0,1]){
+      for(const i of [-1,0,1])sash(axis,sign,i*.109,2.358,.018,.48,true);
+      for(const v of [2.274,2.451])sash(axis,sign,0,v,.456,.02,false);
     }
   }
   out.box(.474,.484,.474,x,y+2.366,z,m.lanternGlowMat);

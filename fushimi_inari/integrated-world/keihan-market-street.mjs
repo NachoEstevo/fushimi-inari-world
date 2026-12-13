@@ -1,4 +1,5 @@
 import {merchantDisplay,boxedStock,lacquerTray} from './keihan-merchant-display.mjs';
+import {cafeMenu,mochiWindow} from './keihan-market-detail.mjs';
 
 const wine='#9b3441',green='#547335',pink='#f39899',blue='#75b3d1';
 const bone='#fff1da',cream='#edcb96',steel='#b2b2a9',ink='#30282a',timber='#8c593c';
@@ -104,7 +105,7 @@ export function wedding(d,w,h){
 // Contracting the span independently of the sidewalk keeps the sloping
 // roller clear of the adjacent shop's blade on each cadastral edge.
 export function marketCanopy(d,w,{kind,awning}){
- if(!['wedding','inari','rice','gou','pharmacy'].includes(kind))return false;
+ if(!['wedding','inari','rice','gou','pharmacy','screen'].includes(kind))return false;
  const width=w-.052,tall=kind==='rice'||kind==='gou'||kind==='inari';
  const y=tall?3.468:kind==='pharmacy'?2.957:3.118,depth=tall?.827:.671;
  const a=[-width/2,2.714,depth],b=[width/2,2.714,depth];
@@ -128,6 +129,7 @@ export function marketCanopy(d,w,{kind,awning}){
 // deep blue opening, white split curtain, pale case and wooden plaque.
 export function marumochi(d,w){
  const right=w/2-.513,oak='#d59955';
+ mochiWindow(d);
  d.block(right,1.276,-.352,1.011,2.444,.947,'#434679','paper','post');
  d.block(right,1.302,.16,.687,.197,.092,oak,'board');
  d.panel(right,1.304,.211,.645,.162,'maru');
@@ -199,11 +201,15 @@ export function cafes(d,w,kind){
   d.panel(s*w*.342,1.435,-.151,.388,.491,s>0?'takeout':'berries');
  }
  if(mako){
+  cafeMenu(d,w*.338,'#333236');
+  d.block(-w*.271,.674,-.021,.612,.751,.296,'#9d673c','wall');
+  d.block(-w*.271,1.06,-.005,.661,.055,.327,timber,'board','rail');
+  d.block(-w*.271,1.354,-.076,.531,.589,.057,'#453022','board','post');
+  for(let i=0;i<4;i++)d.panel(-w*.271,1.102+i*.142,-.032,.499,.131,i%2?'reed':'waffle');
   d.block(0,3.196,.171,w-.207,.517,.237,bone,'board');
   d.panel(0,3.192,.297,w*.501,.451,'mako');
   for(const s of [-1,1]){
    badge(d,s*w*.371,3.19,.309,.202,red);
-   d.panel(s*1.178,4.563,.156,1.091,.479,'shutter','#c97570');
   }
   for(let i=0;i<14;i++){
    const p=(j,h)=>[1.681*Math.sin((j/14-.5)*2.47),h,.112+.417*Math.sin(j*Math.PI/14)];
@@ -220,6 +226,8 @@ export function cafes(d,w,kind){
    d.triangle([x-.05,y,z],[x+.063,y-.029,z+.021],[x-reach,y+.174,z+.098],leaf);
   }
  }else{
+  cafeMenu(d,.862,'#2d497b');
+  d.panel(-.653,1.49,-.125,.556,.761,'waffle');
   d.block(-1.451,2.193,.063,.043,.561,.071,ink);
   d.block(-1.46,1.927,.113,.512,.501,.069,'#cc831d');
   badge(d,-1.46,1.926,.158,.248,amber);

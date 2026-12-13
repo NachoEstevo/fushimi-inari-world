@@ -7,6 +7,7 @@
   --hud-left:max(var(--hud-edge),env(safe-area-inset-left,0px));
   --hud-right:max(var(--hud-edge),env(safe-area-inset-right,0px));
   --hud-bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  --map-width:250px;
   --pad-size:102px;
   --pad-reserve:0px;
 }
@@ -55,7 +56,7 @@ body>header h1 {
   background:none;color:inherit;border:none;min-height:40px;padding:0;
   border-radius:8px;touch-action:manipulation;
 }
-#hud-actions button:hover,#nav-collapse:hover {background:#20361e12}
+#hud-actions button:hover,#nav-collapse:hover,#nav-collapse:active {background:#20361e12}
 #hud-actions svg,#nav-collapse svg {width:20px;height:20px;flex:none}
 #hud-actions .icon-button {width:41px}
 #hud-actions #sound-toggle[aria-pressed=true] {color:#a63625}
@@ -78,9 +79,11 @@ body>header h1 {
 #menu-open svg {width:19px}
 #navigation {
   right:var(--hud-right);bottom:calc(var(--hud-bottom) + 6px);
-  width:250px;padding:4px 10px 10px;z-index:21;
+  width:var(--map-width);padding:4px 10px 10px;z-index:21;
 }
 #nav-collapse {
+  /* Native tap highlights extend beyond the panel while it opens. */
+  -webkit-tap-highlight-color:transparent;
   width:100%;font-size:14px;gap:8px;justify-content:flex-start;
   font-weight:620;padding:0 4px;
 }
@@ -216,6 +219,15 @@ body:has(dialog[open]) #walk-pad,.photo-mode #walk-pad,.welcome-open #walk-pad,.
   body #interaction-stack,body:has(#navigation #nav-content:not([hidden])) #interaction-stack {
     left:calc(var(--hud-left) + var(--pad-reserve));right:calc(var(--hud-right) + 96px);
     width:auto;transform:none;max-width:none;
+  }
+}
+/* An expanded map occupies more space than the collapsed button.
+   Preserve a touch target between the pad and the map on short screens. */
+@media(min-width:560px) and (max-height:480px), (min-width:560px) and (max-width:650px) {
+  :root {--map-width:min(250px,calc(100vw - var(--hud-left) - var(--hud-right) - 272px))}
+  #map-range {width:min(147px,calc(100% - 58px));font-size:12px;padding-inline:3px}
+  body:has(#navigation #nav-content:not([hidden])) #interaction-stack {
+    right:calc(var(--hud-right) + var(--map-width) + 10px);
   }
 }
 @media(prefers-reduced-motion:no-preference) {

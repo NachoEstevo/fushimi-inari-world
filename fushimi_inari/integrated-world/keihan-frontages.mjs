@@ -4,6 +4,7 @@ import {applyMetricUVs} from './keihan-context-materials.mjs';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
 import {applyMerchantPrint,merchantPrintTexture} from './keihan-merchant-print.mjs';
 import {oicyAlley} from './keihan-merchant-oicy.mjs';
+import {terraceRear} from './keihan-merchant-returns.mjs';
 import {foodFront,serviceCounter} from './keihan-merchant-food.mjs';
 import {stockFoodCase,stockGiftBoxes,paintKyozuanMenu,menuPrintU} from './keihan-case-stock.mjs';
 
@@ -128,6 +129,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
    if(i===s.edge)continue;
    const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx);
    box(len,floor+h-foundation,.14,(a[0]+b[0])/2,(floor+h+foundation)/2,(a[2]+b[2])/2,palette.plaster,angle);
+   if(kind==='red-awning-row'&&i===3)put(terraceRear(a,b,floor,h),palette.cloth);
    pending.push({type:'box',args:[(a[0]+b[0])/2,(a[2]+b[2])/2,len/2,.07,angle,foundation,floor+h,'keihan_store_wall']});
   }
   const shape=new THREE.Shape();points.forEach((p,i)=>i?shape.lineTo(p[0],-p[2]):shape.moveTo(p[0],-p[2]));shape.closePath();

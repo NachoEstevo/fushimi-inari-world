@@ -12,7 +12,7 @@ export function mapBounds({points,tags}){
 }
 const titles={
   keihan_platform:'Keihan',keihan_gate:'Exit',keihan_food:'Stalls',inari_bridge:'Inari Bridge',
-  jr_crossing:'Crossing',hommachi_turn:'Hommachi',inari_platform:'JR Inari',urasando:'Urasandō',
+  jr_crossing:'Crossing',hommachi_turn:'Hommachi',futaba:'Futaba',otani:'Tea shop',haneikai:'Market end',tanka:'Tanka',inari_platform:'JR Inari',urasando:'Urasandō',
   omotesando_entry:'First torii',romon:'Rōmon',senbon:'Senbon Torii',yotsu:'Yotsutsuji',
   summit:'Summit',okusha:'Okusha',keihan_drinks:'Drinks'
 };
@@ -70,7 +70,18 @@ export function createWalkingMap({canvas,features,assembly}){
       ctx.strokeStyle='#c24428';ctx.lineWidth=3.4;ctx.stroke();
     }
     const occupied=[[0,0,48,49],[0,h-36,103,h]];
+    const visible=plan?anchors.filter(({id})=>{
+      if(plan.stopIds&&!plan.stopIds.has(id))return false;
+      if(scale<.3)return ['keihan_platform','romon','senbon','yotsu','summit','okusha'].includes(id);
+      return scale>=.7||titles[id];
+    }):anchors;
     if(plan){
+      // Reserve every stop before placing labels. Stops drawn later should
+      // never punch through a neighbouring name on a compact preview.
+      for(const {target} of visible){
+        const x=px(target[0]),y=pz(target[2]);
+        occupied.push([x-7,y-7,x+7,y+7]);
+      }
       for(const i of [0,route.length-1]){
         const x=px(route[i][0]),y=pz(route[i][2]);
         occupied.push([x-10,y-10,x+10,y+10]);
@@ -88,16 +99,15 @@ export function createWalkingMap({canvas,features,assembly}){
       const key=(major?'M':'S')+name;
       if(!widths.has(key))widths.set(key,Math.ceil(ctx.measureText(name).width));
       const width=widths.get(key);
-      for(const left of [x+8,x-width-8]){
+      const gap=plan?16:8;
+      for(const left of [x+gap,x-width-gap]){
         if(left<6||left+width>w-6||y<15||y>h-15||!canPlace(left-4,y-12,width+8,24))continue;
         occupied.push([left-4,y-12,left+width+4,y+12]);
         ctx.strokeStyle=paper;ctx.lineWidth=4;ctx.fillStyle=major?dark:'#526653';
         ctx.strokeText(name,left,y+6);ctx.fillText(name,left,y+6);break;
       }
     }
-    for(const a of anchors){
-      if(plan&&scale<.7&&!titles[a.id])continue;
-      if(plan&&scale<.3&&!['keihan_platform','romon','senbon','yotsu','summit','okusha'].includes(a.id))continue;
+    for(const a of visible){
       marker(px(a.target[0]),pz(a.target[2]),titles[a.id]??a.label,true);
     }
     if(!plan||scale>.85)for(const p of secondary)marker(px(p.point[0]),pz(p.point[2]),p.tags['name:en']??p.tags.name,false);

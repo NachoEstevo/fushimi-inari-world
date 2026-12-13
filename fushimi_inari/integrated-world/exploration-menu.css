@@ -257,8 +257,14 @@ body:has(#exploration-menu[open]) :is(body>header,#navigation,#hud-actions,#trai
 }
 
 #route-elevation,.route-chart {position:relative}
-.route-chart {margin:12px 0;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
-#route-preview #map {display:block;cursor:auto;width:100%;height:auto}
+#exploration-menu #route-preview[open] {margin-block:4px;padding-top:3px}
+.route-chart {margin:4px auto 7px;max-width:342px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+#route-preview #map {display:block;cursor:crosshair;width:100%;height:auto}
+#route-landmarks {display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:stretch;gap:6px}
+#exploration-menu #route-landmarks button {display:grid;place-items:center;min-height:42px;padding:0;background:#e2e9e5;color:#17493f;border:none;border-radius:9px}
+#exploration-menu #route-landmarks button:hover:enabled {background:#d5e1db}
+#exploration-menu #route-landmarks button:disabled {opacity:.46;cursor:default}
+#exploration-menu #route-landmarks svg {fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #route-pin,#profile-position {position:absolute;pointer-events:none}
 #route-pin {
   width:17px;height:17px;transform:translate(-50%,-50%);
@@ -269,6 +275,21 @@ body:has(#exploration-menu[open]) :is(body>header,#navigation,#hud-actions,#trai
   transform:translateX(-50%);background:#125a70;box-shadow:0 0 0 1px #ffffffa6}
 #route-elevation:has(+#route-preview[open]:not([hidden])) #profile-position {display:block}
 #exploration-menu #route-preview label {
-  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:6px 0}
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:4px 0 0}
 #route-height {font-weight:600;color:#125469;font-variant-numeric:tabular-nums}
 #exploration-menu #route-distance {scroll-margin-top:min(52vh,320px);margin:0;width:100%;min-height:32px;accent-color:#125a70}
+@media(max-width:620px) and (min-height:680px) {
+  #exploration-menu:has(#pane-1:not([hidden])) {
+    height:min(calc(636px + env(safe-area-inset-bottom,0px)),calc(100dvh - 36px));
+  }
+}
+@media(min-width:550px) and (max-height:540px) and (orientation:landscape) {
+  .route-sampler {
+    display:grid;grid-template-columns:min(44%,41dvh + 98px) minmax(0,1fr);
+    column-gap:14px;align-content:center
+  }
+  .route-chart {grid-row:1/4;margin:0;width:100%;align-self:center}
+  #route-landmarks {align-self:end}
+  #exploration-menu #route-preview label {margin:7px 0 0;align-self:center}
+  #exploration-menu #route-distance {align-self:start;scroll-margin:0}
+}

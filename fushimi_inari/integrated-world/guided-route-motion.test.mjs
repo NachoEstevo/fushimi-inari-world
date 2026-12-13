@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advanceGuidedRoute} from './guided-route-motion.mjs';
+import {advanceGuidedRoute,guidedDirection} from './guided-route-motion.mjs';
 const points=[[0,0,0],[2,0,0],[2,0,2],[4,0,2]];
 test('tour preserves corners rather than testing a diagonal shortcut',()=>{
  const swept=[];const r=advanceGuidedRoute(points,0,0,5,(a,b)=>{swept.push([a,b]);return true;});
@@ -20,4 +20,40 @@ test('closed final segment cannot signal arrival or jump to endpoint',()=>{
 test('zero length corners terminate and arrival clamps to the last point',()=>{
  const r=advanceGuidedRoute([[0,0,0],[0,0,0],[0,3,4]],0,0,100);
  assert.deepEqual(r.position,[0,3,4]);assert.equal(r.arrived,true);assert.equal(r.travelled,0);
+});
+
+const heading=(path,distance)=>guidedDirection(path,advanceGuidedRoute(path,0,0,distance));
+
+test('tour gaze follows arc length across a corner independently of resampling or frame cadence',()=>{
+ const path=[[0,0,0],[0,0,-10],[10,0,-10]];
+ const dense=[[0,0,0],[0,0,-1],[0,0,-7],[0,0,-9.999],[0,0,-10],[.03,0,-10],[.66,0,-10],[10,0,-10]];
+ let prev=heading(path,0);
+ for(let i=0;i<=1000;i++){
+  const a=heading(path,i*.02),b=heading(dense,i*.02);
+  assert.ok(Math.hypot(...a.map((v,k)=>v-b[k]))<1e-8);
+  assert.ok(Math.hypot(...a.map((v,k)=>v-prev[k]))<.0071);
+  prev=a;
+ }
+ assert.ok(prev[0]>.9999);
+});
+
+test('angles unwrap across south and remain finite on the landing of a switchback',()=>{
+ const seam=[[-.2,0,-7],[0,0,0],[-.2,0,7]];
+ assert.ok(heading(seam,5)[2]>.99);
+ const hairpin=[[0,0,0],[0,1,-8],[0,1,-8],[0,1.5,0]];
+ let prev=heading(hairpin,1);
+ for(let i=1;i<700;i++){
+  const v=heading(hairpin,1+i*.02);
+  assert.ok(Math.abs(Math.hypot(v[0],v[2])-1)<1e-9);
+  assert.ok(Math.hypot(...v.map((a,j)=>a-prev[j]))<.015);
+  prev=v;
+ }
+ assert.ok(prev[2]>.99);
+ assert.deepEqual(heading([[0,0,0],[0,0,0]],0),[0,0,-1]);
+});
+
+test('the last metre of a shop walk looks into the window on arrival, even on a repeated final point',()=>{
+ const path=[[0,0,6],[0,0,0],[-1.74,0,0],[-1.74,0,0]];
+ const [x,y,z]=heading(path,30);
+ assert.ok(x<-.99999&&Math.abs(y)<1e-6&&Math.abs(z)<1e-6);
 });

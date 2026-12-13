@@ -42,6 +42,13 @@ const cols=[solid(123.481,-15.941,2.5,3.4,'okumiya'),solid(124.498,-27.323,2.4,2
 terrace.adaptCollider(cols);shrine.adaptCollider(cols);
 const extra=finishOkumiyaApproach(root,m,a,n,cols,horse);
 
+test('the planted approach leaves room for its two name boards and two plaques',()=>{
+  const withFloor=finishOkumiyaApproach(new THREE.Group(),m,a,{...n,renderedFloor:n.terrainHeight},[],horse);
+  const labelFaces=4*2; // The four canvas labels are omitted by the headless builder.
+  assert.ok(withFloor.triangles>extra.triangles);
+  assert.ok(withFloor.triangles+labelFaces<9500);
+});
+
 test('both mapped shrines keep the legacy sound targets and support only the photographed approach',()=>{
   assert.ok(terrace.stats.step<.13);
   assert.equal(shrine.stats.originalBoxes,6);

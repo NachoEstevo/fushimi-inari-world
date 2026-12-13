@@ -1,3 +1,6 @@
+import {myobuBanks} from './myobu-banks.mjs';
+import {myobuSpur,spurClosure} from './myobu-spur.mjs';
+import {myobuTurn} from './myobu-turn.mjs';
 import * as THREE from 'three';
 import {pavedEdge} from './path-frame.mjs?v=10';
 import {makeShoulderTriangleHeight} from './omotesando-shoulders-layout.mjs';
@@ -57,6 +60,8 @@ export function okumiyaThreshold(network,apron,foot,level){
   for(const s of turn)if(s.a[2]<=-5.3&&s.b[2]>-11.6)s.flushApron=true;
   apron.gravel.push(...gravel);
   network.upperThreshold={west,east,level,side};
+  myobuTurn(network,apron,turn);
+  myobuSpur(network,apron);
 }
 
 const granite=0x867f6d,light=0xc5bca2,reed=0x686958,dark=0x463e33;
@@ -135,6 +140,8 @@ function redRail(boards,network,colliders,x,z0,z1){
 
 export function thresholdFittings(boards,out,m,network,colliders,lights){
   if(!network.upperThreshold)return;
+  spurClosure(boards,out,m,network,colliders);
+  myobuBanks(boards,network);
   const x=121.329,z=-9.735;
   const y=network.height(x,z),stone=m.entryStoneMat??m.stoneMat;
   out.box(2.647,.653,1.082,x,y+.235,z,stone);

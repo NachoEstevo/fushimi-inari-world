@@ -56,3 +56,26 @@ test('opening precedes the first completed sip, pauses with overlays and resets 
  assert.equal(events[1][0],'sip');drink.sip();for(let i=0;i<14;i++)drink.update(.1);assert.equal(events.filter(e=>e[0]==='open').length,1);
  drink.collect({productId:'water'});assert.equal(drink.stats.opened,false);assert.deepEqual(progress.at(-1),['water',0]);drink.sip();drink.update(.1);drink.stow();for(let i=0;i<20;i++)drink.update(.1);assert.equal(events.filter(e=>e[0]==='open').length,1);drink.dispose();
 });
+
+test('the carried bottle settles after walking and reduced motion keeps the opening and consumption events',()=>{
+ const camera=new PerspectiveCamera(45,390/844,.2,12000),scene=new Scene(),events=[];
+ const motion={matches:false},doc={defaultView:{matchMedia:()=>motion,addEventListener(){},removeEventListener(){}},createElement:()=>null};
+ const drink=createZenHeldDrink({scene,camera,document:doc,commerce:{createDrink(){return new Group();}},
+  onOpen:()=>events.push('open'),onConsume:()=>events.push('consume')});
+ drink.collect({productId:'water'});drink.update(0);
+ const depth=drink.group.position.z;
+ for(let i=0;i<20;i++)drink.update(.02);
+ const rest=drink.group.position.clone(),turn=drink.group.quaternion.clone();
+ assert.ok(rest.z>depth);
+ for(let i=0;i<22;i++){camera.position.x+=.025;drink.update(.02);}
+ assert.ok(drink.group.quaternion.angleTo(turn)>.002);
+ for(let i=0;i<80;i++)drink.update(.02);
+ assert.ok(drink.group.position.clone().sub(camera.position).distanceTo(rest)<1e-6);
+ motion.matches=true;drink.collect({productId:'water'});drink.sip();
+ for(let i=0;i<70;i++){
+  camera.position.x-=.025;drink.update(.02);
+  assert.ok(drink.group.position.clone().sub(camera.position).distanceTo(rest)<1e-6);
+  assert.ok(drink.group.quaternion.angleTo(turn)<1e-6);
+ }
+ assert.deepEqual(events,['open','consume']);drink.dispose();
+});

@@ -1,3 +1,4 @@
+import {goDaigoStone,poemBoard} from './okusha-poem.mjs';
 import * as THREE from 'three';
 import {omokaruCobbleLayoutR96,okushaCobbles} from './okusha-cobbles.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
@@ -19,7 +20,7 @@ export function omokaruEaveBracesR96(footprint,base){
   });
 }
 
-export function buildRestBoundaryR96(root,features,materials,colliders,ground){
+export function buildRestBoundaryR96(root,features,materials,colliders,ground,network){
   if(root.children.some(g=>g.userData.restBoundaryR96))return null;
   const owner=root.children.find(g=>g.userData.zone==='okusha');
   const nodes=omokaruStoneIdsR96.map(id=>features.pois?.find(p=>p.id===id));
@@ -80,12 +81,20 @@ export function buildRestBoundaryR96(root,features,materials,colliders,ground){
   const localBox=(w,h,d,u,y,v,mat)=>{const g=new THREE.BoxGeometry(w,h,d);g.rotateY(-Math.atan2(dz,dx));g.translate(...local(u,y,v));p.put(g,mat);};
   // Actual central hanging label, no invented instruction board or donor text.
   localBox(.34,.57,.035,0,2.03,.01,dark);localBox(.035,.73,.035,0,1.41,.01,dark);
+  const memorial=goDaigoStone(features,network,p,materials,dark,bank.material,colliders);
+  if(memorial)group.userData.sourceIds.push(memorial.id);
   const signCanvas=globalThis.document?.createElement?.('canvas'),ctx=signCanvas?.getContext?.('2d');
   if(ctx){
-    signCanvas.width=128;signCanvas.height=256;ctx.fillStyle='#bca37e';ctx.fillRect(0,0,128,256);ctx.fillStyle='#29231b';ctx.font='bold 35px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    signCanvas.width=memorial?512:128;signCanvas.height=256;ctx.fillStyle='#bca37e';ctx.fillRect(0,0,128,256);ctx.fillStyle='#29231b';ctx.font='bold 35px serif';ctx.textAlign='center';ctx.textBaseline='middle';
     [...'おもかる石'].forEach((s,i)=>ctx.fillText(s,64,26+i*49));
     const map=new THREE.CanvasTexture(signCanvas);map.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.MeshStandardMaterial({map,roughness:1,side:THREE.DoubleSide});
-    const sign=new THREE.PlaneGeometry(.31,.54);sign.rotateY(Math.atan2(nx,nz));sign.translate(...local(0,2.03,.031));p.put(sign,mat,false);
+    const sign=new THREE.PlaneGeometry(.31,.54);
+    if(memorial){
+      poemBoard(ctx,memorial,p,mat);
+      const uv=sign.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setX(i,(2+124*uv.getX(i))/512);
+    }
+    sign.rotateY(Math.atan2(nx,nz));sign.translate(...local(0,2.03,.031));p.put(sign,mat,false);
   }
   const offering=new THREE.MeshStandardMaterial({color:'#bb4529',roughness:.89});
   localBox(.48,.46,.31,0,.28,.08,offering);localBox(.52,.045,.35,0,.525,.08,dark);
@@ -140,6 +149,6 @@ export function buildRestBoundaryR96(root,features,materials,colliders,ground){
   colliders.push({type:'box',args:[(a[0]+b[0])/2,(a[1]+b[1])/2,.11,len/2,Math.atan2(dx,dz),Math.min(...rearSeats),Math.max(...rearSeats)+2.65,'omokaru_rear_boundary']});
   for(const q of fp)colliders.push({type:'cylinder',args:[q[0],q[2],.08,base,base+2.45,'omokaru_canopy_post']});
   const ob=local(0,.28,.08);colliders.push({type:'box',args:[ob[0],ob[2],.24,.155,-Math.atan2(dz,dx),base,base+.55,'omokaru_offering_box']});
-  root.add(group);group.userData.stats={...stats,lanternStats,cobbles:cobbles.length,label:'おもかる石',movedStones:2,removedLegacy:3,builtIds:[omokaruCanopyIdR96],center:[cx,cz]};
+  root.add(group);group.userData.stats={...stats,lanternStats,memorial,cobbles:cobbles.length,label:'おもかる石',movedStones:2,removedLegacy:3,builtIds:[omokaruCanopyIdR96],center:[cx,cz]};
   return {group,...group.userData.stats};
 }

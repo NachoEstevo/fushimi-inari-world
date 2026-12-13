@@ -67,13 +67,8 @@ function verges(p,layout,segments){
  }
 }
 
-export function hommachiRoad(p,features,surfaces,colliders,pools){
- const layout=omotesandoContextLayoutR96(features);
- if(!layout||layout.arrival.sourceNode!==749327076||!layout.poleClear||
-    Math.hypot(layout.poleRoot[0]+153.461,layout.poleRoot[1]-2.34)>.015)return;
- verges(p,layout,surfaces.segments);
- const ground=surfaces.height,d={quad:p.quad,triangle:p.tri};
- const orbs=geometry=>{
+export function hommachiGlobes(p,pools){
+ return geometry=>{
   const {position}=geometry.attributes,index=geometry.index;
   const v=i=>{
    const j=index.getX(i);
@@ -85,6 +80,15 @@ export function hommachiRoad(p,features,surfaces,colliders,pools){
   pools.push({x,z,nx:1,nz:0,w:1.95,power:.733});
   geometry.dispose();
  };
+}
+
+export function hommachiRoad(p,features,surfaces,colliders,pools){
+ const layout=omotesandoContextLayoutR96(features);
+ if(!layout||layout.arrival.sourceNode!==749327076||!layout.poleClear||
+    Math.hypot(layout.poleRoot[0]+153.461,layout.poleRoot[1]-2.34)>.015)return;
+ verges(p,layout,surfaces.segments);
+ const ground=surfaces.height,d={quad:p.quad,triangle:p.tri};
+ const orbs=hommachiGlobes(p,pools);
  const corner=hommachiCorner(p,d,surfaces,colliders,orbs);
  const ends=streetLines(d,rods,ground,false,-Infinity,Infinity);
  for(const pole of rods){

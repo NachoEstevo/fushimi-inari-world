@@ -19,16 +19,17 @@ export function gateGarden(group,surfaces,colliders){
  const ground=(x,z)=>surfaces.terrainHeight(x,z);
  const at=(x,z,h)=>[x,ground(x,z)+h,z];
  const west=z=>-14.979+.52*(z-6.145)/8.594;
+ const start=6.25,step=1.04,rows=8,cap=.16,east=-9.97;
  // An earth bank meets the inside of the mapped edge. The opposite side
  // stops before the previously registered terrace and the adjacent path.
- for(let j=0;j<8;j++){
-  const z=6.25+j*1.04,next=z+1.04,near=v=>at(west(v)+.094,v,.34);
-  bed.strip(near(z),near(next),at(-9.97,next,.012),at(-9.97,z,.012),'#554632',.39,.82);
-  if(j===0||j===7){
+ for(let j=0;j<rows;j++){
+  const z=start+j*step,next=z+step,near=v=>at(west(v)+.094,v,.34);
+  bed.strip(near(z),near(next),at(east,next,.012),at(east,z,.012),'#554632',.39,.82);
+  if(j===0||j===rows-1){
    const v=j===0?z:next;
-   const side=j===0?-.16:.16;
+   const side=j===0?-cap:cap;
    for(let i=0;i<5;i++){
-    const x0=west(v)+.068,x1=x0+(-9.97-x0)*i/5,x2=x0+(-9.97-x0)*(i+1)/5-.014;
+    const x0=west(v)+.068,x1=x0+(east-x0)*i/5,x2=x0+(east-x0)*(i+1)/5-.014;
     const edge=(x,k=1,h=.33)=>at(x,v+side*k,h);
     bed.strip(edge(x1,1,-.18),edge(x2,1,-.18),edge(x2),edge(x1),'#988f85',.34,1.15);
     bed.strip(edge(x1),edge(x2),edge(x2,-.44),edge(x1,-.44),'#b0ada1',1,.65);
@@ -59,7 +60,11 @@ export function gateGarden(group,surfaces,colliders){
   {kind:'pine',root:[-11.67,9.88],height:7.84,spread:.95},
   {kind:'pine',root:[-11.97,12.56],height:6.13,spread:.79}
  ];
- colliders.push({type:'box',args:[-12.31,10.45,2.33,3.93,.0604,ground(-14.6,10.4)-.24,ground(-10,10.4)+1.13,'omotesando_pine_garden']});
+ // Both end caps run east-west. Align the blocker to their outer faces,
+ // overlapping the separate slanted R87 wall inside its 34 cm stone base.
+ const front=start-cap,back=start+rows*step+cap,left=west(back)-.17;
+ colliders.push({type:'box',args:[(left+east)/2,(front+back)/2,(east-left)/2,(back-front)/2,0,
+  ground(-14.6,10.4)-.24,ground(-10,10.4)+1.13,'omotesando_pine_garden']});
  return {pines,triangles:mesh.geometry.attributes.position.count/3,
   evidence:'iqK2tg-TxbY 01:37, pzqrZKD0eR8 11:50. Gate-side plant forms, wall height, dimensions and association with the mapped lower edge inferred.'};
 }

@@ -96,6 +96,10 @@ export function createPublicFloorQuery(THREE,root,materials,surfaces,ground=surf
     if(vertices.length){
       const floorGeo=new THREE.BufferGeometry();floorGeo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
       const floorMesh=new THREE.Mesh(floorGeo,materials.entryStoneMat);
+      // Only an explicitly registered landing can exceed the ordinary
+      // 24 cm step. The adjacent court and other faces keep their limits.
+      const rise=explicit?object.userData.publicWalkRise:undefined;
+      floorMesh.userData.rise=Number.isFinite(rise)?Math.min(.30,Math.max(.24,rise)):.24;
       floorGeo.computeBoundingBox();
       const bounds=floorGeo.boundingBox;
       for(let x=Math.floor(bounds.min.x/walkFloorCellSize);x<=Math.floor(bounds.max.x/walkFloorCellSize);x++)
@@ -110,7 +114,7 @@ export function createPublicFloorQuery(THREE,root,materials,surfaces,ground=surf
     if(!candidates)return null;
     const base=surfaces.height(x,z);
     floorRay.set(new THREE.Vector3(x,Math.max(base,previous)+.42,z),down);floorRay.far=2;
-    return floorRay.intersectObjects(candidates,false).find(hit=>hit.point.y>=base-.15&&hit.point.y<=Math.max(base,previous)+.24)??null;
+    return floorRay.intersectObjects(candidates,false).find(hit=>hit.point.y>=base-.15&&hit.point.y<=Math.max(base,previous)+hit.object.userData.rise)??null;
   }
   return publicFloorHit;
 }

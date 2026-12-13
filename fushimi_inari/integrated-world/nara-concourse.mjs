@@ -131,12 +131,49 @@ function ticketCase(p,v){
  p.box(-.614,.588,v,.046,.041,.31,'#34332e');
 }
 
+// Green payphone in the street booth. The layout follows the NTT West
+// examples. Height, keypad and shell are fitted to this existing enclosure.
+function streetPhone(p,base){
+ const green='#78b547',receiver='#93c954';
+ const at=(x,y,z)=>[x,base+y,z-4.7];
+ const profile=[[3.623,.895],[3.915,.895],[3.915,1.046],[3.829,1.394],[3.806,1.417],[3.623,1.417]];
+ const shell=(j,s)=>at(...profile[j],s*.175);
+ for(let j=0;j<profile.length;j++){
+  const k=(j+1)%profile.length;
+  p.quad(shell(j,1),shell(j,-1),shell(k,-1),shell(k,1),green);
+  if(j>0&&k)for(const s of [-1,1])p.tri(shell(0,s),shell(j,s),shell(k,s),green);
+ }
+ const pad=(t,v)=>at(3.918-.086*t,1.046+.348*t,v);
+ p.quad(pad(.038,.161),pad(.038,-.161),pad(.977,-.161),pad(.977,.161),white,'phone',1,1);
+ p.panel(3.917,base+.966,-4.739,.194,.108,'return',white,east);
+ p.box(3.878,base+1.179,-4.612,.022,.017,.126,'#929b93');
+ // Receiver and armoured cord on the caller's left. Seat the cable
+ // outside the shelf edge before returning it to the side socket.
+ p.box(3.769,base+1.263,-4.506,.133,.199,.071,'#447a38');
+ const rings=[
+   [3.815,1.009,.026],[3.824,1.018,.055],[3.83,1.082,.055],[3.849,1.106,.033],
+   [3.854,1.234,.027],[3.831,1.287,.051],[3.816,1.348,.054],[3.81,1.363,.03]
+ ];
+ const rim=(i,j)=>{
+   const [x,y,r]=rings[i],a=(j+.5)*Math.PI/3;
+   return at(x+r*1.28*Math.cos(a),y,.219+r*Math.sin(a));
+ };
+ for(let i=1;i<rings.length;i++)for(let j=0;j<6;j++){
+  p.quad(rim(i-1,j),rim(i-1,j+1),rim(i,j+1),rim(i,j),receiver);
+ }
+ for(const i of [0,rings.length-1])for(let j=1;j<5;j++)p.tri(rim(i,0),rim(i,j),rim(i,j+1),receiver);
+ const cord=[[3.815,1.011,.226],[3.824,.965,.269],[3.849,.765,.311],[3.841,.674,.333],
+  [3.802,.637,.341],[3.758,.647,.344],[3.718,.713,.341],[3.694,.945,.328],[3.698,1.012,.266],[3.71,1.015,.17]];
+ for(let j=1;j<cord.length;j++)p.beam(at(...cord[j-1]),at(...cord[j]),.009,'#939788',4);
+ p.panel(4.394,base+1.928,-4.70,.694,.156,'public',white,east);
+}
+
 function concourse(p,spec){
  const {halfWidth:w,halfLength:d}=spec.building;
  floor(p,-w,w,-3.17,3.17,0,'floor');
  for(const [l,r]of [[-d,-3.17],[3.17,d]])floor(p,-w,w,l,r,0,'service','#99998e',.67,.76);
  for(const [a,b]of [[-4.2,-w],[w,3.7]]){
-  floor(p,a,b,-1.35,1.35,0,'steps',white,.92,.8);
+  floor(p,a,b,-1.35,1.35,0,a>0?'sill':'steps',white,.92,a>0?1:.8);
   floor(p,a,b,-.19,.19,.002,'tactile');
  }
  for(const v of ticketCases)ticketCase(p,v);
@@ -179,9 +216,8 @@ function concourse(p,spec){
  for(const v of [2.376,3.028])p.box(5.086,base+1.041,v,.078,2.129,.052,dark);
  p.box(5.09,base+1.293,2.703,.115,1.596,.662,'#595b58');
  p.panel(5.155,base+1.304,2.703,.626,1.499,'guide',white,east);
- p.panel(4.294,base+.969,-3.38,.45,.554,'post',white,east);
- p.panel(3.886,base+1.177,-4.7,.302,.51,'phone',white,east);
- p.box(3.91,base+1.17,-4.867,.085,.37,.063,'#24402b');
+ p.panel(4.251,base+.969,-3.38,.45,.554,'post',white,east);
+ streetPhone(p,base);
  p.panel(-2.25,.968,-3.932,.71,1.225,'yellow');
  for(const u of [-2.535,-1.964])p.box(u,1.02,-3.91,.026,.462,.071,'#634729');
  p.box(-2.25,1.262,-3.902,.617,.038,.105,'#504d47');

@@ -76,3 +76,46 @@ test('the same roles keep the right hat, apron and hand even when a path or anot
  for(const site of ['grill','west-food-street-arrival','hommachi-south-rest'])assert.equal(file(site),'Casual_Female');
  for(const site of ['senbei','entrance','gehaiden'])assert.equal(file(site),'Kimono_Female');
 });
+
+test('stall embroidery and folds keep the source clothing intact and add no material batches',async()=>{
+ let bytes=0;
+ for(const [site,count,tailored] of [['ina',5,['Apron']],['senbei',4,['Clothes','Hair']]]){
+  const file=visitorFiles[visitorTemplate(site)];
+  const b=readFileSync(new URL('../assets/models/visitors/'+file+'.glb',import.meta.url));
+  const source=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+  const asset=prepareVisitorTemplate(source,{armFactor:1}),model=clone(asset.scene),owned=new Set();
+  const donors=new Map();
+  asset.scene.traverse(o=>{
+   if(!o.isMesh||!tailored.includes(o.material.name))return;
+   const {position,color}=o.geometry.attributes;
+   donors.set(o.material.name,{mesh:o,positions:position.array.slice(),colors:color.array.slice()});
+  });
+  dressVisitor(model,site,owned);
+  let meshes=0;
+  const skins=new Set();
+  model.traverseVisible(o=>{
+   if(!o.isSkinnedMesh)return;
+   meshes++;
+   skins.add(o.skeleton);
+   const name=o.material.name,donor=donors.get(name);
+   if(!donor)return;
+   const {mesh,positions,colors}=donor,g=o.geometry;
+   assert.deepEqual(mesh.geometry.attributes.position.array,positions);
+   assert.deepEqual(mesh.geometry.attributes.color.array,colors);
+   assert.notEqual(g,mesh.geometry);
+   assert.ok(owned.has(g));
+   assert.equal(o.material.map,mesh.material.map);
+   if(name==='Apron')assert.equal(o.material,mesh.material);
+   else assert.equal(g.index.count,mesh.geometry.index.count);
+   bytes+=Object.values(g.attributes).reduce((sum,a)=>sum+a.array.byteLength,g.index.array.byteLength);
+   donors.delete(name);
+  });
+  assert.equal(meshes,count);
+  assert.equal(donors.size,0);
+  assert.equal(skins.size,1);
+  for(const resource of owned)resource.dispose();
+  for(const skin of skins)skin.dispose();
+  asset.dispose();
+ }
+ assert.ok(bytes<104*1024,'includes the complete tea apron, cap, kimono and hair');
+});

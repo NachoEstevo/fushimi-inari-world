@@ -96,6 +96,27 @@ test('the real clinic bay has a covered recess, and changed footprints retain th
  assert.ok(hit.distance>2.88&&hit.distance<3.2);
 });
 
+test('a walker cannot cross either stone return at the ends of the pine garden',()=>{
+ const all=[],root=new THREE.Group();
+ buildApproachContextR87(root,features,barriers,surfaces,materials,all);
+ const world=new SpatialCollisionWorld();
+ for(const c of all)world.addBox(...c.args);
+ const mesh=root.getObjectByName('Omotesando pine garden by the south stair');
+ const vertices=mesh.geometry.getAttribute('position');
+ const limits=new THREE.Box3().setFromBufferAttribute(vertices);
+ for(const [side,z] of [[-1,limits.min.z],[1,limits.max.z]]){
+  for(let x=-14.26;x<-10.17;x+=.087){
+   let at={x,z:z+.84*side};
+   for(let k=0;k<12;k++){
+    const y=surfaces.height(at.x,at.z);
+    at=world.resolvePlayer(at.x,y+1.7,at.z-side*.12);
+   }
+   const clearance=side*(at.z-z);
+   assert.ok(clearance>.279&&clearance<.281,'cap clearance at '+x+', '+z+' is '+clearance);
+  }
+ }
+});
+
 test('garden beds leave the source approach and stair bypass clear and have a shared cutout edge',()=>{
  const root=new THREE.Group(),all=[];
  const court=buildApproachContextR87(root,features,barriers,surfaces,materials,all);

@@ -82,7 +82,7 @@ function surface(contact=false){
  return {grid,quad,polygon,box,finish,setFrame:f=>{frame=f;}};
 }
 
-export function buildParkedVehicles(root,places){
+export function buildParkedVehicles(root,places,sharedMap){
  const stats={batches:0,triangles:0,geometryBytes:0,textureBytes:0};
  if(!places.length)return stats;
  const paint=surface(),glass=surface(),contact=surface(true);
@@ -96,7 +96,7 @@ export function buildParkedVehicles(root,places){
   addBody(paint,glass,car);
   dressVehicle(paint,car);
  }
- const face={map:carAtlas(),vertexColors:true,side:THREE.DoubleSide};
+ const face={map:sharedMap??carAtlas(),vertexColors:true,side:THREE.DoubleSide};
  const body=new THREE.MeshStandardMaterial({...face,roughness:.48,metalness:.078});
  const windows=new THREE.MeshStandardMaterial({...face,roughness:.15,transparent:true,depthWrite:false});
  const shadow=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,
@@ -105,6 +105,6 @@ export function buildParkedVehicles(root,places){
  paint.finish(root,body,'parked cars',stats);
  glass.finish(root,windows,'tinted glass',stats);
  contact.finish(root,shadow,'tire and chassis contact',stats);
- stats.textureBytes=carAtlasBytes;
+ stats.textureBytes=sharedMap?0:carAtlasBytes;
  return stats;
 }

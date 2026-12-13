@@ -1,5 +1,6 @@
 import {owlTea,wedding,ippachi,ohana,cafes,marumochi} from './keihan-market-street.mjs';
 import {boxedStock,lacquerTray} from './keihan-merchant-display.mjs';
+import {sobaFront,marketUpper,blueReturn,pharmacyRacks} from './keihan-market-detail.mjs';
 
 // Estimated presentation from pzqrZKD0eR8 (01:25–02:35, 04:55–05:28,
 // 15:08–15:43). Keep the anchor on the photographed street, including
@@ -9,7 +10,7 @@ const shops=[
  [305213544,0,-295.6,-121.9,'owl','#9a2430','#e6e1d4'],
  [305213542,0,-293.8,-110.9,'wedding','#d28148','#856549'],
  [305213549,3,-291.8,-119.3,'ramen','#3e434d','#d3d4cb','ramen','noodles'],
- [305213540,0,-287.6,-117.2,'inari','#34bbd8','#e0d6c6','inariBar'],
+ [305213540,0,-287.6,-117.2,'inari','#40bbd2','#e0d6c6'],
  [305213561,5,-284.7,-107.1,'mako','#ede0bf','#ecd8bb'],
  [305213534,3,-282.1,-114.5,'rice','#b78379','#c8b097','okaki'],
  [626177640,1,-280.6,-105.4,'confections','#e0d9cb','#454468'],
@@ -18,7 +19,7 @@ const shops=[
  [305213555,0,-272.2,-102.1,'screen','#365892','#4c5973'],
  [305213535,2,-271.63,-110.06,'ippachi','#eee7da','#e9e5db','ippachi'],
  [305213548,2,-267,-108,'ohana','#e3d5b7','#e4e8df'],
- [305213558,0,-266.85,-99.60,'screen','#494848','#f4d88d'],
+ [305213558,0,-266.85,-99.60,'screen','#365892','#ebce97'],
  [305213559,1,-261.6,-97.7,'uji','#343333','#f3d590','tea','teaSide'],
  [305213539,2,-261.4,-105.7,'takeaway','#f0d6a9','#ede3c9','ice'],
  [305213551,3,-195,-88.5,'pico','#e8cd87','#e7e1d7','picoBar'],
@@ -38,6 +39,10 @@ export function streetMerchant(s,edge){
  if(!found||s.height<4||s.finishOnly)return null;
  const [,,x,z,kind,awning,wall,board,blade]=found,a=s.points[edge],b=s.points[(edge+1)%s.points.length];
  if(['pico','honke','omiya'].includes(kind)&&s.bridgeFinish!==kind)return null;
+ // These fixed-height railings and screens use the surveyed elevations.
+ // A lower fallback body cannot support the corresponding storefront.
+ if((kind==='mako'||kind==='pharmacy')&&s.height<9.8||kind==='uji'&&s.height<7||
+  kind==='screen'&&(s.height<6.3||s.height>8&&s.height<10.4))return null;
  if((kind==='nishi'||kind==='doraimon')&&(s.height!==9||Math.abs(b[2]-a[2]-(kind==='nishi'?6.902:5.811))>.08))return null;
  if(Math.hypot((a[0]+b[0])/2-x,(a[2]+b[2])/2-z)>.11)return null;
  return {kind,awning,wall,board,blade};
@@ -89,7 +94,7 @@ function pharmacy(d,w){
   for(const s of [-1,1])d.block(x+s*w*.182,.98,-.44,.043,1.77,.20,'#e7e4d7','board','post');
  }
  d.block(0,1.96,-.11,w-.28,.29,.10,'#cf3229','paper','rail');
- d.panel(0,1.96,-.053,.91,.24,'pharmacy');
+ pharmacyRacks(d,w);
  for(let i=-2;i<=2;i++)if(i)d.panel(i*1.15,1.96,-.05,.78,.22,i%2?'wrappers':'screen',i%2?'#ffefd5':'#f7ba3a');
 }
 
@@ -170,14 +175,14 @@ function counter(d,w,kind){
 export function streetShop(d,shop,w,h){
  const {kind,awning,wall,board,blade}=shop,espresso=kind==='espresso',uji=kind==='uji';
  const trim=espresso||uji?ink:kind==='pharmacy'||kind==='confections'?'#e9e3d7':wood;
- const upper=['mako','gou','pharmacy'].includes(kind)?'brick':espresso||kind==='sushi'?'slats':null;
+ const upper=espresso||kind==='sushi'?'slats':null;
  if(upper)d.panel(0,(h+2.50)/2,.068,w-.03,h-2.51,upper,wall);
- if(kind==='wedding')for(let i=0;i<2;i++)d.panel((i-.5)*w*.499,(h+2.50)/2,.068,w*.499,h-2.51,'brick',wall);
+ const customUpper=kind==='screen'||marketUpper(d,shop,w,h);
  if(board==='suguki'){
   d.panel(0,(h+2.44)/2,.068,w-.019,h-2.458,'linen',wall);
   d.block(.145,4.163,.118,1.971,1.208,.121,ink,'slats');
   d.block(.145,3.545,.135,2.039,.069,.245,trim,'board','rail');
- }else if(!espresso&&!uji){
+ }else if(!espresso&&!uji&&!customUpper){
   const bays=Math.max(1,Math.round(w/3.7)),width=(w-.42)/bays;
   for(let i=0;i<bays;i++){
    const x=(i-(bays-1)/2)*width,y=Math.min(4.31,h-.77),v=width*.80;
@@ -195,18 +200,9 @@ export function streetShop(d,shop,w,h){
  else if(kind==='ohana')ohana(d,w);
  else if(kind==='confections')marumochi(d,w);
  else if(kind==='mako'||kind==='gou')cafes(d,w,kind);
- else if(kind==='screen'||kind==='inari'){
-  d.panel(0,1.30,-.055,w-.40,2.23,'glass');
-  d.block(-.35,1.30,-.015,.048,2.23,.05,trim,'board','post');
-  d.block(-.21,1.09,.006,.022,.36,.08,'#c8bd9a');
-  d.panel(w*.30,1.88,-.04,.54,.32,'reed');
-  if(kind==='inari'){
-   d.noren(0,2.346,-.012,w-.432,.524,5,'#99424b');
-   d.block(-w*.382,1.282,.041,.412,1.95,.062,ink,'board','post');
-   d.panel(-w*.382,1.369,.079,.371,.446,'inariBar');
-   d.panel(-w*.382,.918,.081,.339,.376,'reed');
-  }
- }else if(kind==='uji')teaShop(d,w);
+ else if(kind==='screen')blueReturn(d,w,h);
+ else if(kind==='inari')sobaFront(d,w);
+ else if(kind==='uji')teaShop(d,w);
  else if(kind==='pharmacy')pharmacy(d,w);
  else if(['sushi','meal','ramen'].includes(kind))kitchen(d,w,kind);
  else if(kind==='chopsticks')chopsticks(d,w);
@@ -221,6 +217,7 @@ export function streetShop(d,shop,w,h){
  }
  if(blade)d.blade((w/2-.25)*((uji||kind==='sushi')?1:-1),kind==='pharmacy'?5.415:uji?4.768:4.03,blade,kind==='pharmacy'?2.261:1.57,kind==='pharmacy'?.578:.46);
  if(kind==='takeaway')for(let i=0;i<8;i++)d.panel((i-3.5)*w/8,2.668,.603,w*.062,.125,'linen',i%2?paper:awning);
+ return customUpper;
 }
 
 // Sheltered display alcove with low sill, side reveals, a central structural

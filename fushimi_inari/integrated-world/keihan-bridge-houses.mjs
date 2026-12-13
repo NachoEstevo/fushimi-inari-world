@@ -40,8 +40,47 @@ function canalHouse(d,w,h,serial){
  }
  d.block(0,h-2.094,.147,w*.844,.087,.211,clay,'paper','rail');
  if(serial%3!==1)for(let j=0;j<=2;j++)d.panel(0,h-1.938+j*.166,.209,w*.87,.041,'paper',iron);
- for(const side of [-1,1])d.block(side*(w/2-.065),1.216,.092,.072,2.603,.066,clay,'board','post');
+ for(const side of [-1,1])d.panel(side*(w/2-.065),1.216,.125,.072,2.603,'board',clay);
  d.panel(0,-.093,.082,w,.335,'tile','#878581');
+}
+
+// The terrace landlord's view across the tracks shows a pale return with
+// projecting sills and a darker row of brick balconies just beyond it.
+// Most of the long face abuts 305218189 across a sub-metre service slot.
+function terraceNeighbours(d,w,h,way,edge){
+ if(way===305218196&&edge===1){
+  d.panel(0,h/2-.281,.069,w,h+.562,'linen','#b4bec7');
+  d.panel(2.458-w/2,h/2,.079,.075,h,'paper',iron);
+  d.block(1.856-w/2,h/2-.248,.117,.116,h+.409,.124,'#808782','board','post');
+  for(const y of [2,5.432,8.498])d.panel(1.856-w/2,y,.184,.159,.094,'paper',iron);
+  return;
+ }
+ const pale=way===305218196;
+ d.panel(0,h/2-.294,.068,w,h+.588,'linen',pale?'#d2d9df':'#dfd7be');
+ d.panel(0,-.178,.075,w,.645,'paper','#897e75');
+ d.block(0,h-.173,.146,w,.153,.342,iron,'paper','rail');
+ if(pale){
+  d.panel(-.432,1.228,.077,1.739,2.814,'glass');
+  d.block(-1.326,1.189,.151,.127,2.892,.222,iron,'board','post');
+  d.block(-.432,2.615,.134,1.898,.212,.263,iron,'board','rail');
+  d.block(1.88,h/2,.149,.088,h,.128,iron,'paper','post');
+  for(const y of [4.054,7.139]){
+   d.panel(.728,y,.079,1.983,1.352,'window');
+   d.panel(.715,y,.092,.048,1.362,'paper',iron);
+   d.block(.728,y-.739,.214,2.132,.133,.349,light,'paper','rail');
+   d.panel(-.739,y-.269,.093,.183,.383,'paper','#908882');
+  }
+ }else{
+  for(const k of [-1,1]){
+   const u=k*w*.236;
+   d.panel(u,1.327,.079,w*.338,2.634,k<0?'glass':'shutter',k<0?light:iron);
+   d.block(u,2.754,.163,w*.47,.75,.383,'#937261','brick','rail');
+   d.panel(u,4.479,.079,2.322,1.846,'window');
+   d.panel(u,4.491,.098,.073,1.839,'paper',iron);
+   d.block(u,3.526,.417,w*.419,1.03,.824,'#956c52','brick');
+   d.block(u,4.091,.791,w*.432,.082,.083,iron,'paper','rail');
+  }
+ }
 }
 
 // Anonymous upper panes for the short visible sides of the back streets.
@@ -68,6 +107,7 @@ export function bridgeHouse(d,s,i,w){
   return;
  }
  if(!faces[way]?.includes(i))return;
+ if(way===305218196||way===305218198)return terraceNeighbours(d,w,h,way,i);
  if(way===305218193&&i===2)gable(d,w,h,13.97,1.138,'#c4b9ae');
  if(way===776230251&&i===3)gable(d,w,h,5.605,.82,'#c4bdaf');
  const bands=h>7.34?3:2,bays=Math.max(1,Math.round(w/3.82)),bay=w/bays;

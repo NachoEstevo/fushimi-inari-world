@@ -9,11 +9,20 @@ import {senbonLayout} from './senbon-layout.mjs';
 import {toriiMaterials} from './torii-materials.mjs?v=29';
 import {toriiCrossbeamGeometry,toriiNukiWedges,sleevedToriiPost} from './torii-crossbeam-geometry.mjs';
 
+// Each gate shares one 32 × 28 texel tile. Two wrapped 16 × 24 strips for
+// the posts, then four 32-texel profiles for the nuki. Pixel-space origins
+// follow the gate through the fresh and weathered instance cohorts.
+export const TIMBER_ATLAS=Object.freeze({width:1024,height:448,tileWidth:32,tileHeight:28});
+export function timberOrigin(gate,side=0){
+  const {width,tileWidth,tileHeight}=TIMBER_ATLAS,cols=width/tileWidth;
+  return [(gate%cols)*tileWidth+(side>0?16:0),Math.floor(gate/cols)*tileHeight];
+}
+
 // Refines the original Inari-torii construction at its actual small-gate scale.
 // Materials are inherited; architecture elsewhere is left intact.
-export function buildSenbon(root,legacy,spatial,surfaceHeight,colliders,emitters=[]){
-  const s=routeSpec.senbon,black=[],beams=[],finishes=toriiMaterials(legacy,{separateInk:true,smallGate:true});
-  const hangLamp=senbonLanterns(root,legacy,emitters);
+export function buildSenbon(root,legacy,spatial,surfaceHeight,colliders,emitters=[],light=null){
+  const s=routeSpec.senbon,black=[],beams=[],finishes=toriiMaterials(legacy,{separateInk:true,smallGate:true,light});
+  const hangLamp=senbonLanterns(root,legacy,emitters,light?.washi);
   function box(w,h,d,x,y,z,collection){
     const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);collection.push(g);
   }
@@ -29,10 +38,15 @@ export function buildSenbon(root,legacy,spatial,surfaceHeight,colliders,emitters
   box(.14,.25,.12,0,s.height-.34,0,beams);
   black.push(toriiCrossbeamGeometry({width:s.beamWidth,height:.10,depth:.22,centerY:s.height-.05,segments:4,endRise:.075}));
   const blackGeo=mergeGeometries(black),beamGeo=mergeGeometries(beams);
-  // In the source image grain runs vertically. Turn it along the nuki
-  // and shimaki and keep the posts at the original longitudinal scale.
+  // Metric coordinates keep the same surface grain on the short ends,
+  // broad face and underside. Run the grain along the lintel on every face.
   const beamUV=beamGeo.attributes.uv;
-  for(let i=0;i<beamUV.count;i++)beamUV.setXY(i,beamUV.getY(i),beamUV.getX(i));
+  const {position,normal}=beamGeo.attributes;
+  for(let i=0;i<beamUV.count;i++){
+    const a=Math.abs(normal.getY(i))>.5?position.getZ(i):position.getY(i);
+    const b=Math.abs(normal.getX(i))>.5?position.getZ(i):position.getX(i);
+    beamUV.setXY(i,a/.52,b/1.21);
+  }
   beams.forEach(g=>g.dispose());
   black.forEach(g=>g.dispose());
   // Original column maps stay on columns; beam UVs use a separate wood finish.
@@ -59,35 +73,42 @@ export function buildSenbon(root,legacy,spatial,surfaceHeight,colliders,emitters
       const sy=Math.max(scale*(1+(variation.height-1)*.62),(Math.max(groundCenter,groundLeft,groundRight)-y+1.9)/s.crossbarUnderside);
       const m=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw),new THREE.Vector3(sx,sy,variation.depth));
       const trim=headerTrim(poses[i],yaw,sx,s.beamWidth/2);
+      const gate=mats.length;
       mats.push({m,trim});
       const thickness=(s.entrancePillarDiameters[i]??s.pillarDiameter)/s.pillarDiameter;
-      ink.push({m,thickness,...initialToriiInscriptionProfile(mats.length-1)});
+      // The fork photo shows 奉 and 納 on the three heavier entrance
+      // pairs. Keep the tall inscriptions on their backs and in the tunnel.
+      ink.push({m,thickness,...initialToriiInscriptionProfile(mats.length-1),portal:i<s.entrancePillarDiameters.length});
       const footRadius=.083*thickness*Math.max(sx,variation.depth);
       minimumClearWidth=Math.min(minimumClearWidth,s.pillarCenters*sx-2*footRadius);
       if([.115,.35,.59,.84].some(t=>i===Math.round((stations.length-1)*t))){
         hangLamp(m,index,s.pillarCenters/2,s.crossbarUnderside);
       }
-      (variation.weathered?weathered:fresh).push({m,variation,thickness,trim});
+      (variation.weathered?weathered:fresh).push({m,variation,thickness,trim,gate});
       for(const side of [-1,1]){
         const offset=side*s.pillarCenters*.5*sx;
         colliders.push({type:'cylinder',args:[x+Math.cos(yaw)*offset,z-Math.sin(yaw)*offset,footRadius,y,y+s.height*sy,'senbon_torii']});
       }
     });
   });
-  const posts=list=>list.flatMap(({m,variation,thickness})=>[-1,1].map(side=>({
-    m:m.clone().multiply(new THREE.Matrix4().makeTranslation(side*s.pillarCenters/2,0,0)).scale(new THREE.Vector3(thickness,1,thickness)),variation
+  const posts=list=>list.flatMap(({m,variation,thickness,gate})=>[-1,1].map(side=>({
+    m:m.clone().multiply(new THREE.Matrix4().makeTranslation(side*s.pillarCenters/2,0,0)).scale(new THREE.Vector3(thickness,1,thickness)),variation,gate,side
   })));
   const freshPosts=posts(fresh),weatheredPosts=posts(weathered);
   const lacquer=legacy.materials.blackNemakiMat;
   const batches=[
-    [redGeo,finishes.fresh,freshPosts],[redGeo,finishes.weathered,weatheredPosts],
+    [redGeo,finishes.fresh,freshPosts],[redGeo.clone(),finishes.weathered,weatheredPosts],
     [beamGeo,finishes.beam,[...fresh,...weathered]],[blackGeo,finishes.cap??lacquer,mats],
-    [baseGeo,finishes.sleeve??lacquer,[...freshPosts,...weatheredPosts].map(({m})=>({m}))]
+    [baseGeo,finishes.sleeve??lacquer,[...freshPosts,...weatheredPosts].map(({m,gate,side})=>({m,gate,side}))]
   ];
   for(const [geometry,material,list] of batches){
     if(geometry===beamGeo||geometry===blackGeo){
       const trims=new Float32Array(list.flatMap(({trim})=>trim));
       geometry.setAttribute('headerTrim',new THREE.InstancedBufferAttribute(trims,3));
+    }
+    if(geometry!==blackGeo){
+      const origins=list.flatMap(({gate,side})=>timberOrigin(gate,side));
+      geometry.setAttribute('timberOrigin',new THREE.InstancedBufferAttribute(new Float32Array(origins),2));
     }
     const mesh=new THREE.InstancedMesh(geometry,material,list.length);
     list.forEach(({m,variation},i)=>{

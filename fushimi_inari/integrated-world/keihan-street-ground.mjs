@@ -74,6 +74,8 @@ export function finishCrossingShoulders(geometry,features){
   pharmacy[3][0]+133.853,pharmacy[3][2]+3.651)<.03;
  const turn=features.paths?.find(p=>p.id==='way/57832384')?.points?.[0];
  const north=turn&&Math.hypot(turn[0]+157.252,turn[2]+85.95)<.02;
+ const far=features.paths?.find(p=>p.id==='way/57832384')?.points?.[3];
+ const end=far&&Math.hypot(far[0]+157.024,far[2]+264.428)<.02?-264.36:-151.62;
  const hasStation=southStreet?.some(([x,,z])=>Math.hypot(x+157.1,z-55.4)<.12)
   &&counter?.length===5&&Math.hypot(counter[0][0]+153.43,counter[0][2]-56.016)<.01;
  const sweets=features.buildings?.find(b=>b.id==='way/305213542')?.points?.[0];
@@ -92,10 +94,13 @@ export function finishCrossingShoulders(geometry,features){
     weight.setX(i,Math.max(weight.getX(i),step,southWall));
     continue;
    }
-   if(north&&z<-71&&z>-154){
-    const shoulders=band(x,-162.26,-152.54)*band(z,-151.62,-75.51);
+   if(north&&z<-71&&z>end-2){
+    const shoulders=band(x,-162.26,-152.54)*band(z,end,-75.51);
+    // Hardstanding at the two deep setbacks. The narrow residences keep
+    // their private gardens behind the shop line.
+    const bays=band(x,-164.43,-149.57)*Math.max(band(z,-207.98,-165.63),band(z,-154.7,-144.1),band(z,-260.22,-232.14));
     const corner=band(x,-175,-152)*band(z,-90.19,-80.02);
-    weight.setX(i,Math.max(weight.getX(i),shoulders,corner));
+    weight.setX(i,Math.max(weight.getX(i),shoulders,corner,bays));
     continue;
    }
    if(!hasStation||x< -166||z<13||z>115)continue;

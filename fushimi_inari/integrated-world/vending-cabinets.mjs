@@ -10,6 +10,7 @@ export function streetMachines(assembly){
  }
  add(assembly?.inariParking?.drinkMachine,'coffee');
  add(assembly?.inariStationFrontage?.drinkMachine,'mio');
+ for(const item of assembly?.hommachiShops?.machines??[])add(item,'street');
  for(const item of assembly?.keihanStreetContext?.hommachiMachines??[])add(item,'twodown');
  return result;
 }

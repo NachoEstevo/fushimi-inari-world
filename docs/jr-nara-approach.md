@@ -25,7 +25,9 @@ The [separate paid lot](https://www.openstreetmap.org/way/1325613474) is north o
 
 At the junction north of the pharmacy, the [walk towards Kyoto Bank](https://www.youtube.com/watch?v=a_-ufM9-wIo&t=345s) fixes the four zebra stripes on the north arm. The pale plus sign, two dark vending machines, twin globes and the street plate help distinguish this corner from the crossing at the station. We used the [opposite approach](https://www.youtube.com/watch?v=pzqrZKD0eR8&t=236s) and an October 2024 panorama to estimate positions. Surface markings follow the local grade. The concrete bases of all 40 railway supports clear the mapped roads, including the narrow [alley beside the north tracks](https://www.openstreetmap.org/way/223276739).
 
-See also the [station street detail notes](inari-street-details.md), [shops on the approach](keihan-merchants.md) and the [turn towards Omotesandō](omotesando-approach.md).
+The lime public phone stands beside the post box at the edge of the forecourt. The [station photographs](https://townphoto.net/kyoto/fushimiinari.html) locate the cabinet. The [NTT West catalogue](https://www.ntt-west.co.jp/ptd/mag_public/kind.html) helped identify the layout of the handset, sloping keypad, coin return and display. The cord, paint wear and hardware are approximations. The phone and the post box are scenery.
+
+Continue [north through Hommachi](hommachi-north.md) from the bank junction. See also the [station street detail notes](inari-street-details.md), [shops on the approach](keihan-merchants.md) and the [turn towards Omotesandō](omotesando-approach.md).
 
 ## Light, depth and materials
 

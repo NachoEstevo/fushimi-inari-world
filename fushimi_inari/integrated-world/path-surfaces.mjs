@@ -1,12 +1,13 @@
+import {fitOkushaReturn,okushaReturnWay} from './okusha-return.mjs';
 import {pathWidth,isRestricted} from '../geography/geo-core.mjs';
-import {hommachiJunction,cornerSegment,cornerGrade} from './hommachi-junction.mjs';
+import {hommachiJunction,cornerSegment,cornerGrade,driveGrade,tieHommachiDrives} from './hommachi-junction.mjs';
 import {pathSampler} from './spatial.mjs';
 import {stairProfile,inferredTreads,mappedTreads,sampledStairAlignment} from './stair-profile.mjs?v=13';
 import {senbonEntranceGrades} from './senbon-entrance-grade.mjs';
 
 // Reviewed shrine approach, twin tunnels and Okusha court only. Street owners
 // rely on their historical sampling for mouth seals, finish and collision data.
-const sourceCornerPaths=new Set(['way/105449724','way/260121354','way/260121328','way/377968455','way/301527759','way/301527762']);
+const sourceCornerPaths=new Set([okushaReturnWay,'way/105449724','way/260121354','way/260121328','way/377968455','way/301527759','way/301527762']);
 
 export function makePathSurfaces(features,ground){
   const entranceGrade=senbonEntranceGrades(features.paths,ground);
@@ -51,6 +52,8 @@ export function makePathSurfaces(features,ground){
         distance+=run;
       }
     }
+    const court=path.id===okushaReturnWay&&fitOkushaReturn(mappedSegments,ground);
+    if(court)stats.okushaReturn=court;
     const count=resolved?.length??(stair?profile.count:mappedSegments.length||Math.ceil(length/1.5));
     if(stair){
       const maxRise=Math.max(...resolved.map(t=>t.rise)),minimumRun=Math.min(...resolved.map(t=>Math.hypot(t.b[0]-t.a[0],t.b[2]-t.a[2])));
@@ -85,6 +88,13 @@ export function makePathSurfaces(features,ground){
       const segment={a,b,ya,yb,width,kind,stair,rise,lowApproach,curbLip:lowApproach ? .01 : .025,
         riserAt:tread?.riserAt??(stair?(h1>=h0?'a':'b'):null),
         id:path.id,profileStatus:profile?.status,distance:tread?.distance??i*length/count,handrail:stair&&path.tags.handrail==='yes'};
+      if(court&&tread?.level!=null){
+        segment.ya=segment.yb=tread.level+surfaceOffset;
+        if(tread.rise>0){
+          segment.rise=tread.rise;segment.stair=true;segment.profileStatus='inferred';
+          if(!segments.at(-1)?.stair)segment.startCap=true;
+        }
+      }
       if(corner!=null&&cornerSegment(segment)){
         segment.hommachiLevel=corner;
         // The two little pedestrian connectors run across active asphalt.
@@ -98,16 +108,7 @@ export function makePathSurfaces(features,ground){
         }
     }
   }
-  // The two directions of Hommachi share a crown at the car park.
-  // Carry it across the 3 m half-road, then regain the surveyed driveway
-  // grade in 10.5 m. Both collision sampling and paving read these heights.
-  const drive=segments.filter(s=>s.id==='way/626313863'&&s.distance<13.48);
-  if(drive.length===9&&Math.hypot(drive[0].a[0]+157.198,drive[0].a[2]-31.926,
-    drive[8].b[0]+143.727,drive[8].b[2]-31.234)<.02){
-    const start=drive[0].ya,end=drive[8].yb;
-    const at=i=>start+(end-start)*Math.max(0,i-2)/7;
-    drive.forEach((s,i)=>{s.ya=at(i);s.yb=at(i+1);});
-  }
+  tieHommachiDrives(segments);
   function sample(x,z){
     let best=null;
     for(const s of cells.get(`${Math.floor(x/size)},${Math.floor(z/size)}`)??[]){
@@ -125,6 +126,8 @@ export function makePathSurfaces(features,ground){
     }
     const level=best?.segment.hommachiLevel;
     if(level!=null)best.height=cornerGrade(x,z,best.height,level);
+    const bank=best?.segment.hommachiBank;
+    if(bank)best.height=driveGrade(x,z,best.height,bank);
     return best;
   }
   function edgeCovered(x,z,y,pathId){

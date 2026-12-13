@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createInariStationArrivalSpec} from './inari-station-arrival-spec.mjs';
 import {omotesandoArrivalLayoutR94} from './omotesando-arrival-r94.mjs';
 import {clipConvex,subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
+import {finishRoadSurface} from './street-finish.mjs';
 import {dressInariSteps} from './nara-street-stair.mjs';
 import {pathOffset} from './path-frame.mjs';
 
@@ -79,7 +80,7 @@ export function inariStationRouteLayout(features,surfaces,spec=createInariStatio
  return {spec,arrival,portions,local,relative,roadHeight,surfaceHeight,routePoints,stair:{count,rise:stepRise,run:stepRun},ramp:{slope:rampSlope,run:9.3,width:1.2},sidewalk:{width:1.4,south,north},streetAt,rect,roadTops};
 }
 
-export function buildInariStationRoute(root,features,surfaces,materials={},colliders=[],spec=createInariStationArrivalSpec(features,surfaces)){
+export function buildInariStationRoute(root,features,surfaces,streetFinish,colliders=[],spec=createInariStationArrivalSpec(features,surfaces)){
  const name='JR Inari east exit and real street route',old=root.getObjectByName(name);if(old)return {group:old,...old.userData};
  const layout=inariStationRouteLayout(features,surfaces,spec);if(!layout)return {built:false,reason:'station or existing street contract missing',builtIds:[]};
  const group=new THREE.Group();group.name=name;
@@ -131,6 +132,7 @@ export function buildInariStationRoute(root,features,surfaces,materials={},colli
  for(const [mat,parts]of batches){
   const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());
   if(mat===concrete)dressInariSteps(geometry,mat,layout);
+  if(mat===asphalt)finishRoadSurface(geometry,mat,streetFinish);
   const mesh=new THREE.Mesh(geometry,mat);
   mesh.name=mat===asphalt?'Street margin missing pavement':mat===concrete?'Exit landing three steps and south ramp':
    mat===red?'Observed red exterior handrails':mat===metal?'Exterior secondary handrails':'Ramp tactile warning';

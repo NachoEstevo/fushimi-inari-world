@@ -4,18 +4,18 @@ import {partitionStationStreetTops} from './station-street-path-ownership.mjs';
 import * as THREE from 'three';
 import {omotesandoContextSpecR95} from './omotesando-context-r95.mjs';
 import {spatialMeshWork} from './spatial-mesh.mjs';
-import {cornerGrade} from './hommachi-junction.mjs';
+import {cornerGrade,driveGrade} from './hommachi-junction.mjs';
 import {finishRoadSurface} from './street-finish.mjs';
 import {pathFrame,pathFootprint} from './path-frame.mjs?v=10';
 import {fineGranite,senbonPaving} from './surface-materials.mjs';
 import {myobuStones,myobuWay} from './myobu-stones.mjs';
-import {senbonFork,senbonRibbon} from './senbon-fork.mjs';
+import {senbonFork,senbonRibbon,senbonLightUV} from './senbon-fork.mjs';
 import {senbonGravel,senbonDrain} from './senbon-aggregate.mjs';
 import {omotesandoPaving} from './omotesando-paving.mjs';
 import {outsideArrival} from './okusha-arrival.mjs';
 import {mountainStep,stairCoping} from './mountain-steps.mjs';
 import {terrainSkinDepth} from './terrain-triangles.mjs?v=99-release';
-import {isMountainPathSegment,mountainShoulder,mountainPathUV} from './mountain-path-layout.mjs';
+import {isMountainPathSegment,mountainKerbWidth,mountainShoulder,mountainPathUV} from './mountain-path-layout.mjs';
 import {mountainPathMaterials} from './mountain-path-materials.mjs';
 import {partitionOkushaPathTrianglesR95} from './okusha-path-junction-r95.mjs';
 import {subtractConvex} from './entrance-area-surfaces-layout.mjs';
@@ -52,10 +52,10 @@ export function buildPathMeshes(network,legacy,ground,streetFinish){
   const work=pathMeshWork(network,legacy,ground,streetFinish);let next=work.next();
   while(!next.done)next=work.next();return next.value;
 }
-export async function buildPathMeshesAsync(network,legacy,ground,{streetFinish,yieldWork,now=()=>performance.now(),budgetMs=32,onStage=()=>{}}={}){
+export async function buildPathMeshesAsync(network,legacy,ground,{streetFinish,deriveNormals=false,yieldWork,now=()=>performance.now(),budgetMs=32,onStage=()=>{}}={}){
   if(typeof yieldWork!=='function')throw new TypeError('Path preparation requires yieldWork');
   if(!(budgetMs>0&&budgetMs<=32))throw new RangeError('Path preparation budget must be between 0 and 32 ms');
-  const work=pathMeshWork(network,legacy,ground,streetFinish);let start=now(),next=work.next();
+  const work=pathMeshWork(network,legacy,ground,streetFinish,deriveNormals);let start=now(),next=work.next();
   while(!next.done){
     if(next.value)onStage(next.value);
     if(now()-start>=budgetMs){await yieldWork();start=now();}
@@ -79,7 +79,7 @@ const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const up=(p,h)=>[p[0],p[1]+h,p[2]];
 // Keep material ownership, interpolation and sampling identical. The async
 // caller yields between strips and the existing atomic partition stages.
-function* pathMeshWork(network,legacy,sourceGround,streetFinish){
+function* pathMeshWork(network,legacy,sourceGround,streetFinish,deriveNormals=false){
   const ground=recentGround(sourceGround);
   const trailSoil=network.renderedFloor?(x,z)=>{
     const height=network.renderedFloor(x,z);
@@ -101,6 +101,7 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish){
     (s.a[0]<120||s.id==='way/1385048220'||s.id==='way/105449724')?'precinct':s.kind;
   const fork=senbonFork(network.segments);
   fork?.landing(buckets,quad);
+  network.myobuTurn?.emit(buckets,quad,fork);
   if(network.senbonCrossing){
     const {tops,walls}=network.senbonCrossing;
     buckets.precinct.push(...tops);buckets.edge.push(...walls);
@@ -113,6 +114,7 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish){
     const {prev,next,startNormal,endNormal}=pathFrame(network.segments,index);
     const point=(p,y,offset)=>{
       const n=p===s.a?startNormal:endNormal,x=p[0]+n[0]*offset,z=p[2]+n[1]*offset;
+      if(s.hommachiBank)y=driveGrade(x,z,y,s.hommachiBank);
       return [x,s.hommachiLevel!=null?cornerGrade(x,z,y,s.hommachiLevel):y,z];
     };
     const senbon=['way/260121328','way/377968455'].includes(s.id);
@@ -168,10 +170,13 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish){
         buckets.edge.push(...network.partitionApronEdgesR100(vertices,s));
       };
       const bank=mountain?trailSoil:ground;
-      const foot=p=>[p[0],Math.min(p[1]-.30,bank(p[0],p[2])-.20),p[2]];
+      // Allow for the dip at a terrain diagonal between two foot samples.
+      const renderedBank=mountain&&!s.squareEnds&&!!network.renderedFloor;
+      const depth=renderedBank ? terrainSkinDepth+.26 : .20;
+      const foot=p=>[p[0],Math.min(p[1]-.30,bank(p[0],p[2])-depth),p[2]];
       for(const side of [-1,1]){
         if(s.openSouthEdge&&side<0)continue;
-        const inner=side*s.width/2,outer=inner+side*.13;
+        const inner=side*s.width/2,outer=inner+side*mountainKerbWidth;
         const innerA=point(s.a,s.ya,inner),innerB=point(s.b,s.yb,inner),outerA=point(s.a,s.ya,outer),outerB=point(s.b,s.yb,outer);
         for(let part=0;part<cuts;part++){
           yield;
@@ -192,7 +197,7 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish){
           // whole strip conservatively if either end meets that branch.
           if((mountain||s.accessJunction)&&[a,b].some(p=>network.edgeCovered(p[0],p[2],p[1],s.id)))continue;
           let cap;
-          if(mountain&&s.stair)cap=stairCoping({s,prev,next,a,b,oa,ob,side,part,cuts,len,lip},buckets,quad);
+          if(mountain&&s.stair)cap=stairCoping({s,prev:s.startCap?null:prev,next,a,b,oa,ob,side,part,cuts,len,lip},buckets,quad);
           else{
             const top=[up(a,lip),up(b,lip),up(ob,lip),up(oa,lip)];
             cap=[top[3],top[2]];
@@ -205,8 +210,9 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish){
             if(side>0)wall.reverse();
             quad(buckets.mountainRetaining,...wall);detail.retainingFaces++;
           }else curbQuad(foot(oa),foot(ob),up(ob,lip),up(oa,lip));
-          // Narrow, uneven earth shoulder on mountain paths, below the curb.
-          if(s.ya>55&&!senbon&&s.id!==myobuWay&&!network.omitEarthShoulder?.(s,side)){
+          // The rendered forest floor already reaches the stone face.
+          // A separate gravel ribbon would cut through every change of slope.
+          if(!renderedBank&&s.ya>55&&!senbon&&s.id!==myobuWay&&!network.omitEarthShoulder?.(s,side)){
             const spread=.28+.10*Math.sin(s.distance*1.73+side);
             if(mountain){
               const na=lerp(startNormal,endNormal,part/cuts),nb=lerp(startNormal,endNormal,(part+1)/cuts);
@@ -272,7 +278,9 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish){
     const vertices=sourceKeys.length===1?bucket:buckets[sourceKeys[0]].concat(buckets[sourceKeys[1]]);
     if(!vertices.length)continue;
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-    geo.computeVertexNormals();
+    // Already-mapped ribbons can skip the normal buffer entirely. For
+    // curbs and risers without UVs, retain it only through projection.
+    if(!deriveNormals||sourceKeys.some(source=>!uvBuckets[source]))geo.computeVertexNormals();
     const uv=[];
     let offset=0;
     for(const source of sourceKeys){
@@ -288,7 +296,16 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish){
     }
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     const material=materials[key].clone();material.side=THREE.DoubleSide;
+    // Derivatives recover the same face normal as the unindexed triangle
+    // list. The renderer can share a corner across slopes and hard edges.
+    if(deriveNormals){material.flatShading=true;geo.deleteAttribute('normal');}
     if(key==='street')finishRoadSurface(geo,material,streetFinish);
+    if(fork&&(key==='senbon'||key==='senbonGravel')){
+      const light=new Float32Array(uv.length);
+      for(let i=0;i<uv.length;i+=2)light.set(senbonLightUV(uv[i],uv[i+1],key==='senbonGravel'),i);
+      geo.setAttribute('uv1',new THREE.BufferAttribute(light,2));
+      material.userData.senbonFloor=key;
+    }
     if(key==='senbonGravel'&&myobu){myobu.shade(geo);material.vertexColors=true;}
     const cells=yield* spatialMeshWork(geo,material);if(key==='omotesando'){cells.name='Omotesando central slab ribbon';cells.userData={sourcePath:omotesandoContextSpecR95.path,visualWidth:omotesandoContextSpecR95.centralSlabWidth,publicWidth:omotesandoContextSpecR95.totalMappedWidth};}group.add(cells);geo.dispose();
   }

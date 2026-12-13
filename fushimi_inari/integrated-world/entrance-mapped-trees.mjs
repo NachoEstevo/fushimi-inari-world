@@ -2,6 +2,7 @@ import {textureStreaming} from './texture-streaming.mjs?v=repair-20261025b';
 import * as THREE from 'three';
 import {pathWidth} from '../geography/geo-core.mjs';
 import {evergreenCanopy} from './evergreen-canopy.mjs';
+import {guardhousePines} from './omotesando-guardhouse-garden.mjs';
 
 function mappedPineNeedleTexture(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
@@ -24,6 +25,8 @@ function mappedPineNeedleTexture(){
 // Exact OSM roots, inferred mature crowns. No new islands, lawn or forest fill.
 export function buildEntranceMappedTrees(root,data,features,surfaces,colliders){
   const nodes=(data.greenery??[]).filter(n=>n.tags?.natural==='tree'&&n.point);
+  const court=guardhousePines(features),leafTints=[];
+  let reservedTints=0;
   const group=new THREE.Group();group.name='Mapped entrance specimen trees';
   const branches=[],crowns=[],pineCrowns=[],built=[],skipped=[],dummy=new THREE.Object3D();
   const barkMap=textureStreaming.load(new URL('../assets/textures/nanobanana/bark_mossy_roots_color.png',import.meta.url).href);
@@ -56,8 +59,11 @@ export function buildEntranceMappedTrees(root,data,features,surfaces,colliders){
     if(colliders.some(c=>c.type==='cylinder'&&['tree','forest_tree','mapped_entrance_tree'].includes(c.args.at(-1))&&Math.hypot(c.args[0]-x,c.args[1]-z)<1.2)){
       skipped.push({id:node.id,reason:'Existing detailed tree root within1.2m'});continue;
     }
-    const index=built.length,camphor=node.tags.species==='Cinnamomum camphora',pine=node.tags.genus==='Pinus';
-    const tagged=parseFloat(node.tags.height),height=Number.isFinite(tagged)&&tagged>2?tagged:camphor?9.4:7.3+(index%4)*.57;
+    const index=built.length,camphor=node.tags.species==='Cinnamomum camphora';
+    const tagged=parseFloat(node.tags.height),size=Number.isFinite(tagged)&&tagged>2?tagged:camphor?9.4:7.3+(index%4)*.57;
+    const pruned=!node.tags.genus&&!node.tags.species&&!node.tags.leaf_type&&!Number.isFinite(tagged)&&
+      court.find(p=>p.id===node.id&&Math.hypot(p.root[0]-x,p.root[1]-z)<.02);
+    const pine=node.tags.genus==='Pinus'||!!pruned,height=pruned?.height??size;
     const y=surfaces.terrainHeight(x,z);if(!Number.isFinite(y))throw Error('Nonfinite mapped tree ground '+node.id);
     let clearance=Infinity;
     for(const path of features.paths){
@@ -94,17 +100,21 @@ export function buildEntranceMappedTrees(root,data,features,surfaces,colliders){
       // Small deterministic asymmetry avoids identical crown lobes while
       // retaining the established broadleaf coverage and source root.
       const taper=.93+.08*Math.sin(k*2.1+index*.73);
+      leafTints.push(crowns.length+reservedTints);
       dummy.scale.set(spread*(.63+(k%2)*.1)*taper,height*.25,spread*(.56+(k%3)*.06)*taper);dummy.updateMatrix();crowns.push(dummy.matrix.clone());
     }
-    if(clearance>.12)colliders.push({type:'cylinder',args:[x,z,radius,y,y+height*.65,'mapped_entrance_tree']});
-    built.push({id:node.id,root:[x,y,z],height,heightSource:Number.isFinite(tagged)?'OSM height tag':'visual estimate',species:node.tags.species??node.tags.genus??'unspecified',appearance:pine?'mapped Pinus, photo-informed irregular branch tiers with radial needle cutouts':camphor?'mapped camphor, inferred dense pruned crown':'inferred dense pruned broadleaf crown',pathClearance:clearance,colliderRadius:clearance>.12?radius:0});
+    // The two changed crowns leave the mapped trunk clearance and colour
+    // sequence on all the other broadleaves intact.
+    if(pruned)reservedTints+=5;
+    if(clearance>.12)colliders.push({type:'cylinder',args:[x,z,radius,y,y+size*.65,'mapped_entrance_tree']});
+    built.push({id:node.id,root:[x,y,z],height,heightSource:Number.isFinite(tagged)?'OSM height tag':'visual estimate',species:node.tags.species??node.tags.genus??'unspecified',appearance:pruned?'TOTO 1723 and IMG_7599, inferred pruned pine':pine?'mapped Pinus, photo-informed irregular branch tiers with radial needle cutouts':camphor?'mapped camphor, inferred dense pruned crown':'inferred dense pruned broadleaf crown',pathClearance:clearance,colliderRadius:clearance>.12?radius:0});
   }
   if(branches.length){
     const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(.72,1,1,8),bark,branches.length);branches.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=mesh.receiveShadow=true;mesh.name='Mapped tree trunks and exposed branching';mesh.computeBoundingSphere();group.add(mesh);
   }
   if(crowns.length){
     const mesh=new THREE.InstancedMesh(crown.geometry,leaves,crowns.length),color=new THREE.Color();
-    crowns.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHSL(.24+(i%4)*.006,.10,.72+(i%5)*.035));});
+    crowns.forEach((m,i)=>{const t=leafTints[i];mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHSL(.24+(t%4)*.006,.10,.72+(t%5)*.035));});
     mesh.castShadow=false;mesh.receiveShadow=true;mesh.name='Mapped tree leafy crowns and open pine tiers';mesh.computeBoundingSphere();group.add(mesh);
   }
   if(pineCrowns.length){

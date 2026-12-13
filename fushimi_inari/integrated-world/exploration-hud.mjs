@@ -36,6 +36,7 @@ export function installExplorationHUD({camera,features,assembly,teleport,getRout
   select.value='romon';
   const groups=[
     ['Station approach',['keihan_platform','keihan_drinks','keihan_gate','keihan_food','inari_bridge','jr_crossing','hommachi_turn','urasando','inari_platform']],
+    ['Hommachi shops',['futaba','otani','haneikai','tanka']],
     ['Shrine',['omotesando_entry','romon','senbon','okusha']],
     ['Mountain',['kumataka','yotsu','kojingamine','west_view','sannomine','ninomine','summit','mitsurugi','gozendani']]
   ];

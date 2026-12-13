@@ -46,7 +46,7 @@ export function presentServing(person,order,model,stock){
   directGlance(rig,.043*attention,.018*attention);
   // Pull the wrist back over the inner edge before letting it drop.
   const withdraw=smooth(release,0,.55),approach=1-smooth(t,.12,.20);
-  deliver(root,reachOut,wafer.x-.10-(cold?.39:.33)*withdraw,wafer.y+.05-.118*smooth(withdraw,.36,1)+.035*approach,wafer.z-.085-(cold?.27:.21)*withdraw-.089*approach);
+  deliver(root,reachOut,wafer.x-.10-(cold?.39:.33)*withdraw,wafer.y+.05-.118*smooth(withdraw,.36,1)+.035*approach,wafer.z-.085-(cold?.27:.21)*withdraw-(cold?.089:.189)*approach);
   if(cold)support(root,guide,.143-.113*slide,1.096+.043*slide,.227+.056*slide);
   else support(root,guide,.24+.022*slide,1.134+.133*slide,.252+.04*slide);
   return true;

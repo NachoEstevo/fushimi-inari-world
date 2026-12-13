@@ -179,3 +179,61 @@ test('only a clear and equipped market stall can replace the arrival patrol',()=
  assert.equal(blocked.routes.length,1);
  assert.equal(blocked.vendors.length,0);
 });
+
+test('the attendant opens the folded hand for a reply and returns to rest without a jump',async t=>{
+ const assembly=makeAssembly(),vendors=['senbei','soft-serve','grill','ina'].map((kind,i)=>({
+  id:kind,kind,x:-280+2*i,y:2,z:-101,yaw:0
+ }));
+ assembly.keihanStreetContext={inaKiosk:{height:.91}};
+ const street=installKeihanStreetLife(assembly,{plan:{routes:[],vendors,omitted:[]},loadAsset:async name=>{
+  const data=fs.readFileSync(new URL(`../assets/models/visitors/${name}.glb`,import.meta.url));
+  return new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
+ }});
+ t.after(()=>street.dispose());
+ const camera={position:new THREE.Vector3(-277,3.65,-99)};
+ street.update(camera,0);await street.ready;street.update(camera,.05);
+ const hands=street.people.map(p=>p.bones[p.state.kind==='ina'||p.state.kind==='grill'?'Fist.R':'Fist.L'].bone);
+ const wrists=()=>hands.map(b=>b.getWorldPosition(new THREE.Vector3()));
+ const start=wrists();
+ for(const p of street.people)p.interaction.data.directAction();
+ let last=start;
+ for(let i=1;i<=76;i++){
+  street.update(camera,.05+i*.04);
+  const points=wrists();
+  for(const [j,v]of points.entries()){
+   assert.ok(v.distanceTo(last[j])<.048,'smooth wrist motion');
+   if(i===28)assert.ok(v.y>start[j].y+.029,'offer from the apron or tray');
+   if(i===76)assert.ok(v.distanceTo(start[j])<.015,'hands return to their idle position');
+  }
+  last=points;
+ }
+});
+
+test('the wrist clears a shoulder bag and the heavier steps have their own arm arc',async t=>{
+ const zones=['west-food-street-1','omotesando-west','east-food-street'];
+ const routes=zones.map((zone,i)=>({zone,points:Array.from({length:61},(_,j)=>[i*3.8,2,j*.2])}));
+ const assembly={root:new THREE.Group(),surfaces:{height:()=>2},walkHeight:()=>2,isWalkable:()=>true};
+ const street=installKeihanStreetLife(assembly,{plan:{routes,vendors:[],omitted:[]},loadAsset:async name=>{
+  const b=fs.readFileSync(new URL(`../assets/models/visitors/${name}.glb`,import.meta.url));
+  return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+ }});
+ t.after(()=>street.dispose());
+ const camera={position:new THREE.Vector3(0,3.65,-3)};
+ street.update(camera,0);await street.ready;
+ const samples=routes.map(()=>[[],[]]);
+ for(const p of street.people)Object.assign(p.state,{z:0,target:1,pause:0});
+ for(let i=1;i<=215;i++){
+  street.update(camera,i/60);
+  if(i<60)continue;
+  for(const p of street.people){
+   for(const [j,k]of ['Fist.L','Fist.R'].entries()){
+    const hand=p.bones[k].bone.getWorldPosition(new THREE.Vector3());
+    samples[p.index][j].push(hand.z-p.state.z);
+   }
+  }
+ }
+ const range=v=>Math.max(...v)-Math.min(...v);
+ const [walker,elder,bag]=samples.map(s=>s.map(range));
+ assert.ok(walker[1]>elder[1]+.04&&elder[1]>.10);
+ assert.ok(bag[0]>bag[1]+.035&&bag[1]>.09);
+});

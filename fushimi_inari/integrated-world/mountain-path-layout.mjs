@@ -1,9 +1,13 @@
+export const mountainKerbWidth=.13;
+
 // This pass starts beyond the Okusha approach. Keep the entrance, the twin
 // Senbon corridors and their authored arrival apron exactly as they were.
-// The envelope is an implementation boundary, not a surveyed precinct boundary.
+// Only the forest bend extends to 2 m from the end of the 1 m grid,
+// leaving space for the outer kerb and its supporting terrain samples.
 export function isMountainPathSegment(segment){
   if(segment.kind!=='stone'||['way/260121328','way/377968455'].includes(segment.id))return false;
-  return [segment.a,segment.b].every(p=>p[0]>=255&&p[0]<=1450&&p[2]>=-620&&p[2]<=360)
+  const north=segment.id==='way/1148288542' ? -628 : -620;
+  return [segment.a,segment.b].every(p=>p[0]>=255&&p[0]<=1450&&p[2]>=north&&p[2]<=360)
     &&Math.min(segment.ya,segment.yb)>=60;
 }
 

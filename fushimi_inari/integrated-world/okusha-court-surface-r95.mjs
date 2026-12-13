@@ -57,7 +57,19 @@ export function buildOkushaCourtSurfacesR95(court,features,materials,network=nul
   const border=[[-19,-10],[19,-10],[19,10],[-19,10]],walls=[],uv=[];
   for(let i=0;i<4;i++){
     const a=border[i],b=border[(i+1)%4];
-    for(const [x,y,z]of [[a[0],-.06,a[1]],[a[0],.14,a[1]],[b[0],-.06,b[1]],[a[0],.14,a[1]],[b[0],.14,b[1]],[b[0],-.06,b[1]]]){walls.push(x,y,z);uv.push((x+z)/1.5,y/1.5);}
+    // The terrain is locally cut below the approach. The original 6 cm
+    // skirt missed that cut, leaving daylight under the south corner.
+    let bottom=-.06;
+    if(network?.renderedFloor){
+      const c=Math.cos(court.rotation.y),s=Math.sin(court.rotation.y);
+      const count=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.5);
+      for(let j=0;j<=count;j++){
+        const u=a[0]+(b[0]-a[0])*j/count,v=a[1]+(b[1]-a[1])*j/count;
+        const y=network.renderedFloor(court.position.x+u*c+v*s,court.position.z+v*c-u*s);
+        if(Number.isFinite(y))bottom=Math.min(bottom,y-court.position.y-.127);
+      }
+    }
+    for(const [x,y,z]of [[a[0],bottom,a[1]],[a[0],.14,a[1]],[b[0],bottom,b[1]],[a[0],.14,a[1]],[b[0],.14,b[1]],[b[0],bottom,b[1]]]){walls.push(x,y,z);uv.push((x+z)/1.5,y/1.5);}
   }
   const wallGeo=new THREE.BufferGeometry();wallGeo.setAttribute('position',new THREE.Float32BufferAttribute(walls,3));wallGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));wallGeo.computeVertexNormals();
   const skirt=new THREE.Mesh(wallGeo,materials.gravelMat);skirt.name='Okusha existing apron perimeter closure';skirt.receiveShadow=true;court.add(skirt);

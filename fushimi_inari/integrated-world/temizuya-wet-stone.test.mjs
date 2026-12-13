@@ -3,6 +3,9 @@ import test from 'node:test';
 import * as THREE from 'three';
 import {lights} from 'three/tsl';
 import {batchStaticScene} from './spatial-static-batches.mjs';
+import {createPublicFloorQuery} from './public-walk-domain.mjs';
+import {temizuyaFooting} from './temizuya-details.mjs';
+import {SpatialCollisionWorld} from './collision.mjs';
 import {installTemizuyaWetStone} from './temizuya-wet-stone.mjs';
 
 function fixture(zone = 'temizuya') {
@@ -65,6 +68,40 @@ test('unrelated pavilions and missing basin geometry keep their original materia
   const {pavilion, deck, flagstone} = fixture();
   assert.equal(installTemizuyaWetStone(pavilion, null, flagstone), null);
   assert.equal(deck.material, flagstone);
+});
+
+test('the wet raised stone and four posts follow the rotated pavilion',()=>{
+  const {pavilion,flagstone,basin}=fixture();
+  const root=new THREE.Group();
+  const floor=40.782249;
+  pavilion.position.set(-11.9,floor,-14.04);
+  pavilion.rotation.y=-1.51;
+  root.add(pavilion);
+  const supports=[];
+  for(const x of [-2.1,2.1])for(const z of [-1.4,1.4]){
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,2.65,12),flagstone);
+    p.position.set(x,1.45,z);pavilion.add(p);supports.push(p);
+  }
+  const wet=installTemizuyaWetStone(pavilion,basin,flagstone);
+  const posts=temizuyaFooting(pavilion);
+  assert.equal(posts.length,4);
+  const world=new SpatialCollisionWorld(4);
+  for(const p of posts)world.addCylinder(...p.args);
+  for(const p of supports){
+    const {x,z}=p.getWorldPosition(new THREE.Vector3());
+    const stop=world.resolvePlayer(x+.01,floor+1.98,z);
+    assert.ok(Math.hypot(stop.x-x,stop.z-z)>.42);
+  }
+  const query=createPublicFloorQuery(THREE,root,{entryStoneMat:flagstone},{height:()=>floor});
+  for(const side of [-1,1]){
+    const {x,z}=pavilion.localToWorld(new THREE.Vector3(0,0,1.89*side));
+    assert.ok(Math.abs(query(x,z).point.y-floor-.28)<1e-5);
+    const clear=world.resolvePlayer(x,floor+1.98,z);
+    assert.ok(Math.hypot(clear.x-x,clear.z-z)<1e-6);
+    const out=pavilion.localToWorld(new THREE.Vector3(0,0,1.93*side));
+    assert.equal(query(out.x,out.z),null);
+  }
+  wet.dispose();
 });
 
 test('quality keeps the pavilion-local coordinates and material identity through static batching', () => {

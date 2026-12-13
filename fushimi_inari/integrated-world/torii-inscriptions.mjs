@@ -11,7 +11,7 @@ export const toriiInkAtlas=Object.freeze({width:2048,height:1024,columns:16,rows
 if(frontTileStart+16>toriiInkAtlas.columns*toriiInkAtlas.rows)throw new RangeError('Torii inscription atlas supports at most 24 records');
 // The vacant donor cells of date-only records hold explicitly generic group
 // labels for the inferred initial tunnel. They are not names of actual donors.
-const initialLabels=['奉納者一同','氏子有志','稲荷講中','参拝者一同','信者一同'];
+const initialLabels=['奉納者有志一同','氏子有志一同','稲荷講中有志','参拝者有志一同','信者有志一同'];
 const initialRecords=toriiInscriptionRecords.flatMap((record,index)=>!record.donorLines.length&&record.date?[index]:[]);
 export function initialToriiInscriptionProfile(index){
   const i=((index%initialRecords.length)+initialRecords.length)%initialRecords.length;
@@ -57,9 +57,9 @@ function verticalGlyphs(text){return [...text.replaceAll('（有）','㈲').repl
 function recordIndex(entry){return modulo(Number.isInteger(entry.recordIndex)?entry.recordIndex:Number.isInteger(entry.inscription)?entry.inscription:0,toriiInscriptionRecords.length);}
 export function toriiInkTile(entry,side,front){
   const record=recordIndex(entry),column=side===1?1:0;
-  // Initial Senbon has complete columns on both visible faces. The same
-  // collective/date tiles serve both sides; no second atlas or overlay mesh.
-  if(front&&entry.initial)return record*2+column;
+  // The fork portals carry the paired dedication on approach. Inside
+  // the tunnel both directions retain the original tall collective labels.
+  if(front&&entry.initial&&!entry.portal)return record*2+column;
   if(front){const style=Number.isInteger(entry.inkStyle)?modulo(entry.inkStyle,styles.length):record%styles.length;return frontTileStart+style*2+column;}
   // A date is always taken from this same source record. Legacy independently
   // selected dateInscription values cannot create an invented donor/date pair.
@@ -101,10 +101,11 @@ export function toriiInkPlacement(entry,side,front,small){
   const e=entry.m?.elements,px=Math.round((e?.[12]??0)*10),pz=Math.round((e?.[14]??0)*10);
   let n=Math.imul(px^Math.imul(pz,31)^Math.imul(recordIndex(entry)+1,8191)^Math.imul((entry.inkStyle??0)+1,131)^side,1597334677);
   n=(n^(n>>>16))>>>0;
-  const shortFront=front&&!entry.initial;
+  const shortFront=front&&(!entry.initial||entry.portal);
   const size=.94+(n%13)*.01,shift=(((n>>>8)%9)-4)*(shortFront?.007:.014);
-  const nominalLow=shortFront?(small?1.42:1.97):(small?.63:.86);
-  const nominalHigh=shortFront?nominalLow+(small?.30:.40):(small?1.55:2.12);
+  const tunnel=small&&entry.initial;
+  const nominalLow=shortFront?(tunnel?1.57:small?1.42:1.97):(small?.63:.86);
+  const nominalHigh=shortFront?nominalLow+(tunnel?.23:small?.30:.40):tunnel?1.78:small?1.55:2.12;
   const center=(nominalLow+nominalHigh)/2+shift,half=(nominalHigh-nominalLow)*size/2;
   return {low:center-half,high:center+half,size};
 }
@@ -120,6 +121,12 @@ function inkMaterial(){
     for(const glyph of layout.glyphs){
       ctx.font=`${layout.style.weight} ${glyph.size}px ${layout.style.font}`;
       ctx.save();ctx.translate(left+glyph.x,top+glyph.y);ctx.scale(1,layout.scaleY);
+      // Minute pen-to-pen variation in the inferred collective labels.
+      // Dates, observed donor text and directional marks remain literal.
+      if(layout.role==='donor'&&initialRecords.includes(Math.floor(tile/2))){
+        const stroke=Math.sin(glyph.y*3.24+tile*7.1);
+        ctx.rotate(.023*stroke);ctx.scale(1+.024*stroke,1-.035*stroke);
+      }
       if(glyph.rotate)ctx.rotate(Math.PI/2);
       ctx.fillText(glyph.char,0,0);ctx.restore();
     }
@@ -144,7 +151,8 @@ export function buildToriiInscriptions(root,entries,{halfSpan,bottomRadius,topRa
     if(tile<0)return;
     const {low,high,size}=toriiInkPlacement(entry,side,front,small);
     // A thicker post should not stretch the same painted character sideways.
-    const angle=(front&&!entry.initial?1.8:1.05)*size/Math.max(1,entry.thickness??1);
+    const span=front&&(!entry.initial||entry.portal)?1.8:small&&entry.initial?1.424:1.05;
+    const angle=span*size/Math.max(1,entry.thickness??1);
     // A six-segment curved patch's chord must remain outside the post, too:
     // moving just its vertices 2mm out lets thicker posts occlude the ink.
     const radius=y=>((bottomRadius+(topRadius-bottomRadius)*(y-bottomY)/(topY-bottomY))*(entry.thickness??1))/Math.cos(angle/12)+.001;

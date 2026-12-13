@@ -24,5 +24,15 @@ test('mountain curbs and shoulders sample each shared ground point once',()=>{
     assert.ok(group.userData.mountainPaths.retainingFaces>0&&group.userData.mountainPaths.groundedShoulders>0);
     assert.ok([...samples.values()].every(count=>count===1),'no point is resampled');
     assert.equal(document.body.dataset.mountainPaths,undefined,'diagnostics stay audit-only');
+    const soil={...network,renderedFloor:()=>99.5};
+    const built=buildPathMeshes(soil,{materials:{stoneMat:m,gravelMat:m,flagstoneMat:m,precinctPaving:m}},ground);
+    assert.equal(built.userData.mountainPaths.groundedShoulders,0,'no elevated gravel over rendered soil');
+    assert.equal(built.userData.mountainPaths.retainingFaces,group.userData.mountainPaths.retainingFaces);
+    let low=Infinity;
+    built.traverse(o=>{
+      const p=o.geometry?.attributes.position;
+      if(p)for(let i=0;i<p.count;i++)low=Math.min(low,p.getY(i));
+    });
+    assert.ok(low<=99.25,'walls reach beneath a 25 cm dip between foot samples');
   }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });

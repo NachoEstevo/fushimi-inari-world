@@ -32,7 +32,6 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
   dark:new THREE.MeshStandardMaterial({color:'#202822',roughness:.78}),
   metal:new THREE.MeshStandardMaterial({color:'#a6aeaa',metalness:.65,roughness:.38}),
   tactile:new THREE.MeshStandardMaterial({color:'#d7b544',roughness:.8}),
-  green:new THREE.MeshStandardMaterial({color:'#497546',metalness:.12,roughness:.62}),
   seat:new THREE.MeshStandardMaterial({color:'#3e657b',roughness:.92}),
   interior:new THREE.MeshStandardMaterial({color:'#dfded0',roughness:.88,emissive:'#b8b6a2',emissiveIntensity:.13}),
   glass:new THREE.MeshStandardMaterial({color:'#95b2b6',metalness:.05,roughness:.12,transparent:true,opacity:.15,side:THREE.DoubleSide,depthWrite:false}),
@@ -113,10 +112,12 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
  p.box(.83,.11,1.02,boothU,streetBase+.055,boothV,palette.dark);p.box(.87,.12,1.06,boothU,streetBase+2.16,boothV,palette.dark);
  p.box(.07,2.05,1.02,boothU-.38,streetBase+1.08,boothV,palette.dark);
  for(const side of [-1,1]){p.box(.07,2.05,.07,boothU+.38,streetBase+1.08,boothV+side*.47,palette.dark);p.box(.71,1.65,.022,boothU,streetBase+1.15,boothV+side*.47,palette.glass);}
- p.box(.18,.56,.35,boothU-.22,streetBase+1.18,boothV,palette.green);p.box(.08,.23,.20,boothU-.10,streetBase+1.25,boothV,palette.dark);p.box(.42,.07,.50,boothU-.05,streetBase+.86,boothV,palette.metal);
+ p.box(.42,.07,.50,boothU-.05,streetBase+.86,boothV,palette.metal);
  const boothWorld=spec.local(boothU,boothV);addCollider(...boothWorld,.87,1.06,spec.frame.yaw,spec.streetFloor,spec.streetFloor+2.22,'inari-source-phone');
  const postU=4.02,postV=-3.38;
- p.box(.12,.64,.12,postU,streetBase+.32,postV,palette.dark);p.box(.45,.63,.48,postU,streetBase+.96,postV,palette.red);p.box(.025,.045,.29,postU+.24,streetBase+1.12,postV,palette.dark);p.box(.027,.11,.29,postU+.245,streetBase+.92,postV,palette.fascia);
+ p.box(.12,.64,.12,postU,streetBase+.32,postV,palette.dark);p.box(.45,.63,.48,postU,streetBase+.96,postV,palette.red);
+ p.box(.056,.038,.465,postU+.239,streetBase+1.243,postV,palette.red);
+ p.box(.21,.036,.233,postU,streetBase+.018,postV,palette.dark);
  const postWorld=spec.local(postU,postV);addCollider(...postWorld,.48,.50,spec.frame.yaw,spec.streetFloor,spec.streetFloor+1.28,'inari-source-postbox');
  addCollider(...spec.local(5.086,2.703),.156,.713,spec.frame.yaw,spec.streetFloor,spec.streetFloor+2.13,'inari-station-guide');
  // The fitted surfaces now own the landing, treads and grouted hall floor.

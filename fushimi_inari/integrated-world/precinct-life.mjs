@@ -1,3 +1,4 @@
+import {ladleInteraction} from './temizuya-ladle.mjs';
 import {createStampHandleGeometry,createCommemorativeInkGeometry} from './reception-stamp-geometry.mjs';
 import * as THREE from 'three';
 import {installPrayerBells,installOkumiyaBells} from './prayer-bells.mjs';
@@ -49,13 +50,16 @@ export function installPrecinctLife(root,legacy,callbacks,offeringGrille,shrineB
     }});
   }
   const ladles=[];root.traverse(o=>{if(o.userData.ladle)ladles.push(o);});
+  const pouring=new Set();
   for(const ladle of ladles){
-    const activity=createActivity(2400),origin=ladle.position.clone();
-    const data={title:'Temizu · water ladle',description:'Lift the ladle, pour gently and return it to its rest. The basin is for purification, not drinking directly from the ladle.',actions:[{label:'Lift and pour water',run(){if(!activity.start(performance.now()))return 'Returning the ladle to its rest…';callbacks.water?.();return 'Lifting the ladle and pouring water.';}}]};
+    const data=ladleInteraction(ladle,pouring,callbacks);
     register(ladle,data);
-    updates.push({object:ladle,run:()=>{const t=activity.progress(performance.now()),lift=Math.sin(Math.PI*t);ladle.position.copy(origin);ladle.position.y+=lift*.22;ladle.rotation.z=lift*.55;}});
-    // The basin is easier to aim at than the narrow handle.
-    for(const target of legacy.interactables){if(target!==ladle&&target.parent===ladle.parent&&target.userData.interactable?.title.startsWith('Temizuya'))target.userData.interactable={...data,language:'en',note:'Interpretive activity in a reconstructed shrine.'};}
+    // Share the left cup’s aim point with the broad basin. Otherwise
+    // its closer stone edge can override the cup under the reticle.
+    for(const target of legacy.interactables){
+      if(target.parent===ladle.parent&&target.userData.interactable?.title.startsWith('Temizuya'))
+        target.userData.interactable={...data,language:'en',note:'Interpretive activity in a reconstructed shrine.'};
+    }
   }
   // Existing summit bell/rope meshes already belong to the original pavilions.
   const bells=[];root.traverse(o=>{if(o.geometry?.type==='SphereGeometry'&&o.geometry.parameters.radius===.22&&o.parent.children.some(c=>c.geometry?.parameters?.radiusTop===.055))bells.push(o);});
@@ -71,5 +75,11 @@ export function installPrecinctLife(root,legacy,callbacks,offeringGrille,shrineB
   const okumiya=legacy.interactables.find(o=>o.parent?.userData?.okumiyaDetail);
   const extra=[...shrineBells,installOkumiyaBells(okumiya?.parent)].filter(Boolean);
   updates.push(...extra);
-  return {update(camera){for(const update of updates){update.object.getWorldPosition(world);if(camera.position.distanceToSquared(world)<4900)update.run(camera);}},stats:{foxes:foxes.length,attendants:reception?1:0,ladles:ladles.length,bells:bells.length+(offeringGrille?9:0)+extra.reduce((sum,b)=>sum+(b.bellCount??1),0)}};
+  return {update(camera){
+    // Finish an active pour even after a jump to another part of the shrine.
+    if(pouring.size){
+      const now=performance.now();
+      for(const update of pouring)update(now,camera);
+    }
+    for(const update of updates){update.object.getWorldPosition(world);if(camera.position.distanceToSquared(world)<4900)update.run(camera);}},stats:{foxes:foxes.length,attendants:reception?1:0,ladles:ladles.length,bells:bells.length+(offeringGrille?9:0)+extra.reduce((sum,b)=>sum+(b.bellCount??1),0)}};
 }

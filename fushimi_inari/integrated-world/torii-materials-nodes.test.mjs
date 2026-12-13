@@ -21,6 +21,22 @@ test('torii paint suppresses inherited lacquer highlights without changing sourc
   source.dispose();map.dispose();normalMap.dispose();
 });
 
+test('mountain joinery reuses the cedar data without a tunnel light atlas or edits to shared wood',()=>{
+  const wood=new THREE.Texture(),map=new THREE.Texture(),normalMap=new THREE.Texture();
+  const source=new THREE.MeshPhysicalMaterial({map,normalMap});
+  const legacy={torii:{fresh:source,weathered:source},materials:{vermilionMat:source,blackNemakiMat:source}};
+  const result=toriiMaterials(legacy,{separateInk:true,mountainWood:wood});
+  for(const mat of [result.fresh,result.weathered,result.sleeve]){
+    assert.equal(mat.map,wood);assert.equal(mat.normalMap,normalMap);
+    const textures=new Set();
+    mat.colorNode.traverse(n=>{if(n.isTextureNode)textures.add(n.value);});
+    assert.deepEqual([...textures],[wood]);
+    assert.equal(mat.emissiveNode,null);
+  }
+  assert.equal(source.map,map);assert.equal(source.normalScale.x,1);
+  for(const part of [wood,map,normalMap,source,...Object.values(result)])part.dispose();
+});
+
 test('untextured torii retain red paint and alpha without creating invalid texture nodes',()=>{
   const source=new THREE.MeshStandardMaterial({color:0xd94816});
   const materials=toriiMaterials({torii:{fresh:source,weathered:source},materials:{vermilionMat:source}});

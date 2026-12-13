@@ -43,6 +43,30 @@ test('Keihan Omotesando branch turns south at Hommachi then east through the fir
  assert.equal(broken.keihan_omotesando,null);assert.ok(broken.keihan);assert.ok(broken.jr);
 });
 
+test('the optional shopping walk turns north, approaches Tanka from the road and leaves the default intact',()=>{
+ const a=setup(),base=buildStationApproachRoutes(a,features,terrain);
+ assert.equal('hommachi' in base,false);
+ a.spatial.byId={futaba:{},otani:{},haneikai:{},tanka:{target:[-156.12,36,-363.796]}};
+ const routes=buildStationApproachRoutes(a,features,terrain),{points,stops}=routes.hommachi;
+ assert.deepEqual(routes.keihan,base.keihan);
+ assert.deepEqual(routes.keihan_omotesando,base.keihan_omotesando);
+ assert.ok(stops.at(-1).includes('Tanka'));
+ for(const p of features.paths.find(q=>q.id==='way/57832384').points.slice(0,6)){
+  assert.ok(contains(points,p));
+ }
+ const [x,y,z]=points.at(-1);
+ assert.ok(Math.abs(x+157.239)<1e-6&&Math.abs(z+363.796)<1e-6);
+ assert.equal(y,floor(x,z));
+ assert.ok(points.at(-2)[0]>x&&Math.abs(points.at(-2)[2]-z)<1e-6);
+ assert.ok(points.every(p=>p[1]===floor(p[0],p[2])));
+ a.isWalkable=(_,z)=>z>-316;
+ const blocked=buildStationApproachRoutes(a,features,terrain);
+ assert.ok(!blocked.hommachi&&blocked.keihan);
+ a.isWalkable=()=>true;
+ delete a.spatial.byId.otani;
+ assert.ok(!buildStationApproachRoutes(a,features,terrain).hommachi);
+});
+
 test('authored corners and real mapped gate/Omotesando/Urasando connections survive densification',()=>{
  const a=setup(),r=buildStationApproachRoutes(a,features,terrain);
  for(const [key,station,approach]of [['keihan',a.keihanStation,a.keihanApproach],['jr',a.inariStation,a.inariStationRoute]]){

@@ -1,5 +1,5 @@
 // Offline, deterministic short-range visibility for timber, plaster and stone.
-// The browser only gets one quantized value per existing vertex. Metres, Y up.
+// Vertex visibility by default, or a paved receiver with two suns. Metres, Y up.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -88,7 +89,20 @@ struct Tree{
       float hit=f.v.dot(q)/det;if(hit>.002f&&hit<t)t=hit;
     }
   }
-  uint8_t visibility(const Probe& probe,const vector<V>& samples)const{
+  // The walkway sees both sides of the other lane. Integrate a small
+  // solar disc through the actual gaps, including the trimmed top beams.
+  uint8_t aperture(const Probe& probe,const vector<V>& disc)const{
+    const V p=probe.p+probe.n*.005f;
+    int count=0;
+    for(V d:disc){
+      V inv{inverse(d.x),inverse(d.y),inverse(d.z)};
+      float t=32.f;
+      trace(0,p,d,inv,t);
+      if(t==32.f)count++;
+    }
+    return uint8_t(std::round(count*255.f/disc.size()));
+  }
+  uint8_t visibility(const Probe& probe,const vector<V>& samples,bool pavement=false)const{
     V n=probe.n.normal();
     if(n.dot(n)<.9f)return 0;
     // Rotate a cosine-distributed spiral into the tangent plane. Keep
@@ -100,12 +114,12 @@ struct Tree{
     for(auto s:samples){
       V d=tangent*s.x+bitangent*s.y+n*s.z;
       V inv{inverse(d.x),inverse(d.y),inverse(d.z)};
-      float t=3.25f;
+      float t=pavement?5.f:3.25f;
       trace(0,p,d,inv,t);
       // Open sky is stronger than ground bounce. Light leaks around edges
       // and under eaves are local, never an imprint of a particular sun.
       const float w=1.f+.47f*d.y;
-      float distanceWeight=(1-t/3.25f)/(1+.93f*t);
+      float distanceWeight=pavement?(1-t/5.f)/(1+.29f*t):(1-t/3.25f)/(1+.93f*t);
       obscured+=distanceWeight*w;weight+=w;
     }
     float value=obscured/weight+.11f*std::max(0.f,-n.y);
@@ -114,8 +128,10 @@ struct Tree{
 };
 
 int main(int argc,char **argv){
-  if(argc!=4)return 2;
-  int rays=std::clamp(std::stoi(argv[3]),8,512);
+  if(argc!=4&&argc!=10)return 2;
+  const bool pavement=argc==10;
+  const int stride=pavement?3:1;
+  int rays=std::clamp(std::stoi(argv[3]),pavement?12:8,512);
   std::ifstream in(argv[1],std::ios::binary);
   std::array<uint32_t,2> counts;
   if(!in.read(reinterpret_cast<char*>(&counts),8)||counts[0]>5000000||counts[1]>15000000)return 3;
@@ -128,12 +144,26 @@ int main(int argc,char **argv){
     float r2=(i+.5f)/rays,r=std::sqrt(r2);double a=i*2.399963229728653;
     samples.push_back({r*float(std::cos(a)),r*float(std::sin(a)),std::sqrt(1-r2)});
   }
-  vector<uint8_t> bytes(probes.size());
+  std::array<vector<V>,2> discs;
+  if(pavement)for(int j=0;j<2;j++){
+    char** xyz=argv+4+j*3;
+    V sun=V{std::stof(xyz[0]),std::stof(xyz[1]),std::stof(xyz[2])}.normal();
+    V axis=sun.cross({0,1,0}).normal(),up=axis.cross(sun);
+    for(int i=0;i<12;i++){
+      V s=samples[i];
+      float scale=.005f*std::sqrt(rays/12.f);
+      discs[j].push_back((sun+(axis*s.x+up*s.y)*scale).normal());
+    }
+  }
+  vector<uint8_t> bytes(probes.size()*stride);
   std::atomic<size_t> first{0};vector<std::thread> jobs;
   for(unsigned k=0;k<std::clamp(std::thread::hardware_concurrency(),1u,6u);k++)jobs.emplace_back([&](){
     while(true){
       size_t b=first.fetch_add(64);if(b>=probes.size())break;
-      for(size_t i=b;i<std::min(b+64,probes.size());i++)bytes[i]=scene.visibility(probes[i],samples);
+      for(size_t i=b;i<std::min(b+64,probes.size());i++){
+        bytes[i*stride]=scene.visibility(probes[i],samples,pavement);
+        if(pavement)for(int j=0;j<2;j++)bytes[i*stride+1+j]=scene.aperture(probes[i],discs[j]);
+      }
     }
   });
   for(auto& job:jobs)job.join();

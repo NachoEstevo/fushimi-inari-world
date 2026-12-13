@@ -3,7 +3,7 @@ import {makeKeihanStreetGroundMask} from './keihan-street-ground.mjs';
 
 // World metres. Keep a neutral border for clamp-to-edge samples beyond the
 // town. UV1 carries the street field and UV0 repeats aggregate every 4 m.
-export const roadField={x:-364,z:-184,width:320,depth:368,scale:4};
+export const roadField={x:-364,z:-396,width:320,depth:580,scale:4};
 export function streetSignature(layout){
  if(!layout)return null;
  let h=2166136261;
@@ -19,7 +19,7 @@ export async function loadStreetFinish(features){
  const matching=streetSignature(makeKeihanStreetGroundMask(features))==='91398a07';
  const [aggregate,field,ballast,relief]=await Promise.all([
   loader.loadAsync(new URL('../assets/textures/streets/asphalt-04.webp',import.meta.url).href).catch(()=>null),
-  matching?loader.loadAsync(new URL('../assets/textures/streets/approach-v1.webp',import.meta.url).href).catch(()=>null):null,
+  matching?loader.loadAsync(new URL('../assets/textures/streets/approach-v1.webp?v=han-eikai-580',import.meta.url).href).catch(()=>null):null,
   loader.loadAsync(new URL('../assets/textures/streets/ballast-diff.webp',import.meta.url).href).catch(()=>null),
   loader.loadAsync(new URL('../assets/textures/streets/ballast-nor_gl.webp',import.meta.url).href).catch(()=>null)
  ]);

@@ -1,3 +1,4 @@
+import {apronGrid} from './kyoto-aprons.mjs';
 import {roadField} from './street-finish.mjs';
 import {Fn,If,texture,vec2,vec3,float,mix,smoothstep,max,dot,floor,materialColor,materialNormal,normalView} from 'three/tsl';
 import {makeKeihanStreetGroundMask,finishCrossingShoulders} from './keihan-street-ground.mjs';
@@ -39,7 +40,19 @@ export function sampleStreetField(field,coordinates=terrainXZ){
  })();
 }
 
-export function blendKeihanStreetGround(geometry,material,features,maps){
+export function sampleKyotoApron(map,coordinates=terrainXZ){
+ const {x,z,width,depth}=apronGrid;
+ return Fn(()=>{
+  const value=float(0).toVar();
+  const p=coordinates.sub(vec2(x,z)).div(vec2(width,depth)).toVar();
+  If(p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.greaterThan(0)).and(p.y.lessThan(1)),()=>{
+   value.assign(texture(map,p).level(0).r);
+  });
+  return value;
+ })();
+}
+
+export function blendKeihanStreetGround(geometry,material,features,maps,aprons=null){
  const layout=makeKeihanStreetGroundMask(features);
  if(!layout||!geometry.attributes?.position)return {built:false,reason:'Keihan street trace unavailable or changed'};
  finishCrossingShoulders(geometry,features);
@@ -50,8 +63,16 @@ export function blendKeihanStreetGround(geometry,material,features,maps){
  const luma=dot(base,vec3(.299,.587,.114));
  const mineral=vec3(.26,.275,.26).add(vec3(grain.sub(.5).mul(.026).add(luma.sub(.5).mul(.015))));
  const paving=sample?mineral.mul(sample.r.mul(.73).add(.27)):mineral;
- material.colorNode=mix(base,paving,weight);
- material.normalNode=mix(material.normalNode??materialNormal,normalView,weight).normalize();
+ let soil=base,flat=weight;
+ if(aprons){
+  const contact=sampleKyotoApron(aprons);
+  const strength=smoothstep(0,.49,contact);
+  const wallShade=smoothstep(.502,.933,contact);
+  const apron=mineral.mul(vec3(.824,.743,.685)).mul(wallShade.mul(-.73).add(1));
+  soil=mix(base,apron,strength);flat=max(weight,strength);
+ }
+ material.colorNode=mix(soil,paving,weight);
+ material.normalNode=mix(material.normalNode??materialNormal,normalView,flat).normalize();
  material.needsUpdate=true;
  return {built:true,segments:layout.segments.length,bounds:layout.bounds,sourceIds:layout.sourceIds,inferredShoulder:layout.shoulder,fade:layout.fade,geometryUnchanged:true};
 }

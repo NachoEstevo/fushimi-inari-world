@@ -91,7 +91,8 @@ test('a closed preview does no drawing, scrubbing reuses the map and replanning 
  const {canvas,assembly,features,records:r}=fixture(),old=globalThis.document;
  const elements={map:canvas,profile:{width:720}};
  const get=id=>elements[id]??={style:{},setAttribute(k,v){this[k]=v;}};
- globalThis.document={getElementById:get};
+ globalThis.document={getElementById:get,createElement:()=>({})};
+ get('route-stop').replaceChildren=(...options)=>{get('route-stop').options=options;};
  let route=trail;
  try{
   const refresh=installRoutePreview({assembly,features,getRoute:()=>route});
@@ -104,6 +105,13 @@ test('a closed preview does no drawing, scrubbing reuses the map and replanning 
   assert.equal(pin.style.top,'50%');assert.notEqual(start,pin.style.left);
   assert.equal(get('route-height').textContent,'350 m · 38 m ASL');
   assert.match(slider['aria-valuetext'],/38 metres/);
+  assert.equal(r.paints,1);
+  const last=get('route-next-stop'),first=get('route-prev-stop');
+  last.onclick();assert.equal(slider.value,slider.max);assert.equal(last.disabled,true);
+  first.onclick();assert.equal(slider.value,0);assert.equal(first.disabled,true);
+  canvas.getBoundingClientRect=()=>({width:400,height:240,left:25,top:29});
+  canvas.onclick({clientX:225,clientY:149});
+  assert.ok(slider.value>0&&slider.value<slider.max);
   assert.equal(r.paints,1);
   details.open=false;details.ontoggle();details.open=true;details.ontoggle();
   assert.equal(r.paints,1);

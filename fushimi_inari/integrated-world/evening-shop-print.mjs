@@ -1,19 +1,22 @@
 import * as THREE from 'three';
-import {printBounds} from './keihan-merchant-print.mjs';
+import {printBounds,printSize} from './keihan-merchant-print.mjs';
 
 // Derive the lettering from the same ink as the day map. Black gaps between
 // stamps keep illumination off the unprinted joinery when the mip level drops.
-const width=768,height=736;
+const width=printSize[0]/2,stamps=printSize[1]/2,height=stamps+96;
 const ink=[
  ['#f6ce96','lantern chouchin'],
  ['#d49d63','ramen noodles sushi drug daruma sake takeout amazake ice cold'],
  ['#a97548','chaya okaki coffee chopsticks tea fabric gifts teaSide teahouse meal souvenir'],
  ['#cab290','pharmacy daily doraimon postOffice clinic tickets kirin cosmo seven sevenStripe cerema apis shrineBlade nakano kyotoBank nakanoAwning'],
- ['#b48756','olive picoMint taiyaki hto miso yayoi kamiya salmon gou kanoko mako'],
+ ['#b48756','olive picoMint taiyaki hto miso yayoi kamiya salmon gou kanoko mako terrace'],
  ['#c59561','sweets daifuku takoyaki steak gyoza yuba nigiri beef owl maru yomeiri inariBar inaSoft'],
  ['#9e703f','yatsuhashi oicy yuko picoBar ippachi strawberry'],
  ['#b08b5d','kitchen shelf bottles groceries cabinet pastry deli'],
- ['#956639','screen']
+ ['#956639','screen'],
+ ['#ffedc3','opal'],
+ ['#c8975c','futaba imoya shichimi ricePot imoyaki'],
+ ['#ad9b7d','ohtani kyotoTea sugita cooperative shinkin']
 ];
 export const panes=['glass','window','blinds'];
 export const shopPrints=[...panes,...ink.flatMap(([,ids])=>ids.split(' '))];
@@ -23,7 +26,7 @@ export function windowBox(i){
 }
 export function letteringBox(id){
  const [u,v,s,t]=printBounds(id);
- return [u,1-(1-v)*640/height,s,1-(1-t)*640/height];
+ return [u,1-(1-v)*stamps/height,s,1-(1-t)*stamps/height];
 }
 
 function gradient(c,stops,horizontal=false){
@@ -89,7 +92,7 @@ export function eveningShopPrint(source){
  if(!c)return null;
  c.fillStyle='black';c.fillRect(0,0,width,height);
  for(const [color,ids]of ink)for(const id of ids.split(' ')){
-  const [u,v,s,t]=printBounds(id),x=u*width,y=(1-t)*640,w=(s-u)*width,h=(t-v)*640;
+  const [u,v,s,t]=printBounds(id),x=u*width,y=(1-t)*stamps,w=(s-u)*width,h=(t-v)*stamps;
   c.save();c.translate(x,y);
   c.drawImage(source.image,2*x,2*y,2*w,2*h,0,0,w,h);
   c.globalCompositeOperation='multiply';

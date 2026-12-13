@@ -104,6 +104,36 @@ function house(d,w,h,timber){
  }
 }
 
+// townphoto.net/kyoto/k01/k01202.jpg shows timber on the shop's south
+// gable. Carry that material around the two blind service returns toward
+// the guardhouse. Siding rhythm and gutter details are estimates.
+export function minamiReturn(points,floor,height){
+ const parts=[];
+ for(const side of [6,7]){
+  const [ax,,az]=points[side],[bx,,bz]=points[(side+1)%points.length];
+  const dx=bx-ax,dz=bz-az,w=Math.hypot(dx,dz),span=w/2;
+  const d=merchantDisplay([(ax+bx)/2,(az+bz)/2],[dz/w,-dx/w],floor);
+  const n=side===6?3:8,bay=w/n;
+  for(let j=0;j<n;j++){
+   const u=-span+bay*(j+.5);
+   d.panel(u,.99,.081,bay,3.02,'wall',j%3===1?'#827263':'#786554');
+   if(side===6)d.panel(u,3.802,.082,bay,2.59,'wall','#8c7965');
+   d.block(u-bay/2,2.268,.105,.094,height+.36,.092,'#574335','board','post');
+   d.block(u,height-.24,.219,.093,.162,.375,wood,'board');
+  }
+  d.block(0,-.47,.094,w,.133,.13,'#554638','board','rail');
+  d.block(0,2.511,.116,w,.151,.177,'#594739','board','rail');
+  d.block(0,height-.098,.209,w+.291,.153,.451,'#47433e','board');
+  d.block(0,height+.017,.404,w+.32,.103,.139,'#7a827c','shutter');
+  const x=side===6?-span+.18:span-.23;
+  d.block(x,1.911,.176,.079,6.353,.096,'#4e4c46','paper','post');
+  d.block(x,height-.135,.27,.124,.178,.325,'#403b35');
+  for(const y of [.53,2.884,4.795])d.block(x,y,.169,.129,.049,.154,'#88877d');
+  parts.push(d.finish());
+ }
+ return parts;
+}
+
 export function approachBuilding(s,floor){
  const study=records[s.id];if(!study)return inariStreetFacade(s,floor);
  const {points,height}=s,edge=study.edges[0],a=points[edge],b=points[(edge+1)%points.length];

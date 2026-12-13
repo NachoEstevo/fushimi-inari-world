@@ -57,7 +57,7 @@ function trackHut(d,w,i){
  }
 }
 
-export function bridgeFacade(s,edge,mid,normal,w,emitters){
+export function bridgeFacade(s,edge,mid,normal,w,emitters,terraceReturn=false){
  const kind=s.bridgeFinish;
  if(!kind)return null;
  // These two source rings run in the opposite direction.
@@ -72,6 +72,8 @@ export function bridgeFacade(s,edge,mid,normal,w,emitters){
  else if(kind==='rentals'&&[7,9,10].includes(edge))bridgeRentals(d,w,edge);
  else if(kind==='wc')bridgeRestroom(d,w,edge);
  else if(kind==='hut')trackHut(d,w,edge);
- else bridgeHouse(d,s,edge,w);
+ else if(terraceReturn){
+  if(edge===6)bridgeHouse(d,s,5,w);
+ }else bridgeHouse(d,s,edge,w);
  return d.finish();
 }

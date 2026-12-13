@@ -103,3 +103,31 @@ test('opened bottles have a recessed mouth inside the existing body batch',()=>{
   model.userData.setOpenProgress(1);assert.equal(model.getObjectByName('drinkCap').visible,false);assert.equal(model.children.length,3,'the recess does not add another draw leaf');
  }resources.dispose();
 });
+
+test('lifting the tab uncovers the opening and bottle rims enclose a recessed drink',()=>{
+ const resources=createDrinkVesselResources({document:null});
+ const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+ function first(model,z){
+  model.updateMatrixWorld(true);
+  ray.ray.origin.set(0,.30,z);
+  return ray.intersectObjects(model.children.filter(o=>o.visible),false)[0];
+ }
+ const can=resources.create('coffee');
+ assert.equal(first(can,.011).object.name,'drinkTab');
+ can.userData.setOpenProgress(1);
+ const hole=first(can,.011);
+ assert.equal(hole.object.name,'drinkMetal');
+ assert.ok(hole.object.geometry.attributes.color.getX(hole.face.a)<.10);
+ for(const id of ['green-tea','water','citrus']){
+  const model=resources.create(id),rim=id==='citrus'?.011:.013;
+  const cap=first(model,0);
+  assert.equal(cap.object.name,'drinkCap');
+  model.userData.setOpenProgress(1);
+  const edge=first(model,rim),centre=first(model,0);
+  assert.equal(centre.object.name,'drinkBody');
+  assert.ok(edge.point.y-centre.point.y>.004&&cap.point.y>edge.point.y);
+  const color=centre.object.geometry.attributes.color;
+  assert.ok(color.getX(centre.face.a)>.04||color.getZ(centre.face.a)>.1);
+ }
+ resources.dispose();
+});

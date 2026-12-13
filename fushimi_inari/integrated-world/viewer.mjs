@@ -16,6 +16,10 @@ import {createWalkingPrewarm} from './walking-prewarm.mjs';
 import {prepareWalkingNeighborhood} from './walking-neighborhood-preparation.mjs';
 import {prepareShinikeForWalking} from './shinike-probe-preparation.mjs';
 import {installPrecinctLeafLight,collectPrecinctLeafBounds,collectPrecinctRoofBounds} from './precinct-leaf-light.mjs';
+import {loadKyotoAprons} from './kyoto-aprons.mjs';
+import {kyotoWalls} from './kyoto-wall-layout.mjs';
+import {loadKyotoWalls,kyotoWallMaterial} from './kyoto-wall-nodes.mjs';
+import {loadSenbonLight,illuminateSenbon} from './senbon-light-nodes.mjs';
 import {prepareTrainArrival} from './arrival-render-preparation.mjs';
 import {omitUnverifiedPrecinctProxy,omitUnmodeledShrineProxy} from './precinct-proxy-policy.mjs';
 import {attachCloudShade} from './cloud-shade.mjs';
@@ -54,7 +58,8 @@ import {installWelcomeScreen} from './welcome-screen.mjs?v=welcome-hud-1';
 import {createTrainArrivalExperience,startTrainArrivalAfterWelcome} from './train-arrival-experience.mjs?v=usability-9';
 import {buildStationApproachRoutes,joinKeihanSummitLoop} from './station-approach-routes.mjs?v=complete-route-1';
 import {buildStationApproachSurfaceFixes} from './station-approach-surface-fixes.mjs?v=recorded-immersion-5';
-import {advanceGuidedRoute} from './guided-route-motion.mjs';
+import {advanceGuidedRoute,guidedDirection} from './guided-route-motion.mjs';
+import {smoothWalkingEye} from './walking-motion.mjs?v=walk-feel-1';
 import {createWorldDetailChunks} from './world-detail-chunks.mjs';
 import {installKeihanStreetCommerce} from './keihan-street-commerce.mjs?v=immersion-20261025c';
 import {installKeihanStreetLife} from './keihan-street-life.mjs?v=immersion-20261025c';
@@ -177,7 +182,8 @@ try {
   await startupCheckpoint('createAudio');
   const audio=createAudio();
   loadingStage('Building nearby streets and walking surfaces…',1);
-  assembly=await integrate(scene,renderer,terrain,features,{cullPathMargins:query.get('pipelineAudit')!=='1'||query.get('marginCull')!=='0',freezeStaticInstances:query.get('shadowAudit')==='1'&&query.has('shadowFreeze')?query.get('shadowFreeze')==='1':undefined,forestSubcellSize:query.get('shadowAudit')==='1'?({'legacy':0,'64':64,'48':48,'32':32}[query.get('shadowCells')]??64):undefined,progress:loadingStage,startupStep,bell:audio.bell,water:audio.water,map:()=>journal?.openGuide(),buildingAdded:async group=>{
+  const senbonMap=loadSenbonLight(),wallAtlas=loadKyotoWalls(),townPaving=loadKyotoAprons();
+  assembly=await integrate(scene,renderer,terrain,features,{senbonFinish:senbonMap,cullPathMargins:query.get('pipelineAudit')!=='1'||query.get('marginCull')!=='0',freezeStaticInstances:query.get('shadowAudit')==='1'&&query.has('shadowFreeze')?query.get('shadowFreeze')==='1':undefined,forestSubcellSize:query.get('shadowAudit')==='1'?({'legacy':0,'64':64,'48':48,'32':32}[query.get('shadowCells')]??64):undefined,progress:loadingStage,startupStep,bell:audio.bell,water:audio.water,map:()=>journal?.openGuide(),buildingAdded:async group=>{
     compilationLights.invalidate();
     appearance.applyTo(group);
     group.traverse(object=>{for(const material of [object.material].flat())if(material?.userData?.precinctLeafReceiver)leafLight?.attach(material);});
@@ -224,7 +230,9 @@ try {
   telemetry.report('officePonds',assembly.officePonds);
   telemetry.report('yashimaga',assembly.yashimaga);
   terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-  terrainGeo.computeVertexNormals();
+  // Every terrain triangle was originally flat. Reconstruct its geometric
+  // normal in the fragment stage, where the soil normal map already takes
+  // position derivatives. Vertices can now share a corner across slopes.
   const soil=textureStreaming.load('../assets/textures/nanobanana/surface_forest_soil_leaves.png');
   soil.colorSpace=THREE.SRGBColorSpace;soil.wrapS=soil.wrapT=THREE.RepeatWrapping;soil.anisotropy=8;
   const soilNormal=textureStreaming.load('../assets/textures/nanobanana/surface_forest_soil_leaves_normal.png');
@@ -238,7 +246,7 @@ try {
   const groundCover=makePrecinctGroundCover(features,{surfaceAreas:assembly.entranceSurfaces});
   const {cover,precinctGrass}=await terrainGroundCoverAsync(pos,{ground,cacheHeights:true,pathDistance:assembly.pathDistance,cover:groundCover,checkpoint:startupCheckpoint});
   loadingStage('Preparing nearby streets…',4);await yieldStartupTask();
-  const terrainMaterial=new THREE.MeshStandardNodeMaterial({map:soil,normalMap:soilNormal,normalScale:new THREE.Vector2(.35,.35),roughness:1});
+  const terrainMaterial=new THREE.MeshStandardNodeMaterial({flatShading:true,map:soil,normalMap:soilNormal,normalScale:new THREE.Vector2(.35,.35),roughness:1});
   // Reuse the terrain's streamed earth maps, with matching world-space UVs.
   const pondBank=scene.getObjectByName('Shin-ike bounded inward natural bank collar R97');
   if(pondBank){
@@ -252,7 +260,7 @@ try {
   await startupCheckpoint('blendEntranceGround');
   await blendEntranceGroundAsync(terrainGeo,terrainMaterial,courtyard,romon,features,{yieldWork:yieldStartupTask,weight:terrainWeights.z});
   await startupCheckpoint('blendKeihanStreetGround');
-  blendKeihanStreetGround(terrainGeo,terrainMaterial,features,assembly.streetFinish);
+  blendKeihanStreetGround(terrainGeo,terrainMaterial,features,assembly.streetFinish,await townPaving);
   await packTerrainWeights(terrainGeo,cover,precinctGrass,startupCheckpoint);
   const cloudShade=attachCloudShade(terrainMaterial);
   await startupCheckpoint('spatialMeshes');
@@ -273,8 +281,9 @@ try {
     }
   }
   await startupCheckpoint('buildPathMeshes');
-  const pathGroup=await buildPathMeshesAsync(assembly.surfaces,assembly.legacy,assembly.ground,{streetFinish:assembly.streetFinish,yieldWork:yieldStartupTask,onStage:startupStep});scene.add(pathGroup);
+  const pathGroup=await buildPathMeshesAsync(assembly.surfaces,assembly.legacy,assembly.ground,{streetFinish:assembly.streetFinish,deriveNormals:true,yieldWork:yieldStartupTask,onStage:startupStep});scene.add(pathGroup);
   await startupCheckpoint('buildStationApproachSurfaceFixes');
+  const senbonLight=illuminateSenbon(pathGroup,await senbonMap);
   const approachFloors=buildStationApproachSurfaceFixes(assembly,pathGroup,features);
   assembly.walkHeight=approachFloors.walkHeight;
   await startupCheckpoint('installKeihanStreetCommerce');
@@ -294,7 +303,7 @@ try {
 
   // Footprints are sourced. Extrusion height is metadata-based or explicitly inferred.
   const buildingGroup=new THREE.Group();scene.add(buildingGroup);buildingGroup.visible=$('buildings').checked;
-  const buildings={ordinary:[],sacred:[]};
+  const buildings=kyotoWalls(features.paths);
   let inferredHeightCount=0,omittedShrineProxies=0;
   const includeMappedProxies=query.get('mappedProxies')==='1';
   await startupCheckpoint('createSuehiroyaSummit');
@@ -317,35 +326,18 @@ try {
     if(summitShop.builtIds.has(b.id)||assembly.excludesBuilding(b)||omitUnverifiedPrecinctProxy(b))continue;
     if(!includeMappedProxies&&omitUnmodeledShrineProxy(b)){omittedShrineProxies++;continue;}
     if(contextFinishes.detailedIds.has(b.id))continue;
-    const ring=b.points.slice(0,-1), contour=ring.map(p=>new THREE.Vector2(p[0],p[2]));
+    const ring=b.points.slice(0,-1);
     const sacred=b.tags.building==='shrine'||b.tags.religion==='shinto'||b.tags.amenity==='place_of_worship';
     const heightValue=Number.parseFloat(b.tags.height),levels=Number.parseFloat(b.tags['building:levels']);
     const h=Number.isFinite(heightValue)?heightValue:Number.isFinite(levels)?levels*3:sacred?4:6;
     if(!Number.isFinite(heightValue))inferredHeightCount++;
-    const base=Math.min(...ring.map(p=>ground(p[0],p[2]))),roof=Math.max(...ring.map(p=>ground(p[0],p[2])))+h;
-    const v=buildings[sacred?'sacred':'ordinary'];
-    for(let i=0;i<ring.length;i++){
-      const a=ring[i],b=ring[(i+1)%ring.length];
-      const q=[[a[0],base,a[2]],[b[0],base,b[2]],[b[0],roof,b[2]],[a[0],roof,a[2]]];
-      for(const j of [0,1,2,0,2,3])v.push(...q[j]);
-    }
-    for(const triangle of THREE.ShapeUtils.triangulateShape(contour,[]))for(const j of triangle)v.push(ring[j][0],roof,ring[j][2]);
+    buildings.append(b.id,ring,b.tags,ring.map(p=>ground(p[0],p[2])),h,sacred);
   }
-  // Existing OSM footprints, partitioned so offscreen neighbourhoods are culled.
-  for(const [kind,tint] of [['ordinary',0xaaa79e],['sacred',0x87796c]]){
-    const material=new THREE.MeshLambertMaterial({color:tint,side:THREE.DoubleSide});
-    const mesh=meshFrom(buildings[kind],material);
-    const normal=mesh.geometry.attributes.normal;
-    const shades=[];
-    for(let i=0;i<normal.count;i++){
-      const shade=Math.abs(normal.getY(i))>.7?.48:1;
-      shades.push(shade,shade,shade);
-    }
-    mesh.geometry.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));material.vertexColors=true;
-    const chunks=await spatialMeshesAsync(mesh.geometry,material,256,null,{yieldWork:yieldStartupTask});
-    for(const child of chunks.children)child.receiveShadow=false;
-    buildingGroup.add(chunks);mesh.geometry.dispose();
-  }
+  const wallLight=kyotoWallMaterial(await wallAtlas);
+  const shells=buildings.geometry();
+  const streetBlocks=await spatialMeshesAsync(shells,wallLight.material,256,null,{yieldWork:yieldStartupTask});
+  buildingGroup.add(streetBlocks);shells.dispose();
+  telemetry.report('mappedBackground',buildings.stats);
   await startupCheckpoint('indexStaticCells');
   const packedCells=await indexStaticCells([landscape,pathGroup,buildingGroup],startupCheckpoint);
   telemetry.report('staticCellIndices',packedCells);
@@ -396,6 +388,10 @@ try {
   const graph=buildGraph(features.paths,terrain);
   await startupCheckpoint('buildStationApproachRoutes');
   const stationRoutes=buildStationApproachRoutes(assembly,features,terrain);
+  if(stationRoutes.hommachi){
+    const routes=$('itinerary');
+    routes.add(new Option('Keihan → Hommachi shops','hommachi'),routes.querySelector('option[value="jr"]'));
+  }
   let activeRoute=[],routeLine=null,routeRequest=0,walking=false,routeProgress=0,travelled=0,lastTime=performance.now();
   let arrival=null,arrivalUI=null,zen=null;
   function interruptArrival(){
@@ -428,16 +424,17 @@ try {
     $('custom-fields').hidden=$('itinerary').value!=='custom';
     const stationKey=$('itinerary').value;
     const completeKeihan=stationKey==='keihan_loop',viewsOnly=stationKey==='zen_views';
-    const stationSelected=['keihan','keihan_omotesando','jr'].includes(stationKey);
+    const stationSelected=Object.hasOwn(stationRoutes,stationKey);
     $('branch').hidden=stationSelected;document.querySelector('label[for="branch"]').hidden=stationSelected;
     if(stationSelected){
       const route=stationRoutes[stationKey];
       if(!route){$('route-info').textContent='This station approach is unavailable.';drawMap();return;}
       activeRoute=route.points;
       const stats=routeMetrics(activeRoute);
-      $('route-info').textContent=`${Math.round(stats.length)} m · Station to Rōmon`;
+      const shops=stationKey==='hommachi';
+      $('route-info').textContent=`${Math.round(stats.length)} m · ${shops?'Sweets, tea and clay figures':'Station to Rōmon'}`;
       $('route-stops').textContent=route.stops.join(' → ');
-      $('route-gaps').textContent='Follow the station exit and public streets to the shrine.';
+      $('route-gaps').textContent=shops?'Turn left at the bank. Pause by the blue awning to meet the tea seller.':'Follow the station exit and public streets to the shrine.';
       return showRoute();
     }
     let chosen=[$('start').value,...($('via').value?[$('via').value]:[]),$('destination').value].map(id=>landmarks.find(p=>p.id===id));
@@ -651,6 +648,8 @@ try {
     hemi.intensity=preset.fill;hemi.color.set(preset.sky);hemi.groundColor.set(preset.ground);
     sunShadows.invalidate();renderer.toneMappingExposure=preset.exposure;sky.setMode(mode);routeLighting.setMode(mode);viewingDistance.setTimeOfDay(mode);panorama.setMode(mode);
     eveningStreet.setMode(mode);
+    senbonLight?.setMode(mode);
+    wallLight.setMode(mode);
     assembly.inariStation?.setMode(mode);
     assembly.inariParking?.setMode(mode);
     assembly.inariStationFrontage?.setMode?.(mode);
@@ -1190,14 +1189,13 @@ try {
       routeProgress=motion.index;travelled=motion.travelled;
       const arrived=motion.arrived;
       if(arrived){walking=false;$('stop').disabled=true;$('walk').textContent='Restart route';}
-      const a=activeRoute[Math.min(routeProgress,activeRoute.length-2)],b=activeRoute[Math.min(routeProgress+1,activeRoute.length-1)];
       const [x,,z]=motion.position,y=assembly.walkHeight(x,z,camera.position.y-1.7);
-      camera.position.set(x,y+1.7,z);
-      const look=routeProgress>=activeRoute.length-1
-        ? [b[0]+b[0]-a[0],b[1],b[2]+b[2]-a[2]]
-        : activeRoute[Math.min(routeProgress+5,activeRoute.length-1)];
-      camera.lookAt(look[0],look[1]+1.7,look[2]);marker.position.set(x,y+5,z);
-      if(arrived){controls.target.set(look[0],look[1]+1.7,look[2]);controls.enabled=allowDebugCamera;if(!allowDebugCamera)walker.start();}
+      const eye=arrived||routeProgress===0?y+1.7:smoothWalkingEye(camera.position.y,y,dt);
+      camera.position.set(x,eye,z);
+      const [dx,dy,dz]=guidedDirection(activeRoute,motion);
+      const tx=x+dx*5,ty=eye+dy*5,tz=z+dz*5;
+      camera.lookAt(tx,ty,tz);marker.position.set(x,y+5,z);
+      if(arrived){controls.target.set(tx,ty,tz);controls.enabled=allowDebugCamera;if(!allowDebugCamera)walker.start();}
       $('position').textContent=motion.blocked?'Train crossing · Please wait':arrived?`Arrived · ${y.toFixed(1)} m ASL`:`${y.toFixed(1)} m ASL · ${$('speed').value} m/s · eye height 1.70 m`;
     }else if(!photo.active&&!menu.active&&!journal.active&&!(sectorPreparation.busy||qualityPending>0)&&!walker.update(dt)&&allowDebugCamera){
       controls.update();

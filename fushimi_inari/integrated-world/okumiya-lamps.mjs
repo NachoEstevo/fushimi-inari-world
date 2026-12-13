@@ -7,19 +7,20 @@ import {staticParts} from './mountain-landmarks-geometry.mjs';
 function standard(out,m,patina,x,y,z){
   const values=[
     [.223,-.13],[.223,.097],[.196,.128],[.194,.179],[.162,.197],[.135,.501],
-    [.143,.535],[.143,.559],[.119,.578],[.114,.623],[.081,.66],[.081,.703],
+    [.143,.535],[.143,.559],[.111,.578],[.101,.623],[.081,.66],[.081,.703],
     [.066,.726],[.052,2.73],[.072,2.743],[.072,2.792],[.101,2.826],[.198,2.875],
     [.204,2.902],[.158,2.925]
   ];
   const post=new THREE.LatheGeometry(values.map(([r,h])=>new THREE.Vector2(r,h)),10);
   out.put(post.translate(x,y,z),patina);
+  // Both ends of the standards' ribs sit inside the cast collars.
   for(let i=0;i<6;i++){
     const a=Math.PI*i/3,u=Math.cos(a),v=Math.sin(a);
-    out.beam([x+u*.16,y+2.909,z+v*.16],[x+u*.232,y+3.267,z+v*.232],.017,patina,.018,5);
-    out.beam([x+u*.12,y+.579,z+v*.12],[x+u*.107,y+.638,z+v*.107],.018,patina,.013,5);
+    out.beam([x+u*.16,y+2.909,z+v*.16],[x+u*.216,y+3.267,z+v*.216],.017,patina,.018,5,true);
+    out.beam([x+u*.117,y+.55,z+v*.117],[x+u*.062,y+.698,z+v*.062],.018,patina,.013,5,true);
   }
   const tier=(r,b,h,level,mat=patina)=>{
-    const g=new THREE.CylinderGeometry(r,b,h,6);
+    const g=new THREE.CylinderGeometry(r,b,h,6,1,mat===m.lanternGlowMat);
     g.rotateY(Math.PI/6);out.put(g.translate(x,y+level,z),mat);
   };
   tier(.222,.152,.352,3.082,m.lanternGlowMat);
@@ -32,12 +33,12 @@ function standard(out,m,patina,x,y,z){
 }
 
 function paper(out,m,patina,x,y,z){
-  out.beam([x,y-.106,z],[x,y+2.861,z],.064,patina,.045,8);
+  out.beam([x,y-.106,z],[x,y+2.861,z],.064,patina,.045,8,true);
   for(const h of [.01,.16,2.67])out.beam([x,y+h,z],[x,y+h+.049,z],.084,patina,.077,8);
-  out.beam([x,y+2.87,z],[x,y+3.277,z],.155,m.lanternGlowMat,.162,12);
+  out.beam([x,y+2.87,z],[x,y+3.277,z],.155,m.lanternGlowMat,.162,12,true);
   for(let i=0;i<6;i++){
     const a=i*Math.PI/3,dx=.16*Math.cos(a),dz=.16*Math.sin(a);
-    out.beam([x+dx,y+2.863,z+dz],[x+dx,y+3.275,z+dz],.008,patina,.008,4);
+    out.beam([x+dx,y+2.863,z+dz],[x+dx,y+3.275,z+dz],.008,patina,.008,4,true);
   }
   out.beam([x,y+2.833,z],[x,y+2.891,z],.115,patina,.18,12);
   out.beam([x,y+3.261,z],[x,y+3.291,z],.219,patina,.219,12);

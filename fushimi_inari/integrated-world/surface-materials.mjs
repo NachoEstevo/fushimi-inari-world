@@ -97,10 +97,15 @@ export function senbonPaving(){
       const joint=Math.min(along,Math.abs(x-102),Math.abs(x-410)),edge=Math.min(x,511-x);
       const gain=(outer?-7:0)-Math.max(0,19-edge)*1.1-Math.max(0,6-joint)*2+(joint===2?10:0);
       const i=(y*512+x)*4;
+      // Fine sanding on the exposed lip. Mineral grains break up the
+      // reflected rim and the few millimetres of dirt in the bevel.
+      const pit=grainTile[i>>2];
+      const wear=joint<=2?Math.max(-24,Math.min(9,pit*.89))-8:
+        joint<5&&pit< -6?pit*.85:0;
       // Warm reflected pigment is strongest by the black foot sleeves.
       // Keep the centre neutral enough to read under moonlight as well.
       const bounce=Math.max(0,1-edge/231);
-      d[i]+=gain+4+10*bounce;d[i+1]+=gain-3*bounce;d[i+2]+=gain-3-8*bounce;
+      d[i]+=gain+wear+4+10*bounce;d[i+1]+=gain+wear-3*bounce;d[i+2]+=gain+wear-3-8*bounce;
     }
     ctx.putImageData(image,0,0);
   }

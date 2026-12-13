@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {approachCells,bridgeCells,paintApproach} from './keihan-merchant-approach-print.mjs';
 import {inariStreetCells,paintInariStreet} from './inari-street-print.mjs';
+import {hommachiCells,paintHommachi} from './hommachi-print.mjs';
 import {marketCells,paintMarket} from './keihan-market-print.mjs';
 
 // One static sheet on the existing vertex-colour cloth batches. The boxes,
@@ -27,8 +28,9 @@ const hangings=[
 ];
 const surfaces=['slats','screen','glass','brick','floral','shelf','lattice','teaWrap','window','board','berries','tile','wall',
  'paving','bottles','kitchen','wrappers','foxPack','oicy'];
-const W=1536,H=1280;
-const cells=new Map([...approachCells,...bridgeCells,...inariStreetCells,...marketCells]);
+export const printSize=[1536,1408];
+const [W,H]=printSize;
+const cells=new Map([...approachCells,...bridgeCells,...inariStreetCells,...marketCells,...hommachiCells]);
 for(const [i,[id]]of signs.entries())cells.set(id,[i%6*256,Math.floor(i/6)*96,256,96]);
 for(const [i,[id]]of hangings.entries())cells.set(id,[i*64,384,64,208]);
 for(const [i,id]of surfaces.entries()){
@@ -193,6 +195,7 @@ function paint(c){
  for(const [id,bounds]of cells){
   const [x,y,w,h]=bounds;c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();
   if(approachCells.has(id)||bridgeCells.has(id))paintApproach(c,id,w,h);
+  else if(hommachiCells.has(id))paintHommachi(c,id,w,h);
   else if(inariStreetCells.has(id))paintInariStreet(c,id,w,h);
   else if(marketCells.has(id)||id==='pharmacy'||id==='drug'||id==='daruma')paintMarket(c,id,w,h);
   else if((w===166||id==='wrappers'||id==='reed')&&surfaces.includes(id)){

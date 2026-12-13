@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {replaceSummitMarker} from './ichinomine-elevation-sign.mjs';
+import {coursedGranite,graniteTread,terracePaving} from './ichinomine-granite.mjs';
+import {toroStones} from './ichinomine-toro.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const KEY='ichinomineRefinement';
@@ -40,22 +42,18 @@ function curtainGeometry(width){
 }
 function box(parts,w,h,d,x,y,z){const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);parts.push(g);}
 function batch(group,parts,material,name){
-  const geometry=mergeGeometries(parts);for(const part of parts)part.dispose();
+  const geometry=parts.length===1?parts[0]:mergeGeometries(parts);
+  if(parts.length>1)for(const part of parts)part.dispose();
   geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
   return mesh;
 }
 
-// A quarter-metre tile keeps the baked mineral clusters at granite grain scale.
-function metricStepGeometry(source){
-  const geometry=source.clone(),p=geometry.attributes.position,n=geometry.attributes.normal,uv=geometry.attributes.uv;
-  for(let i=0;i<p.count;i++){
-    const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i)),nz=Math.abs(n.getZ(i));
-    if(ny>=nx&&ny>=nz)uv.setXY(i,p.getX(i)*4,p.getZ(i)*4);
-    else if(nx>=ny&&nx>=nz)uv.setXY(i,p.getZ(i)*4,p.getY(i)*4);
-    else uv.setXY(i,p.getX(i)*4,p.getY(i)*4);
-  }
-  uv.needsUpdate=true;return geometry;
+function weatheredStone(source,name){
+  const stone=source.clone();stone.name=name;
+  stone.color.set(0xffffff);stone.vertexColors=true;stone.roughness=1;stone.metalness=0;
+  return stone;
 }
+
 function stoneDetails(object,materials){
   const source=materials.entryStoneMat;if(!source?.clone)return {lanterns:0,stairs:0,dispose(){}};
   const groups=[];
@@ -66,20 +64,31 @@ function stoneDetails(object,materials){
   });
   if(groups.length!==2||groups[0].parent!==groups[1].parent||groups[0].position.x*groups[1].position.x>=0)return {lanterns:0,stairs:0,dispose(){}};
   const compound=groups[0].parent,steps=compound.children.filter(mesh=>{const p=mesh.geometry?.parameters;return mesh.isMesh&&mesh.geometry.type==='BoxGeometry'&&near(p.width,4.8)&&near(p.height,.17)&&near(p.depth,.40);});
-  const stone=source.clone();stone.color.set('#aaa9a0');stone.roughness=1;stone.metalness=0;
-  const parts=[];for(const x of [-.215,.215])for(const z of [-.215,.215])box(parts,.05,.52,.05,x,0,z);
-  box(parts,.48,.045,.48,0,.2375,0);box(parts,.48,.045,.48,0,-.2375,0);
-  const frame=mergeGeometries(parts);for(const part of parts)part.dispose();frame.computeBoundingSphere();
-  const changed=[];
-  for(const group of groups)for(const i of [0,1,2,3,5,6]){
-    const mesh=group.children[i];changed.push([mesh,mesh.geometry,mesh.material]);mesh.material=stone;if(i===3)mesh.geometry=frame;
+  const stone=weatheredStone(source,'Ichinomine stair and lantern granite');
+  const changed=[],parts=toroStones(),treads=[];
+  function replace(mesh,replacement){
+    changed.push({mesh,replacement,geometry:mesh.geometry,material:mesh.material});
+    mesh.geometry=replacement;mesh.material=stone;
   }
-  const stairMaterial=steps.length===6?source.clone():null;
-  const stepGeometries=[];
-  if(stairMaterial)for(const mesh of steps){changed.push([mesh,mesh.geometry,mesh.material]);mesh.geometry=metricStepGeometry(mesh.geometry);stepGeometries.push(mesh.geometry);mesh.material=stairMaterial;}
-  return {lanterns:2,stairs:stairMaterial?6:0,dispose(){
-    for(const [mesh,originalGeometry,originalMaterial] of changed){if(mesh.geometry===frame||stepGeometries.includes(mesh.geometry))mesh.geometry=originalGeometry;if(mesh.material===stone||mesh.material===stairMaterial)mesh.material=originalMaterial;}
-    frame.dispose();for(const geometry of stepGeometries)geometry.dispose();stone.dispose();stairMaterial?.dispose();
+  for(const group of groups)parts.forEach((part,i)=>{if(part)replace(group.children[i],part);});
+  if(steps.length===6)steps.sort((a,b)=>a.position.y-b.position.y).forEach((mesh,index)=>{
+    replace(mesh,graniteTread(index));
+    // A cloned material is absent from the generic paving whitelist. Admit
+    // just these walking faces, never the posts or the top of a lantern.
+    treads.push({mesh,support:mesh.userData.publicWalkSupport});
+    mesh.userData.publicWalkSupport=true;
+  });
+  return {lanterns:2,stairs:treads.length,dispose(){
+    for(const {mesh,replacement,geometry,material} of changed){
+      if(mesh.geometry===replacement)mesh.geometry=geometry;
+      if(mesh.material===stone)mesh.material=material;
+    }
+    for(const {mesh,support} of treads)if(mesh.userData.publicWalkSupport===true){
+      if(support===undefined)delete mesh.userData.publicWalkSupport;
+      else mesh.userData.publicWalkSupport=support;
+    }
+    for(const g of new Set(changed.map(o=>o.replacement)))g.dispose();
+    stone.dispose();
   }};
 }
 
@@ -95,35 +104,9 @@ const STONE_RETURNS=Object.freeze([-1,1].flatMap(side=>[
 ]));
 function stoneSideReturns(group,source){
  if(!source?.clone)return null;
- const stone=source.clone();stone.name='Ichinomine weathered granite boundary';stone.color.set('#92928a');stone.roughness=1;stone.metalness=0;
- const parts=[];let blocks=0;
- function block(w,h,d,x,y,z,phase=0){
-  const bevel=Math.min(.012,h*.15),shape=new THREE.Shape(),hw=w/2-bevel,hh=h/2-bevel;
-  shape.moveTo(-hw,-hh);shape.lineTo(hw,-hh);shape.lineTo(hw,hh);shape.lineTo(-hw,hh);shape.closePath();
-  const original=new THREE.ExtrudeGeometry(shape,{depth:d-2*bevel,steps:1,bevelEnabled:true,bevelSegments:1,bevelSize:bevel,bevelThickness:bevel,curveSegments:1});
-  original.translate(0,0,-(d-2*bevel)/2);
-  const geometry=metricStepGeometry(original);original.dispose();const uv=geometry.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)+phase*.37,uv.getY(i)+phase*.23);
-  geometry.translate(x,y,z);parts.push(geometry);
- }
- for(const wall of STONE_RETURNS){
-  const length=wall.along==='x'?wall.width:wall.depth;
-  for(let row=0;row<4;row++){
-   let start=-length/2,index=0;
-   while(start<length/2-.025){
-    const end=Math.min(length/2,start+(index===0&&row%2?.33:.66)),span=end-start-.014,offset=(start+end)/2;
-    if(span>.025){block(wall.along==='x'?span:wall.width,.251,wall.along==='z'?span:wall.depth,
-     wall.x+(wall.along==='x'?offset:0),.1395+row*.265,wall.z+(wall.along==='z'?offset:0),blocks++);}
-    start=end;index++;
-   }
-  }
-  // The returns end at a mortar joint: no coplanar overlapping cap slabs.
-  block(wall.width+(wall.along==='z'?.035:0),.10,wall.depth+(wall.along==='x'?.035:0),wall.x,1.115,wall.z);
- }
- for(const side of [-1,1])for(const [x,z] of [[3.76,1.36],[5.46,1.36],[5.46,-2.125]]){
-  block(.44,.14,.44,side*x,.07,z);block(.34,1.34,.34,side*x,.74,z);block(.44,.075,.44,side*x,1.4425,z);
- }
- const mesh=batch(group,parts,stone,'Ichinomine low granite side returns');
+ const stone=weatheredStone(source,'Ichinomine weathered granite boundary');
+ const {blocks,geometry}=coursedGranite(STONE_RETURNS);
+ const mesh=batch(group,[geometry],stone,'Ichinomine low granite side returns');
  const stats={segments:4,blocks,posts:6,draws:1,triangles:mesh.geometry.index?mesh.geometry.index.count/3:mesh.geometry.attributes.position.count/3,newTextures:0};
  const point=new THREE.Vector3(),scale=new THREE.Vector3();
  return {stats,getColliders(){
@@ -148,13 +131,8 @@ function sideCourtPaving(group,canopy,source){
  });
  // Match the authored terrace and canopy transform before placing any stone.
  if(!terrace||!source?.clone||!near(canopy.position.x,0)||!near(canopy.position.y,1.02)||!near(canopy.position.z,-1.35)||canopy.rotation.x||canopy.rotation.y||canopy.rotation.z||!near(canopy.scale.x,1)||!near(canopy.scale.y,1)||!near(canopy.scale.z,1))return null;
- const stone=source.clone();stone.name='Ichinomine side court granite paving';stone.color.set('#aaa9a0');stone.roughness=1;stone.metalness=0;
- const parts=[];
- for(const side of [-1,1])for(let col=0;col<3;col++)for(let row=0;row<4;row++){
-  const w=.59,d=.75,x=side*(3.38+(col+.5)*.60),z=-1.95+(row+.5)*.76;
-  const original=new THREE.BoxGeometry(w,.018,d),tile=metricStepGeometry(original);original.dispose();tile.translate(x,.009,z);parts.push(tile);
- }
- const mesh=batch(group,parts,stone,'Ichinomine side terrace paving');
+ const stone=weatheredStone(source,'Ichinomine side court granite paving');
+ const mesh=batch(group,[terracePaving()],stone,'Ichinomine side terrace paving');
  // Pavement lies directly on the pre-existing terrace; it does not need a
  // second walking surface or any obstruction collider.
  mesh.castShadow=false;
@@ -207,11 +185,14 @@ export function refineIchinomine(object,materials={}, {createCanvas=()=>document
   const metal=new THREE.MeshStandardMaterial({color:'#7c807d',roughness:.86,metalness:.25});const edges=[];
   for(const side of [-1,1]){box(edges,1.62,.045,.06,side*1.53,.82,1.68);for(const x of [.77,2.29])box(edges,.045,.78,.05,side*x,.43,1.68);}
   box(edges,6.65,.055,.08,0,roof.position.y+.76*.28+.08,2.50);batch(group,edges,metal,'Low handrail and roof edge');
+  // Resolve the notice while the pedestal still has its authored signature.
+  // Its parent must outlive the static batching of the stone below it.
+  const summitNotice=replaceSummitMarker(canopy,createCanvas);
   const stone=stoneDetails(object,materials);
+  if(summitNotice)summitNotice.sign.parent.parent.attach(summitNotice.sign);
   const boundary=stoneSideReturns(group,materials.entryStoneMat);
   const paving=sideCourtPaving(group,canopy,materials.entryStoneMat);
   const trim=removeUnsourcedSummitTrim(canopy);
-  const summitNotice=replaceSummitMarker(canopy,createCanvas);
   let disposed=false;
   const result={group,originalGeometry,getColliders:()=>disposed?[]:boundary?.getColliders()??[],stats:{crests:2,tassels:7,...(summitNotice?{summitNotice:summitNotice.source}:{}),extraBatches:group.children.length,lanterns:stone.lanterns,stairs:stone.stairs,...(boundary?{stoneBoundary:boundary.stats}:{}),...(paving?{sideCourtPaving:paving}:{}),...(trim.stats.plaque+trim.stats.goldBands?{referenceCorrections:trim.stats}:{})},dispose(){
     if(disposed)return;disposed=true;group.removeFromParent();

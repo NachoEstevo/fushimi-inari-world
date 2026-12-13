@@ -3,8 +3,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {entranceNeighborhoodLayout} from './entrance-neighborhood-layout.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
 import {clipConvex,subtractConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
-import {approachBuilding} from './omotesando-fronts.mjs';
-import {merchantPrintTexture,merchantLitPrint} from './keihan-merchant-print.mjs';
+import {approachBuilding,minamiReturn} from './omotesando-fronts.mjs';
+import {merchantPrintTexture,merchantLitPrint,applyMerchantPrint} from './keihan-merchant-print.mjs';
 import {parkingEdge} from './pilgrim-parking-edge.mjs';
 import {southStreet} from './inari-south-street.mjs';
 import {inaKiosk} from './npc-ina-kiosk.mjs';
@@ -27,7 +27,7 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
  const gishikidenEntranceGlass=new THREE.MeshStandardMaterial({color:'#40595d',roughness:.31,metalness:.24});
  const minamiRoof=new THREE.MeshStandardMaterial({color:'#69716f',roughness:.83,side:THREE.DoubleSide});
  const minamiTile=new THREE.MeshStandardMaterial({color:'#79817e',roughness:.82});
- const minamiTimber=new THREE.MeshStandardMaterial({color:'#554b3e',roughness:.95}),minamiScreen=new THREE.MeshStandardMaterial({color:'#b8b6a3',roughness:.73}),minamiAwning=new THREE.MeshStandardMaterial({color:'#b8aa88',roughness:.95});
+ const minamiTimber=new THREE.MeshStandardMaterial({color:'#554b3e',roughness:.95}),minamiScreen=new THREE.MeshStandardMaterial({color:'#b8b6a3',roughness:.73}),minamiAwning=new THREE.MeshStandardMaterial({map:avenue.map,vertexColors:true,side:THREE.DoubleSide,roughness:.95});
  const stone=materials.entryStoneMat,batches=new Map(),builtIds=[];
  const part=(geo,mat)=>{if(geo.index){const old=geo;geo=geo.toNonIndexed();old.dispose();}if(!batches.has(mat))batches.set(mat,[]);batches.get(mat).push(geo);};
  const box=(w,h,d,x,y,z,mat,yaw)=>{if(h<=0)return;part(new THREE.BoxGeometry(w,h,d).rotateY(yaw).translate(x,y,z),mat);};
@@ -141,7 +141,7 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
   }
   if(spec.id==='way/260121332'){
    // townphoto.net/kyoto/k01/k01202.jpg (2016) identifies Minami Shingu.
-   // Only the mapped NE edge adjacent to Urassando is detailed. Bay spacing,
+   // The mapped NE edge is the only shopfront here. Bay spacing,
    // storey height and fabric depth remain visual estimates; no text invented.
    const a=spec.points[1],b=spec.points[2],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,nx=uz,nz=-ux,yaw=Math.atan2(-dz,dx);
    const frontBox=(w,h,d,u,y,out,mat)=>box(w,h,d,a[0]+ux*u+nx*out,floor+y,a[2]+uz*u+nz*out,mat,yaw);
@@ -182,6 +182,16 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,0,1,1,0,1],2));g.computeVertexNormals();part(g,mat);
    };
    clothPart(0,length,.12,.73,2.585,2.425,minamiAwning);
+   // Keep the returns in this local batch. Including them in the avenue
+   // batch would extend its culling radius beyond the approach.
+   const canvas=new THREE.Color('#b8aa88');
+   for(const g of batches.get(minamiAwning)){
+    applyMerchantPrint(g,'linen');
+    const c=new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
+    for(let k=0;k<c.count;k++)c.setXYZ(k,canvas.r,canvas.g,canvas.b);
+    g.setAttribute('color',c);
+   }
+   for(const g of minamiReturn(spec.points,floor,spec.height))part(g,minamiAwning);
    for(let u=0;u<length;u+=.28){
     const end=Math.min(length,u+.14);
     clothPart(u,end,.12,.73,2.59,2.43,minamiScreen);
@@ -224,7 +234,11 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
     if((p[1]-ridge)*(q[1]-ridge)<0){const t=(ridge-p[1])/(q[1]-p[1]);segments.push([p[0]+t*(q[0]-p[0]),ridge]);}segments.push(q);
     for(let j=1;j<segments.length;j++){
      const p0=segments[j-1],p1=segments[j],w0=world(...p0),w1=world(...p1),v0=[w0[0],eaveY,w0[1]],v1=[w1[0],eaveY,w1[1]],t0=[w0[0],roofY(p0[1]),w0[1]],t1=[w1[0],roofY(p1[1]),w1[1]];
-     for(const v of [v0,t0,v1,v1,t0,t1])gables.push(...v);
+     if(t0[1]-eaveY>1e-5)gables.push(...v0,...t0,...v1);
+     if(t1[1]-eaveY>1e-5)gables.push(...v1,...t0,...t1);
+     // A bargeboard is straight between ridge cuts. One continuous span
+     // preserves the roof outline without the old buried caps every 35 cm.
+     beam([w0[0],t0[1]-.06,w0[1]],[w1[0],t1[1]-.06,w1[1]],.045,minamiTimber);
     }
    }
    const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(gables,3));gg.setAttribute('uv',new THREE.Float32BufferAttribute(gables.flatMap((_,i)=>i%3===0?[gables[i]/2,gables[i+1]/2]:[]),2));gg.computeVertexNormals();part(gg,minamiScreen);
@@ -238,16 +252,6 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
    }
    const ridgeCuts=[];for(let i=0;i<plan.length;i++){const p=plan[i],q=plan[(i+1)%plan.length];if((p[1]<=ridge&&q[1]>ridge)||(q[1]<=ridge&&p[1]>ridge)){const t=(ridge-p[1])/(q[1]-p[1]);ridgeCuts.push(p[0]+t*(q[0]-p[0]));}}
    ridgeCuts.sort((a,b)=>a-b);for(let i=0;i+1<ridgeCuts.length;i+=2){const p=world(ridgeCuts[i],ridge),q=world(ridgeCuts[i+1],ridge);beam([p[0],eaveY+rise+.055,p[1]],[q[0],eaveY+rise+.055,q[1]],.075,minamiTile);}
-   // Exposed dark gable bargeboards and compact rafter tails are visible in
-   // the source. Follow existing clipped boundaries; no rectangular infill.
-   for(let i=0;i<plan.length;i++){
-    const p=plan[i],q=plan[(i+1)%plan.length],du=q[0]-p[0],dv=q[1]-p[1],len=Math.hypot(du,dv);
-    const subdivisions=Math.max(1,Math.ceil(len/.35));
-    for(let j=0;j<subdivisions;j++){
-     const t0=j/subdivisions,t1=(j+1)/subdivisions,u0=p[0]+du*t0,v0=p[1]+dv*t0,u1=p[0]+du*t1,v1=p[1]+dv*t1,w0=world(u0,v0),w1=world(u1,v1);
-     beam([w0[0],roofY(v0)-.06,w0[1]],[w1[0],roofY(v1)-.06,w1[1]],.045,minamiTimber);
-    }
-   }
    roofDetails.push({id:spec.id,form:'photographed grey tiled gable parallel to NE public facade',estimatedRise:rise,footprintClipped:true,splitAtRidge:true});
   }else{
    const shape=new THREE.Shape();spec.points.forEach((p,i)=>i?shape.lineTo(p[0],-p[2]):shape.moveTo(p[0],-p[2]));shape.closePath();const cap=new THREE.ShapeGeometry(shape);cap.rotateX(-Math.PI/2);cap.translate(0,top+.045,0);part(cap,roof);

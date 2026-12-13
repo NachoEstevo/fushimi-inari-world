@@ -41,7 +41,13 @@ export function senbonCrossing(network){
   patch(left,p,q,right);
   patch(p,l,m);patch(p,m,q);patch(q,m,r);
   const borders=[[a,nw],[ne,left],[left,p],[p,l],[r,q],[q,right],[right,se],[sw,b]];
-  for(const [a,b] of borders){
+  // The first stones beyond the two corners sit just above the lower
+  // pedestal ledges. Return each exposed face up to the next paving joint
+  // so the ground cannot show under the slab when viewed from the side.
+  const first=route('way/260121328')[0],last=route('way/377968455').at(-1);
+  const beyond=(corner,end,y)=>[corner[0]+end[0]-m[0],y,corner[2]+end[2]-m[2]];
+  const returns=[[l,beyond(l,last.a,last.ya)],[beyond(r,first.b,first.yb),r]];
+  for(const [a,b] of [...borders,...returns]){
     const low=v=>[v[0],v[1]-1.12,v[2]];
     walls.push(...a,...low(b),...low(a),...a,...b,...low(b));
   }
@@ -76,5 +82,5 @@ export function senbonCrossing(network){
     const t=Math.max(0,(Math.sqrt(best)-.64)/.96),target=edge-.171;
     return target+(base-target)*t*t*(3-2*t);
   };
-  return network.senbonCrossing={tops,walls};
+  return network.senbonCrossing={tops,walls,toes:[[p,l],[q,r]]};
 }

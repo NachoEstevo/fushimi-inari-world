@@ -10,24 +10,38 @@ const granite=0x87898c,edge=0x9b9d9d,sill=0x55575a;
 function stairReturn({face,box},side,summit,san){
  const x=side*(summit?2.76:2.16),half=.329;
  const top=z=>1.255-.39*(z-.19);
+ const outer=summit?.064:.081;
  for(const s of [-1,1]){
   const pt=(z,y)=>[x+s*half,y,z];
   face([pt(-.14,.022),pt(2.482,.022),pt(2.482,top(2.482)),pt(-.14,top(-.14))],granite);
   const cap=(z,y)=>[x+s*(half+.016),top(z)+y,z];
-  face([cap(.264,0),cap(2.495,0),cap(2.495,.081),cap(.264,.081)],sill);
+  face([cap(.264,0),cap(2.495,0),cap(2.495,outer),cap(.264,outer)],sill);
  }
  const tip=top(2.482);
  face([[x-half,.022,2.482],[x+half,.022,2.482],[x+half,tip,2.482],[x-half,tip,2.482]],sill);
  const p=(s,z)=>[x+s*(half+.016),top(z)+.081,z];
- face([p(-1,.264),p(1,.264),p(1,2.495),p(-1,2.495)],edge);
- box(x,tip+.032,2.489,.69,.083,.022,granite);
+ if(summit){
+  // Narrow transverse joints and worn arrises in the upper stair photograph.
+  // https://cdn.japan-travel-note.com/images/00523/35.jpg
+  const inset=(s,z)=>[x+s*.328,top(z)+.081,z];
+  for(const s of [-1,1]){
+   const bevel=z=>[x+s*.345,top(z)+outer,z];
+   face([bevel(.264),bevel(2.495),inset(s,2.495),inset(s,.264)],0x9a9b92);
+  }
+  let a=.264;
+  for(const [b,tint] of [[1.044,0x868d87],[1.057,0x535551],[1.842,0x93988e],[1.856,0x50504b],[2.495,0x858a84]]){
+   face([inset(-1,a),inset(1,a),inset(1,b),inset(-1,b)],tint);
+   a=b;
+  }
+ }else face([p(-1,.264),p(1,.264),p(1,2.495),p(-1,2.495)],edge);
+ box(x,tip+.032,2.489,.69,.083,.022,summit?0x747b75:granite);
  // The new pedestal runs down into the terrace. The former Ninomine one
  // floated above the inclined wall after the earlier stair adaptation.
  const h=san?1.543:1.51;
- box(x,1.203,.108,.684,2*(h-1.203),.674,granite);
+ box(x,1.203,.108,.684,2*(h-1.203),.674,summit?0x747771:granite);
  box(x,h,.108,.703,.048,.68,edge);
- if(summit)turnedBands(face,x,.108,[[h,.274,sill],[h+.107,.223,granite],[h+.204,.281,edge],
-  [h+.345,.314,edge],[h+.463,.286,edge],[h+.579,.196,edge],[h+.638,0]],14);
+ if(summit)turnedBands(face,x,.108,[[h,.274,sill],[h+.107,.223,0x72756e],[h+.204,.281,0x858780],
+  [h+.345,.314,0x96978a],[h+.463,.286,0x8b8d80],[h+.579,.196,0x828274],[h+.638,0]],14);
 }
 
 function peakLantern(lamp,{summit,san},panels,side,stone){

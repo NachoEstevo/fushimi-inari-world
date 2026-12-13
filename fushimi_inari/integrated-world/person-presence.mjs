@@ -1,4 +1,4 @@
-import {Quaternion,Vector3} from 'three';
+import {MathUtils,Quaternion,Vector3} from 'three';
 
 const workspaces=new WeakMap();
 const clamp=(n,r)=>Math.max(-r,Math.min(r,n));
@@ -95,7 +95,8 @@ export function observePasserby(person,eye,dt,greeting){
  const front=d2<22&&d2>.12&&Math.abs(dy)<1.45&&dx*Math.sin(s.yaw)+dz*Math.cos(s.yaw)>.5*Math.sqrt(d2);
  // On a prolonged pause the walker returns to looking down the path.
  person.attention=front?(person.attention??0)+dt:0;
- const focus=greeting!==null||person.attention<2.8?1:.28;
+ const release=MathUtils.smoothstep(person.attention,2.1,3.3);
+ const focus=greeting!==null?1:1-.72*release;
  const interested=front&&d2<11&&!person.looking&&person.attention<2.8;
  const engaged=interested||greeting!==null;
  const last=person.engagement??0;
@@ -105,14 +106,22 @@ export function observePasserby(person,eye,dt,greeting){
  // Let the eyes find the person before the shoulders finish turning.
  if(greeting!==null&&(!person.vendor||front)&&d2>.16&&d2<16&&!reducePersonMotion()){
   const delta=Math.atan2(dx,dz)-s.yaw;
-  yaw=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),.52);
+  const facing=Math.atan2(Math.sin(delta),Math.cos(delta));
+  if(!person.vendor)torso=clamp(facing*.21,.175);
+  // The head eases toward its target while the feet are still pivoting.
+  // Compensate for the next 80 ms of turn to avoid looking past the guest.
+  yaw=clamp(facing-(person.torsoTurn??0)-.08*(s.turnRate??0),.52);
  }
  if(greeting===null){
   if(person.steps&&!front&&!reducePersonMotion()){
    // Look a little farther down the paving when descending Omotesandō.
    pitch=person.gait*(.033+.72*Math.max(0,person.steps.grade));
   }
-  if(s.turnRate&&!reducePersonMotion())yaw=clamp(yaw+s.turnRate*.105,.41);
+  if(s.turnRate&&!reducePersonMotion()){
+   // Look into a pivot first. The shoulders follow, then the planted feet.
+   torso=clamp(s.turnRate*.041,.139);
+   yaw=clamp((s.state==='turn'?0:yaw)+s.turnRate*.061,.29);
+  }
   // A passerby deliberately looking into a shop keeps their attention on
   // the display until addressed. A greeting always takes precedence.
   const takingInView=person.stop?person.looking:!front;
@@ -127,6 +136,22 @@ export function observePasserby(person,eye,dt,greeting){
    }
   }
   if(!front&&person.vendor)pitch=.16*Math.max(0,Math.sin(person.animationTime*.94+person.index));
+  if(person.foldHands&&!person.serving&&!reducePersonMotion()){
+   // The skewers are on the right. The other counters have the serving
+   // stock to the attendant's left, level with the hand or just above it.
+   const scan=MathUtils.smoothstep(Math.sin(person.animationTime*.82+person.index),.33,.98);
+   const look=scan*(front?release:1);
+   yaw=MathUtils.lerp(yaw,s.kind==='grill'||s.kind==='otani'?-.53:.55,look);
+   pitch+=(.30-pitch)*look;
+  }
+ }
+ // Look down just before the fingers arrive, then meet the customer's
+ // eye again while the hand is still resting on the tea tin.
+ if(greeting!==null&&person.interaction?.gesture==='tin'&&!reducePersonMotion()){
+  const look=MathUtils.smoothstep(greeting,.024,.194)*(1-MathUtils.smoothstep(greeting,.407,.606));
+  yaw=MathUtils.lerp(yaw,-.821,look);
+  pitch=MathUtils.lerp(pitch,.892,look);
+  torso=-.526*look;
  }
  person.torsoTurn=updatePersonGaze(person.torsoTurn??0,torso,dt*.79);
  person.gaze=updatePersonGaze(person.gaze??0,yaw,greeting!==null?dt*1.66:torso?dt*1.22:dt);
@@ -164,7 +189,7 @@ export function posePersonPresence(rig,time,phase,movement,gaze,pitch=0,person,g
  if(hello)rig.Head.bone.rotateX(.045*hello);
  w.hello=.46*hello;
  animateFace(w.face,time,phase,w.hello);
- if(vendor)return;
+ if(vendor){if(torsoTurn)rig.Torso.bone.rotateY(torsoTurn);return;}
  const tilt=stillness*(phase%2?1:-1);
  rig.Torso.bone.rotateY(.042*tilt*(1-looking)*(1-attention)+torsoTurn);
  rig.Torso.bone.rotateZ(.024*tilt);
@@ -175,7 +200,7 @@ export function posePersonPresence(rig,time,phase,movement,gaze,pitch=0,person,g
   // slightly as weight changes sides.
   if(person?.steps&&movement>.01&&stillness){
    const {stride,balance}=person.steps;
-   bend+=(.105+(i===0?-1:1)*(stride*.068+balance*.046))*movement;
+   bend+=(.11+(elder?.071:0)+(i===0?-1:1)*(stride*.068+balance*.046))*movement;
   }
   bone.quaternion.premultiply(w.rotation.setFromAxisAngle(axis,-bend));
  }

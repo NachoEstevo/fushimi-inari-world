@@ -1,6 +1,7 @@
 import {posePersonRemark,posePersonWave,reducePersonMotion,smileAtVisitor,speechBeat} from './person-presence.mjs';
 
 const visitorLines={
+ 'hommachi-neighbor':['See the blue awning? Ask the tea seller what she drinks at home.','She keeps three tins on the table.','I bet she picks the one on the end.'],
  reception:['I leave room for a sketch beside each stamp.','Did you see the little charms by the counter?','I’m waiting for the ink to dry before I close my notebook.'],
  entrance:['From here you can frame the gate inside the torii.','I wait until there’s a gap between the trees.','On the way out, I like seeing the street through the gate.'],
  temizuya:['Can you hear the water over the footsteps?','I’ll stay here by the basin for a minute.','The ripples break up the reflection. There it goes again.'],
@@ -24,6 +25,7 @@ const visitorLines={
  default:['Hello. Enjoy your walk.','Have you been up the mountain before?','I think I’ll walk a little farther today.']
 };
 const vendorLines={
+ otani:['My favorite? This tin of Uji tea, right here.','When it’s empty, I keep the tin for buttons.','My mother kept her sewing thread in hers.'],
  ina:['Here you go. Uji matcha, cool and a little bitter.','See that little peak? A quick twist does it.','You’re back! Try a bite of the cone with it.'],
  senbei:['Mind the ears. They’re the crispiest part.','Another fox! My daughter always saves the nose for last.','I always start with the ears.'],
  'soft-serve':['There you go. Catch that little drip!','I hold my breath for the last little curl.','The last bit in the cone is my favorite.'],
@@ -32,6 +34,7 @@ const vendorLines={
  default:['Welcome. Take your time.','A little snack for the walk?','I’ll have that ready in a moment.']
 };
 const eveningLines={
+ otani:['Evening tea? I take this tin home with me.','After the last cup, I keep the tin for buttons.','My mother kept her sewing thread in hers.'],
  ina:['Matcha for a quiet evening.','I can hear trains between orders.','Here you are. Watch that little drip.'],
  yatai:['A warm bite under the lanterns.','I can hear the train between batches.','The edges get crisp first. Try one.'],
  senbei:['A fox cracker for the train ride?','I wrap the ears first so they don’t break.','I save the little pieces for my tea.'],
@@ -42,14 +45,17 @@ const eveningLines={
  gehaiden:['I like the pools of light under this roof.','From the side the lanterns almost touch.','One step back and I can see each of them again.']
 };
 const travelerGestures=['bow','nod','wave'],counterGestures=['bow','nod'];
+const afterTea=['The one on the end? I knew it!','I’ve still got my first tin.','It holds my loose change now.'];
+const teaGestures=['tin','incline','nod'];
 const notebookGestures=['sketch','incline','bow'];
 const shrineGestures=['bow','nod','incline'];
 const precinct=new Set(['entrance','temizuya','romon','gehaiden','naihaiden','reception']);
 
-export function createPersonInteraction({vendor=false,seed=0,zone='default',kind='default',visitedSteps,notebook,now=()=>performance.now()}={}){
+export function createPersonInteraction({vendor=false,seed=0,zone='default',kind='default',visitedSteps,notebook,teaVisit,now=()=>performance.now()}={}){
  let started=-Infinity,activeTime=0,managed=false,count=0,compared=false,light='day';
- const duration=vendor?2100:1800,variant=Math.abs(Math.trunc(Number(seed)||0));
- const gestures=vendor?counterGestures:precinct.has(zone)?shrineGestures:travelerGestures;
+ const tea=kind==='otani',prompt=tea?'Ask about tea':vendor?'Greet the attendant':'Say hello';
+ const duration=vendor?2100:1800,variant=tea?0:Math.abs(Math.trunc(Number(seed)||0));
+ const gestures=tea?teaGestures:vendor?counterGestures:precinct.has(zone)?shrineGestures:travelerGestures;
  const lines=vendor?(vendorLines[kind]??vendorLines.default):(visitorLines[zone]??visitorLines.default);
  const evening=eveningLines[vendor?kind:zone];
  const action=item=>{
@@ -60,6 +66,18 @@ export function createPersonInteraction({vendor=false,seed=0,zone='default',kind
   if(!collected&&time-started<duration)return vendor?'The attendant smiles.':'The visitor smiles.';
   started=time;
   const turn=count++;
+  if(tea&&teaVisit){
+   teaVisit.asked=true;
+   if(!turn&&teaVisit.met)return 'At home? This Uji tea, right here on the end.';
+  }
+  if(zone==='hommachi-neighbor'&&teaVisit){
+   if(teaVisit.asked){
+    const reply=teaVisit.replies++;
+    if(!reply&&!teaVisit.met)return 'Did she show you her favorite? I buy the same tea.';
+    return afterTea[reply%afterTea.length];
+   }
+   teaVisit.met=true;
+  }
   const sketch=notebook?.line();
   if(sketch)return sketch;
   if(zone==='romon'){
@@ -78,9 +96,9 @@ export function createPersonInteraction({vendor=false,seed=0,zone='default',kind
   return remarks[turn%remarks.length];
  };
  return {get gesture(){if(notebook)return notebookGestures[Math.max(0,notebook.greeting-1)%3];return gestures[(variant+Math.max(0,count-1))%gestures.length];},
-  data:{language:'en',title:vendor?'Food attendant':'Visitor',proximity:true,
-  visibleVisitor:true,prompt:vendor?'Greet the attendant':'Say hello',cooldownMs:duration,reach:vendor?3.6:2.8,
-  directAction:action,actions:[{label:vendor?'Greet the attendant':'Say hello',run:action}]},
+  data:{language:'en',title:tea?'Ōtani tea shop':vendor?'Food attendant':'Visitor',proximity:true,
+  visibleVisitor:true,prompt,cooldownMs:duration,reach:vendor?3.6:2.8,
+  directAction:action,actions:[{label:prompt,run:action}]},
   advance(dt,paused=false,timeOfDay='day'){
    light=timeOfDay;
    if(!managed){activeTime=now();managed=true;}
@@ -95,6 +113,7 @@ export function posePersonGreeting(rig,progress,gesture='bow',warmth=0){
  if(reducePersonMotion()){smileAtVisitor(rig,warmth+(1-warmth)*.5*amount);return;}
  const smile=warmth+(1-warmth)*amount;
  smileAtVisitor(rig,smile,speechBeat(t));
+ if(gesture==='tin')return;
  if(gesture==='wave'){
   rig.Head?.bone.rotateX(amount*.08);posePersonWave(rig,amount,t);
  }else if(gesture==='sketch'){

@@ -7,10 +7,10 @@ const cells={
  floor:[0,0,416,544],departures:[416,0,608,134],exit:[416,134,608,104],
  wicket:[416,238,307,246],gate:[723,238,94,238],reader:[817,238,100,160],
  yellow:[917,238,107,214],steel:[817,398,100,86],paper:[917,452,107,32],
- riser:[416,484,608,60],landing:[0,544,400,102],steps:[400,544,624,174],
+ riser:[416,484,608,60],landing:[0,544,400,102],steps:[400,544,624,117],sill:[400,661,624,57],
  glass:[0,646,146,250],notice:[146,646,99,188],guide:[245,646,101,250],
- post:[146,834,99,62],phone:[346,646,54,68],
- retaining:[400,718,376,178],service:[776,718,148,178],incoming:[924,718,100,178],tactile:[346,714,54,182]
+ post:[146,834,99,62],return:[346,646,54,68],phone:[656,718,120,132],public:[656,850,120,46],
+ retaining:[400,718,256,178],service:[776,718,148,178],incoming:[924,718,100,178],tactile:[346,714,54,182]
 };
 export const concourseUV=Object.fromEntries(Object.entries(cells).map(([id,[x,y,w,h]])=>
  [id,[(x+3)/W,1-(y+h-3)/H,(x+w-3)/W,1-(y+3)/H]]));
@@ -145,10 +145,20 @@ function paint(c,id,w,h){
  }else if(id==='steel'){
   rect(0,0,w,h,grad(0,'#9a9f9e','#e2e2dc','#929799','#747b7d','#b5b6af'));
   for(let j=0;j<h;j+=2)rect(0,j,w,.65,j%3?'#0003':'#fff3');
+ }else if(id==='sill'){
+  // One row of stone between the gallery and the street. The warnings
+  // belong on the outside landing, not on an imaginary extra tread.
+  rect(0,0,w,h,grad(0,'#b3afa5','#a9a69e','#9c9993'));
+  for(let j=0;j<=9;j++){
+   const x=3+(w-6)*j/9;
+   rect(x,0,1.6,h,'#787770');rect(x+1.6,0,1,h,'#d8d4c9');
+  }
+  wash(1630,.16);
+  rect(0,0,w,h,grad(1,'#31211142','#33241300','#24170d00','#34241b41'));
  }else if(id==='steps'){
   rect(0,0,w,h,grad(0,'#504c47','#88867c','#a09d92','#87847c'));
   for(let i=0;i<5;i++){
-   rect(0,123+i*7,w,5,'#303536');rect(0,123+i*7,w,1.5,'#7b7c76');
+   rect(0,h-48+i*6,w,4,'#303536');rect(0,h-48+i*6,w,1.25,'#7b7c76');
   }
   rect(0,h-14,w,8,'#ccb453');wash(18440,.21);
   rect(0,0,w,h,grad(1,'#190e0877','#211f1811','#1b110d07','#190d087b'));
@@ -190,8 +200,25 @@ function paint(c,id,w,h){
   }
   text('〒',47,45,14,cream);text('POST',47,55,8,cream);
  }else if(id==='phone'){
-  rect(0,0,w,h,'#467543');rect(7,8,40,28,ink);rect(12,11,30,7,'#8dad6d');
-  for(let i=0;i<4;i++)for(let j=0;j<3;j++)rect(14+9*j,35+i*7,6,5,'#bfd0ab');
+  rect(0,0,w,h,grad(1,'#1e2221','#272d28','#282b22','#212426'));
+  rect(9,9,102,31,'#514f46');rect(10,10,100,28,'#171c19');
+  rect(14,15,42,15,grad(0,'#617c64','#aaba7e'));text('0',52,23,10,'#304437');
+  dot(103,18,4,'#bc352b');text('¥10 · 100',81,23,8,cream);
+  rect(9,48,48,18,'#3f4438');rect(12,53,42,6,ink);rect(13,54,39,2,'#c9c6b2');
+  text('カード',33,73,10,cream);
+  rect(7,81,51,12,'#51534b');rect(11,83,44,6,'#121717');rect(10,87,46,2,'#85877a');
+  text('返却',25,111,8,cream);dot(46,111,8,'#b02c21');
+  for(let i=0;i<4;i++)for(let j=0;j<3;j++){
+   const x=63+16*j,y=46+i*19;
+   rect(x,y,14,17,'#060907');rect(x,y,14,14,grad(0,'#e4e3d2','#91978f'));
+   text('123456789*0#'[3*i+j],x+7,y+7,11,ink);
+  }
+ }else if(id==='return'){
+  rect(0,0,w,h,'#58883f');rect(8,8,38,52,'#233322');
+  rect(10,13,34,37,grad(0,'#919785','#3c413d','#1a2019'));rect(11,47,32,5,'#afba9c');
+ }else if(id==='public'){
+  rect(0,0,w,h,grad(0,'#bdb8a9','#ebe9d5','#beb9a9'));
+  text('公 衆 電 話',60,19,17,'#353b34');text('TELEPHONE',60,32,9,'#384132');
  }else if(id==='glass'){
   rect(0,0,w,h,grad(0,'#393e43','#586168','#a5aba1','#9c9a89','#433f3d'));
   for(let j=0;j<h;j+=6)rect(0,j,w,2,'#25242366');
@@ -223,7 +250,7 @@ export function concourseFinish(){
  const glow=document.createElement('canvas');glow.width=W/2;glow.height=H/2;
  const g=glow.getContext('2d');if(!g)return m;
  g.fillStyle='black';g.fillRect(0,0,W,H);
- const light={exit:1,departures:1,gate:.68,incoming:.54,reader:1,yellow:.61,wicket:.43,notice:.36,glass:.22,floor:.17,steps:.16,riser:.26,landing:.23};
+ const light={exit:1,departures:1,gate:.68,incoming:.54,reader:1,yellow:.61,wicket:.43,notice:.36,glass:.22,phone:.18,public:.61,floor:.17,sill:.07,steps:.16,riser:.26,landing:.23};
  for(const [id,[x,y,w,h]]of Object.entries(cells)){
   c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();
   paint(c,id,w,h);c.restore();

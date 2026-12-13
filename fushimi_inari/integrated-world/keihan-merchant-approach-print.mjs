@@ -1,4 +1,4 @@
-// Rows 1024–1151 of the shared shop sheet. The observed hardware, notices
+// Lower rows of the shared shop sheet. The observed hardware, notices
 // and products are redrawn locally. No photographs, addresses, schedules or
 // advertising copy are baked in.
 export const approachCells=new Map([
@@ -19,7 +19,8 @@ export const bridgeCells=new Map([
  ['picoMenu',[1016,916,80,108]],['miso',[1096,916,40,108]],['yuko',[1136,916,40,108]],
  ['omiya',[1176,916,102,54]],['omiyaDoor',[1176,970,102,54]],
  ['hto',[1278,916,104,54]],['yayoi',[1278,970,104,54]],
- ['olive',[1382,916,82,54]],['kyoshin',[1382,970,82,54]]
+ ['olive',[1382,916,82,54]],['kyoshin',[1382,970,82,54]],
+ ['terrace',[1368,1280,168,68]],['asahi',[1368,1348,84,60]],['burger',[1452,1348,84,60]]
 ]);
 
 export function paintApproach(c,id,w,h){
@@ -38,7 +39,28 @@ export function paintApproach(c,id,w,h){
   for(const [j,ch]of [...text].entries())label(x,y+j*pitch,size,ch,color,size,mincho);
  };
  rect(0,0,w,h,white);
- if(id==='honkeWall'){
+ if(id==='terrace'){
+  gradient('#93dbd2','#fff3ce');
+  label(84,17,15,'FOOD & DRINK',navy);
+  label(84,36,18,'伏見稲荷テラス',ink);
+  rect(14,49,140,1,red);
+  label(84,56,8,'FUSHIMI INARI TERRACE',ink);
+ }else if(id==='asahi'){
+  gradient('#164990','#102e68');
+  label(42,24,24,'Asahi',white,70,'Georgia, serif');
+  rect(12,40,60,2,'#6987bd');
+ }else if(id==='burger'){
+  gradient('#252223','#3e2821');
+  for(let i=0;i<10;i++)rect(14+i,17-i,56-i*2,4,'#e09948');
+  rect(12,17,60,6,'#e7a354');
+  for(let j=0;j<9;j++)disc(19+j*5.7,13+j%3*3,.99,paper);
+  for(let i=0;i<2;i++){
+   const y=25+i*10;
+   rect(15,y,55,6,'#82432e');rect(14,y-3,56,3,'#c34428');
+   for(let j=0;j<7;j++)disc(16+8.4*j,y+6,3,'#8aa03b');
+  }
+  rect(13,42,58,7,'#eeaf56');rect(21,49,42,2,'#c9863c');
+ }else if(id==='honkeWall'){
   rect(0,0,w,h,'#ebe2cd');
   column('手焼き',57,16,15,14);
   column('稲荷せんべい処',39,26,14.4,15);

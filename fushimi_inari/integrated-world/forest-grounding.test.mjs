@@ -119,3 +119,34 @@ test('ferns, shrubs and rocks sit in the rendered bank and clear both Senbon bra
   });
   assert.equal(counts.size,3);
 });
+
+test('the north bend uses one existing forest cell without shifting later plantings',()=>{
+  const features=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url)));
+  const route=features.paths.find(p=>p.id==='way/1148288542');
+  const distance=pathClearance([route]);
+  const ground=(x,z)=>x>860&&x<1020&&z>=-630&&z< -500?106+(z+620)*.12:0;
+  const terrainPositions=terrainTriangles({cols:18,rows:15,xmin:850,zmin:-630,step:10},()=>true,
+    (x,z)=>ground(x,z)-.06);
+  const floor=forestFloor(terrainPositions,ground);
+  const previous=globalThis.document;
+  globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})};
+  try{
+    const grow=id=>{
+      const root=new THREE.Group(),colliders=[];
+      const legacy={foliage:Array.from({length:4},()=>new THREE.Mesh(new THREE.SphereGeometry(),new THREE.MeshStandardMaterial()))};
+      extendForest(root,legacy,{paths:[{...route,id}],water:[],buildings:[]},[],ground,distance,colliders,{terrainPositions});
+      return {lots:root.children.length,colliders};
+    };
+    const before=grow('unrelated'),after=grow(route.id);
+    assert.equal(after.lots,before.lots);
+    assert.deepEqual(after.colliders.filter(c=>c.args[1]>=-590),before.colliders);
+    const north=after.colliders.filter(c=>c.args[1]<-590);
+    assert.equal(north.length,16);
+    for(const {args:[x,z,r,y]} of north){
+      assert.ok(distance(x,z).distance-r>2.5);
+      assert.equal(y,floor(x,z));
+    }
+  }finally{
+    if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
+  }
+});

@@ -29,6 +29,17 @@ export function resetVisitorRig(rig){
 }
 
 export function setVisitorStride(state,model,elder=false){
+ // Set the swing once, after fitting the clothes. Keep the right wrist
+ // clear of the bag at that hip and shorten both arcs under shoulder straps.
+ let swing=elder?.102:.202,bag=false;
+ model.traverseVisible(o=>{
+  if(!o.isMesh)return;
+  if(o.material.name==='Satchel')bag=true;
+  if(o.material.name==='Camera')swing=.137;
+  if(o.material.name==='Backpack')swing=.164;
+ });
+ if(model.userData.visitorRobe)swing=.107;
+ model.userData.armSwing=[swing,bag?.103:swing];
  if(elder){state.radiansPerMeter=8.3;state.speed*=.85;}
  if(!model.userData.visitorRobe)return;
  // The robe has a narrower hem. Shorten steps and reduce travel speed
@@ -96,7 +107,9 @@ export function poseVisitorGait(rig,phase,weight,cadence=gaitRadiansPerMeter,ste
   hip.quaternion.slerp(rotation.setFromAxisAngle(lateralAxis,Math.PI-tilt),solve);
   hip.quaternion.premultiply(rotation.setFromAxisAngle(forwardAxis,Math.atan2(dx,dy)*solve));
   knee.quaternion.slerp(rotation.setFromAxisAngle(lateralAxis,flex),solve);
-  const arc=model.userData.visitorRobe ? .107 : .155;
-  arm.quaternion.premultiply(rotation.setFromAxisAngle(lateral,(i===0?1:-1)*arc*stride*weight));
+  const arc=model.userData.armSwing?.[i]??.155;
+  // The wrist reaches the end of its arc just after the leading heel.
+  const swing=stride+sway*.13;
+  arm.quaternion.premultiply(rotation.setFromAxisAngle(lateral,(i===0?1:-1)*arc*swing*weight));
  }
 }

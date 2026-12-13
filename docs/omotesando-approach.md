@@ -57,10 +57,18 @@ Beyond the public turn, [the low frontage of いなりふたば](https://totteok
 
 The red post-and-rail fence uses way 1119369980 in the repository’s entrance barrier survey. Its dark caps, raised granite footing, stone setts, service rail and surrounding shrubs follow the photographs. [The close profile of the leaping fox](https://jinjafan.jp/2601658/spots/388/) informs its bent forelegs, sloped boulder, extended hind paws and gilded details. The paired vermilion lanterns flank the road outside the first gate. The [view along Hommachi](https://kyoto1966.blog.fc2.com/blog-entry-1247.html) shows twin globe fittings. Two supports and one short span fit the photographed strip. The sculpture, lanterns, height, sag and attachment points are hand estimates. The lights use the timed MIO material.
 
+## Guardhouse beside the second torii
+
+[TOTO’s renovation record](https://info.jp.toto.com/com-et/jirei/1723/pdf/KS5lohHlBNea.pdf) places the washrooms on the south side of the guardhouse. Its two exterior views show the tiled entrance hood, clipped hedge, lower border, two pruned pines and a freestanding lantern. The [April 2021 close view](https://fushimiinari-guide.com/wp-content/uploads/IMG_7599_20210405.jpg) shows the downpipes, stone plinth and dark clerestory. The [older sign photo](https://www.goriluckey.com/wp-content/uploads/fc472b8e.jpg) informs the two small pictograms.
+
+Way 260121327 keeps its mapped wall line, clipped roof and collision. A closed pair of sliding panels behind the granite reveal terminates the existing footway. The stone threshold sits slightly below its diagonal end. The western plaster return, coping, rake and fittings are estimates. The two pines retain the existing roots and trunk clearances of nodes 10564299672 and 10564299673. Neither carries a species tag. The lantern and entrance shades share the street’s evening atlas. No additional scene light or interior is involved.
+
+The timber visible on [Minami Shingu’s gable](https://townphoto.net/kyoto/k01/k01202.jpg) informs the service returns on edges 6 and 7 of way 260121332. The rear boarding, plaster infill and rainwater fittings are inferred. Only the northeastern frontage has a shopfront. Continuous bargeboards stop at the existing ridge cuts, with no infill over the recesses.
+
 ## Checks
 
 The hedges approach the road on a low continuous footing. Bevelled blocks replace the rounded stones on the same course. The mapped-boundary regression fixture compares the entire group before and after culling, including the new joints and all original collision boxes.
 
 The [merchant sheet](keihan-merchants.md) has an additional 128-pixel strip for entrance graphics. Two MIO positions and one JR canopy position use the existing route light pool. Stone beds and the gate garden add four blockers outside the main axis and stair bypass. The apron between the phone, post and ticket hall registers walkable triangles with the same heights as its mesh.
 
-Run `node --loader ./scripts/webgpu-test-loader.mjs --test fushimi_inari/integrated-world/{omotesando-approach,keihan-bridge,inari-street-corner}.test.mjs` in a shell with brace expansion for atlas spacing, direction of lettering, mode switching, doorway sight lines, mapped fallbacks, pavement height, marker interaction and pedestrian clearance. The station, Omotesandō, boundary and route suites retain their own admission checks.
+Run `node --loader ./scripts/webgpu-test-loader.mjs --test fushimi_inari/integrated-world/{omotesando-approach,entrance-guardhouse-details,keihan-bridge,inari-street-corner}.test.mjs` in a shell with brace expansion for atlas spacing, direction of lettering, mode switching, doorway sight lines, mapped fallbacks, pavement height, marker interaction and pedestrian clearance. The station, Omotesandō, boundary and route suites retain their own admission checks.

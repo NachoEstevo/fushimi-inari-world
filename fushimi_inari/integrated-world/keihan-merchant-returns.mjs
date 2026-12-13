@@ -1,6 +1,55 @@
 import {merchantDisplay} from './keihan-merchant-display.mjs';
 import {matchesStreetSurvey} from './keihan-street-survey.mjs';
 
+// In the rental photographs the upper return behind the van reads as
+// dark vertical boards. Only the exposed western end faces the yard.
+export function terraceRear(a,b,floor,h){
+ const w=Math.hypot(a[0]-b[0],a[2]-b[2]);
+ const d=merchantDisplay([a[0],a[2]],[(b[2]-a[2])/w,(a[0]-b[0])/w],floor);
+ const dark='#51403b';
+ d.block(-2.808,h*.5,.11,5.618,h,.127,'#886b5b','board','post');
+ d.panel(-2.808,.393,.181,5.62,.955,'tile','#80776d');
+ for(let j=0;j<3;j++){
+  const x=-.94-j*1.852;
+  d.panel(x,h-1.68,.182,1.792,2.609,'slats','#9f806c');
+  d.block(x-.896,h-1.69,.206,.067,2.69,.076,dark,'board','post');
+ }
+ d.block(-2.799,h-.169,.174,5.758,.341,.329,dark,'board');
+ d.block(-2.789,h-3.129,.223,5.716,.148,.361,dark,'board');
+ d.block(-.131,h*.5,.241,.092,h,.096,'#79776e','paper','post');
+ for(const y of [.811,2.646,5.24])d.panel(-.131,y,.301,.155,.089,'paper',dark);
+ return d.finish();
+}
+
+// Narrow slots on either side of the cyan awning, outside the walkable
+// pavement. The meter and conduit are visible at the front in DSC09758.
+// The depth of the service screens behind them is inferred.
+export function inariSides(records){
+ const a=records.find(s=>s.id==='way/305213540');
+ if(!a||!matchesStreetSurvey(a.points,[-285.705,-116.351,-285.833,-126.426,4]))return null;
+ const [[x,,z],[u,,v]]=a.points,w=Math.hypot(x-u,z-v);
+ const d=merchantDisplay([(x+u)*.5,(z+v)*.5],[(v-z)/w,(x-u)/w],a.floor);
+ for(const [side,way,corners]of [
+   [-1,305213549,[-293.705,-120.325,-287.685,-123.654,4]],
+   [1,305213534,[-285.176,-115.795,-274.64,-123.943,4]]
+ ]){
+  const other=records.find(s=>s.id==='way/'+way);
+  if(!other||!matchesStreetSurvey(other.points,corners))continue;
+  const t=side*(w*.5+.326),y=side>0?-.318:-.602;
+  d.block(t,-.089,y*.5,.723,.269,.087-y,'#939082','tile');
+  d.panel(t,2.883,y,.728,5.898,'slats','#58483a');
+  d.block(t,2.45,y+.07,.707,.125,.273,'#514842','board');
+  d.block(t-.209,2.824,y+.09,.083,5.625,.092,'#91857a','paper','post');
+  if(side<0)continue;
+  d.block(t+.202,1.968,y+.092,.037,3.871,.046,'#797778','paper','post');
+  d.block(t+.057,1.725,y+.108,.295,.491,.227,'#9d9993');
+  d.panel(t+.055,1.787,y+.226,.196,.158,'reed','#53707b');
+  d.panel(t+.055,1.602,y+.228,.131,.046,'paper','#d9d6c9');
+  for(const b of [.435,1.28,2.166])d.block(t-.209,b,y+.089,.124,.051,.134,'#454044','paper','rail');
+ }
+ return d.finish();
+}
+
 // The chamfer is the thing a pedestrian sees head-on at the Hommachi turn.
 // Wrap its existing plaster, matching the shutters and eaves of the returns.
 function nezameya(d,w){

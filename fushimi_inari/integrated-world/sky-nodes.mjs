@@ -3,6 +3,7 @@ import {SUN_DIRECTIONS,GOLDEN_ATMOSPHERE} from './atmosphere-profile.mjs';
 import {normalizeVisualLook} from './visual-look.mjs';
 import {cloudScattering,loadSkyScatter,paintSkyLight} from './sky-scattering.mjs';
 import {createInariRidge} from './inari-ridge.mjs';
+import {kyotoSkyline} from './kyoto-skyline.mjs';
 import {createPaintedClouds} from './aozora-clouds.mjs';
 import {HORIZON_COLORS,HAZE_COLORS} from './viewing-distance.mjs';
 import {float,vec3,mix,sin,exp,smoothstep,uv,uniform,instancedBufferAttribute,varying,screenDPR} from 'three/tsl';
@@ -55,7 +56,7 @@ function skySphere(radius,rows){
 }
 
 export function installSky(scene,camera,terrain){
-  const ridge=createInariRidge(camera,terrain);
+  const ridge=createInariRidge(camera,terrain),skyline=terrain&&kyotoSkyline();
   const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=domeRows;
   const ctx=canvas.getContext('2d'),texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
@@ -145,6 +146,7 @@ export function installSky(scene,camera,terrain){
     gradient.addColorStop(.51,horizon);gradient.addColorStop(1,horizon);
     ctx.fillStyle=gradient;ctx.fillRect(0,0,2048,1024);
     paintSkyLight(ctx,SKY_SUN_DIRECTIONS[mode],mode);
+    skyline?.(ctx,mode,look);
     const painted=look==='aozora'&&paintedClouds.stats.status==='ready';
     const source=painted?paintedClouds:volume;
     // The time of day relights the same cloud data entirely with uniforms.

@@ -1,4 +1,4 @@
-import {isMountainPathSegment} from './mountain-path-layout.mjs';
+import {isMountainPathSegment,mountainKerbWidth} from './mountain-path-layout.mjs';
 import {terrainSkinDepth} from './terrain-triangles.mjs?v=99-release';
 import {pathFootprint} from './path-frame.mjs?v=10';
 
@@ -14,6 +14,20 @@ function visitRim(a,b,visit){
       visit(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2]));
     }
   }
+}
+
+// On these three narrow turns the uphill bank crosses the outer lip.
+// Keep the rest of the mountain soil and its planting sites untouched.
+function clearOuterKerb(s){
+  return s.id==='way/127324643'&&s.distance<21  // Kandakara approach
+    ||s.id==='way/626313702'&&s.distance<76     // Kiyohashi fork
+    ||s.id==='way/1148288542'&&s.a[2]<-580;    // north bend
+}
+
+// A bounded mitre scales both offsets. Use the same cross-section as
+// path-meshes and leave 25 mm of stone showing above the forest floor.
+function outerRim(p,q,ratio){
+  return [p[0]+(p[0]-q[0])*ratio,p[1]+(p[1]-q[1])*ratio,p[2]+.025];
 }
 
 function clearInterior(a,b,c,clear){
@@ -65,6 +79,12 @@ export function mountainPathBed(network,apron=null){
     if(s.ya!==s.yb)visitRim(rim[0],rim[2],clear);
     clearInterior(rim[0],rim[1],rim[2],clear);
     clearInterior(rim[0],rim[2],rim[3],clear);
+    if(!clearOuterKerb(s))continue;
+    const ratio=mountainKerbWidth/s.width;
+    for(const [i,j] of [[0,1],[3,2]]){
+      const a=outerRim(rim[i],rim[3-i],ratio),b=outerRim(rim[j],rim[3-j],ratio);
+      visitRim(a,b,clear);clear(...b);
+    }
   }
   // The three-way curb and the gravel stair returns are also on the
   // 1 m grid. Clip their real facets, including the non-horizontal mitres.
@@ -84,7 +104,7 @@ export function mountainPathBed(network,apron=null){
   }
   heights.clear();
   return {steps,slopes,affected,vertices:changed.size,
-    height:(x,z)=>((x>=250&&x<=1455&&z>=-625&&z<=365)||
+    height:(x,z)=>((x>=250&&x<=1455&&z>=-630&&z<=365)||
       (apron&&((x>=89&&x<=105&&z>=-40&&z<=-7)||(x>=114&&x<=127&&z>=-22&&z<=-4))))&&Number.isInteger(x)&&Number.isInteger(z)?
       changed.get(key(x,z))??terrainHeight(x,z):terrainHeight(x,z)};
 }

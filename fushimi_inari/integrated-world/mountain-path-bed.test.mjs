@@ -5,7 +5,7 @@ import {heightAt} from '../geography/geo-core.mjs';
 import {integratedTerrainTriangles} from './terrain-triangles.mjs';
 import {makeShoulderTriangleHeight} from './omotesando-shoulders-layout.mjs';
 import {mountainPathBed} from './mountain-path-bed.mjs';
-import {isMountainPathSegment} from './mountain-path-layout.mjs';
+import {isMountainPathSegment,mountainKerbWidth} from './mountain-path-layout.mjs';
 import {makePathSurfaces} from './path-surfaces.mjs';
 import {pathFootprint} from './path-frame.mjs';
 
@@ -74,5 +74,40 @@ test('both planes of a sloping mitre stay clear at Kyōya and on an outer trail'
     }
     assert.ok(samples>250);
     if(id==='way/1372838159')assert.ok(conflicts>0);
+  }
+});
+
+test('the narrow uphill turns retain their width and grade with both kerbs clear of soil',()=>{
+  const terrain=load('terrain'),features=load('features');
+  const bends=[['way/127324643',267,44],['way/626313702',1091,-354],['way/1148288542',892,-621]];
+  for(const [id,cx,cz] of bends){
+    const paths=features.paths.filter(p=>p.id===id);
+    const network=makePathSurfaces({paths},(x,z)=>heightAt(terrain,x,z));
+    const {segments}=network,before=structuredClone(segments),bed=mountainPathBed(network);
+    assert.deepEqual(segments,before);
+    const floor=makeShoulderTriangleHeight(integratedTerrainTriangles(
+      {cols:5,rows:5,xmin:Math.floor(cx/10)*10-20,zmin:Math.floor(cz/10)*10-20,step:10},
+      [],()=>({distance:0}),bed.height));
+    let tested=0,north=0;
+    for(const [i,s] of segments.entries()){
+      if(!isMountainPathSegment(s)||Math.hypot(s.a[0]-cx,s.a[2]-cz)>9)continue;
+      if(s.a[2]<-620)north++;
+      const rim=pathFootprint(segments,i);
+      for(const [j,k] of [[0,1],[3,2]]){
+        const outside=(i,d)=>rim[i][d]+(rim[i][d]-rim[3-i][d])*mountainKerbWidth/s.width;
+        for(let n=0;n<=24;n++){
+          const t=n/24,at=d=>outside(j,d)*(1-t)+outside(k,d)*t;
+          const y=floor(at(0),at(1));
+          assert.ok(Number.isFinite(y)&&y<=s.ya*(1-t)+s.yb*t+.0001,'kerb on '+id+' at '+at(0)+', '+at(1));
+          tested++;
+        }
+      }
+    }
+    assert.ok(tested>100);
+    if(id==='way/1148288542'){
+      assert.ok(north>1);
+      const extension=segments.find(s=>s.a[2]<-620&&isMountainPathSegment(s));
+      assert.equal(isMountainPathSegment({...extension,id:'way/1148288535'}),false);
+    }
   }
 });
