@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {printBounds,printSize} from './keihan-merchant-print.mjs';
+import {signKeys} from './keihan-sign-layout.mjs';
 
 // Derive the lettering from the same ink as the day map. Black gaps between
 // stamps keep illumination off the unprinted joinery when the mip level drops.
@@ -17,9 +18,9 @@ const ink=[
  ['#ffedc3','opal'],
  ['#c8975c','futaba imoya shichimi ricePot imoyaki'],
  ['#ad9b7d','ohtani kyotoTea sugita cooperative shinkin']
-];
+].map(([tint,ids])=>[tint,ids.split(' ').flatMap(signKeys)]);
 export const panes=['glass','window','blinds'];
-export const shopPrints=[...panes,...ink.flatMap(([,ids])=>ids.split(' '))];
+export const shopPrints=[...panes,...ink.flatMap(([,ids])=>ids)];
 export function windowBox(i){
  const x=i*96;
  return [(x+3)/width,3/height,(x+93)/width,83/height];
@@ -91,7 +92,7 @@ export function eveningShopPrint(source){
  const c=canvas.getContext('2d');
  if(!c)return null;
  c.fillStyle='black';c.fillRect(0,0,width,height);
- for(const [color,ids]of ink)for(const id of ids.split(' ')){
+ for(const [color,ids]of ink)for(const id of ids){
   const [u,v,s,t]=printBounds(id),x=u*width,y=(1-t)*stamps,w=(s-u)*width,h=(t-v)*stamps;
   c.save();c.translate(x,y);
   c.drawImage(source.image,2*x,2*y,2*w,2*h,0,0,w,h);

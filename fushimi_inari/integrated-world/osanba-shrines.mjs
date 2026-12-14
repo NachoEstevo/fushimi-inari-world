@@ -82,7 +82,7 @@ export function memorial(d,x,z,h){
  d.block(x,.143,z,.427,.288,.496,base,'timber');
  d.block(x,h/2+.235,z,.293,h,.282,granite,'timber','post');
  d.triangle([x-.147,h+.232,z+.141],[x+.147,h+.232,z+.141],[x,h+.36,z+.141],granite);
- d.panel(x,h*.54+.25,z+.144,.101,h*.59,'label','#bdaf91');
+ d.panel(x,h*.54+.25,z+.144,.101,h*.59,'memorial','#bdaf91');
 }
 
 // The two small guardians stand on the ends of the stone table. Rings

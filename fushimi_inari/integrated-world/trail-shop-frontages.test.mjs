@@ -3,7 +3,8 @@ import test from 'node:test';
 import fs from 'node:fs';
 import {heightAt} from '../geography/geo-core.mjs';
 import {appendTrailShop,trailShopFront} from './trail-shop-frontages.mjs';
-import {shopPrints,shopPrintUv} from './trail-shop-signs.mjs';
+import {clothWidth,clothHeight,shopPrints,shopPrintUv} from './trail-shop-signs.mjs';
+import {appendIseya,iseyaId} from './iseya-frontage.mjs';
 import {createMappedBuildingFinishes} from './mapped-building-finishes.mjs';
 
 const read=name=>JSON.parse(fs.readFileSync(new URL('../geography/'+name+'.json',import.meta.url)));
@@ -75,6 +76,28 @@ function silhouettes(b,{info,parts}=observation(b)){
  const ux=(end[0]-a[0])/info.facadeWidth,uz=(end[1]-a[1])/info.facadeWidth;
  return parts.map(({k,p})=>({k,h:p[1]-info.frontFloor,u:(p[0]-a[0])*ux+(p[2]-a[1])*uz,v:(p[0]-a[0])*uz-(p[2]-a[1])*ux}));
 }
+
+test('printed strips sample square texels on both tea rooms, including the narrower Iseya paper',()=>{
+ const {buildings}=features,building=buildings.find(b=>b.id===iseyaId),iseya=[];
+ appendIseya({building,buildings,ring:building.points.slice(0,-1),ground,append:(k,p,uv)=>iseya.push({k,p,uv})});
+ const hyotei=observation(stores[0]).parts,suginoya=observation(stores[2]).parts;
+ const length=(a,b)=>Math.hypot(...a.p.map((v,i)=>v-b.p[i]));
+ for(const [parts,id] of [[hyotei,'amazake'],[hyotei,'udon'],[iseya,'amazake'],[suginoya,'suginoya']]){
+  const [x,y,w,h]=shopPrints[id];
+  const i=parts.findIndex(({k,uv:[u,v]})=>k==='shop-print'&&u*clothWidth>x&&u*clothWidth<x+w&&(1-v)*clothHeight>y&&(1-v)*clothHeight<y+h);
+  assert.ok(i>=0,id);
+  const [a,b,c]=parts.slice(i,i+3);
+  const horizontal=(b.uv[0]-a.uv[0])*clothWidth,vertical=(c.uv[1]-b.uv[1])*clothHeight;
+  assert.ok(horizontal>40&&vertical>180,id+' has enough samples for close reading');
+  assert.ok(Math.abs(length(a,b)*vertical/(length(b,c)*horizontal)-1)<.025,id);
+ }
+ // The horizontal name is the only sideways print. Read from the public edge.
+ const i=iseya.findIndex(({k,uv},i)=>k==='iseya-sign'&&uv[0]>.65&&uv[0]<.92&&uv[1]<iseya[i+1].uv[1]);
+ assert.ok(i>=0);
+ const [a,b,c]=iseya.slice(i,i+3);
+ assert.equal(a.uv[0],b.uv[0]);assert.ok(c.uv[0]<b.uv[0]);
+ assert.ok(Math.abs(length(a,b)*(b.uv[0]-c.uv[0])/(length(b,c)*(b.uv[1]-a.uv[1]))-1)<.08);
+});
 
 test('counter merchandise stays on the shop side and a registered path supplies the threshold datum',()=>{
  const ganriki=stores[1],suginoya=stores[2];

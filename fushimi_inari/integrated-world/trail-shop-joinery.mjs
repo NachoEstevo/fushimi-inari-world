@@ -22,7 +22,7 @@ export function shopJoinery(at,floor,append){
   const surface=shopFinish[kind]?.kind??kind,tint=shopFinish[kind]?.tint;
   const tile=surface==='timber'||surface==='plaster'?1:3;
   const u=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2])/tile,v=Math.hypot(r[0]-q[0],r[1]-q[1],r[2]-q[2])/tile;
-  const uv=print?[[0,0],[1,0],[1,1],[0,1]].map(([x,y])=>shopPrintUv(print,x,y)):[[0,0],[u,0],[u,v],[0,v]];
+  const uv=print?[[0,0],[1,0],[1,1],[0,1]].map(([x,y])=>shopPrintUv(print,x,y,u/v)):[[0,0],[u,0],[u,v],[0,v]];
   const pts=[p,q,r,s];for(const i of [0,1,2,0,2,3])append(surface,pts[i],uv[i],tint);
  };
  // Local coordinates in metres with depth increasing into the footprint.

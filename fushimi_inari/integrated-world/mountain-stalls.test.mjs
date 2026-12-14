@@ -9,7 +9,8 @@ import {buildMappedRoofCanopies} from './mapped-roof-canopies.mjs';
 import {buildMitsurugiCafeFrontage} from './mitsurugi-cafe-frontage.mjs';
 import {buildMitsutsujiFrontages} from './mitsutsuji-frontages.mjs';
 import {buildMitsuFrontageAprons} from './mitsu-frontage-aprons.mjs';
-import {mountainStallFinish} from './mountain-stall-finishes.mjs';
+import {mountainDisplay,mountainStallFinish} from './mountain-stall-finishes.mjs';
+import {entranceMarker} from './araki-offerings.mjs';
 import {buildOkumuraTei} from './okumura-tei.mjs';
 import {teaHouseGlazing} from './tea-house-glazing.mjs';
 import {trailShopLaneExclusion} from './trail-shop-lanes.mjs';
@@ -54,23 +55,62 @@ test('the two Mitsutsuji rooms and the upper stops share one opaque fittings map
  }
 });
 
-test('shop lettering and shrine banners remain in a single fixed atlas',()=>{
- const glyphs=[],old=globalThis.document;
+function printedAtlas(root){
+ const tiles=[],stack=[],old=globalThis.document;
+ let x=0,y=0,scale=1;
  const context={createLinearGradient(){return {addColorStop(){}};},beginPath(){},clip(){},ellipse(){},fill(){},fillRect(){},
-  rect(){},restore(){},rotate(){},save(){},translate(){},fillText(t){glyphs.push(t);}};
+  rect(u,v,w,h){tiles.push({x:x+u,y:y+v,w,h,text:''});},rotate(){},
+  save(){stack.push([x,y,scale]);},restore(){[x,y,scale]=stack.pop();},
+  translate(u,v){x+=u;y+=v;},scale(s){scale*=s;},
+  fillText(t){const tile=tiles.at(-1);tile.text+=t;tile.scale=scale;}};
  globalThis.document={createElement:()=>({getContext:()=>context})};
- try{
-  const map=mountainStallFinish(new THREE.Group()).map;
-  assert.equal(map.image.width,1024);assert.equal(map.image.height,768);
-  const text=glyphs.join('');
-  for(const name of ['奥村亭','三玉亭','抹茶','13三劔家','毎日稲荷大神','白狐大神','口入大神','KIRIN',
-                     '腰神不動神社','豊川大神','口入稲荷本宮','荒木神社'])assert.ok(text.includes(name),name);
-  glyphs.length=0;paintTrailShopSigns(context);
-  for(const name of ['3京屋','にしんそば','抹茶とおたべ'])assert.ok(glyphs.join('').includes(name),name);
- }finally{
+ try{return {finish:mountainStallFinish(root),tiles};}
+ finally{
   if(old===undefined)delete globalThis.document;
   else globalThis.document=old;
  }
+}
+
+test('shop lettering and shrine banners remain in a single fixed atlas',()=>{
+  const {finish:{map},tiles}=printedAtlas(new THREE.Group());
+  assert.equal(map.image.width,1024);assert.equal(map.image.height,768);
+  for(const [i,a] of tiles.entries()){
+   assert.ok(a.x>=0&&a.y>=0&&a.x+a.w<=1024&&a.y+a.h<=768);
+   for(const b of tiles.slice(i+1))assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,a.text+' overlaps '+b.text);
+  }
+  const text=tiles.map(t=>t.text).join('');
+  for(const name of ['奥村亭','三玉亭','抹茶','13三劔家','毎日稲荷大神','白狐大神','口入大神','KIRIN',
+                     '腰神不動神社','豊川大神','口入稲荷本宮','荒木神社'])assert.ok(text.includes(name),name);
+  const glyphs=[];
+  paintTrailShopSigns({fillRect(){},beginPath(){},ellipse(){},fill(){},fillText(t){glyphs.push(t);}});
+  for(const name of ['3京屋','にしんそば','抹茶とおたべ'])assert.ok(glyphs.join('').includes(name),name);
+});
+
+test('glyphs stay square on the installed Araki marker, Mitama curtains and Okumura panels',()=>{
+  const root=new THREE.Group(),{finish,tiles}=printedAtlas(root);
+  const display=mountainDisplay([0,0],[0,1],0);entranceMarker(display);
+  root.add(new THREE.Mesh(display.finish(),finish));
+  buildMitsutsujiFrontages(root,features,surfaces,{},[]);
+  buildOkumuraTei(root,root,ring('way/626313685'),{floor:171.7,height:3.2},teaHouseGlazing().material);
+  const labels=['荒木神社','三玉亭','奥村亭','権太夫奥村亭','奉納'];
+  const targets=tiles.filter(t=>labels.includes(t.text)),seen=new Set();
+  root.traverse(o=>{
+   if(o.material!==finish)return;
+   const {uv,position:p}=o.geometry.attributes;
+   const distance=(a,b)=>new THREE.Vector3().fromBufferAttribute(p,a).distanceTo(new THREE.Vector3().fromBufferAttribute(p,b));
+   for(let i=0;i<uv.count;i+=3){
+    // The first triangle of a panel follows its bottom and right edges.
+    const x=uv.getX(i)*1024,y=(1-uv.getY(i))*768;
+    const t=targets.find(t=>x>t.x&&x<t.x+t.w&&y>t.y&&y<t.y+t.h);
+    if(!t||uv.getY(i)!==uv.getY(i+1))continue;
+    const width=(uv.getX(i+1)-uv.getX(i))*1024,height=(uv.getY(i+2)-uv.getY(i+1))*768;
+    const aspect=t.scale*distance(i,i+1)*height/(distance(i+1,i+2)*width);
+    assert.ok(Math.abs(aspect-1)<.08,t.text+' printed aspect '+aspect);seen.add(t);
+   }
+  });
+  const found=[...seen].map(t=>t.text);
+  assert.equal(found.filter(text=>text==='三玉亭').length,2);
+  for(const label of labels)assert.ok(found.includes(label),label);
 });
 
 test('the Mitsurugi mineral landing paints the ground without adding public walking support',()=>{

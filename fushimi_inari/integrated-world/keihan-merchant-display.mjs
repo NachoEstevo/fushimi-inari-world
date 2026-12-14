@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {printBounds} from './keihan-merchant-print.mjs';
+import {panelPrint} from './keihan-sign-layout.mjs';
 
 // Metres, origin on the registered street edge. X is the pedestrian's right
 // facing the shop, +Z toward the street. Only project signs above head height.
@@ -13,6 +14,7 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
  function quad(a,b,c,d,tint,id='paper',low=.92,high=1,topTint=tint,left=0,right=1){
   if(!pigments.has(tint))pigments.set(tint,new THREE.Color(tint));
   if(!pigments.has(topTint))pigments.set(topTint,new THREE.Color(topTint));
+  if(bounds===printBounds&&left===0&&right===1)id=panelPrint(id,a,b,d);
   const ink=pigments.get(tint),top=pigments.get(topTint),[x,v,y,t]=bounds(id??'paper');
   const u=x+(y-x)*left,s=x+(y-x)*right;
   vertex(a,u,v,ink,low);vertex(b,s,v,ink,low);vertex(c,s,t,top,high);

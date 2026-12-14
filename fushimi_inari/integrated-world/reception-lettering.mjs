@@ -1,7 +1,7 @@
 // Original illustrations informed by the shrine catalogue. The two rows on
 // the real display cards carry prices. Omit these and keep only the names.
 const ink='#2d2019',red='#a92013',paper='#fff1d3',gold='#f3cd76';
-const letters={goshuin:['ご朱印受付','GOSHUIN RECEPTION'],books:['御朱印帳','GOSHUIN'],prayers:['祈　禱　受　付'],lots:['おみくじ'],charms:['お札・お守']};
+const letters={goshuin:['ご朱印受付','GOSHUIN RECEPTION'],books:['御朱印帳','GOSHUIN'],prayers:['祈禱受付'],lots:['おみくじ'],charms:['お札・お守']};
 export const amulets=[
  ['green','#176848','厄除御守','厄除守'],['purple','#4a2869','御守','稲荷守'],
  ['orange','#dc2914','御守','稲荷守'],['gold','#cf954c','御守','特別守'],
@@ -93,8 +93,15 @@ export function paintReceptionGraphics(c,id,w,h){
  else if(id==='ofuda')ofuda(c);
  else if(letters[id]){
   const [jp,en]=letters[id];c.fillStyle=paper;c.fillRect(0,0,w,h);
-  text(c,jp,w/2,h*(en?.397:.52),en?h*.41:51,ink,w-22);
-  if(en)text(c,en,w/2,h*.74,h*.158,red,w-26);
+  // Set the characters individually so space between them absorbs the
+  // extra width of the long lintels without stretching the brush strokes.
+  const slot=(w-16)/jp.length,size=Math.round(Math.min(h*(en?.45:.56),slot*.89));
+  const step=Math.min(slot,size*1.5),start=(w-(jp.length-1)*step)/2;
+  for(let i=0;i<jp.length;i++)text(c,jp[i],start+i*step,h*(en?.37:.51),size,ink,step);
+  if(en){
+   c.fillStyle=red;c.font='bold '+Math.round(h*.21)+'px sans-serif';
+   c.fillText(en,w/2,h*.765,w-24);
+  }
  }else if(id==='catalogue'||id==='paperCatalogue')catalogue(c,id,w);
  else if(id==='corridor')corridor(c,w,h);
  else if(id==='stampNotice'){
@@ -124,7 +131,9 @@ export function paintReceptionGraphics(c,id,w,h){
   for(let i=0;i<10;i++)for(let j=0;j<12;j++){
    c.beginPath();c.arc(i*14,j*14,6,0,Math.PI*2);c.strokeStyle='#b47f519b';c.lineWidth=1;c.stroke();
   }
-  c.fillStyle=paper;c.fillRect(66,13,32,99);vertical(c,'御朱印帳',82,28,21,ink);
+  // The upright cover is narrower than this atlas cell.
+  c.fillStyle=paper;c.fillRect(59,13,42,102);
+  c.save();c.translate(80,0);c.scale(1.4,1);vertical(c,'御朱印帳',0,30,22,ink);c.restore();
  }else return false;
  return true;
 }

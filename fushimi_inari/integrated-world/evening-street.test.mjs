@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {printBounds} from './keihan-merchant-print.mjs';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
+import {signArt} from './keihan-sign-layout.mjs';
 import {mapShopLight,installEveningStreet} from './evening-street.mjs';
 import {shopPrints,windowBox,letteringBox} from './evening-shop-print.mjs';
 import {indexStaticTriangles,packStaticVectors} from './static-vertex-index.mjs';
@@ -80,7 +81,12 @@ test('split windings choose the same room, and existing secondary UVs survive',(
 test('every backlit legend retains both triangles, including exact grid boundaries',()=>{
  const d=merchantDisplay([0,0],[0,1],0);
  const ids=shopPrints.filter(id=>!['window','glass','blinds','screen'].includes(id));
- for(const [i,id]of ids.entries())d.panel(i*1.8,2,.1,1.417,.721,id);
+ // Exercise each actual format. A single generic aspect would select a
+ // counter card instead of the fascia on shops with several print layouts.
+ for(const [i,id]of ids.entries()){
+  const aspect=signArt.get(id)?.aspect;
+  d.panel(i*1.8,2,.1,1.417,aspect?1.417/aspect:.721,id);
+ }
  for(const pack of [false,true]){
   const g=d.finish();if(pack)packStaticVectors(g);
   assert.equal(g.attributes.uv.normalized,pack);

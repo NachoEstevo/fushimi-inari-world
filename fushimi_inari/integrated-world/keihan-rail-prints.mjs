@@ -18,12 +18,14 @@ function signs(c,tile,rect,type){
  tile('direction','#1d3341');
  rect(4,62,472,7,'#4ca783');rect(11,8,46,47,'#ffffff');
  type('1',34,34,42,43,'#1e4f50');
- type('三条・出町柳方面',264,22,30,369);
- type('for Sanjo & Demachiyanagi',264,47,17,360);
+ c.scale(1.2,1);
+ type('三条・出町柳方面',220,21,30,310);
+ type('for Sanjo & Demachiyanagi',220,47,19,310);
  tile('platform','#f9f1df');
- rect(4,48,472,10,'#338567');rect(10,8,53,34,'#314646');
- type('KH34',36,26,18,48);type('伏見稲荷',165,24,35,173,'#273039');
- type('Fushimi-inari',368,25,26,174,'#223537');
+ // The main platform plates are about 5:1, versus 8:1 in the sheet.
+ rect(4,48,472,10,'#338567');c.scale(1.6,1);rect(7,8,49,34,'#314646');
+ type('KH34',31.5,26,15,43);type('伏見稲荷',113,24,25,102,'#273039');
+ type('Fushimi-inari',230,25,18,118,'#223537');
  tile('tickets','#2a6552');type('きっぷうりば',100,20,26,174);type('Tickets',100,43,15,180);
  tile('damper','#313e4a');
  for(let y=4;y<76;y+=7){rect(3,y,194,4,'#77868c');rect(3,y,194,1,'#a0a4a4');}

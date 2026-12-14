@@ -1,25 +1,27 @@
+import {boardSpace,line,gothic} from './keihan-sign-type.mjs';
+
 // Two shop strips and a 60 × 216 engraving on the existing sheet. The names
 // and product categories are sourced. All artwork drawn on this canvas.
 export const inariStreetCells=new Map([
  ['shagohyo',[996,592,60,216]],
- ['salmon',[1056,592,248,79]],['salmonCloth',[1056,671,248,29]],
- ['salmonMenu',[1304,592,148,108]],['salmonBowl',[1452,592,84,108]],
+ ['salmon',[1056,592,272,68]],['salmonCloth',[1056,660,272,40]],
+ ['salmonMenu',[1328,592,124,108]],['salmonBowl',[1452,592,84,108]],
  ['kamiya',[1056,700,142,58]],['kamiWrap',[1198,700,65,58]],
- ['kamiCloth',[1263,700,62,58]],['kirin',[1325,700,105,58]],['matsui',[1430,700,106,58]],
+ ['kamiCloth',[1263,700,62,58]],['kirin',[1325,700,211,58]],['matsui',[1214,1372,122,36]],
  ['cosmo',[1056,758,137,50]],['colour',[1193,758,74,50]],
  ['jizoTop',[1267,758,70,25]],['jizoBase',[1267,783,70,25]],
  ['oldLine',[1337,758,123,50]],['lampYear',[1460,758,76,50]],
  // The lantern ribs and shutter slats repeat along X. Keeping their full
  // vertical resolution frees the previous 96 × 108 lantern rectangle.
- ['seven',[640,916,72,72]],['sevenStripe',[712,916,24,72]],['cerema',[640,988,96,36]],
+ ['seven',[640,916,72,72]],['sevenStripe',[712,916,24,72]],['cerema',[1244,1408,292,84]],
  // Hommachi, in the space beside the two shortened wall and paving tiles.
  ['shrineBlade',[332,808,28,108]],['ousu',[360,808,28,108]],['ujiTea',[388,808,28,108]],
  ['apis',[416,808,96,36]],['inaSoft',[416,844,96,34]],['kimonoStair',[416,878,96,38]],
  // Beside the small printed medicine packets in the same row.
  ['nakano',[1152,808,32,108]],['kyotoBank',[1184,808,32,108]],
- ['nakanoAwning',[1216,808,64,30]],['ramenFlag',[1216,838,32,78]],['parkingBlade',[1248,838,32,78]],
- ['terakoya',[544,916,96,36]],['senbeiPoster',[544,952,44,72]],['entryRound',[588,952,52,52]],
- ['parkingLabel',[588,1004,52,20]]
+ ['nakanoAwning',[1176,970,206,54]],['ramenFlag',[1216,838,32,78]],['parkingBlade',[1248,838,32,78]],
+ ['terakoya',[112,970,144,54]],['senbeiPoster',[544,952,44,72]],['entryRound',[588,952,52,52]],
+ ['parkingLabel',[640,988,96,36]]
 ]);
 
 export function paintInariStreet(c,id,w,h){
@@ -46,8 +48,9 @@ export function paintInariStreet(c,id,w,h){
  rect(0,0,w,h,white);
  if(id==='terakoya'){
   rect(0,0,w,h,'#edc692');
-  text(w/2,9,7,'おかき処','#8f3423',49,mincho);
-  text(w/2,22.7,16.7,'寺子屋本舗','#291719',88,mincho);
+  const width=boardSpace(c,w,h,4.1);
+  line(c,'おかき処',0,-31,width*.62,21,'#8f3423',mincho,14);
+  line(c,'寺子屋本舗',0,13,width*.92,52,'#291719',mincho,13);
  }else if(id==='senbeiPoster'){
   for(const [i,ch]of [...'ぬれせんべい'].entries())text(33,9.4+i*8.3,10,ch,ink,12,mincho);
   for(const [x,y,size]of [[14,37,8],[26,56,10],[13,62,11]]){
@@ -91,9 +94,13 @@ export function paintInariStreet(c,id,w,h){
   }
   if(!bank&&!noodles){rect(4,92,w-8,13,'#dfabc1');text(w/2,98.2,8,'稲荷','#643961',21);}
  }else if(id==='nakanoAwning'){
-  rect(0,0,w,h,'#534844');text(w/2,15,12,'なかの眼科',white,54);
+  rect(0,0,w,h,'#534844');
+  const width=boardSpace(c,w,h,5.09);
+  line(c,'なかの眼科',0,0,width*.87,66,white,gothic,9);
  }else if(id==='parkingLabel'){
-  rect(0,0,w,h,'#fffaf4');text(26,10.4,13,'駐車場',red,43);
+  rect(0,0,w,h,'#fffaf4');
+  const width=boardSpace(c,w,h,3.41);
+  line(c,'駐車場',0,0,width*.9,73,red,gothic,11);
  }else if(id==='parkingBlade'){
   rect(0,0,w,h,'#fef9ef');text(w/2,17,21,'P',red,21);
   text(w/2,35,9,'24h','#761b24',20);rect(4,46,24,25,ink);text(w/2,58,18,'空',white,18);
@@ -110,9 +117,10 @@ export function paintInariStreet(c,id,w,h){
   for(const [y,tint]of [[13,'#cb6934'],[32,'#277365'],[51,'#aa3936']])rect(0,y,w,7,tint);
  }else if(id==='cerema'){
   rect(0,0,w,h,'#76797a');
-  c.font='italic 900 32px Arial, sans-serif';
-  c.fillStyle='#262927';c.fillText('cerema',48,18,84);
-  c.fillStyle='#fff9e9';c.fillText('cerema',47,16,84);
+  const width=boardSpace(c,w,h,3.31);
+  c.transform(1,0,-.19,1,0,0);
+  line(c,'cerema',2,4,width*.86,62,'#262927','Arial,sans-serif');
+  line(c,'cerema',0,0,width*.86,62,'#fff9e9','Arial,sans-serif');
  }else if(id==='shagohyo'){
   rect(0,0,w,h,'#c4bdb3');
   // Chiselled, recessed lettering has a dark upper cut and a lit lower lip.
@@ -125,21 +133,29 @@ export function paintInariStreet(c,id,w,h){
   }
  }else if(id==='salmon'){
   rect(0,0,w,h,ink);rect(5,5,w-10,h-10,'#fffdf3');
-  text(132,23,13,'サーモンnoodle 伏見稲荷店',ink,164);
-  text(113,51,24,'SALMON NOODLE',ink,180);
-  text(217,53,18,'京都',ink,37,mincho);
   oval(25,22,11,9,'#dd6540');
   for(let j=0;j<4;j++)rect(16,16+3*j,7+j*2,1,white);
+  const width=boardSpace(c,w,h,4.08);
+  line(c,'サーモンnoodle 伏見稲荷店',10,-22,width*.71,19,ink,gothic,3);
+  line(c,'SALMON NOODLE',-36,14,width*.72,29,ink,'Arial,sans-serif');
+  rect(126,-3,59,35,'#af362c');
+  line(c,'京都',155,14,50,21,white,mincho,5);
  }else if(id==='salmonCloth'){
   rect(0,0,w,h,'#c82629');
   for(let j=0;j<w;j+=16)rect(j,0,3,h,'#5f1d192a');
-  text(69,18,10,'SALMON NOODLE',white,115);
+  // The two outer leaves sit behind the paper lanterns. Set the name
+  // on the four clear leaves, keeping the gaps between letters.
+  const step=boardSpace(c,w,h,6.17)/6;
+  for(const [i,part]of ['SAL','MON','NOO','DLE'].entries()){
+   const x=step*(i-1.5)+(i<2?-3:3);
+   line(c,part,x,0,step*.91,32,white,'Arial,sans-serif',1);
+  }
  }else if(id==='salmonMenu'){
   for(const i of [0,1])for(const j of [0,1]){
-   const x=5+i*70,y=5+j*50;
-   rect(x,y,68,47,['#d3462b','#4d6762','#a99264','#3b322e'][i+j*2]);
-   bowl(x+22,y+24,19);
-   for(let n=0;n<5;n++)rect(x+44,y+8+6*n,18-n%2*4,2,white);
+   const x=5+i*58,y=5+j*50;
+   rect(x,y,56,47,['#d3462b','#4d6762','#a99264','#3b322e'][i+j*2]);
+   bowl(x+19,y+24,17);
+   for(let n=0;n<5;n++)rect(x+38,y+8+6*n,14-n%2*4,2,white);
   }
  }else if(id==='salmonBowl'){
   rect(0,0,w,h,'#e7743b');rect(4,4,w-8,h-8,'#462320');
@@ -155,11 +171,16 @@ export function paintInariStreet(c,id,w,h){
   oval(w*.5,h*.5,6,6,tan);
  }else if(id==='kirin'){
   rect(0,0,w,h,'#e5dcc8');rect(5,5,w-10,4,'#ba593a');
-  text(w/2,33,18,'きりん画房','#544138');
+  const width=boardSpace(c,w,h,3.36);
+  line(c,'きりん画房',0,6,width*.92,56,'#544138',gothic,3);
  }else if(id==='matsui'){
-  rect(0,0,w,h,'#313747');text(w/2,31,23,'松井酒店',white,w-14,mincho);
+  rect(0,0,w,h,'#313747');
+  const width=boardSpace(c,w,h,2.66);
+  line(c,'松井酒店',0,0,width*.93,61,white,mincho);
  }else if(id==='cosmo'){
-  rect(0,0,w,h,'#ab865f');text(w/2,24,16,'コ ス モ 稲 荷',ink,w-24);
+  rect(0,0,w,h,'#ab865f');
+  const width=boardSpace(c,w,h,4.44);
+  line(c,'コスモ稲荷',0,0,width*.88,62,ink,gothic,7);
  }else if(id==='colour'){
   for(let j=0;j<7;j++){
    const x=j*10+4;

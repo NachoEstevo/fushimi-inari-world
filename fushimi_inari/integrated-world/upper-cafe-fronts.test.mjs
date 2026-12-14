@@ -64,7 +64,7 @@ test('real summit slopes support each shopfront at the high point of its facing 
 });
 
 test('Tsujitei has narrow cloth panels with per-panel UVs and observed vertical name',()=>{
- const texts=[],disk=[],old=globalThis.document;globalThis.document={createElement(){return {width:0,height:0,getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},putImageData(){},drawImage(){},save(){},translate(){},scale(){},restore(){},fillRect(x,y,w,h){if(this.ink==='#9c3c31')disk.push([x,y,w,h]);},fillText(text){texts.push(text);},set fillStyle(v){this.ink=v;},set textAlign(v){},set textBaseline(v){},set font(v){}};}};}};
+ const texts=[],disk=[],old=globalThis.document;globalThis.document={createElement(){return {width:0,height:0,getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},putImageData(){},drawImage(){},save(){},translate(){},scale(){},rotate(){},restore(){},beginPath(){},ellipse(){},fill(){},fillRect(x,y,w,h){if(this.ink==='#9c3c31')disk.push([x,y,w,h]);},fillText(text){texts.push(text);},set fillStyle(v){this.ink=v;},set textAlign(v){},set textBaseline(v){},set font(v){}};}};}};
  try{
   const cafe=byId('way/626313740'),shrine=byId('way/626313736'),parts=[];
   const detail=appendUpperCafeFront({building:cafe,buildings:[cafe,shrine],ring:cafe.points.slice(0,-1),base:200,roof:204,append:(kind,p,uv)=>{if(kind==='cloth')parts.push({p,uv});}});

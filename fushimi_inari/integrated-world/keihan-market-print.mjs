@@ -1,149 +1,209 @@
-// Two extra 64 px rows in the common merchant sheet. June 2025 press
-// photographs give the menu groups, March 2026 footage gives the corner
-// displays. Illustrations and lettering here are original, prices omitted.
+// The menus and storefront categories are based on the market surveys.
+// Original lettering and illustrations, without prices or copied logos.
+import {signCells,signArt} from './keihan-sign-layout.mjs';
+import {boardSpace,line,column,splitLabel,gothic,mincho} from './keihan-sign-type.mjs';
+
 const white='#fff8e8',red='#c5352b',ink='#222123',cream='#ffebb5';
-const row=[
- [
-  ['beef',156,'KOBE BEEF',ink,white],['yuba',125,'生ゆばチーズ','#9c2720',cream],
-  ['nigiri',78,'寿 司',white,ink],['seaStick',91,'海鮮串','#22405b',white],
-  ['gyoza',77,'餃 子',red,white],['seaGrill',90,'海鮮焼','#283639',cream],
-  ['daifuku',122,'いちご大福','#f7dede','#8c1635'],['sweets',82,'SWEETS','#fff0da','#9b325b'],
-  ['takoyaki',106,'たこ焼き','#e9cc83','#461720'],['yakitori',94,'焼き鳥','#352422',cream],
-  ['tempura',93,'天ぷら','#fff6da','#462328'],['steak',119],['chouchin',30],['barrel',76],
-  ['visitorMap',86],['sandwich',111]
- ],[
-  ['yomeiri',223,'きつねの嫁入り',white,'#3c211e'],['owl',116,'OWL TEA','#a52331',white],
-  ['boba',89],['inariBar',155,'御食事処いなり',white,'#1f4264'],
-  ['mako',105,'Sometime',white,ink],['gou',108,'Cafe グー','#4c4445',white],
-  ['ippachi',135,'一八屋酒店',white,'#332724'],['ohanabatake',166,'OHANABATAKE',ink,white],
-  ['cone',83],['waffle',87],['maru',138,'まるもち家','#eac59a',ink],['kanoko',131,'kanoko cafe',ink,white]
- ]
-];
-export const marketCells=new Map();
-const lettering=new Map();
-for(const [i,items]of row.entries()){
- let x=0;
- for(const [id,w,...colors]of items){
-  const y=1152+i*64;
-  marketCells.set(id,[x,y,w,id==='maru'?31:64]);
-  if(id==='maru')marketCells.set('mochiCloth',[x,y+31,w,33]);
-  x+=w;
-  if(colors.length)lettering.set(id,colors);
+const lettering={
+ beef:['KOBE BEEF',ink,white],yuba:['生ゆばチーズ','#9c2720',cream],
+ nigiri:['寿司',white,ink],seaStick:['海鮮串','#22405b',white],
+ gyoza:['餃子',red,white],seaGrill:['海鮮焼','#283639',cream],
+ daifuku:['いちご大福','#f7dede','#8c1635'],sweets:['SWEETS','#fff0da','#9b325b'],
+ takoyaki:['たこ焼き','#e9cc83','#461720'],yakitori:['焼き鳥','#352422',cream],
+ tempura:['天ぷら','#fff6da','#462328'],yomeiri:['きつねの嫁入り',white,'#3c211e'],
+ owl:['OWL TEA','#a52331',white],inariBar:['御食事処いなり',white,'#1f4264'],
+ mako:['Sometime',white,ink],gou:['Cafe グー','#4c4445',white],
+ ippachi:['一八屋酒店',white,'#332724'],ohanabatake:['OHANABATAKE',ink,white],
+ maru:['まるもち家','#eac59a',ink],kanoko:['kanoko cafe',ink,white]
+};
+const pictures=new Set(['steak','visitorMap','chouchin','barrel','sandwich','waffle','cone','boba','mochiCloth']);
+export const marketCells=new Map([...signCells].filter(([key])=>{
+ const {id}=signArt.get(key);
+ return pictures.has(id)||id in lettering;
+}));
+
+function disc(c,x,y,r,color){
+ c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=color;c.fill();
+}
+
+function blossom(c,x,y,r,tint){
+ c.save();c.translate(x,y);c.fillStyle=tint;
+ for(let j=0;j<8;j++){
+  c.rotate(Math.PI/4);c.beginPath();c.ellipse(0,-r*.53,r*.17,r*.45,0,0,Math.PI*2);c.fill();
+ }
+ disc(c,0,0,r*.22,'#e2af66');c.restore();
+}
+
+function fox(c,x,y,r){
+ c.save();c.translate(x,y);c.scale(r/32,r/32);
+ for(let i=0;i<18;i++)disc(c,35*Math.cos(i*2.4),45*Math.sin(i*2.4),17,[red,'#98546d','#bf865e','#e59c79'][i%4]);
+ for(const [u,v]of [[-24,-32],[21,27],[-25,30],[27,-31]])blossom(c,u,v,15,'#ffe1ad');
+ c.fillStyle=white;c.beginPath();c.moveTo(-29,-34);c.lineTo(0,-22);c.lineTo(29,-34);
+ c.quadraticCurveTo(32,13,0,31);c.quadraticCurveTo(-32,13,-29,-34);c.fill();
+ for(const side of [-1,1]){
+  c.save();c.translate(13*side,0);c.rotate(-side*.38);
+  c.fillStyle=red;c.fillRect(-8,-7,16,4);c.fillRect(-6,6,12,3);
+  c.fillStyle=ink;c.fillRect(-6,-1,12,4);c.restore();
+ }
+ disc(c,0,15,3.5,ink);c.restore();
+}
+
+function shopName(c,id,w){
+ const [text,bg,color]=lettering[id],half=w/2;
+ const font=['gyoza','nigiri','yakitori','maru','daifuku','inariBar','ippachi'].includes(id)?mincho:gothic;
+ if(w>=93&&w<=262&&splitLabel(c,id,w,color,font))return;
+ if(id==='yomeiri'){
+  if(w<100){
+   fox(c,0,-25,12);
+   line(c,'きつねの',0,10,w*.9,16,color,mincho);
+   line(c,'嫁入り',0,32,w*.9,19,color,mincho);
+  }else{
+   for(const side of [-1,1])fox(c,side*(half-64),0,34);
+   line(c,'KITSUNE NO YOMEIRI',0,-31,w*.59,14,color,gothic,20);
+   line(c,text,0,11,w*.72,52,color,mincho,26);
+  }
+ }else if(w<93){
+  column(c,text,0,0,w*.85,92,color,font);
+ }else if(id==='mako'){
+  line(c,text,0,-26,w*.87,28,color,'Georgia,serif',14);
+  line(c,'Mako',0,15,w*.83,44,color,'Georgia,serif',10);
+ }else if(id==='beef'){
+  if(w>800){
+   c.fillStyle='#e2bb77';
+   for(const s of [-1,1]){
+    c.fillRect(s*half,-2,-s*w*.156,4);
+    c.save();c.translate(s*w*.32,0);c.rotate(Math.PI/4);c.fillRect(-7,-7,14,14);c.restore();
+   }
+  }
+  line(c,text,0,0,w>800?w*.59:w*.9,65,color,'Arial,sans-serif',w>800?13:2);
+ }else if(id==='ohanabatake'){
+  for(const s of [-1,1])blossom(c,(half-62)*s,0,28,'#efcf94');
+  line(c,text,0,0,w*.8,64,color,'Arial,sans-serif',29);
+ }else if(id==='owl'){
+  if(w>550)for(const side of [-1,1]){
+   c.save();c.translate(side*(half-62),0);
+   c.fillStyle=cream;c.beginPath();c.moveTo(-25,-27);c.lineTo(0,-16);c.lineTo(25,-27);
+   c.quadraticCurveTo(29,26,0,27);c.quadraticCurveTo(-29,26,-25,-27);c.fill();
+   for(const x of [-10,10])disc(c,x,-3,6,bg);
+   disc(c,0,5,3,bg);c.restore();
+  }
+  line(c,text,0,0,w>550?w*.69:w*.89,63,color,'Arial,sans-serif',10);
+ }else{
+  const spaced=id==='nigiri'||id==='gyoza';
+  line(c,text,0,0,w*.89,spaced?74:68,color,font,spaced?33:8);
  }
 }
 
-export function paintMarket(c,id,w,h){
- const sans='"Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif';
- const serif='"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif';
- const label=(s,x,y,max,size,color,font=sans)=>{
-  c.font='bold '+size+'px '+font;c.fillStyle=color;c.fillText(s,x,y,max);
- };
- const rect=(x,y,a,b,tint)=>{c.fillStyle=tint;c.fillRect(x,y,a,b);};
- const disc=(x,y,r,tint)=>{c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=tint;c.fill();};
- const sign=lettering.get(id);
- if(id==='pharmacy'||id==='drug'){
-  const navy='#2a428b',orange='#f87528';
-  rect(0,0,w,h,navy);rect(3,3,w-6,h-6,white);
-  if(id==='drug'){
-   label('薬',w/2,25,47,37,red);
-   rect(6,44,w-12,120,orange);
-   for(const [j,ch]of [...'ダイコク'].entries())label(ch,w/2,62+j*28,38,31,navy);
-   label('免税',w/2,178,50,19,red);label('Tax Free',w/2,193,49,11,red);
+function pharmacy(c,id,w){
+ const navy='#243880',orange='#f9822d',wide=id==='pharmacy';
+ if(id==='daruma'){
+  column(c,'くすり',0,-6,w*.85,78,'#bc2040',gothic);
+  line(c,'ダルマ薬局',0,39,w*.92,6,ink,gothic);
+ }else if(wide){
+  c.fillStyle=orange;c.fillRect(-w*.31,-48,w*.53,96);
+  line(c,'薬',-w*.4,0,w*.16,79,red,gothic);
+  line(c,'ダイコク',-w*.045,0,w*.49,74,navy,gothic,19);
+  line(c,'免税',w*.36,-15,w*.23,42,red,gothic,23);
+  line(c,'Tax Free',w*.36,24,w*.24,24,red,gothic,4);
+ }else{
+  c.fillStyle=orange;c.fillRect(-w/2,-30,w,60);
+  line(c,'薬',0,-40,w*.76,15,red,gothic);
+  column(c,'ダイコク',0,0,w*.86,59,navy,gothic);
+  line(c,'免税',0,36,w*.75,8,red,gothic);
+  line(c,'Tax Free',0,45,w*.91,5,red,gothic);
+ }
+}
+
+// Food cards share a family of illustrations. Vary the number of samples
+// on display to fit the sign, keeping the cups, cones and waffles round.
+function foodSamples(c,id,w){
+ const count=w<90?1:w<132?2:3,pitch=Math.min(w/count,69),r=Math.min(pitch/2.24,30);
+ for(let i=0;i<count;i++){
+  const x=(i-(count-1)/2)*pitch;
+  if(id==='waffle'){
+   disc(c,x,-10,r,'#8d411f');disc(c,x,-11,r*.91,'#eca950');
+   for(let u=-3;u<=3;u++)for(let v=-3;v<=3;v++)if(u*u+v*v<11){
+    c.fillStyle='#b86326';c.fillRect(x+(u-.33)*r*.25,-11+(v-.33)*r*.25,r*.17,r*.17);
+   }
+   for(const v of [-1,0,1])disc(c,x+v*r*.34,-14+Math.sin(v)*8,r*.24,[ink,white,red][i]);
+  }else if(id==='boba'){
+   c.fillStyle=['#88ad63','#cd9151','#c17b93'][i];c.fillRect(x-15,-27,30,44);
+   c.fillStyle='#fffef2';c.fillRect(x-17,-30,34,5);c.fillRect(x-12,-24,3,30);
+   c.fillStyle=ink;c.fillRect(x+2,-42,4,12);
+   for(let j=0;j<8;j++)disc(c,x+j%4*7-10,12-7*(j>>2),3,ink);
   }else{
-   label('薬',32,50,48,67,red);
-   rect(58,7,135,82,orange);label('ダイコク',124,51,135,61,navy);
-   label('免税',222,40,51,37,red);label('Tax Free',222,71,51,17,red);
+   c.fillStyle='#d99240';c.beginPath();c.moveTo(x-15,-8);c.lineTo(x,21);c.lineTo(x+15,-8);c.fill();
+   for(let j=0;j<5;j++)disc(c,x+(j%2?2:-2),-8-j*6,15-2*j,['#653c2f','#7b9444','#e87b62'][i]);
   }
- }else if(id==='daruma'){
-  rect(0,0,w,h,white);
-  for(const [j,ch]of [...'くすり'].entries())label(ch,w/2,38+j*51,49,52,'#c22d45');
-  label('ダルマ薬局',w/2,186,52,13,ink);
- }else if(id==='mochiCloth'){
-  rect(0,0,w,h,white);
-  // Centre one character on each leaf, clear of the splits and the
-  // three-pixel bleed cropped from the top and bottom of the print.
-  for(const [j,ch]of [...'水まる餅'].entries())label(ch,20+j*32.5,15.5,26,23,ink,serif);
-  for(const x of [37,69,101])rect(x,8,1,25,'#5b393136');
- }else if(id==='visitorMap'){
-  rect(0,0,w,h,'#272729');rect(7,15,w-14,h-23,'#297bad');
-  for(const [x,y,r]of [[21,27,11],[32,38,6],[35,47,4],[51,26,9],[54,39,7],[66,26,10],[72,48,4]]){
-   disc(x,y,r,'#82a662');disc(x+1,y-2,r*.61,'#b9cc72');
+ }
+ const text=id==='cone'?'SOFT CREAM':id==='boba'?'ICE & HOT':'WAFFLE';
+ line(c,text,0,34,w*.92,16,ink,gothic,4);
+}
+
+function picture(c,id,w){
+ if(id==='visitorMap'){
+  c.fillStyle='#297bad';c.fillRect(-w/2+4,-30,w-8,76);
+  for(const [x,y,r]of [[-42,-9,18],[-23,9,10],[-19,24,7],[14,-10,15],[19,11,11],[39,-4,17],[48,26,6]]){
+   disc(c,x,y,r,'#82a662');disc(c,x+2,y-3,r*.61,'#b9cc72');
   }
-  for(let i=0;i<35;i++)disc(14+i*17%59,23+i*13%26,1.12,i%2?red:white);
-  label('K O B E   B E E F',w/2,10,w-11,8,white);
+  for(let i=0;i<35;i++)disc(c,i*28%100-50,i*21%48-12,2,i%2?red:white);
+  line(c,'KOBE BEEF',0,-40,w*.9,13,white,gothic,11);
  }else if(id==='sandwich'){
-  rect(0,0,w,h,'#fff4d8');
-  for(const i of [-1,1]){
-   const x=52+i*23;
-   rect(x-20,19,45,33,'#e59847');
-   for(let j=0;j<3;j++)rect(x-18,23+j*8,44,8,['#869b3f','#873514','#f1c05b'][j]);
-   for(let j=0;j<12;j++)disc(x-16+j*3.6,37+3*Math.sin(j*2.3),3.02,j%2?'#903d21':'#c75c2f');
-   rect(x-18,42,45,6,'#fce7b7');
+  const n=w<130?1:2;
+  for(let i=0;i<n;i++){
+   const x=(i-(n-1)/2)*76;
+   c.fillStyle='#bc6330';c.fillRect(x-35,-16,70,51);
+   for(let j=0;j<3;j++){
+    c.fillStyle=['#f2c678','#84983e','#893921'][j];c.fillRect(x-33,-13+j*12,66,12);
+   }
+   for(let j=0;j<12;j++)disc(c,x-30+j*5.4,13+4*Math.sin(j*2.3),5,j%2?'#903d21':'#c75c2f');
+   c.fillStyle='#ffe0a6';c.fillRect(x-34,20,68,11);
   }
-  label('HOT SAND',w/2,12,w-12,13,red);rect(4,53,w-8,11,'#435647');
+  line(c,'HOT SAND',0,-33,w*.94,16,red,gothic,3);
+  c.fillStyle='#435647';c.fillRect(-w/2,39,w,15);
  }else if(id==='steak'){
-  rect(0,0,w,h,'#281e1a');
-  c.save();c.translate(15,1);c.rotate(-.12);
-  for(let j=0;j<9;j++){
+  c.save();c.translate(-w*.44,-29);c.rotate(-.12);
+  for(let j=0;j<8;j++){
    const x=j*10;
-   rect(x,18,12,43,j%3?'#a42c20':'#be3928');
-   rect(x,18,11,4,'#f4ae85');
-   for(let i=0;i<6;i++){
-    const y=20+i*6;
-    rect(x+2*Math.sin(i+j),y,7,1.33,'#f6bd8e');
-    rect(x+4,y,1.7,3,'#efbc97');
+   c.fillStyle=j%3?'#a42c20':'#be3928';c.fillRect(x,0,11,59);
+   c.fillStyle='#f4ae85';c.fillRect(x,0,10,6);
+   for(let i=0;i<7;i++){
+    c.fillRect(x+2*Math.sin(i+j),6+i*7,7,1.6);c.fillRect(x+4,7+i*7,1.7,4);
    }
   }
-  c.restore();rect(5,45,w-10,16,'#290f09a1');
-  label('K O B E   B E E F',w/2,53,w-21,10,cream,serif);
+  c.restore();c.fillStyle='#290f09d8';c.fillRect(-w/2,22,w,30);
+  if(w<76){
+   line(c,'KOBE',0,29,w*.9,10,cream,'Arial,sans-serif');
+   line(c,'BEEF',0,40,w*.9,10,cream,'Arial,sans-serif');
+  }else line(c,'KOBE BEEF',0,35,w*.92,15,cream,'Georgia,serif',2);
+ }else foodSamples(c,id,w);
+}
+
+const grounds={
+ steak:'#281e1a',visitorMap:'#272729',sandwich:'#fff4d8',cone:'#fff5de',waffle:'#ffe0c6',boba:'#ffe0c6',
+ chouchin:'#e72d15',barrel:'#deb273'
+};
+export function paintMarket(c,key,w,h){
+ const {id,aspect}=signArt.get(key);
+ const rect=(x,y,a,b,tint)=>{c.fillStyle=tint;c.fillRect(x,y,a,b);};
+ rect(0,0,w,h,lettering[id]?.[1]??grounds[id]??white);
+ if(id==='mochiCloth'){
+  const pitch=(w-6)/4;
+  c.fillStyle=ink;c.font='bold '+Math.floor(Math.min(h-12,pitch*.81))+'px '+mincho;
+  for(const [j,ch]of [...'水まる餅'].entries())c.fillText(ch,3+(j+.5)*pitch,h/2);
+  for(let j=1;j<4;j++)rect(3+j*pitch,h*.21,1,h,'#5b393136');
  }else if(id==='chouchin'){
-  rect(0,0,w,h,'#e72d15');
   for(let y=0;y<h;y+=4){rect(0,y,w,1,'#a4241b');rect(0,y+1,w,1,'#ff6037');}
  }else if(id==='barrel'){
-  rect(0,0,w,h,'#deb273');
-  for(let x=1;x<w;x+=8){
-   rect(x,0,7,h,x%3?'#eabd77':'#ca9550');rect(x,0,.8,h,'#634428');
-   for(let y=0;y<h;y+=6)rect(x+3+Math.sin(x+y),y,1,6,'#80572744');
-  }
-  for(const y of [5,10,46,53]){rect(0,y,w,5,'#553414');rect(0,y,w,3,'#e0bb6f');}
- }else if(sign){
-  const [s,bg,fg]=sign;
-  rect(0,0,w,h,bg);
-  if(id==='yomeiri'){
-   for(const side of [-1,1]){
-    c.save();c.translate(w/2+side*103,31);
-    for(let k=0;k<23;k++)disc(17*Math.sin(k*1.33),31*Math.cos(k*.56),9,[red,'#7f526b','#bf865e','#da8358'][k%4]);
-    c.beginPath();c.moveTo(-13,-14);c.lineTo(0,-6);c.lineTo(13,-14);c.lineTo(11,5);c.lineTo(0,13);c.lineTo(-11,5);c.closePath();c.fillStyle=white;c.fill();
-    for(const x of [-6,6])rect(x-2,1,4,2,red);
-    disc(0,6,2,ink);c.restore();
-   }
-   label(s,w/2,39,w-82,30,fg,serif);label('KITSUNE NO YOMEIRI',w/2,14,w-100,10,fg);
-  }else if(id==='mako'){
-   label(s,w/2,17,w-13,21,fg,serif);label('Mako',w/2,43,w-25,32,fg,serif);
-  }else if(id==='maru'){
-   label(s,w/2,17,w-17,26,fg,serif);
-  }else{
-   const serifName=['inariBar','ippachi','nigiri','gyoza','yakitori','daifuku'].includes(id);
-   label(s,w/2,h/2+2,w-15,id==='beef'?43:34,fg,serifName?serif:sans);
-  }
+  for(let x=1;x<w;x+=6){rect(x,0,5,h,x%3?'#eabd77':'#ca9550');rect(x,0,.8,h,'#634428');}
+  for(const y of [5,10,h-18,h-11]){rect(0,y,w,4,'#553414');rect(0,y,w,2,'#e0bb6f');}
  }else{
-  rect(0,0,w,h,id==='cone'?'#fff5de':'#ffe0c6');
-  for(let i=0;i<3;i++){
-   const x=w/2+(i-1)*w*.27;
-   if(id==='waffle'){
-    disc(x,31,14,'#9b4726');disc(x,30,13,'#e7a44f');
-    for(let u=-8;u<=8;u+=4)for(let v=-8;v<=8;v+=4)rect(x+u-1,30+v-1,2.7,2.7,'#b05a2b');
-    for(const v of [-5,0,5])disc(x+v,28+Math.sin(v)*6,3,i===0?'#4b2c1c':i===1?white:red);
-   }else if(id==='boba'){
-    rect(x-9,20,18,27,['#acc786','#e3b678','#bc8892'][i]);
-    rect(x-11,18,22,3,white);rect(x-1,11,2,7,ink);
-    for(let j=0;j<8;j++)disc(x+j%4*4-6,44-4*(j>>2),1.88,ink);
-   }else{
-    for(let j=0;j<16;j++)rect(x-8+j*.49,32+j,16-j,1.1,'#dd9f54');
-    for(let j=0;j<4;j++)disc(x+(j%2?1:-1),30-j*5,10-1.5*j,['#534436','#7e9a51','#df907e'][i]);
-   }
-  }
-  label(id==='cone'?'SOFT CREAM':id==='boba'?'ICE & HOT':'WAFFLE',w/2,54,w-17,9,ink);
+  c.save();
+  const width=boardSpace(c,w,h,aspect);
+  if(id in lettering)shopName(c,id,width);
+  else if(pictures.has(id))picture(c,id,width);
+  else pharmacy(c,id,width);
+  c.restore();
  }
  const shade=c.createLinearGradient(0,0,0,h);
  for(const [k,t]of [[0,'#240c0366'],[.17,'#3c130000'],[.73,'#ffffff09'],[1,'#2d130444']])shade.addColorStop(k,t);

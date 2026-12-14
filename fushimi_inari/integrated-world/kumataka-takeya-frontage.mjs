@@ -113,9 +113,15 @@ export function buildKumatakaTakeyaFrontage(root,features,surfaces,materials,col
  }
  put(.72,.83,.52,right-.44,floor+.415,.70,timber);put(.78,.055,.56,right-.44,floor+.86,.70,boards);collider(right-.44,.70,.39,.28,floor,floor+.9,'counter');
  // The observed two-character name shares the existing cloth material/batch.
+ const clothHeight=.52;
  for(let i=0;i<4;i++){
   const s=left+(i+.5)*openingWidth/4,w=openingWidth/4-.045,vertices=[],uv=[];
-  for(const [u,v]of [[-1,1],[-1,0],[1,1],[1,1],[-1,0],[1,0]]){const position=s+u*w/2;vertices.push(...at(position,-.12+.012*Math.cos(i),floor+1.95+v*.52));uv.push((position-left)/openingWidth,v);}
+  // The third leaf can borrow blank cloth on both sides of the name.
+  const span=i===2&&nameTexture?w/clothHeight*nameTexture.image.height/nameTexture.image.width:w/openingWidth;
+  for(const [u,v]of [[-1,1],[-1,0],[1,1],[1,1],[-1,0],[1,0]]){
+   vertices.push(...at(s+u*w/2,-.12+.012*Math.cos(i),floor+1.95+v*clothHeight));
+   uv.push((i+.5)/4+u*span/2,v);
+  }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));parts.put(geometry,fabric,false);
  }
  // Short overhead eave only: no low post or across-lane canopy is inferred.

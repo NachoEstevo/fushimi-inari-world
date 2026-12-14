@@ -1,23 +1,25 @@
 import * as THREE from 'three';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
+import {shopTypeface} from './trail-shop-signs.mjs';
 
 const width=1024,height=768;
 const tiles={
  paper:[0,0,32,32],brocade:[0,34,34,90],timber:[36,0,220,123],tatami:[0,127,256,129],
  boards:[258,0,236,256],glass:[496,0,264,144],bamboo:[496,146,264,110],
  case:[762,0,262,256],
- mitama:[0,258,118,250],plain:[120,258,28,21],crest:[150,258,84,79],
+ arakiStone:[0,258,91,418],memorial:[93,258,25,250],plain:[120,258,28,21],crest:[150,258,84,79],
  fudo:[150,339,40,169],toyokawa:[192,339,42,169],
  matsuo:[120,281,28,55],jizo:[120,338,28,55],fox:[120,395,28,55],princess:[120,452,28,55],
- tea:[236,258,126,250],mochi:[364,258,83,250],dango:[449,258,83,250],
+ mitama:[236,258,72,250],tea:[310,258,90,250],mochi:[402,258,64,250],dango:[468,258,64,250],
  ganriki:[534,258,37,151],tamahime:[573,258,37,151],byakko:[612,258,37,151],kuchiire:[651,258,37,151],
- mainichi:[534,411,37,97],copper:[573,411,68,46],ashlar:[573,459,68,49],lantern:[643,411,45,97],
+ mainichi:[534,411,37,97],copper:[573,411,68,46],ashlar:[573,459,68,49],sideLantern:[643,411,45,97],
  clock:[690,258,162,246],stock:[854,258,170,146],open:[854,405,170,100],
- stripe:[0,510,374,90],courtSeal:[376,510,52,90],okumura:[0,602,340,166],torii:[342,602,86,166],
- menu:[431,510,284,258],lattice:[718,510,172,112],kirin:[893,510,80,258],
+ stripe:[93,510,193,38],lantern:[93,550,193,46],mitamaWide:[93,598,86,78],dedication:[181,598,61,78],
+ courtSeal:[376,510,52,90],okumura:[0,678,428,90],torii:[288,510,86,166],
+ menu:[431,510,284,258],lattice:[718,510,172,112],kirin:[893,510,62,258],
  cat:[718,624,60,49],tabby:[780,624,60,49],araki:[842,624,48,144],
- guide:[718,675,54,93],arakiStone:[774,675,29,93],votive:[805,675,35,93],
- label:[974,510,50,158],stop:[974,670,50,98],
+ guide:[718,675,85,93],votive:[805,675,35,93],
+ label:[957,510,67,130],stop:[957,642,67,126],
 };
 
 export function mountainDisplay(origin,normal,floor){
@@ -37,12 +39,19 @@ function paint(c){
  const oval=(x,y,rx,ry,t)=>{
   c.fillStyle=t;c.beginPath();c.ellipse(x,y,rx,ry,0,0,2*Math.PI);c.fill();
  };
- const print=(text,x,y,size,t,w=size*text.length)=>{
-  c.fillStyle=t;c.font='bold '+size+'px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif';c.fillText(text,x,y,w);
+ const print=(text,x,y,size,t,scale=1,pitch=0)=>{
+  c.save();c.translate(x,y);c.scale(scale,1);
+  c.fillStyle=t;c.font='bold '+size+'px '+shopTypeface;
+  if(pitch)[...text].forEach((glyph,i)=>c.fillText(glyph,0,i*pitch));
+  else c.fillText(text,0,0);
+  c.restore();
  };
- const vertical=(text,x,y,size,t)=>[...text].forEach((glyph,i)=>print(glyph,x,y+i*size,size,t));
+ const vertical=(text,x,y,size,t,scale=1,pitch=size)=>print(text,x,y,size,t,scale,pitch);
  c.textAlign='center';c.textBaseline='middle';
  for(const [key,[x,y,w,h]] of Object.entries(tiles)){
+  // Match the ink to the surface in metres, accounting for the two-pixel
+  // inset on every edge. One texel is seldom square on these tall strips.
+  const fit=aspect=>(w-4)/(h-4)/aspect;
   c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();rect(0,0,w,h,'#fff');
   if(key==='timber'||key==='boards'){
    for(let k=0;k<w;k+=2){
@@ -121,7 +130,7 @@ function paint(c){
   if(flag){
    rect(0,0,w,h,shade(0,0,w,0,'#952126','#bd3437','#b51d22','#e84537'));
    for(let i=0;i<5;i++)oval(w*.5+6*Math.cos(i*1.257),17+6*Math.sin(i*1.257),3.6,3.6,'#f4e6d2');
-   vertical(flag,w*.5,45,flag.length>4?21:27,'#fffbec');
+   vertical(flag,w*.5,45,flag.length>4?21:27,'#fffbec',fit(.348/1.487));
   }
   const plaque={matsuo:['久丸大神','松尾大神'],jizo:['玉剱大神','玉五郎大神'],fox:['白狐大神','口入大神'],
    princess:['玉姫大神'],mainichi:['毎日稲荷大神'],araki:['荒木神社']}[key];
@@ -129,8 +138,8 @@ function paint(c){
    rect(0,0,w,h,'#493221');rect(1,1,w-2,h-2,'#dcb573');rect(3,3,w-6,h-6,'#48302a');
    const step=(w-6)/plaque.length;
    for(const [i,label]of plaque.entries()){
-    const size=Math.min((h-7)/label.length,step);
-    vertical(label,3+step*(i+.5),(h-(label.length-1)*size)*.5,size,'#f1c267');
+    const scale=fit(.236/.478),size=Math.min((h-9)/label.length,step/scale);
+    vertical(label,3+step*(i+.5),(h-(label.length-1)*size)*.5,size,'#f1c267',scale);
    }
   }
   if(key==='copper'){
@@ -147,9 +156,11 @@ function paint(c){
     for(let k=0;k<18;k++)rect(left+((k*13+j*8)%19),j*12+(k*3+i)%11,1.4,1,'#30291f2d');
    }
   }
-  if(key==='lantern'){
-   for(let j=1;j<h;j+=5)rect(0,j,w,2,'#42231d59');
-   print('奉',w*.5,31,32,'#362621');print('納',w*.5,67,32,'#362621');
+  if(key==='lantern'||key==='sideLantern'){
+   // The print wraps half a cylinder, across four facets or three.
+   const side=key==='sideLantern';
+   for(let j=1;j<h;j+=side?5:3)rect(0,j,w,side?2:1,'#42231d59');
+   vertical('奉納',w*.5,h*.31,side?32:17,'#362621',fit(side?.372/.427:8*Math.sin(Math.PI/8)/1.44),h*.38);
   }
   if(key==='courtSeal'){
    rect(0,0,w,h,'#f7f2e7');
@@ -159,16 +170,21 @@ function paint(c){
   }
   if(key==='open'){
    rect(0,0,w,h,'#ffb540');rect(4,4,w-8,h-8,'#ffe4a0');
-   print('営業中',85,34,40,'#5a2f1e');print('(OPEN)',85,73,25,'#5a2f1e');
+   print('営業中',85,34,40,'#5a2f1e',fit(.48/.25));print('(OPEN)',85,73,25,'#5a2f1e',fit(.48/.25));
   }
   if(key==='stripe'){
-   for(let i=0;i<21;i++)rect(i*w/21,0,w/21+.5,h,i%2?'#4a7361':'#f1ddb1');
-   print('奥村亭',w/2,48,34,'#31201b',119);
+   const step=(w-4)/9;
+   rect(0,0,w,h,'#f1ddb1');
+   for(let i=1;i<9;i+=2)rect(2+i*step,0,step,h,'#4a7361');
+   [...'奥村亭'].forEach((glyph,i)=>print(glyph,2+(2.5+2*i)*step,h/2,21,'#31201b',fit(9*.254/.35)));
   }
   if(key==='okumura'){
    rect(0,0,w,h,'#8b3b2c');
-   print('権太夫',76,42,36,'#fbe2ae',57);print('奥村亭',194,91,73,'#ffe2af',113);
-   for(let j=0;j<w;j+=3)rect(j,h-21,1.8,21,j%2?'#592418':'#dba561');
+   // Keep the name clear of the three cuts between the four cloth leaves.
+   const step=(w-4)/4,scale=fit(4*.817/.546);
+   print('権太夫',2+.43*step,62,22,'#fbe2ae',scale);
+   [...'奥村亭'].forEach((glyph,i)=>print(glyph,2+(1.5+i)*step,41,58,'#ffe2af',scale));
+   for(let j=0;j<w;j+=4)rect(j,h-11,2.4,11,j%8?'#592418':'#dba561');
   }
   if(key==='brocade'){
    rect(0,0,w,h,'#fff2d5');
@@ -177,19 +193,22 @@ function paint(c){
     for(const k of [0,1,2,3,4])oval(x+4*Math.sin(k*1.256),y+4*Math.cos(k*1.256),2.5,2.5,'#b17b538f');
     oval(x,y,1.8,1.8,'#ffdaa0');
    }
-   rect(0,36,w,18,'#fff4d3');print('守',17,45,14,'#514135');
+   rect(0,33,w,24,'#fff4d3');print('守',17,45,21,'#514135',fit(.8));
   }
-  if(['mitama','plain','crest','tea','mochi','dango'].includes(key)){
+  if(['mitama','mitamaWide','plain','crest','tea','mochi','dango'].includes(key)){
    if(key==='tea'){
-    rect(0,0,w,h,'#7a903e');vertical('抹茶',w*.57,79,76,'#fff9de');
-    vertical('御菓子付',22,137,20,'#f4e4c3');
+    const scale=fit(.472/.698);
+    rect(0,0,w,h,'#708536');vertical('抹茶',w*.60,78,89,'#fff9de',scale,96);
+    vertical('御菓子付',15,112,25,'#fff2cf',scale,27);
    }
    if(key==='mochi'||key==='dango'){
     rect(0,0,w,h,key==='mochi'?'#c93428':'#922e31');
-    vertical(key==='mochi'?'わらび餅':'だんご',w*.55,51,51,'#fff6d6');
+    if(key==='mochi')vertical('わらび餅',w/2,41,54,'#fff6d6',fit(.36/.92),56);
+    else vertical('だんご',w/2,53,67,'#fff6d6',fit(.39/.91),72);
    }
-   if(key==='mitama'||key==='crest')rect(0,0,w,h,'#814236');
-   if(key==='mitama')vertical('三玉亭',w/2,47,73,'#ffe4bc');
+   if(key==='mitama'||key==='mitamaWide'||key==='crest')rect(0,0,w,h,'#814236');
+   if(key==='mitama')vertical('三玉亭',w/2,50,56,'#ffebc8',fit(.25/.94),75);
+   if(key==='mitamaWide')vertical('三玉亭',w/2,18,21,'#ffebc8',fit(.568/.51),21);
    if(key==='crest')for(let i=0;i<3;i++)oval(w*.5+Math.sin(i*2.1)*20,41-Math.cos(i*2.1)*20,15,16,'#ffe4bc');
   }
   if(key==='torii'){
@@ -212,24 +231,27 @@ function paint(c){
   }
   if(key==='kirin'){
    c.translate(w/2,h/2);c.rotate(Math.PI/2);
-   c.font='bold 70px Georgia,serif';c.fillStyle='#bc241c';c.fillText('KIRIN',0,1,h-20);
+   c.scale(1,fit(.85/1.44));c.font='bold 66px Georgia,serif';c.fillStyle='#bc241c';c.fillText('KIRIN',0,1,h-20);
   }
-  if(key==='label')vertical('奉納',25,57,34,'#40291c');
-  if(key==='arakiStone')vertical('荒木神社',14.5,14,21,'#35302a');
+  if(key==='label')vertical('奉納',w/2,40,46,'#40291c',fit(.104/.187),50);
+  // The lower edge of the counter card sits behind the boxed offerings.
+  if(key==='dedication')vertical('奉納',w/2,18,24,'#40291c',fit(.75),25);
+  if(key==='memorial')vertical('奉納',w/2,73,25,'#40291c',fit(.13),42);
+  if(key==='arakiStone')vertical('荒木神社',w/2,59,76,'#272420',fit(.327/1.561),100);
   if(key==='guide'){
    rect(0,0,w,h,'#fffdf4');
-   vertical('えん結びの神',40,14,12,'#8e302a');
-   vertical('口入稲荷本宮',18,12,13,'#2a251e');
+   vertical('えん結びの神',62,13,13,'#8e302a',fit(.466/.928),13.5);
+   vertical('口入稲荷本宮',23,12,14,'#2a251e',fit(.466/.928),14);
   }
   if(key==='votive'){
    rect(0,0,w,h,'#663224');
-   vertical('奉納',w*.5,31,23,'#fff0d7');
+   vertical('奉納',w*.5,30,30,'#fff0d7',fit(.226/.412),33);
   }
   if(key==='stop'){
-   rect(0,0,w,h,'#fff1c5');oval(25,26,21,21,'#431b29');
-   print('13',25,26,22,'#fff6df');print('三劔家',25,66,14,'#332321');
+   rect(0,0,w,h,'#fff1c5');oval(w/2,40,25,25,'#431b29');
+   print('13',w/2,40,28,'#fff6df');print('三劔家',w/2,90,19,'#332321');
   }
-  if(['mitama','plain','crest','okumura','stripe','tea','mochi','dango','torii'].includes(key)){
+  if(['mitama','mitamaWide','plain','crest','okumura','stripe','tea','mochi','dango','torii'].includes(key)){
    for(let k=0;k<w;k++)rect(k,0,1,h,'rgba(38,26,21,'+(.097+.07*Math.cos(k*.11)+.035*Math.sin(k*.27))+')');
    if(key!=='plain')for(const j of [6,h-8])rect(0,j,w,1,'#fcdfaf52');
   }

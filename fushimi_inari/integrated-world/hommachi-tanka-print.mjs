@@ -32,14 +32,17 @@ function paint(c,id,w,h){
  const next=()=>((state=Math.imul(state,16807)>>>0)/4294967296);
  if(id==='curtain'||id==='valance'){
   const main=id==='curtain';
-  rect(0,0,w,h,main?'#ca352e':'#91271e');
+  rect(0,0,w,h,main?'#da3c31':'#a32c20');
   for(let i=0;i<w;i+=1.5)rect(i,0,.7,h,i%2?'#47110937':'#ffac6f40');
   for(let y=1;y<h;y+=2)rect(0,y,w,.7,'#ffe29525');
+  // The folded curtain spans 1.397 x 1.45 m, but its ink occupies only
+  // 180 x 252 texels. Correct the lettering independently of the weave.
+  c.save();c.translate(w/2,0);c.scale(main?.75:.7,1);
   for(const [j,s]of [...'丹嘉'].entries()){
-   const y=main?57+j*101:17+j*21;
-   label(w/2,y,main?101:19,s,soot);
-   if(main)label(w/2+1.5,y,101,s,soot);
+   const y=main?70+j*108:17+j*21;
+   label(0,y,main?104:19,s,soot);
   }
+  c.restore();
   rect(0,h-8,w,1,'#4915036b');
   if(main)for(let i=0;i<2600;i++)rect(w*next(),h*next(),next()+.4,next()*2+.2,'#f9dab122');
   return;
@@ -53,7 +56,7 @@ function paint(c,id,w,h){
    rect(a,0,2,h,'#331d17ab');ellipse(a+1,h-12,1.3,1.4,'#332622');
   }
   for(const [j,s]of [...'伏見人形'].entries()){
-   label(35,42+j*44,45,s,soot);label(33,40+j*44,45,s,'#92ab86');
+   label(35,48+j*50,46,s,soot);label(33,46+j*50,46,s,'#b1c498');
   }
   return;
  }

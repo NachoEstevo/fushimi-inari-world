@@ -62,6 +62,9 @@ test('front-facing noren reads left to right and its lettering is not hidden by 
   const s=openingCenter-openingWidth/2+openingWidth*.62,top=hit(s,2.34),bottom=hit(s,2.08);assert.equal(top.object.material.map?.name,'Takeya observed vertical name noren');assert.equal(bottom.object,top.object);
   for(let i=0;i<4;i++)assert.equal(hit(openingCenter-openingWidth/2+openingWidth*(i+.5)/4,2.28).object.material.map?.name,'Takeya observed vertical name noren');
   const left=hit(s-.05,2.34),right=hit(s+.05,2.34);assert.ok(right.uv.x>left.uv.x,'texture follows the camera-facing horizontal direction');
+  const {width,height}=top.object.material.map.image;
+  const horizontal=(right.uv.x-left.uv.x)*width/.1,vertical=(top.uv.y-bottom.uv.y)*height/.26;
+  assert.ok(Math.abs(horizontal/vertical-1)<.001,'cloth preserves square cells for both characters');
  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });
 test('actual transformed legacy repeated stones overlapping mapped Takeya are cleared, preserving other owners and colliders',()=>{

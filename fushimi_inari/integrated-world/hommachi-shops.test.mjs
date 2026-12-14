@@ -77,6 +77,16 @@ test('the shared print keeps padded tiles distinct, including the clock and the 
  }
 });
 
+test('the bank name clears the lower lip across the full width of the sign',()=>{
+ owner.updateMatrixWorld(true);
+ const [u,v,s,t]=printBounds('shinkin');
+ for(const offset of [-1.32,0,1.32]){
+  const ray=new THREE.Raycaster(new THREE.Vector3(-158.1,37.531,-233.34+offset),new THREE.Vector3(-1,0,0),0,4);
+  const hit=ray.intersectObject(owner,true)[0];
+  assert.ok(hit?.uv&&hit.uv.x>u&&hit.uv.x<s&&hit.uv.y>v&&hit.uv.y<t);
+ }
+});
+
 test('all buildings, merchandise and hardware are finite, static and within their street budget',()=>{
  assert.ok(shops.drawBatches<=7&&shops.triangles<24000,JSON.stringify(shops));
  const a=new THREE.Vector3(),b=a.clone(),c=a.clone();

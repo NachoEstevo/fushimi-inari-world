@@ -1,15 +1,17 @@
+import {signArt,signRects} from './keihan-sign-layout.mjs';
+import {boardSpace,line,gothic} from './keihan-sign-type.mjs';
+
 // Lower rows of the shared shop sheet. The observed hardware, notices
 // and products are redrawn locally. No photographs, addresses, schedules or
 // advertising copy are baked in.
 export const approachCells=new Map([
- ['daily',[0,1024,184,64]],['clinic',[0,1088,178,64]],
+ ...signRects('daily','kimono','doraimon'),['clinic',[0,1088,178,64]],
  ['mio',[184,1024,116,64]],['dentist',[178,1088,56,64]],['tickets',[234,1088,74,64]],
- ['nishi',[300,1024,185,64]],['kimono',[308,1088,126,64]],
- ['doraimon',[485,1024,123,64]],['platforms',[434,1088,174,64]],
+ ['nishi',[944,1492,296,44]],['platforms',[434,1088,174,64]],
  ['capsule',[608,1024,144,128]],['cabinet',[752,1024,192,128]],
  ['pastry',[944,1024,128,128]],['guide',[1072,1024,96,128]],
  ['groceries',[1168,1024,192,128]],['blinds',[1360,1024,48,64]],
- ['postOffice',[1408,1024,128,32]],['takeuchi',[1408,1056,128,32]],
+ ['postOffice',[428,1492,248,44]],['takeuchi',[676,1492,268,44]],
  ['jrPlan',[1360,1088,88,64]],['deli',[1448,1088,88,64]]
 ]);
 
@@ -17,13 +19,14 @@ export const bridgeCells=new Map([
  ['honkeWall',[1464,808,72,216]],['picoPoster',[736,916,80,108]],
  ['picoBar',[816,916,200,54]],['picoMint',[816,970,100,54]],['taiyaki',[916,970,100,54]],
  ['picoMenu',[1016,916,80,108]],['miso',[1096,916,40,108]],['yuko',[1136,916,40,108]],
- ['omiya',[1176,916,102,54]],['omiyaDoor',[1176,970,102,54]],
- ['hto',[1278,916,104,54]],['yayoi',[1278,970,104,54]],
+ ['omiya',[1176,916,102,54]],['omiyaDoor',[112,916,144,54]],
+ ...signRects('hto'),['yayoi',[840,1408,404,84]],
  ['olive',[1382,916,82,54]],['kyoshin',[1382,970,82,54]],
- ['terrace',[1368,1280,168,68]],['asahi',[1368,1348,84,60]],['burger',[1452,1348,84,60]]
+ ...signRects('terrace'),['asahi',[1368,1348,84,60]],['burger',[1452,1348,84,60]]
 ]);
 
-export function paintApproach(c,id,w,h){
+export function paintApproach(c,key,w,h){
+ const {id=key,aspect}=signArt.get(key)??{};
  const white='#f8f7ec',red='#bd2c28',navy='#34424d',ink='#39302b',paper='#fff3d8';
  const sans='"Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif';
  const rect=(x,y,a,b,color)=>{c.fillStyle=color;c.fillRect(x,y,a,b);};
@@ -41,10 +44,16 @@ export function paintApproach(c,id,w,h){
  rect(0,0,w,h,white);
  if(id==='terrace'){
   gradient('#93dbd2','#fff3ce');
-  label(84,17,15,'FOOD & DRINK',navy);
-  label(84,36,18,'伏見稲荷テラス',ink);
-  rect(14,49,140,1,red);
-  label(84,56,8,'FUSHIMI INARI TERRACE',ink);
+  const width=boardSpace(c,w,h,aspect);
+  if(aspect>3){
+   line(c,'伏見稲荷テラス',0,-14,width*.94,48,ink,gothic);
+   line(c,'FUSHIMI INARI TERRACE',0,26,width*.91,19,navy,gothic,5);
+  }else{
+   line(c,'FOOD & DRINK',0,-27,width*.91,22,navy,gothic);
+   line(c,'伏見稲荷テラス',0,1,width*.95,26,ink,gothic);
+   rect(-width*.43,20,width*.86,2,red);
+   line(c,'FUSHIMI INARI TERRACE',0,34,width*.89,12,ink,gothic);
+  }
  }else if(id==='asahi'){
   gradient('#164990','#102e68');
   label(42,24,24,'Asahi',white,70,'Georgia, serif');
@@ -71,10 +80,11 @@ export function paintApproach(c,id,w,h){
  }else if(id==='yuko'){
   rect(0,0,w,28,'#cf4f46');label(w/2,16,11,'京銘菓',white);
   column('夕子',w/2,47,32,26,red);
- }else if(id==='omiya'){
-  gradient('#615d5d','#322e30');label(w/2,28,32,'近 江 家',white,w-18,mincho);
- }else if(id==='omiyaDoor'){
-  label(w/2,26,30,'近 江 家',ink,w-17,mincho);
+ }else if(id==='omiya'||id==='omiyaDoor'){
+  const door=id==='omiyaDoor';
+  if(!door)gradient('#615d5d','#322e30');
+  const width=boardSpace(c,w,h,door?4.2:3.23);
+  line(c,'近江家',0,0,width*.88,72,door?ink:white,mincho,23);
  }else if(id==='picoPoster'){
   gradient('#474249','#302f34');
   label(21,11,8,'Organic',paper);
@@ -104,8 +114,10 @@ export function paintApproach(c,id,w,h){
   label(100,34,15,'COFFEE     HOT CHOCOLATE',paper);
   for(let i=0;i<6;i++)rect(i*31+10,45,26,1,'#fff8e1af');
  }else if(id==='hto'){
-  label(w/2,16,17,'HTOビル','#475d7f');rect(0,26,w,28,'#275597');
-  label(w/2,40,15,'税理士事務所',white,w-17);
+  rect(0,h*.48,w,h*.52,'#275597');
+  const width=boardSpace(c,w,h,aspect);
+  line(c,'HTOビル',0,-26,width*.86,31,'#37547b',gothic,8);
+  line(c,'税理士事務所',0,23,width*.91,34,white,gothic,9);
  }else if(id==='olive'){
   gradient('#5f775e','#354d45');
   label(w/2,15,11,'美 容 室',paper,w-18);
@@ -114,22 +126,35 @@ export function paintApproach(c,id,w,h){
   label(w/2,18,14,'京都信用金庫',ink);
   label(w/2,36,13,'稲荷支店','#504b46',w-20);
  }else if(id==='yayoi'){
-  rect(0,0,w,h,'#282c30');label(w/2,16,12,'弥生刃物',white);label(w/2,36,18,'YAYOI KNIFE',white);
+  rect(0,0,w,h,'#282c30');
+  const width=boardSpace(c,w,h,5.72);
+  line(c,'弥生刃物',0,-27,width*.7,28,white,gothic,28);
+  line(c,'YAYOI KNIFE',0,15,width*.88,37,white,'Arial,sans-serif',14);
  }else if(id==='daily'){
   rect(0,0,w,h,'#373947');
-  label(w/2,27,46,'Daily',white,w-16,'Georgia, serif');
-  label(w/2,50,11,'Y A M A Z A K I',white);
+  const width=boardSpace(c,w,h,aspect);
+  line(c,'Daily',0,-9,width*.92,61,white,'Georgia,serif');
+  line(c,'YAMAZAKI',0,31,width*.84,15,white,'Arial,sans-serif',24);
  }else if(id==='mio'){
-  label(w/2,h/2,30,'ミオパーク',red);
+  const width=boardSpace(c,w,h,3.46);
+  line(c,'ミオパーク',0,0,width*.91,68,red,gothic);
  }else if(id==='clinic'||id==='dentist'){
-  rect(0,0,w,h,'#463335');label(w/2,h/2+1,id==='clinic'?32:41,id==='clinic'?'のぞえ歯科医院':'歯',white);
+  rect(0,0,w,h,'#463335');
+  const clinic=id==='clinic',width=boardSpace(c,w,h,clinic?2.51:.8);
+  if(clinic){
+   line(c,'のぞえ',0,-21,width*.83,32,white,gothic,12);
+   line(c,'歯科医院',0,19,width*.91,36,white,gothic,6);
+  }else line(c,'歯',0,0,width*.83,69,white,gothic);
  }else if(id==='nishi'){
-  rect(0,0,w,h,'#243448');label(w/2,h/2,21,'NISHI CLINIC BLDG.',white);
+  rect(0,0,w,h,'#243448');
+  const width=boardSpace(c,w,h,6.03);
+  line(c,'NISHI CLINIC BLDG.',0,0,width*.93,51,white,'Arial,sans-serif',1);
  }else if(id==='doraimon'){
   rect(0,0,w,h,'#c78e4e');
   for(let i=0;i<h;i+=4)rect(0,i,w,1,'#885a3e53');
-  label(w/2,14,14,'伏見稲荷',ink,w-12);
-  label(w/2,41,33,'土雷門',ink,w-18,'"Hiragino Mincho ProN", "Yu Mincho", serif');
+  const width=boardSpace(c,w,h,aspect);
+  line(c,'伏見稲荷',0,-30,width*.87,21,ink,gothic,14);
+  line(c,'土雷門',0,13,width*.89,51,ink,mincho,12);
  }else if(id==='platforms'){
   rect(0,0,w,h,'#34332e');
   for(let j=0;j<2;j++){
@@ -140,10 +165,27 @@ export function paintApproach(c,id,w,h){
    rect(x,49,76,4,j?'#588451':'#b27635');
   }
  }else if(id==='kimono'){
-  rect(0,0,w,h,'#feeddb');label(w/2,h/2,26,'KIMONO RENTAL',red);
+  rect(0,0,w,h,'#feeddb');
+  const width=boardSpace(c,w,h,aspect);
+  if(aspect>4)line(c,'KIMONO RENTAL',0,0,width*.92,61,red,'Arial,sans-serif',3);
+  else if(aspect<1){
+   // The stair marker above this card already carries the English name.
+   // Match the indigo garment on the stand alongside the stairs.
+   rect(-28,-35,56,24,'#344274');rect(-15,-25,30,33,'#344274');
+   for(const side of [-1,1]){
+    c.save();c.translate(7*side,-30);c.rotate(.49*side);rect(-2,-9,4,20,white);c.restore();
+    for(let j=0;j<2;j++)disc(22*side,-28+9*j,2,'#df8691');
+   }
+   rect(-15,-17,30,9,'#e7b457');
+   line(c,'着物',0,26,width*.88,23,red,mincho,6);
+  }else{
+   line(c,'KIMONO',0,-17,width*.9,30,red,'Arial,sans-serif',4);
+   line(c,'RENTAL',0,17,width*.9,30,red,'Arial,sans-serif',4);
+  }
  }else if(id==='postOffice'||id==='takeuchi'){
   const post=id==='postOffice';
-  label(w/2,h/2,post?17:19,post?'伏見稲荷郵便局':'竹内歯科医院',post?red:'#2e6e65');
+  const width=boardSpace(c,w,h,post?6.49:7.25);
+  line(c,post?'伏見稲荷郵便局':'竹内歯科医院',0,0,width*.91,72,post?red:'#2e6e65',gothic,12);
  }else if(id==='blinds'){
   gradient('#626560','#c6cac2');
   for(let y=1;y<h;y+=3){

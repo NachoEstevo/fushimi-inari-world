@@ -19,7 +19,7 @@ function travelPrint(c,index){
  sky.addColorStop(0,index?'#5b5987':'#d1ded8');
  sky.addColorStop(1,index?'#ffa269':'#fff0b6');
  fill(c,sky,0,0,w,h);
- circle(c,index?'#ffce79':'#d57442',171,101,index?29:25);
+ circle(c,index?'#ffce79':'#d57442',index?171:184,101,index?29:25);
  if(!index){
   for(const [i,ink]of ['#94aa7a','#4c8766','#245f4e'].entries()){
    c.beginPath();c.moveTo(0,270);
@@ -36,7 +36,7 @@ function travelPrint(c,index){
    c.fillStyle='#1f584c';c.beginPath();c.moveTo(X,Y-8);c.lineTo(X-12,Y+49);c.lineTo(X+13,Y+49);c.fill();
   }
   type(c,'宇  治','bold 53px serif','#1f584c',119,50,187);
-  type(c,'お茶の里','15px serif','#32694d',119,92,65);
+  type(c,'お茶の里','bold 17px serif','#1f584c',119,90,69);
  }else{
   fill(c,'#535777',0,158,w,85);
   for(let i=0;i<14;i++){
@@ -113,11 +113,11 @@ export function drawDirectionDisplay(c){
  const w=c.canvas.width,h=c.canvas.height;
  c.save();c.scale(w/896,h/192);
  fill(c,'#132128',0,0,896,192);fill(c,'#263153',8,8,880,63);
- type(c,'淀屋橋・中之島方面','bold 37px sans-serif','#f9f6db',342,40,654);
+ type(c,'淀屋橋・中之島方面','bold 49px sans-serif','#f9f6db',342,40,654);
  type(c,'2','bold 51px sans-serif','#fff4db',836,40,88);
  fill(c,'#0e161d',8,78,880,105);
- type(c,'京阪本線','bold 39px sans-serif','#87e4a7',131,129,219);
- type(c,'Osaka  /  Yodoyabashi','bold 43px sans-serif','#ffb263',541,130,614);
+ type(c,'京阪本線','bold 46px sans-serif','#87e4a7',126,129,210);
+ type(c,'Osaka  /  Yodoyabashi','bold 52px sans-serif','#ffb263',550,130,614);
  c.fillStyle='#0e161d69';
  for(let y=81;y<181;y+=4)c.fillRect(9,y,877,1);
  for(let x=9;x<888;x+=4)c.fillRect(x,79,1,104);

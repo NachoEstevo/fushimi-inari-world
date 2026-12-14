@@ -91,7 +91,7 @@ function teaRoom(d,bay){
  const n=18,w=length-bay-.22;
  for(let j=0;j<n;j++){
   const x=.09+(j+.5)*w/n;
-  const id=j===2||j===16?'mitama':j===9||j===10?'crest':'plain';
+  const id=j===2||j===16?'mitamaWide':j===9||j===10?'crest':'plain';
   d.panel(x,2.602,.055,w/n-.025,.528+.024*Math.cos(j),id,id==='plain'?'#804233':'#fff',Math.sin(j*.9)*.02);
  }
  d.block(w/2+.085,2.902,.043,w+.17,.064,.07,'#4d382c');

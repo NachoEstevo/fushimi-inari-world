@@ -1,15 +1,16 @@
 import * as THREE from 'three';
+import {shopTypeface} from './trail-shop-signs.mjs';
 
 // Original interpretation of the split curtains under the annex canopy.
 // Only the name recorded on way/626313775 and the type of establishment
 // are typeset. The 2013 photograph informs placement and pale central panel.
-function fabric(){
+function fabric(aspect){
  const canvas=globalThis.document?.createElement?.('canvas');
  if(!canvas?.getContext)return null;
  canvas.width=768;canvas.height=256;
  const c=canvas.getContext('2d');
  c.fillStyle='#572835';c.fillRect(0,0,768,256);
- c.font='bold 38px "Hiragino Mincho ProN","Noto Serif CJK JP",serif';
+ c.font='bold 38px '+shopTypeface;
  c.textAlign='center';c.textBaseline='middle';
  for(let i=0;i<3;i++){
    const x=i*256;
@@ -20,7 +21,9 @@ function fabric(){
    }
    if(i>0){
      c.fillStyle=i===2?'#321a18':'#fadcb6';
-     [...'にしむら亭'].forEach((g,j)=>c.fillText(g,x+128,47+j*40));
+     c.save();c.translate(x+128,0);c.scale(.96/.98/aspect,1);
+     [...'にしむら亭'].forEach((g,j)=>c.fillText(g,0,47+j*40));
+     c.restore();
    }
    for(let k=0;k<256;k++){
      const t=Math.cos(k*.092+i)+.35*Math.cos(k*.29)-.5;
@@ -35,9 +38,8 @@ function fabric(){
 }
 
 export function addTeaNoren(parts,annex,start,end){
- const map=fabric();
+ const count=8,map=fabric(((end-start)/count-.022)/.53);
  const cloth=new THREE.MeshStandardMaterial({map,color:map?'#ffffff':'#522d36',roughness:1,side:THREE.DoubleSide});
- const count=8;
  for(let i=0;i<count;i++){
    const a=start+(end-start)*i/count+.011,b=start+(end-start)*(i+1)/count-.011;
    const g=new THREE.PlaneGeometry(1,1,12,2),{position,uv}=g.attributes;

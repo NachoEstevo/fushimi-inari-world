@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {paintTrailShopSigns} from './trail-shop-signs.mjs';
+import {clothWidth,clothHeight,paintTrailShopSigns,shopTypeface} from './trail-shop-signs.mjs';
 import {paintIseyaSign} from './iseya-frontage.mjs';
 
 // These repeatable surfaces contain material variation, never cast shadows.
@@ -50,10 +50,16 @@ function surfaceMaps(kind,loadTexture,assets){
   map.wrapS=map.wrapT=THREE.RepeatWrapping;map.generateMipmaps=true;map.minFilter=THREE.LinearMipmapLinearFilter;map.magFilter=THREE.LinearFilter;map.anisotropy=4;map.needsUpdate=true;
  }else map=dataTexture(color,`Architectural ${kind} albedo`,THREE.SRGBColorSpace);
  if(kind==='cloth'&&typeof document!=='undefined'){
-  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+  const canvas=document.createElement('canvas');canvas.width=clothWidth;canvas.height=clothHeight;
   const ctx=canvas.getContext?.('2d');
-  if(ctx){ctx.save();ctx.scale(.49,1);ctx.drawImage(fallbackImage(color),0,0);ctx.fillStyle='#e8ddc8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 49px serif';ctx.fillText('辻',128,98);ctx.fillText('亭',128,157);ctx.restore();
-   ctx.save();ctx.translate(256,0);ctx.scale(2,2);paintIseyaSign(ctx);ctx.restore();
+  if(ctx){
+   // Tsujitei uses the first .245 of U on a .93 by .76 m curtain.
+   const panel=clothWidth*.245;
+   ctx.drawImage(fallbackImage(color),0,0,clothWidth/4,clothHeight);
+   ctx.save();ctx.translate(panel/2,clothHeight/2);ctx.scale(panel/clothHeight/1.22,1);
+   ctx.fillStyle='#e8ddc8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 98px '+shopTypeface;
+   ctx.fillText('辻',0,-55);ctx.fillText('亭',0,55);ctx.restore();
+   ctx.save();ctx.translate(clothWidth/2,0);ctx.scale(clothWidth/256,clothHeight/128);paintIseyaSign(ctx);ctx.restore();
    paintTrailShopSigns(ctx);
    map.dispose();map=new THREE.CanvasTexture(canvas);map.name='Mountain shop cloth and observed signs';map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;map.anisotropy=4;
   }

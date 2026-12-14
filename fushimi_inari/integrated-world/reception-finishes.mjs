@@ -3,13 +3,15 @@ import {paintReceptionGraphics,amulets} from './reception-lettering.mjs';
 
 const W=1024,H=640;
 export const receptionCells=new Map([
- ['goshuin',[0,0,256,96]],['prayers',[256,0,256,96]],['lots',[512,0,256,96]],['charms',[768,0,256,96]],
+ // Match the padded print to each bay. The 2.35 m reception board
+ // gets a longer strip by sharing the cedar swatch's row with charms.
+ ['goshuin',[0,0,432,96]],['prayers',[432,0,352,92]],['lots',[784,0,240,80]],
  ['catalogue',[0,96,448,128]],['paperCatalogue',[448,96,288,128]],['corridor',[736,96,288,128]],
  ...amulets.map(([id],i)=>[id,[i*72,224,72,128]]),
  ['ofuda',[432,224,56,128]],['stampArrow',[488,224,64,128]],['stampNotice',[552,224,104,128]],
  ['form',[656,224,96,128]],['ema',[752,224,152,128]],['sealBook',[904,224,120,128]],
  ['roof',[0,352,256,144]],['lattice',[256,352,224,144]],['louvers',[480,352,256,144]],['drawers',[736,352,288,144]],
- ['mirror',[0,496,256,144]],['cedar',[256,496,208,144]],['stone',[464,496,176,144]],
+ ['mirror',[0,496,256,144]],['cedar',[256,496,208,74]],['charms',[256,570,208,70]],['stone',[464,496,176,144]],
  ['paper',[640,496,27,144]],['paperLattice',[667,496,69,144]],['stack',[736,496,144,144]],
  ['crest',[880,496,144,84]],['books',[880,580,144,60]]
 ]);

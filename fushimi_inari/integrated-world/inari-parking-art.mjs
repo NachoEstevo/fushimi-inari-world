@@ -28,14 +28,14 @@ function hommachi(c,fill){
  }
  fill(512,0,112,240,'#dee1df');
  fill(520,6,96,219,paper);
- words(568,42,46,'NPC',83);
+ words(568,42,41,'NPC',89);
  fill(520,103,96,62,black);
  for(let j=0;j<7;j++)for(let i=0;i<20;i++){
   const r=.35+j*.298;
   fill(522+i*4.8-r,76+j*4.3-r,r*2,r*2,black);
  }
- words(568,127,40,'24H',84,paper);
- words(568,152,11,'日本パーキング',85,paper);
+ words(568,125,38,'24H',88,paper);
+ words(568,153,12,'日本パーキング',90,paper);
  fill(536,171,64,56,'#aba69e');fill(539,174,58,50,'#1a1916');
  words(568,201,43,'空',44,'#d46a48');
  for(let i=541;i<596;i+=3)fill(i,174,1,50,'#362f2b');
@@ -51,31 +51,31 @@ function hommachi(c,fill){
  fill(591,366,25,27,'#215490');words(603,381,25,'P',21,paper);
 
  fill(0,368,304,144,'#a8adae');fill(6,374,292,132,green);fill(9,377,286,126,paper);
- for(const x of [16,156])fill(x,399,132,13,green);
+ for(const x of [16,156])fill(x,398,132,16,green);
  for(const [x,title,price]of [[82,'月〜金','1,000'],[222,'土・日・祝','2,000']]){
   words(x,389,15,title,102);
-  words(x,406,10,'当日最大',120,paper);
-  words(x-8,427,29,price,77);
-  words(x+40,431,12,'円',14);
+  words(x,406,12,'当日最大',120,paper);
+  words(x-9,428,27,price,91);
+  words(x+43,431,14,'円',16);
  }
  fill(11,442,282,4,red);fill(12,450,32,28,green);
  words(28,465,13,'全日',26,paper);
- words(150,466,23,'200円／15分',138);
+ words(158,465,24,'200円／15分',178);
  fill(11,482,283,4,green);
- words(154,494,10,'ＮＰＣ２４Ｈ　伏見稲荷大社前パーキング',271,green);
+ words(154,494,12,'ＮＰＣ２４Ｈ　伏見稲荷大社前パーキング',271,green);
 
  // Number pad, balance window and the instruction panel of the pay meter.
  fill(632,148,136,112,'#eceae0');
  words(700,165,15,'駐車料金の精算',117,green);fill(642,178,116,2,green);
  for(const [i,text]of ['駐車番号を入力','番号を確認','料金を精算'].entries()){
   fill(646,188+i*22,16,16,black);words(654,197+i*22,12,String(i+1),14,paper);
-  words(710,196+i*22,11,text,84);
+  words(713,196+i*22,12,text,92);
  }
  fill(632,260,136,152,'#444546');fill(640,267,120,42,'#131e22');
- words(700,282,13,'駐車番号',105,'#a8ee94');words(702,299,14,'― ―',104,'#a8ee94');
+ words(700,281,16,'駐車番号',105,'#a8ee94');words(702,299,14,'― ―',104,'#a8ee94');
  for(let j=0;j<4;j++)for(let i=0;i<3;i++){
   const x=641+i*29,y=315+j*23;
-  fill(x,y,26,20,'#d7d5c6');words(x+13,y+10,15,'１２３４５６７８９消０確'[i+j*3],17);
+  fill(x,y,26,20,'#d7d5c6');words(x+13,y+10,17,'123456789消0確'[i+j*3],20);
  }
  fill(729,315,29,40,'#d2b541');fill(729,358,29,46,'#c1e2b7');
  words(744,335,12,'精算',27);words(744,382,12,'領収',27);

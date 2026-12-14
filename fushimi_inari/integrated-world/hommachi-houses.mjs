@@ -215,7 +215,8 @@ function corner(d,w,h,kind,tint){
   ribbon(d,0,y,w*.829,Math.min(r*.676,2.25),Math.ceil(w/1.574),i%2===1);
  }
  if(bank){
-  d.panel(0,2.887,.571,3.212,.443,'shinkin');
+  // Keep the board in front of the concrete fascia's projecting trim.
+  d.panel(0,2.887,.588,3.212,.443,'shinkin');
   d.blade(-w*.44,5.621,'cooperative',3.892,.89);
  }else if(tailor){
   d.blade(-w*.442,4.169,'tailor',1.939,.606);

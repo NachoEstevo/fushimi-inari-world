@@ -1,4 +1,7 @@
-// Last 128 pixels of the shared shop sheet. Hand-set text and local
+import {signArt,signRects} from './keihan-sign-layout.mjs';
+import {boardSpace,line,column,mincho} from './keihan-sign-type.mjs';
+
+// Hommachi's strip of the shared shop sheet. Hand-set text and local
 // patterns, without image, menu, price or brand mark from the photographs.
 const cream='#fffae8',red='#b43528',ink='#312b28',pine='#145a44';
 const tall=[
@@ -10,13 +13,15 @@ const tall=[
  ['spiceLabel',52,'七 味','#30221d',cream],['tailor',43,'洋服直し','#ba777a',cream],
  ['cooperative',44,'京都信用金庫','#eeeae0','#384874'],['meikaku',40,'合気道鳴鶴会','#d5a274',ink]
 ];
+const bladeRatio={shichimi:.5,ohtani:.31,imoyaki:.23,shincha:.32,ricePot:.4,sugita:.28,
+ kashiya:.25,teaLabel:.45,spiceLabel:.78,tailor:.31,cooperative:.23,meikaku:.36};
 const y=1280;
 export const hommachiCells=new Map([
- ['futaba',[0,y,312,77]],['imoya',[0,y+77,191,51]],['hashimoto',[191,y+77,121,51]],
+ ['futaba',[0,y,312,77]],...signRects('imoya','hashimoto'),
  ['kyotoTile',[960,y,97,128]],['terracotta',[1057,y,60,128]],['miki',[1117,y,21,128]],
  ['haneikai',[1138,y,76,48]],['hie',[1138,y+48,76,26]],
  ['hanai',[1138,y+74,76,27]],['kiosk',[1138,y+101,76,27]],
- ['limewash',[1214,y,66,92]],['bakedClay',[1280,y,56,92]],['shinkin',[1214,y+92,122,36]],
+ ['limewash',[1214,y,66,92]],['bakedClay',[1280,y,56,92]],['shinkin',[1240,1492,296,44]],
  ['chushin',[1336,y,32,128]]
 ]);
 let next=312;
@@ -26,7 +31,8 @@ hommachiCells.set('dialScale',[next,y+62,934-next,66]);
 
 hommachiCells.set('opal',[934,y+62,26,66]);
 
-export function paintHommachi(c,id,w,h){
+export function paintHommachi(c,key,w,h){
+ const {id=key,aspect}=signArt.get(key)??{};
  const rect=(x,y,a,b,fill)=>{c.fillStyle=fill;c.fillRect(x,y,a,b);};
  const oval=(x,y,r,s,fill)=>{c.fillStyle=fill;c.beginPath();c.ellipse(x,y,r,s,0,0,2*Math.PI);c.fill();};
  const label=(x,y,size,width,value,tint)=>{
@@ -56,7 +62,8 @@ export function paintHommachi(c,id,w,h){
  }
  if(id==='chushin'){
   rect(0,0,w,h,'#e5e3df');
-  for(const [i,s] of [...'京都中央信用金庫'].entries())label(w/2,h*(i+.57)/8,15.4,w-5,s,'#2c2d31');
+  const width=boardSpace(c,w,h,.15);
+  column(c,'京都中央信用金庫',0,0,width*.85,94,'#2c2d31');
   return;
  }
  const sign=tall.find(t=>t[0]===id);
@@ -64,16 +71,25 @@ export function paintHommachi(c,id,w,h){
   const [,,text,bg,fg]=sign;
   rect(0,0,w,h,bg);
   for(let j=0;j<w;j+=3)rect(j,0,1,h,j%2?'#220e160d':'#ffffff15');
-  const u=(h-13)/text.length;
-  [...text].forEach((s,i)=>label(w/2,8+(i+.5)*u,Math.min(w-8,u*1.17),w-8,s,fg));
-  if(id==='shichimi')for(const [j,s]of [...'伏見稲荷'].entries())label(72,15+10*j,10,12,s,cream);
   if(id==='sugita'||id==='cooperative')for(const x of [3,w-6])rect(x,0,3,h,'#515875');
+  const width=boardSpace(c,w,h,bladeRatio[id]);
+  if(id==='shichimi'){
+   // The counter hides the bottom quarter of the cloth. Read the two
+   // columns from right to left, above the first shelf of spice boxes.
+   column(c,text.slice(0,2),width*.145,-6,width*.46,50,fg);
+   column(c,text.slice(2),-width*.25,-11,width*.31,64,fg);
+   line(c,'伏見稲荷',width*.145,-39,width*.57,7.3,cream);
+  }else column(c,text.replaceAll(' ',''),0,0,width*.85,91,fg);
   return;
  }
  if(id==='hashimoto'||id==='shinkin'){
   const house=id==='hashimoto';
   rect(0,0,w,h,house?'#f1eee1':'#353136');
-  label(w*.5,h*.5+1,house?23:21,w-10,house?'橋 本 商 店':'京都信用金庫',house?'#316346':'#edeadf');
+  const width=boardSpace(c,w,h,house?aspect:7.25);
+  if(house&&aspect<1.5){
+   line(c,'橋本',0,-21,width*.9,37,'#316346');
+   line(c,'商店',0,21,width*.9,37,'#316346');
+  }else line(c,house?'橋本商店':'京都信用金庫',0,0,width*.93,72,house?'#316346':'#edeadf',mincho,house?3:13);
  }else if(id==='futaba'||id==='imoya'){
   const wood=id==='futaba';
   rect(0,0,w,h,wood?'#a96a3d':'#d69670');
@@ -82,7 +98,17 @@ export function paintHommachi(c,id,w,h){
   if(wood){
    label(62,42,39,89,'稲荷',cream);
    for(const [i,s]of [...'ふたば'].entries())label(144+i*58,43+(i%2)*2,59,62,s,cream);
-  }else label(w*.5,26,38,w-26,'いなりのいもや',cream);
+  }else{
+   const width=boardSpace(c,w,h,aspect);
+   if(aspect>10){
+    c.fillStyle='#ffebc7';
+    for(const s of [-1,1]){
+     c.fillRect(s*width*.34,-2,s*width*.11,4);
+     c.save();c.translate(s*width*.32,0);c.rotate(Math.PI/4);c.fillRect(-8,-8,16,16);c.restore();
+    }
+   }
+   line(c,'いなりのいもや',0,0,width*.92,74,cream,mincho,aspect>10?40:2);
+  }
  }else if(id==='opal'){
   rect(0,0,w,h,cream);
  }else if(id==='kyotoTea'||id==='dialScale'){

@@ -6,10 +6,14 @@ const W=1024,H=896;
 const cells={
  floor:[0,0,416,544],departures:[416,0,608,134],exit:[416,134,608,104],
  wicket:[416,238,307,246],gate:[723,238,94,238],reader:[817,238,100,160],
- yellow:[917,238,107,214],steel:[817,398,100,86],paper:[917,452,107,32],
+ // The brushed steel is constant along each scanline. Its spare width
+ // and the blank margin under the fare machine fit the telephone sign.
+ yellow:[917,238,107,200],steel:[817,398,23,86],public:[840,438,184,46],
  riser:[416,484,608,60],landing:[0,544,400,102],steps:[400,544,624,117],sill:[400,661,624,57],
- glass:[0,646,146,250],notice:[146,646,99,188],guide:[245,646,101,250],
- post:[146,834,99,62],return:[346,646,54,68],phone:[656,718,120,132],public:[656,850,120,46],
+ // The blind slats vary vertically. Keep all their rows and give the fine
+ // strokes on the three station guides the spare horizontal samples.
+ glass:[0,646,54,250],notice:[54,646,99,188],guide:[153,646,193,250],
+ post:[54,834,99,62],return:[346,646,54,68],phone:[656,718,120,132],paper:[656,850,120,46],
  retaining:[400,718,256,178],service:[776,718,148,178],incoming:[924,718,100,178],tactile:[346,714,54,182]
 };
 export const concourseUV=Object.fromEntries(Object.entries(cells).map(([id,[x,y,w,h]])=>
@@ -72,10 +76,12 @@ function paint(c,id,w,h){
   rect(0,0,w,h,grad(0,'#ffefd411','#11090440','#1109080b','#11080455'));
  }else if(id==='exit'){
   rect(0,0,w,h,'#121619');rect(3,4,334,h-8,gold);
-  text('↑',54,46,72);text('出口',140,35,37);text('Exit',140,72,24);
-  text('伏見稲荷大社',252,39,21);text('Fushimi Inari Taisha',251,68,14,ink,166);
-  text('←',383,51,46,cream);text('のりこし精算',504,35,26,cream);
-  text('Fare adjustment',502,69,20,cream);
+  // The 602 × 98 sampled area hangs on a 5.5:1 sign.
+  c.scale(1.12,1);
+  text('↑',38,46,72);text('出口',104,34,37);text('Exit',104,72,26);
+  text('伏見稲荷大社',221,36,23);text('Fushimi Inari Taisha',221,70,15,ink,145);
+  text('←',338,51,46,cream);text('のりこし精算',450,35,26,cream);
+  text('Fare adjustment',450,69,20,cream,162);
  }else if(id==='departures'){
   // Looking in from Hommachi, the Nara side is on the left. Keep the
   // amber/green dot matrix as wayfinding, with no simulated live timetable.
@@ -83,16 +89,16 @@ function paint(c,id,w,h){
   for(const [i,x]of [6,361].entries()){
    rect(x+2,4,239,126,'#54524f');rect(x+4,6,235,122,'#161715');
    rect(x+10,11,26,26,'#a87526');text('D',x+23,24,20,cream);
-   text('奈良線',x+60,16,12,cream,44);text('Nara Line',x+60,30,9,cream,45);
+   text('奈良線',x+61,17,13,cream,44);text('Nara Line',x+61,33,10,cream,46);
    text(i?'京都方面':'宇治・奈良方面',x+157,23,20,cream,139);
-   text(i?'for Kyoto':'for Uji, Nara',x+153,45,15,cream,147);
-   rect(x+11,59,221,58,'#080e0e');
-   text('普通',x+43,87,23,'#c6ef77',54);
-   text(i?'京 都':'奈 良',x+135,87,31,'#ffb23b',112);
-   text(i?'1':'2',x+213,87,30,'#e2ed79');
-   for(let j=12;j<233;j+=3)rect(x+j,60,.66,57,'#18090166');
-   for(let j=61;j<117;j+=3)rect(x+11,j,221,.66,'#18090166');
-   text('Local',x+43,121,9,cream);text('Destination',x+135,121,9,cream);text('Track',x+211,121,9,cream);
+   text(i?'for Kyoto':'for Uji, Nara',x+157,45,17,cream,141);
+   rect(x+11,59,221,52,'#080e0e');
+   text('普通',x+43,85,25,'#c6ef77',54);
+   text(i?'京 都':'奈 良',x+135,85,35,'#ffb23b',112);
+   text(i?'1':'2',x+213,85,34,'#e2ed79');
+   for(let j=12;j<233;j+=3)rect(x+j,60,.66,51,'#18090166');
+   for(let j=61;j<111;j+=3)rect(x+11,j,221,.66,'#18090166');
+   text('Local',x+43,119,12,cream);text('Destination',x+135,119,12,cream);text('Track',x+211,119,12,cream);
   }
   dot(304,67,55,'#4d4b3f');dot(304,67,53,'#121813');dot(304,67,50,'#2e4027');
   for(let i=1;i<=60;i++){
@@ -175,22 +181,24 @@ function paint(c,id,w,h){
   for(let i=2;i<w;i+=47)rect(i,0,1,h,'#4b3a1b88');
   for(let j=2;j<h;j+=47)rect(0,j,w,1,'#4b3a1b88');
  }else if(id==='guide'){
-  rect(0,0,w,h,'#dfded4');rect(0,0,w,26,'#2c383e');
-  text('稲荷駅',w/2,15,15,cream);text('Inari Station',w/2,36,11);
-  rect(8,47,85,2,'#5791c3');rect(8,78,85,2,'#5791c3');
+  // Lay out in the proportions of the street sign (.626 × 1.499 m).
+  c.scale(w/106,1);
+  rect(0,0,106,h,'#f3f2e9');rect(0,0,106,32,'#182b35');
+  text('稲荷駅',53,18,21,cream);text('Inari Station',53,43,14,ink,91);
+  rect(8,53,90,2,'#397aa5');rect(8,89,90,2,'#397aa5');
   for(let i=0;i<2;i++){
-   const y=54+31*i;
-   rect(8,y,15,16,i?'#825f36':blue);text(i?'2':'1',16,y+8,12,cream);
-   text(i?'宇治・奈良':'京 都',56,y+4,10);
-   text(i?'Uji, Nara':'Kyoto',56,y+14,8);
+   const y=61+36*i;
+   rect(8,y,19,21,i?'#825f36':blue);text(i?'2':'1',17.5,y+11,16,cream);
+   text(i?'宇治・奈良':'京 都',63,y+4,13,ink,66);
+   text(i?'Uji, Nara':'Kyoto',63,y+18,11,ink,66);
   }
-  rect(6,111,89,14,blue);text('構内案内図',50,119,9,cream);
-  for(const y of [139,162])rect(9,y,82,9,'#c8a377');
-  for(const x of [24,55])rect(x,135,6,42,'#877668');
-  rect(10,152,80,2,'#393a3e');rect(10,157,80,2,'#393a3e');
-  rect(41,174,33,9,'#6b8865');dot(54,184,3,'#b74430');
-  for(const x of [11,55])for(let i=0;i<9;i++)rect(x,194+i*4,33-i%3*4,1.4,'#606d70');
-  rect(0,234,w,16,'#646865');
+  rect(7,126,92,21,blue);text('構内案内図',53,137,14,cream);
+  for(const y of [156,179])rect(11,y,82,9,'#c8a377');
+  for(const x of [26,57])rect(x,152,6,42,'#877668');
+  rect(12,169,80,2,'#393a3e');rect(12,174,80,2,'#393a3e');
+  rect(43,191,33,9,'#6b8865');dot(56,201,3,'#b74430');
+  for(const x of [13,57])for(let i=0;i<6;i++)rect(x,209+i*4,33-i%3*4,1.4,'#606d70');
+  rect(0,234,106,16,'#646865');
  }else if(id==='post'){
   rect(0,0,w,h,grad(0,'#ea3d22','#bc2514'));
   for(const x of [7,52]){
@@ -218,7 +226,8 @@ function paint(c,id,w,h){
   rect(10,13,34,37,grad(0,'#919785','#3c413d','#1a2019'));rect(11,47,32,5,'#afba9c');
  }else if(id==='public'){
   rect(0,0,w,h,grad(0,'#bdb8a9','#ebe9d5','#beb9a9'));
-  text('公 衆 電 話',60,19,17,'#353b34');text('TELEPHONE',60,32,9,'#384132');
+  c.letterSpacing='2px';
+  text('公 衆 電 話',w/2,16,19,ink);text('TELEPHONE',w/2,33,13,ink);
  }else if(id==='glass'){
   rect(0,0,w,h,grad(0,'#393e43','#586168','#a5aba1','#9c9a89','#433f3d'));
   for(let j=0;j<h;j+=6)rect(0,j,w,2,'#25242366');

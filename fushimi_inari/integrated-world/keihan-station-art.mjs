@@ -85,8 +85,8 @@ export function drawStationTransom(c){
  rect(c,red,w*.194,h*.109,w*.612,h*.782);rect(c,white,w*.201,h*.14,w*.598,h*.72);
  fox(c,w*.042,h*.076,h/158);fox(c,w*.958,h*.076,h/158,true);
  c.textBaseline='middle';c.textAlign='center';c.fillStyle=black;
- c.font='bold '+h*.44+'px "Hiragino Mincho ProN",serif';c.fillText('ふしみいなり',w/2,h*.435,w*.54);
- c.fillStyle=green;c.font='bold '+h*.159+'px sans-serif';c.fillText('Fushimi-inari',w/2,h*.728);
+ c.font='bold '+h*.42+'px "Hiragino Mincho ProN",serif';c.fillText('ふしみいなり',w/2,h*.411,w*.54);
+ c.fillStyle=green;c.font='bold '+h*.184+'px sans-serif';c.fillText('Fushimi-inari',w/2,h*.738);
 }
 
 export function drawStationFascia(c,w=c.canvas.width,h=c.canvas.height,background='#34414d'){

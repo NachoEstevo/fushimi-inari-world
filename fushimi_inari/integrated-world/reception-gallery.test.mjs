@@ -76,6 +76,14 @@ test('display cells have padding and the header faces the visitor with readable 
  assert.ok(sign.uv.x>x&&sign.uv.x<z&&sign.uv.y>y&&sign.uv.y<w);
 });
 
+test('the visible pixels of each reception heading follow the shape of its board',()=>{
+ for(const [id,width,height]of [['goshuin',2.35,.491],['prayers',2.35,.572],['lots',1.61,.491],['charms',1.84,.572],['books',1.35,.491]]){
+  const [,,w,h]=receptionCells.get(id);
+  const aspect=(w-8)/(h-8); // four pixels inset on each edge
+  assert.ok(Math.abs(aspect*height/width-1)<.06,id);
+ }
+});
+
 test('three spaced emissions share the day and night controls without any new light objects',()=>{
  assert.equal(hall.merchantEmitters.length,3);
  for(const [i,p]of hall.merchantEmitters.entries()){

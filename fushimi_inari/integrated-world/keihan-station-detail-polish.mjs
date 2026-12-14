@@ -30,7 +30,9 @@ function atlas(){
    c.font='39px sans-serif';c.fillText(b.footer,854,y+181,626);
    continue;
   }
-  c.font='bold 65px sans-serif';c.fillText(b.title,280,y+62,1216);c.font='43px sans-serif';c.fillText(b.subtitle,280,y+139,1216);c.fillStyle='#59645e';c.font='30px sans-serif';c.fillText(b.footer,280,y+202,1216);
+  c.font='bold 81px sans-serif';c.fillText(b.title,280,y+57,1216);
+  c.font='bold 52px sans-serif';c.fillText(b.subtitle,280,y+138,1216);
+  c.fillStyle='#374b45';c.font='600 38px sans-serif';c.fillText(b.footer,280,y+201,1216);
  }
  c.restore();paintStationArt(c);paintPlatformGallery(c);
  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;return map;

@@ -45,7 +45,7 @@ function display(d){
  d.block(3.597,.506,-.439,1.137,.947,.79,'#c68353','boards');
  d.block(3.603,1.032,-.447,1.233,.105,.861,'#a72e37','plain');
  d.panel(3.601,.931,-.01,1.22,.217,'plain','#af2334');
- d.panel(3.613,1.001,.001,.32,.414,'label');
+ d.panel(3.613,1.001,.001,.32,.414,'dedication');
  for(const x of [3.244,3.611,3.977])smallTorii(d,x,1.107,-.285,.256);
  d.block(3.544,1.671,-.739,1.139,1.177,.073,wood,'boards');
  for(let j=0;j<4;j++)for(let k=0;k<3;k++){
@@ -85,7 +85,9 @@ function awning(d,w){
  for(let j=0;j<21;j++){
   const a=j*w/21,b=(j+1)*w/21;
   const y=2.36+.013*Math.cos(j);
-  d.quad([a,y+.007,1.089],[b-.003,y,1.083],[b-.003,2.71,1.064],[a,2.71,1.064],'#fff','stripe',1,.77,'#fff',j/21,(j+1)/21);
+  // Only the central nine strips carry print. Reuse the unlettered outer pair.
+  const strip=j<6||j>14?j%2:j-6;
+  d.quad([a,y+.007,1.089],[b-.003,y,1.083],[b-.003,2.71,1.064],[a,2.71,1.064],'#fff','stripe',1,.77,'#fff',strip/9,(strip+1)/9);
  }
  d.block(2.28,2.544,.161,4.014,.044,.071,wood);
  for(let i=0;i<4;i++){

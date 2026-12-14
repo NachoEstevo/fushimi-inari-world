@@ -3,6 +3,8 @@ import {approachCells,bridgeCells,paintApproach} from './keihan-merchant-approac
 import {inariStreetCells,paintInariStreet} from './inari-street-print.mjs';
 import {hommachiCells,paintHommachi} from './hommachi-print.mjs';
 import {marketCells,paintMarket} from './keihan-market-print.mjs';
+import {signCells,signArt} from './keihan-sign-layout.mjs';
+import {boardSpace,line,column,mincho,splitLabel} from './keihan-sign-type.mjs';
 
 // One static sheet on the existing vertex-colour cloth batches. The boxes,
 // cups, lanterns and display cases are geometry. Text and patterns are drawn
@@ -28,15 +30,16 @@ const hangings=[
 ];
 const surfaces=['slats','screen','glass','brick','floral','shelf','lattice','teaWrap','window','board','berries','tile','wall',
  'paving','bottles','kitchen','wrappers','foxPack','oicy'];
-export const printSize=[1536,1408];
+// One additional 128px strip for the long street fascias. Day and night
+// still use one texture each, shared by both quality settings.
+export const printSize=[1536,1536];
 const [W,H]=printSize;
-const cells=new Map([...approachCells,...bridgeCells,...inariStreetCells,...marketCells,...hommachiCells]);
-for(const [i,[id]]of signs.entries())cells.set(id,[i%6*256,Math.floor(i/6)*96,256,96]);
-for(const [i,[id]]of hangings.entries())cells.set(id,[i*64,384,64,208]);
+const cells=new Map([...approachCells,...bridgeCells,...inariStreetCells,...signCells,...hommachiCells]);
+const names=new Map([...signs,...hangings].map(([id,...style])=>[id,style]));
 for(const [i,id]of surfaces.entries()){
  const slot=i<17?i:i+1;
  const pitch=slot<14?166:256;
- cells.set(id,[slot%6*pitch,592+Math.floor(slot/6)*108,id==='wrappers'?128:pitch,108]);
+ cells.set(id,[slot%6*pitch,592+Math.floor(slot/6)*108,id==='wrappers'?128:id==='foxPack'?112:pitch,108]);
 }
 // The crosswise patterns and white swatch need less horizontal resolution.
 // Pack the narrow sign and the bridge shop boards next to these five cells.
@@ -85,8 +88,11 @@ function pattern(c,id,w,h){
   for(let i=0;i<2064;i++)rect((i*111)%256,(i*i*13+i*5)%107,1.35,.43,i%2?'#60594d17':'#544f4021');
   return;
  }else if(id==='oicy'){
-  rect(0,0,w,h,'#443029');c.fillStyle=paper;c.font='bold 27px serif';c.fillText('伏 見 稲 荷',w/2,31);
-  c.fillStyle=gold;c.font='bold 31px Georgia,serif';c.fillText('OICY VILLAGE',w/2,73,w-18);
+  rect(0,0,w,h,'#443029');
+  c.save();const width=boardSpace(c,w,h,3.62);
+  line(c,'伏見稲荷',0,-23,width*.7,27,paper,mincho,36);
+  line(c,'OICY VILLAGE',0,15,width*.93,35,gold,'Georgia,serif',4);
+  c.restore();
  }else if(id==='foxPack'){
   rect(0,0,w,h,'#f3d894');
   for(const x of [0,208])rect(x,0,48,h,'#b13627');
@@ -198,28 +204,27 @@ function paint(c){
   else if(hommachiCells.has(id))paintHommachi(c,id,w,h);
   else if(inariStreetCells.has(id))paintInariStreet(c,id,w,h);
   else if(marketCells.has(id)||id==='pharmacy'||id==='drug'||id==='daruma')paintMarket(c,id,w,h);
-  else if((w===166||id==='wrappers'||id==='reed')&&surfaces.includes(id)){
+  else if((w===166||id==='wrappers'||id==='reed'||id==='foxPack')&&surfaces.includes(id)){
    // Preserve the original pattern pitch on the compressed swatches.
    const full=id==='reed'?128:256;
    c.transform(w/full,0,0,1,0,0);pattern(c,id,full,h);
   }
   else if(surfaces.includes(id))pattern(c,id,w,h);
   else{
-   const [,text,bg,fg]=[...signs,...hangings].find(row=>row[0]===id);
+   const {id:owner,aspect}=signArt.get(id);
+   const [text,bg,fg]=names.get(owner);
    c.fillStyle=bg;c.fillRect(0,0,w,h);
    for(let j=3;j<h;j+=3){c.fillStyle=j%2?'#ffffff15':'#3518060e';c.fillRect(0,j,w,1);}
    shade(c,w,h,true,[[0,'#46200252'],[.25,'#6f380900'],[.8,'#b7701500'],[1,'#3418042c']]);
-   const vertical=h>w,size=vertical?Math.min(45,Math.floor(184/text.length)):Math.min(64,Math.floor(280/text.length));
-   const family=/[A-Za-z]/.test(text)?'Georgia, serif':'"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif';
-   c.fillStyle=fg;c.font='bold '+size+'px '+family;
-   if(vertical){
-    const spacing=Math.min(50,183/text.length);
-    for(const [i,ch]of [...text].entries()){
-     c.save();c.translate(w/2,h/2+spacing*(i-(text.length-1)/2));
-     if(ch==='ー')c.rotate(Math.PI/2);
-     c.fillText(ch,0,0,w-10);c.restore();
-    }
-   }else c.fillText(text,w/2,h/2+3,w-24);
+   const width=boardSpace(c,w,h,aspect),latin=/[A-Za-z]/.test(text);
+   if(owner==='takeout'&&aspect<1){
+    c.rotate(-Math.PI/2);line(c,text,0,0,90,width*.74,fg,'Georgia,serif',3);
+   }else if(aspect<1&&!['matcha','senbei'].includes(owner)){
+    column(c,text,0,0,width*.82,91,fg);
+   }else if(aspect>=2.7||!splitLabel(c,owner,width,fg,mincho)){
+    const track=latin?5:Math.min(28,Math.max(2,aspect*97/text.length-86));
+    line(c,text,0,0,width*.91,latin?61:73,fg,latin?'Georgia,serif':mincho,track);
+   }
   }
   c.restore();
  }

@@ -47,7 +47,7 @@ function facingShrine(a,b,court,roofY){
  for(let j=0;j<4;j++){
   const x=5.161+j*.437;
   d.block(x,.921,-.36,.376,.076,.36,'#734c34','timber');
-  d.panel(x,1.119,-.528,.259,.33,j%2?'torii':'label','#f5e3b8',.077);
+  d.panel(x,1.119,-.528,.259,.33,j%2?'torii':'dedication','#f5e3b8',.077);
   for(let i=0;i<3;i++)d.block(x+(i-1)*.104,1.01,-.277,.095,.124,.075,['#f2e5d6','#d28756','#eacc9a'][i]);
  }
  d.panel(7.758,1.45,-.957,1.494,1.857,'lattice');

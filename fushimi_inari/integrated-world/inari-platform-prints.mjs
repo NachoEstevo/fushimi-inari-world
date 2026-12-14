@@ -41,23 +41,25 @@ function printSigns(tile,rect,label){
   label(east?'for Uji, Nara':'for Kyoto',east?187:176,37,14,133,dark);
   tile(east?'two':'one',white);label(east?'2':'1',17.5,25,37,26,dark);
  }
- tile('exit',yellow,251,49);
- label('↓',27,24,40,37,dark);label('出 口',80,16,20,61,dark);label('Exit  출구',80,36,13,59,dark);
- label('伏見稲荷大社',173,19,14,105,dark);label('Fushimi Inari Taisha',173,35,10.5,102,dark);
+ // These boards have different physical proportions from their packed
+ // tiles. Lay out the type on the faces, allowing for the two-pixel trim.
+ tile('exit',yellow,300,49);
+ label('↓',28,24,40,37,dark);label('出 口',80,16,22,66,dark);label('Exit  출구',80,36,14,67,dark);
+ label('伏見稲荷大社',205,16,19,151,dark);label('Fushimi Inari Taisha',205,36,15,163,dark);
  tile('arrow',white);
  for(let i=0;i<11;i++)rect(17-i,5+i,2*i+2,1,dark);
  rect(15,10,6,17,dark);
- tile('upExit',yellow);label('↑  出口',48,19,24,86,dark);
+ tile('upExit',yellow,131,39);label('↑  出口',65.5,19,27,115,dark);
  tile('stair',white);label('↱',18,14,25,26,dark);
  for(let i=0;i<3;i++)rect(4+i*6,22-i*4,6,5+i*4,dark);
- tile('lift',yellow,174,49);label('↑',24,24,35,29,dark);
- label('エレベーター',101,17,17,121,dark);label('Elevator',101,36,14,118,dark);
+ tile('lift',yellow,203,49);label('↑',27,24,38,36,dark);
+ label('エレベーター',121,16,21,140,dark);label('Elevator',121,36,17,135,dark);
  tile('call',blue,58,75);label('↕',29,23,33,40,white);
  label('昇降機',29,46,13,49,white);label('Elevator',29,62,11,50,white);
- tile('stop',yellow,29,72);tileVertical('列車に注意',14,13,dark);
- tile('post',white,26,72);tileVertical('いなり',13,19,dark);
- function tileVertical(word,x,size,ink){
-  [...word].forEach((s,j)=>label(s,x,(j+.5)*64/word.length+4,size,21,ink));
+ tile('stop',yellow,17,72);tileVertical('列車に注意',12);
+ tile('post',white,17,72);tileVertical('いなり',13);
+ function tileVertical(word,size){
+  [...word].forEach((s,j)=>label(s,8.5,(j+.5)*64/word.length+4,size,13,dark));
  }
  tile('line','#3a917c');label('乗車位置',42,23,17,74,white);label('↑',42,49,27,55,white);
 }

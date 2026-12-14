@@ -60,7 +60,7 @@ test('one private terrace replaces the unmatched shell and retains the registere
 test('the first visible terrace signs read correctly across the lane, with a solid behind each counter',()=>{
  const floor=settlement.stall.floor+.018,sheet=merchantPrintTexture(root);
  assert.equal(forms.length,4);
- for(const [u,h,id]of [[3.174,.466,'terrace'],[4.561,.812,'asahi'],[-.473,1.742,'burger'],[.989,2.355,'terrace']]){
+ for(const [u,h,id]of [[3.174,.466,'terrace'],[4.561,.812,'asahi'],[-.473,1.742,'burger'],[.989,2.355,'terrace-1']]){
   const [l,b,r,t]=printBounds(id);
   let xMin=l;
   for(const offset of [-.181,.181]){

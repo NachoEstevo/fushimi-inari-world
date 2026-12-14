@@ -53,7 +53,7 @@ function sideLanterns(d,x){
   for(let i=0;i<6;i++){
    const k=(i+1)%3;
    d.quad(p(i,2.446,.124),p(i+1,2.446,.124),p(i+1,2.873,.124),p(i,2.873,.124),
-    '#e1dac6','lantern',.849,1.046,'#e1dac6',k/3,(k+1)/3);
+    '#e1dac6','sideLantern',.849,1.046,'#e1dac6',k/3,(k+1)/3);
    d.triangle(p(i,2.446,.124),p(i+1,2.446,.124),[x,2.413,z],dark);
   }
  }

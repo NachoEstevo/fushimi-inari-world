@@ -2,6 +2,7 @@
 // timber bay, closed upper shutters, shallow lean-to and inset entrance.
 import * as THREE from 'three';
 import {shopJoinery} from './trail-shop-joinery.mjs';
+import {shopTypeface} from './trail-shop-signs.mjs';
 
 export const iseyaId='way/626313745';
 const shrineId='way/626313742';
@@ -43,14 +44,17 @@ export function paintIseyaSign(ctx){
   ctx.fillStyle='#c69c3e';ctx.fillRect(0,0,62,128);
   ctx.fillStyle='#ded1b0';ctx.fillRect(5,4,52,117);
   ctx.textAlign='center';ctx.textBaseline='middle';
+  // Three faces share the print. Their mean width is .247 m at .391 m tall.
+  ctx.save();ctx.translate(31,0);ctx.scale(.77,1);ctx.translate(-31,0);
   ctx.fillStyle='#9c3c31';
   for(let y=-17;y<=17;y++){
     const span=Math.sqrt(18*18-y*y);
     ctx.fillRect(31-span,35+y,span*2,1);
   }
   ctx.fillStyle='#f3dfb3';ctx.font='bold 18px sans-serif';ctx.fillText('16',31,36);
-  ctx.fillStyle='#34312b';ctx.font='bold 13px serif';
-  ['い','せ','や'].forEach((letter,i)=>ctx.fillText(letter,31,69+15*i));
+  ctx.fillStyle='#34312b';ctx.font='bold 17px '+shopTypeface;
+  ['い','せ','や'].forEach((letter,i)=>ctx.fillText(letter,31,67+19*i));
+  ctx.restore();
   // A drawn curtain strip occupies the unused margin between the sign and
   // the cloth lettering. Its four shades follow the fold of the backing.
   for(let x=64;x<84;x++){
@@ -66,8 +70,11 @@ export function paintIseyaSign(ctx){
     }
   }
   ctx.fillStyle='#8a7d53';ctx.fillRect(64,124,20,2);
-  ctx.fillStyle='#dad4ba';ctx.font='bold 25px serif';
-  ['い','せ','や'].forEach((letter,i)=>ctx.fillText(letter,99,29+32*i));
+  // Pack the wide valance sideways in the tall strip beside the curtains.
+  ctx.save();ctx.translate(101,64);ctx.rotate(-Math.PI/2);
+  ctx.fillStyle='#eadfc4';ctx.font='bold 23px '+shopTypeface;
+  ['い','せ','や'].forEach((letter,i)=>ctx.fillText(letter,32*(i-1),0));
+  ctx.restore();
 }
 
 export function appendIseya({building,buildings,ring,ground,append}){
@@ -151,8 +158,9 @@ export function appendIseya({building,buildings,ring,ground,append}){
     quad('cedar',P(u,2.337,-.468),P(u+.065,2.337,-.468),P(u+.065,2.53,.012),P(u,2.53,.012));
     rect('weathered',u,u+.065,2.337,2.386,-.468);
   }
-  const printed=(p,q,r,s,u0,u1)=>{
-    for(const [point,uv] of [[p,[u0,.02]],[q,[u1,.02]],[r,[u1,.98]],[p,[u0,.02]],[r,[u1,.98]],[s,[u0,.98]]])append('iseya-sign',point,uv);
+  const printed=(p,q,r,s,u0,u1,sideways=false)=>{
+    const points=[p,q,r,s],uv=[[u0,.02],[u1,.02],[u1,.98],[u0,.98]];
+    for(const i of [0,1,2,0,2,3])append('iseya-sign',points[i],uv[(i+(sideways?1:0))%4]);
   };
   // The olive curtains are drawn across most of the six panes. Reuse the
   // shaded strip in the number-sign atlas and leave the narrow edges open.
@@ -176,7 +184,7 @@ export function appendIseya({building,buildings,ring,ground,append}){
   // one end panel; the projecting number sign can be read from either end.
   for(let i=0;i<8;i++){
     const left=.11+i*(width-.22)/8,right=left+(width-.22)/8-.027,bottom=floor+2.18+(i%3)*.022;
-    printed(at(right,bottom,-.37),at(left,bottom+.014,-.37),at(left,floor+2.43,-.31),at(right,floor+2.43,-.31),i===5?.667:.953,i===5?.916:.968);
+    printed(at(right,bottom,-.37),at(left,bottom+.014,-.37),at(left,floor+2.43,-.31),at(right,floor+2.43,-.31),i===5?.683:.953,i===5?.895:.968,i===5);
   }
   const signU=bayEnd+.08,low=floor+1.786,top=floor+2.177,v0=-.43,v1=-.17;
   for(const [u,first,last] of [[signU,v0,v1],[signU+.22,v1,v0]])
