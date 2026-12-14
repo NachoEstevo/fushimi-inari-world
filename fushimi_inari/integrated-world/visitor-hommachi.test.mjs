@@ -125,7 +125,7 @@ test('the posed fingers settle on the actual nearest lid and leave it undisturbe
  assert.ok(alignment<.1,'look at the tin when the fingers rest on its lid');
 });
 
-test('the neighbor stops for the awning, yields when approached and remembers the reply during this visit',async t=>{
+test('the neighbor watches the awning, stays on the verge when approached and remembers the reply',async t=>{
  const {seller,guest,greeting,camera,advance,life}=await visit(t);
  assert.ok(guest.stop);
  assert.match(guest.interaction.data.directAction(),/blue awning/);
@@ -142,14 +142,13 @@ test('the neighbor stops for the awning, yields when approached and remembers th
   views.push(sight.angleTo(new THREE.Vector3(...guest.landmark).sub(eyes)));
  }
  assert.ok(views.length>20&&views.sort((a,b)=>a-b)[Math.floor(views.length/2)]<.07);
- const {x,z}=guest.state;
- let side=0;
+ const {x,z,route}=guest.state;
  for(let i=0;i<50;i++){
   camera.position.set(x,36.45,z+3-i*.104);advance();
-  side=Math.max(side,Math.abs(guest.state.x-x));
+  assert.ok(route.points.some(([u,,v])=>Math.hypot(guest.state.x-u,guest.state.z-v)<.11));
+  assert.notEqual(guest.state.state,'yield');
   assert.ok(base.isWalkable(guest.state.x,guest.state.z));
  }
- assert.ok(side>.46);
  camera.position.set(580,90,-82);advance();
  assert.equal(life.stats.animated,0);
  assert.equal(life.stats.active,0);

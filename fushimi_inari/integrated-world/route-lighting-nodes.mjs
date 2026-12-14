@@ -8,12 +8,12 @@ import {float,vec3,uv,exp,smoothstep,uniform,instancedBufferAttribute,positionVi
 // Exposure is calibrated for the Neutral (Khronos PBR) output transform set by
 // render-quality-nodes.mjs, which is ~1.4x darker in mid-tones than ACES at the
 // same exposure but keeps vermilion hue/saturation and paving texture contrast.
-// Day trades 12% sun for 3% fill so sunlit plaster stays below the shoulder
-// while canopy shade keeps its level. Tunables for the visual review.
+// Day keeps the outgoing energy of the original preset. Cooler skylight
+// separates the open shade from warm sun and the bounce off paving.
 export const LIGHT_PRESETS={
- day:{sun:1.9,color:0xfff0db,sky:0xddeeff,ground:0x73755d,fill:1.6,exposure:1,offset:SUN_DIRECTIONS.day,glow:0,power:0},
- gold:{sun:2.5,color:GOLDEN_ATMOSPHERE.light,sky:GOLDEN_ATMOSPHERE.sky,ground:GOLDEN_ATMOSPHERE.ground,fill:1.12,exposure:1.15,offset:SUN_DIRECTIONS.gold,glow:.55,power:5},
- night:{sun:.34,color:0x9db7ef,sky:0x9aaaca,ground:0x465068,fill:.84,exposure:1.45,offset:SUN_DIRECTIONS.night,glow:1,power:16}
+ day:{sun:2.005,color:0xffeed2,sky:0xcce4ff,ground:0x806b52,fill:1.495,exposure:1,offset:SUN_DIRECTIONS.day,glow:0,power:0},
+ gold:{sun:2.5,color:GOLDEN_ATMOSPHERE.light,sky:GOLDEN_ATMOSPHERE.sky,ground:GOLDEN_ATMOSPHERE.ground,fill:1.06,exposure:1.15,offset:SUN_DIRECTIONS.gold,glow:.55,power:5},
+ night:{sun:.39,color:0xa9c1f2,sky:0x91a8cc,ground:0x484963,fill:.735,exposure:1.45,offset:SUN_DIRECTIONS.night,glow:1,power:16}
 };
 
 // Interpretive low path lights. Grounded outside the paved trail; not a survey
@@ -43,17 +43,18 @@ export function selectNearestRouteEmitters(emitters,position,nearest,distances){
  return nearest;
 }
 
-export function installRouteLighting(scene,route,ground,{extraRoutes=[],existingLights=[],extraEmitters=[],hangingEmitters=[],lanternMaterial=null}={}){
+export function installRouteLighting(scene,route,ground,{extraRoutes=[],existingLights=[],extraEmitters=[],bollardEmitters=[],hangingEmitters=[],lanternMaterial=null}={}){
  const positions=routeLightPositions(route,ground);
+ const standing=extraEmitters.concat(bollardEmitters);
  for(const extra of extraRoutes)for(const p of routeLightPositions(extra,ground,20))if(positions.every(q=>Math.hypot(p[0]-q[0],p[2]-q[2])>12))positions.push(p);
  // A mapped or modelled standing lamp takes precedence over an estimated
  // low trail marker. Filter after sampling so distant positions stay put.
  for(let i=positions.length-1;i>=0;i--){
   const [x,y,z]=positions[i];
-  if(extraEmitters.some(p=>Math.hypot(p[0]-x,p[2]-z)<5.25&&Math.abs(p[1]-y)<4.5))positions.splice(i,1);
+  if(standing.some(p=>Math.hypot(p[0]-x,p[2]-z)<5.25&&Math.abs(p[1]-y)<4.5))positions.splice(i,1);
  }
  seatRouteMarkers(positions,ground);
- const emitters=[...positions.map(([x,y,z])=>[x,y+.9,z]),...extraEmitters];
+ const emitters=[...positions.map(([x,y,z])=>[x,y+.9,z]),...standing];
  for(const light of existingLights){const p=light.getWorldPosition(new THREE.Vector3());emitters.push(p.toArray());light.visible=false;light.intensity=0;}
  // Small paper lamps sit only a few centimetres from the painted timber.
  // Use a much lower output than the markers out on the open trail.
@@ -61,6 +62,9 @@ export function installRouteLighting(scene,route,ground,{extraRoutes=[],existing
  emitters.push(...hangingEmitters);
  const gains=new Float64Array(emitters.length).fill(1);
  gains.fill(.095,hangingStart);
+ // Narrow approach luminaires sit less than a metre above the stone.
+ const firstColumn=positions.length+extraEmitters.length;
+ gains.fill(.24,firstColumn,firstColumn+bollardEmitters.length);
  const group=new THREE.Group();group.name='Interpretive trail light markers';scene.add(group);
  const posts=new THREE.InstancedMesh(routeLanternFrame(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72}),positions.length);
  const glowMaterial=new THREE.MeshBasicMaterial({color:0xffca80,toneMapped:false});

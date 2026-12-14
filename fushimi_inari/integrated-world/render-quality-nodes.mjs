@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {pass,uniform,vec2,vec3,vec4,mix,float,Fn,If,uv,smoothstep,reference,perspectiveDepthToViewZ,textureSize,texture,max,abs} from 'three/tsl';
+import {createAerialPerspective} from './aerial-perspective.mjs';
 import {createLightSweep} from './light-sweep.mjs';
 import {paintedContours} from './aozora-ink.mjs';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
@@ -59,13 +60,16 @@ export function createRenderQuality({renderer,scene,camera,sun,sky,cityHorizon,s
   const shaftPass=shaftScene?createShaftVolumePass({renderer,scene:shaftScene,camera,scenePass}):null;
   // One graph serves both tiers. Balanced keeps AO strength at 0: the GTAO
   // render is skipped and the composite is behind a uniform branch.
-  const occlusion=createAmbientOcclusion({renderer,camera,depth,color:baseColor,earlyOut:aoEarlyOut});
+  const near=reference('near','float',camera),far=reference('far','float',camera);
+  const distance=perspectiveDepthToViewZ(texture(depth,uv(),0).r,near,far).negate().toVar();
+  const atmosphere=createAerialPerspective(camera,distance);
+  const occlusion=createAmbientOcclusion({renderer,camera,depth,distance,color:baseColor,earlyOut:aoEarlyOut});
   // AO darkens opaque scene light before the additive shaft volume. Bloom reads
   // the unoccluded colour, so its half-resolution pass never evaluates AO.
   const occluded=occlusion?baseColor.rgb.mul(occlusion.factor):baseColor.rgb;
   const shafted=rgb=>shaftPass?rgb.add(shaftPass.node):rgb;
-  const color=occlusion||shaftPass?vec4(shafted(occluded),baseColor.a):baseColor;
-  const glow=bloom(occlusion?vec4(shafted(baseColor.rgb),baseColor.a):color,.12,.35,1.2);
+  const color=vec4(shafted(atmosphere.apply(occluded)),baseColor.a);
+  const glow=bloom(vec4(shafted(baseColor.rgb),baseColor.a),.12,.35,1.2);
   const saturation=uniform(1),tint=uniform(new THREE.Vector3(1,1,1));
   const luminance=color.rgb.dot(vec3(.2126,.7152,.0722));
   const graded=mix(vec3(luminance),color.rgb,saturation).mul(tint).max(0);
@@ -157,14 +161,14 @@ export function createRenderQuality({renderer,scene,camera,sun,sky,cityHorizon,s
   }
   // The menu emits changes only; establish balanced bloom and telemetry now.
   applyMode('balanced');
-  return {setMode,setLook,resize,render,compileAsync,sweep,get shaftDepth(){return shaftPass?.depth;},prepareShafts:()=>shaftPass?.prepare(),get shaftVolumeStats(){return shaftPass?.stats;},refreshTextures:textures,get compiling(){return compiling>0;},get pipelineStats(){return pipelineGuard.stats;},get detailScale(){return mode==='high'?1.25:1;},get mode(){return mode;},get look(){return look;},get ambientOcclusion(){return occlusion?.stats??{supported:false,active:false,renders:0};},dispose(){if(disposed)return;disposed=true;pipelineGuard.dispose();cityHorizon?.dispose();shaftPass?.dispose();sunset?.dispose();sweep.dispose();occlusion?.dispose();glow.dispose();scenePass.dispose();post.dispose();originalTextures.clear();if(renderer.toneMapping===OUTPUT_TONE_MAPPING)renderer.toneMapping=previousToneMapping;}};
+  return {setMode,setLook,setTimeOfDay:atmosphere.setMode,resize,render,compileAsync,sweep,get shaftDepth(){return shaftPass?.depth;},prepareShafts:()=>shaftPass?.prepare(),get shaftVolumeStats(){return shaftPass?.stats;},refreshTextures:textures,get compiling(){return compiling>0;},get pipelineStats(){return pipelineGuard.stats;},get detailScale(){return mode==='high'?1.25:1;},get mode(){return mode;},get look(){return look;},get ambientOcclusion(){return occlusion?.stats??{supported:false,active:false,renders:0};},dispose(){if(disposed)return;disposed=true;pipelineGuard.dispose();cityHorizon?.dispose();shaftPass?.dispose();sunset?.dispose();sweep.dispose();occlusion?.dispose();glow.dispose();scenePass.dispose();post.dispose();originalTextures.clear();if(renderer.toneMapping===OUTPUT_TONE_MAPPING)renderer.toneMapping=previousToneMapping;}};
 }
 
 // GTAO from scene depth alone. Sky and other background depth are discarded by
 // GTAO; depthWrite:false transparents (water, halos, petals, sky dome) and
 // alpha-tested leaf texels never form depth rectangles; the additive shaft
 // volume is composited afterwards. WebGL2 fallback: disabled (returns null).
-export function createAmbientOcclusion({renderer,camera,depth,color,earlyOut=true}){
+export function createAmbientOcclusion({renderer,camera,depth,distance,color,earlyOut=true}){
   if(!renderer.backend?.isWebGPUBackend)return null;
   const node=ao(depth,null,camera);
   node.resolutionScale=AO_RESOLUTION_SCALE;node.radius.value=AO_RADIUS;node.thickness.value=AO_THICKNESS;node.samples.value=AO_SAMPLES;
@@ -172,7 +176,7 @@ export function createAmbientOcclusion({renderer,camera,depth,color,earlyOut=tru
   // The node stays registered in the one graph; Balanced skips its render.
   const render=node.updateBefore.bind(node);
   node.updateBefore=frame=>{if(!stats.active)return;stats.renders++;return render(frame);};
-  const factor=ambientOcclusionResolve({camera,depth,color,aoTexture:node.getTextureNode(),strength,earlyOut});
+  const factor=ambientOcclusionResolve({camera,depth,distance,color,aoTexture:node.getTextureNode(),strength,earlyOut});
   return {node,factor,stats,get active(){return stats.active;},setActive(value){
     stats.active=!!value;strength.value=stats.active?AO_INTENSITY:0;
     // Release the half-resolution buffer outside High; GTAO resizes it per frame.
@@ -180,13 +184,13 @@ export function createAmbientOcclusion({renderer,camera,depth,color,earlyOut=tru
   },dispose(){node.dispose();}};
 }
 
-export function ambientOcclusionResolve({camera,depth,color,aoTexture,strength,earlyOut=true}){
+export function ambientOcclusionResolve({camera,depth,distance,color,aoTexture,strength,earlyOut=true}){
   const near=reference('near','float',camera),far=reference('far','float',camera);
   const distanceAt=position=>perspectiveDepthToViewZ(texture(depth,position,0).r,near,far).negate();
   return Fn(()=>{
     const result=float(1).toVar();
     If(strength.greaterThan(0),()=>{
-      const center=uv(),centerDistance=distanceAt(center).toVar();
+      const center=uv(),centerDistance=distance??distanceAt(center).toVar();
       const fade=max(smoothstep(AO_FADE_START,AO_FADE_END,centerDistance),smoothstep(AO_LIGHT_PROTECT_START,AO_LIGHT_PROTECT_END,color.rgb.dot(vec3(.2126,.7152,.0722))));
       // Fixed-level samples remain valid when neighbouring fragments take different branches.
       const resolve=()=>{

@@ -40,6 +40,16 @@ for(const name of ['Casual_Male','Casual_Female','Kimono_Female'])test(`${name} 
    assert.ok(o.geometry.attributes.uv);for(const value of o.geometry.attributes.uv.array)assert.ok(Number.isFinite(value));
    assert.equal(clones[0].getObjectByName(o.name).material,o.material);assert.equal(clones[1].getObjectByName(o.name).geometry,o.geometry);
   }else assert.equal(o.material,sourceMesh.material,'skin, face and hair finishes remain source-owned');
+  if(o.material.name==='Skin'||o.material.name==='Hair'){
+   const shade=o.geometry.attributes.color,original=sourceMesh.geometry.attributes.color;
+   assert.notEqual(shade.array,original.array);assert.notDeepEqual(shade.array,original.array);
+   assert.equal(clones[1].getObjectByName(o.name).geometry.attributes.color,shade);
+   if(o.material.name==='Skin')for(let i=0;i<shade.count;i++){
+    const bone=o.skeleton.bones[o.geometry.attributes.skinIndex.getX(i)].name;
+    if(bone==='Face')continue;
+    for(let k=0;k<4;k++)assert.equal(shade.getComponent(i,k),original.getComponent(i,k));
+   }
+  }
   for(const value of o.geometry.attributes.normal.array)assert.ok(Number.isFinite(value));
  }});assert.ok(cloth.length>=2);
  const model=clones[0],mixer=new THREE.AnimationMixer(model);mixer.clipAction(prepared.animations[0]).play();mixer.update(0);const rig=bindVisitorRig(model);

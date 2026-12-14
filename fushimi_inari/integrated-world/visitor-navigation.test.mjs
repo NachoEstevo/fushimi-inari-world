@@ -1,4 +1,3 @@
-import {preparePassing,trackWalker} from './visitor-yield.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visitorClearance,planVisitorRoutes,createVisitorState,stepVisitor,moveVisitor,planViewStop} from './visitor-navigation.mjs';
@@ -87,35 +86,20 @@ test('choose a continuous shoulder of the public path, falling back before a ste
  assert.ok(planVisitorRoutes(a)[0].points.every(p=>p[2]===0));
 });
 
-test('leave the line of travel, stop within talking distance, then return to the same paving',()=>{
- const state=createVisitorState(gallery),walker={},eye={x:0,y:1.7,z:4};
- state.pause=9;
- const person={state,blockers:[walker]},a=assembly();
- a.isWalkable=(x,z)=>x<=0;
- preparePassing(person,a,visitorClearance(a),walker);
- const advance=greeting=>{trackWalker(walker,eye,.05);moveVisitor(person,eye,.05,greeting);};
- advance(null);
- assert.ok(!person.aside);
- for(let i=0;i<9;i++){eye.z-=.25;advance(null);}
- for(let i=0;i<20;i++)advance(.2);
- assert.ok(state.x<-.55&&Math.hypot(eye.z-state.z,state.x)<2);
- const side=state.x;
- for(let i=0;i<12;i++)advance(null);
- assert.equal(state.x,side);
- eye.z=5;
- for(let i=0;i<24;i++)advance(null);
- assert.equal(state.x,0);assert.equal(state.z,0);assert.equal(person.aside,null);
-});
-
-test('a stationary player, aerial camera, jump or closed shoulder never starts a sidestep',()=>{
- for(const [speed,altitude,clear] of [[0,1.7,true],[5,9,true],[90,1.7,true],[5,1.7,false]]){
-  const walker={},eye={x:0,y:altitude,z:3},state=createVisitorState(gallery),person={state,blockers:[walker]};
-  const a=assembly();a.isWalkable=()=>clear;
-  preparePassing(person,a,visitorClearance(a),walker);
-  trackWalker(walker,eye,0);eye.z-=speed*.05;trackWalker(walker,eye,.05);
-  moveVisitor(person,eye,.05,null);
-  assert.ok(!person.aside);
+test('passing close does not change a visitor’s timing or viewing stops',()=>{
+ const landmark=[5,1.35,8.5];
+ const walker=()=>({state:createVisitorState(gallery),stop:planViewStop(gallery,landmark),landmark,blockers:[]});
+ const nearby=walker(),distant=walker();
+ let watched=false;
+ for(let i=0;i<240;i++){
+  const {x,z}=nearby.state;
+  moveVisitor(nearby,{x,y:1.7,z:z+.4},.05,null);
+  moveVisitor(distant,{x:8,y:1.7,z},.05,null);
+  assert.deepEqual(nearby.state,distant.state);
+  assert.equal(nearby.looking,distant.looking);
+  watched||=nearby.looking;
  }
+ assert.ok(watched);
 });
 
 test('the older walker at Rōmon turns clear of the last half metre of the rear apron',()=>{

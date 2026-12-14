@@ -140,7 +140,7 @@ test('a pivot on a short frame releases the other foot before the toes cross',as
  }
 });
 
-test('the three rigs can sidestep uphill and come back with continuous foot support',async t=>{
+test('all three rigs stay on course with continuous foot support as the player runs past',async t=>{
  const height=(x,z)=>2+.045*x-.02*z;
  const {street,tick,camera}=await streetFixture(height);
  t.after(()=>street.dispose());
@@ -149,19 +149,21 @@ test('the three rigs can sidestep uphill and come back with continuous foot supp
   for(const dt of [1/30,1/60]){
    const [x,y,z]=s.route.points[20];
    Object.assign(s,{x,y,z,target:21,pause:0,direction:1,yaw:0,travel:0,state:'walk'});
-   Object.assign(person,{steps:null,aside:null,gait:0,animationDebt:0});
+   Object.assign(person,{steps:null,gait:0,animationDebt:0});
    camera.position.set(x,y+1.7,z+6);
    tick(dt);let previous=probe(),closest=Infinity;
    for(let frame=0;frame<2.8/dt;frame++){
     camera.position.z-=5*dt;
+    const before=s.z;
     tick(dt);
+    assert.equal(s.x,x);
+    assert.ok(s.z>before&&s.state==='walk');
     const soles=probe(),d=Math.hypot(camera.position.x-s.x,camera.position.z-s.z);
     closest=Math.min(closest,d);
     if(d<7.8)checkSupport(soles,previous,height);
     previous=soles;
    }
-   assert.ok(closest>.55);assert.equal(s.x,x);
-   assert.equal(person.aside,null);assert.ok(s.z>z);
+   assert.ok(closest<.1);
   }
  }
 });

@@ -34,10 +34,10 @@ test('one notebook follows the lower approach, fox tablets, summit and the retur
  const {person,state,visit,action,greet,stop}=walk();
  const lines=[greet(),greet()];
  assert.match(lines[0],/sketch/);assert.equal(action.gesture,'incline');
- person.steps={};person.aside={};stop.landing=5;
+ person.steps={};stop.landing=5;
  visit(okusha);
  assert.equal(person.state,state);assert.equal(person.stop,null);assert.equal(stop.landing,null);
- assert.equal(person.steps,null);assert.equal(person.aside,null);
+ assert.equal(person.steps,null);
  assert.ok(Math.abs(person.paving(state.x,state.z)-62.535)<1e-5);
  assert.equal(person.rest,Math.atan2(258-state.x,59-state.z));
  lines.push(greet());assert.match(lines.at(-1),/Remember/);assert.equal(action.gesture,'sketch');

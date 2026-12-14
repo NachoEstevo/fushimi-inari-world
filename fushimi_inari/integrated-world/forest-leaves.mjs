@@ -100,7 +100,7 @@ export function forestLeaves(detail='near',margin=false){
 
 // From the shrine, individual leaf cutouts fall below a pixel. Keep the
 // shaded centre of each crown visible when the sparse edges mip away.
-export function woodlandCrownGeometry(){
+export function woodlandCrownGeometry(sprays=45){
  const positions=[],normals=[],colors=[],uv=[];
  function vertex(x,y,z,u,v,shade){
   positions.push(x,y,z);uv.push(u,v);
@@ -116,12 +116,15 @@ export function woodlandCrownGeometry(){
   vertex(p.getX(i),.83*p.getY(i),p.getZ(i),.75,.31,.53);
  }
  core.dispose();
- for(let i=0;i<45;i++){
-  const t=(i+.5)/45,a=i*2.399963,h=.93*(t-.5);
+ // Keep the same silhouette with fewer, slightly broader leaf sprays for
+ // groups that are mostly seen across the pond.
+ const width=Math.min(1.18,Math.sqrt(45/sprays));
+ for(let i=0;i<sprays;i++){
+  const t=(i+.5)/sprays,a=i*2.399963,h=.93*(t-.5);
   const dx=Math.cos(a),dz=Math.sin(a),variation=Math.sin(4.53*i);
   const reach=.85-1.38*h*h+variation*.062;
   for(const [u,v]of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]){
-   const side=(u-.5)*(.81+.14*variation);
+   const side=(u-.5)*(.81+.14*variation)*width;
    const r=v?reach:-.14;
    const y=v?h+.216*variation:h*.54-.12;
    vertex(dx*r-dz*side,y+side*.53,dz*r+dx*side,.505+.49*u,.01+.98*v,.91+.24*variation+.54*v);

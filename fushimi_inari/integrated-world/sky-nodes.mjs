@@ -176,7 +176,21 @@ export function installSky(scene,camera,terrain){
     volume=bitmap;volumeStatus=bitmap?'ready':'unsupported';
     if(bitmap&&!(look==='aozora'&&paintedClouds.stats.status==='ready'))paint();
   }).catch(()=>{volumeStatus='unavailable';});
-  return {setMode,setLook,sunDisc,ridge,get naturalSunset(){return mode==='gold'&&look==='natural';},
+  function centerSky(origin,scale){
+    dome.position.copy(origin);clouds.position.copy(origin);stars.position.copy(origin);
+    sunDisc.position.copy(origin).addScaledVector(sunDirection,scale);
+  }
+  // A reflection can be prepared while the player is still at the station.
+  // Anchor its sky to the probe, including when scene transforms are frozen.
+  function centerForCapture(origin){
+    const objects=[dome,clouds,stars,sunDisc],saved=objects.map(o=>o.position.clone());
+    centerSky(origin,distanceScale.value);
+    for(const object of objects)object.updateMatrixWorld(true);
+    return ()=>objects.forEach((object,i)=>{
+      object.position.copy(saved[i]);object.updateMatrixWorld(true);
+    });
+  }
+  return {setMode,setLook,sunDisc,ridge,centerForCapture,get naturalSunset(){return mode==='gold'&&look==='natural';},
     setSpriteHaloStrength(value){if(value!==spriteHaloStrength.value){spriteHaloStrength.value=value;updateDiscColors();}},
     get stats(){return {...paintedClouds.stats,look,mode,volumeStatus,canvasBytes:(domeRows+cloudRows)*2048*4};},dispose(){
     if(disposed)return;disposed=true;paintedClouds.dispose();volume?.close?.();volume=null;
@@ -189,8 +203,7 @@ export function installSky(scene,camera,terrain){
     // The opaque core occupies 22% of the sprite. Enlarge that core at sunset
     // (~1.7 degrees) while preserving its direction and the daytime disc.
     sunDisc.scale.setScalar((mode==='gold'?740:350)*scale);
-    dome.position.copy(camera.position);clouds.position.copy(camera.position);stars.position.copy(camera.position);
-    sunDisc.position.copy(camera.position).addScaledVector(sunDirection,scale);
+    centerSky(camera.position,scale);
     const painted=look==='aozora'&&paintedClouds.stats.status==='ready';
     clouds.rotation.y=(painted?(mode==='gold'?1.89:1.35):0)+(seconds-startedAt)*SKY_CLOUD_DRIFT;starTime.value=seconds;
   }};

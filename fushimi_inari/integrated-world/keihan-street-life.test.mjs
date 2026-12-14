@@ -78,7 +78,7 @@ test('distance hysteresis avoids flicker and excludes high aerial cameras',()=>{
  assert.equal(streetPersonVisible(true,10,23),true);assert.equal(streetPersonVisible(true,10,27),false);
 });
 
-test('existing skinned assets load only near the street, pause when distant, and yield to the camera',async()=>{
+test('street walkers load nearby, walk past a stationary player and pause when distant',async()=>{
  const a=makeAssembly(),calls=[],sourceMaterials=new Set(),sourceAssets=new Map(),plan=planKeihanStreetLife(a,patrol);
  plan.vendors.push({id:'staff',x:-280,y:2,z:-104,yaw:0});
  const life=installKeihanStreetLife(a,{plan,loadAsset:async name=>{
@@ -93,7 +93,7 @@ test('existing skinned assets load only near the street, pause when distant, and
  assert.equal(clothing.length,2);assert.ok(clothing.every(m=>m.userData.visitorCloth));assert.equal(clothing[0].map,clothing[1].map);
  const person=life.people[0];person.state.pause=0;
  camera.position.set(person.state.x,person.state.y+1.7,person.state.z);const old=[person.state.x,person.state.z];
- life.update(camera,.15);assert.equal(person.state.state,'yield');assert.deepEqual([person.state.x,person.state.z],old);
+ life.update(camera,.15);assert.equal(person.state.state,'walk');assert.notDeepEqual([person.state.x,person.state.z],old);
  camera.position.set(-280,3.7,-110);for(let i=0;i<10;i++)life.update(camera,.2+i*.05);
  assert.equal(life.stats.active,2);assert.notDeepEqual([person.state.x,person.state.z],old);
  const vendor=life.people[1];

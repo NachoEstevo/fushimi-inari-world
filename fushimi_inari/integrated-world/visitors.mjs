@@ -9,7 +9,6 @@ import {openVisitorModels} from './visitor-models.mjs';
 import {lowerPrecinct,visitorClearance,planVisitorRoutes,createVisitorState,moveVisitor,planViewStop} from './visitor-navigation.mjs';
 import {createPersonInteraction,posePersonGreeting} from './person-interaction.mjs?v=living-20261105';
 import {bindPersonPresence,observePasserby} from './person-presence.mjs';
-import {trackWalker,preparePassing} from './visitor-yield.mjs';
 import {rigidPoint} from './spatial.mjs';
 
 function precinctView(assembly,route){
@@ -61,7 +60,7 @@ export function installVisitors(assembly){
   root.userData.interactable=person.interaction.data;assembly.legacy?.interactables?.push(root);
   return person;
  });
- document.body.dataset.visitors=JSON.stringify({count:people.length,zones:routes.map(r=>r.zone),mode:'validated paths; pause, stroll and yield',radius:.48});
+ document.body.dataset.visitors=JSON.stringify({count:people.length,zones:routes.map(r=>r.zone),mode:'validated paths; pause, stroll and yield to other visitors',radius:.48});
  const models=openVisitorModels(assembly.root),wardrobe=new Set();
  let disposed=false;
  const templates=visitorFiles.map(file=>models.load(file).catch(error=>({error})));
@@ -82,11 +81,7 @@ export function installVisitors(assembly){
   p.bones=bindPersonPresence(bindVisitorRig(model),model);
   if(p.notebook)p.showBook=bindNotebook(p,model,wardrobe);
  }).catch(error=>console.warn('Visitor asset unavailable',error))));
- const cameraBlocker={x:0,y:0,z:0};
- for(const p of people){
-  p.blockers=people.filter(q=>q!==p).map(q=>q.state).concat(cameraBlocker);
-  preparePassing(p,assembly,clear,cameraBlocker);
- }
+ for(const p of people)p.blockers=people.filter(q=>q!==p).map(q=>q.state);
  const contacts=installVisitorContacts(assembly.root);
  let lastTime=null,wasBlocked=false;
  return {update(camera,time,options){
@@ -95,7 +90,7 @@ export function installVisitors(assembly){
   const dt=lastTime===null||blocked||wasBlocked?0:Math.min(.05,Math.max(0,time-lastTime));lastTime=time;wasBlocked=blocked;
   for(const p of people)p.interaction.advance(dt,blocked,options?.light);
   if(blocked)return;
-  const eye=camera.position;trackWalker(cameraBlocker,eye,dt);
+  const eye=camera.position;
   if(metRomonVisitor&&!passedSteps&&steps&&Math.abs(eye.y-steps[1])<2.2){
    passedSteps=(eye.x-steps[0])**2+(eye.z-steps[2])**2<36;
   }

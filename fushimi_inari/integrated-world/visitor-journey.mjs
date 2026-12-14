@@ -73,8 +73,7 @@ export function planNotebookJourney(person,assembly,clear){
    if(stop)stop.landing=null;
    person.landmark=place.landmark;
    person.paving=back?paving:apron;
-   person.aside=person.steps=null;
-   if(person.passing)person.passing.wait=0;
+   person.steps=null;
    person.gait=person.gaze=person.pitch=person.torsoTurn=person.animationDebt=0;
    person.engagement=person.attention=0;
    person.looking=false;

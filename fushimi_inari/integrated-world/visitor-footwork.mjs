@@ -6,7 +6,8 @@ const {clamp,lerp,smoothstep}=MathUtils;
 // Coordinates of the ankle control when the sole is planted. The mapped
 // paving follows the path surface. walkHeight may include an offset
 // above it for the player, so use the visible grade under the shoe.
-function landing(out,foot,person,yaw,advance,state=person.state){
+function landing(out,foot,person,yaw,advance){
+ const state=person.state;
  const sin=Math.sin(yaw),cos=Math.cos(yaw);
  const lateral=foot.x*(advance ? .8 : 1.045),along=foot.z+advance;
  out.x=state.x+cos*lateral+sin*along;
@@ -94,44 +95,12 @@ function moveShoe(pose,a,b,t,height,tilt){
  return wave;
 }
 
-// Set the swinging foot down first. Lead with the outside shoe and bring
-// the other beside it. Each transfer keeps one sole fixed even at 30 Hz.
-function stepAside(steps,person,a){
- const {feet}=steps,yaw=person.state.yaw;
- if(steps.aside!==a){
-  steps.aside=a;steps.active=false;steps.transfer=0;
-  steps.recover=a.settle?feet[steps.side]:null;
-  const x=(a.to.x-a.from.x)*Math.cos(yaw)-(a.to.z-a.from.z)*Math.sin(yaw);
-  steps.side=x*feet[0].x>0?0:1;
-  for(const foot of feet){
-   foot.start=Object.assign(foot.start??{},foot.pose);
-   foot.end??={};
-   landing(foot.end,foot,person,yaw,0,a.to);
-  }
-  if(a.settle)landing(steps.to,steps.recover,person,yaw,0,a.from);
- }
- if(steps.recover){
-  const foot=steps.recover;
-  moveShoe(foot.pose,foot.start,steps.to,Math.min(1,a.time/a.settle),0,0);
-  if(a.time>=a.settle){Object.assign(foot.start,steps.to);steps.recover=null;}
-  return 0;
- }
- const side=(steps.side+steps.transfer)%2,foot=feet[side];
- const t=clamp(2*(a.time-a.settle)/(1-a.settle)-steps.transfer,0,1);
- const wave=moveShoe(foot.pose,foot.start,foot.end,t,.045,.041);
- if(t>=1)steps.transfer=1;
- return (side===0?-1:1)*wave;
-}
-
 export function plantVisitorSteps(person,dt,reach){
  const steps=person.steps??startSteps(person),state=person.state;
  const travel=Math.hypot(state.x-steps.x,state.z-steps.z),turn=dt>0?(state.yaw-steps.yaw)/dt:0;
- const aside=person.aside;
- const passing=aside&&(aside.time<1||steps.aside===aside&&steps.crossing);
- if(!passing)chooseStep(steps,person,travel,turn,reach);
- steps.crossing=aside?.time<1;
+ chooseStep(steps,person,travel,turn,reach);
  steps.x=state.x;steps.z=state.z;steps.yaw=state.yaw;
- let lateral=passing?stepAside(steps,person,aside):0;
+ let lateral=0;
  if(steps.active){
   const pose=steps.feet[steps.side].pose,a=steps.from,b=steps.to;
   const t=steps.progress=Math.min(1,steps.progress+(steps.moving?travel:dt)/steps.length);

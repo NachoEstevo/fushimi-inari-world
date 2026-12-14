@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {buildShinikeShore} from './shinike-shore.mjs';
 import {makeShoulderTriangleHeight} from './omotesando-shoulders-layout.mjs';
 import {pathWidth} from '../geography/geo-core.mjs';
 import {forestLeafMaterial,woodlandCrownGeometry} from './forest-leaves.mjs';
@@ -68,13 +69,35 @@ export function buildShinikeBankLandscapeR97(root,features,network,legacy,collid
  const clear=(x,z,r,waterRadius=r)=>!inside(x,z,ring)&&ring.every((a,i)=>distance(x,z,a,ring[(i+1)%ring.length])>=waterRadius+.08)&&clearLand(x,z,r);
  const occupied=(x,z,r)=>colliders.some(c=>{const a=c.args;if(c.type==='cylinder')return Math.hypot(x-a[0],z-a[1])<a[2]+r+.15;if(c.type!=='box')return false;const dx=x-a[0],dz=z-a[1],q=a[4]??0;return Math.abs(dx*Math.cos(q)-dz*Math.sin(q))<a[2]+r+.15&&Math.abs(dx*Math.sin(q)+dz*Math.cos(q))<a[3]+r+.15;});
  const soil=dampBank(root,water.waterLevel);
- const crown=woodlandCrownGeometry();crown.computeBoundingBox();
+ const crown=woodlandCrownGeometry(28);crown.computeBoundingBox();
  const lists=[[],[],[]],trees=[],growth=[],skipped=[],pending=[],dummy=new THREE.Object3D();const put=(list,x,y,z,sx,sy,sz,yaw)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();lists[list].push(dummy.matrix.clone());};
  for(const [i,station]of plan.trees.entries()){const[x,z]=station.point,y=sample(x,z),yaw=i*2.399;if(!Number.isFinite(y)||y<=water.waterLevel+.2||!clear(x,z,3.1,1.0)||occupied(x,z,1.0)){skipped.push({...station,kind:'tree',reason:'Unsupported/water/route/roof/prior solid'});continue;}const support=[[-.65,-.65],[-.65,.65],[.65,-.65],[.65,.65]].map(([dx,dz])=>sample(x+dx,z+dz));if(!support.every(Number.isFinite)||Math.max(...support)-Math.min(...support)>.85)continue;const bottom=Math.min(y,...support)-.2,scale=.95+(i%4)*.065;put(0,x,bottom,z,.72*scale,.92*scale,.72*scale,yaw);for(let layer=0;layer<3;layer++){const a=yaw+layer*2.4,cx=x+Math.cos(a)*.58,cz=z+Math.sin(a)*.58;
    const sy=2.75+.42*Math.sin(a*5),width=2.27+.13*Math.cos(a*5.3);
    put(1,cx,y+(3.39+layer*2.20+.44*Math.sin(a*13))*scale,cz,width,sy*scale,width*.96,a);}trees.push({root:[x,y,z],support,bottom,edge:station.edge,scale});pending.push({type:'cylinder',args:[x,z,.40*scale,bottom,y+8.8*scale,'shinike_bank_r97_tree']});}
- for(const [i,station]of plan.shrubs.entries()){const[x,z]=station.point,y=sample(x,z);if(!Number.isFinite(y)||y<=water.waterLevel+.15||!clear(x,z,.95)||occupied(x,z,.65))continue;const support=[[-.95,-.95],[-.95,.95],[.95,-.95],[.95,.95]].map(([dx,dz])=>sample(x+dx,z+dz));if(!support.every(Number.isFinite)||Math.max(...support)-Math.min(...support)>.85)continue;const lowBase=Math.min(y,...support)-.08;const height=1.06+.51*Math.cos(i*2.13);
-   put(2,x,lowBase-crown.boundingBox.min.y*height,z,.95,height,.89,i*2.4);growth.push({root:[x,y,z],support,lowBase,edge:station.edge});}
+ // Stagger the same number of shrubs between the shore and the slope
+ // behind the tree trunks. Reject unsupported corners and keep paths clear.
+ function plantShrub(i,station,back){
+  let [x,z]=station.point;
+  const radius=back?2.14+.37*Math.cos(i*4.26):.95;
+  if(back){
+   const a=ring[station.edge],b=ring[station.edge+1];
+   const depth=(4.9+2.43*Math.cos(14.8*i))/Math.hypot(b[0]-a[0],b[1]-a[1]);
+   x+=(b[1]-a[1])*depth;z-=(b[0]-a[0])*depth;
+  }
+  const y=sample(x,z);
+  if(!Number.isFinite(y)||y<=water.waterLevel+.15||!clear(x,z,radius*1.13)||occupied(x,z,.65))return false;
+  const support=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([dx,dz])=>sample(x+dx*radius,z+dz*radius));
+  if(!support.every(Number.isFinite)||Math.min(...support)<=water.waterLevel+.08||Math.max(...support)-Math.min(...support)>.85)return false;
+  const lowBase=Math.min(y,...support)-.08;
+  const height=back?2.27+.49*Math.sin(i*4.14):1.06+.51*Math.cos(i*2.13);
+  put(2,x,lowBase-crown.boundingBox.min.y*height,z,radius,height,radius*.93,i*2.4);
+  growth.push({root:[x,y,z],support,lowBase,edge:station.edge,back});
+  return true;
+ }
+ for(const [i,station]of plan.shrubs.entries()){
+  if(i%3===1&&plantShrub(i,station,true))continue;
+  plantShrub(i,station,false);
+ }
  const cascades=cascadingGrowth(ring,soil,water.waterLevel,clearLand,put);
  const group=new THREE.Group();group.name=NAME;const leaves=forestLeafMaterial(),assets=[[trunk.geometry,trunk.material],[crown,leaves],[crown,leaves]];let triangles=0;
  for(let k=0;k<3;k++){if(!lists[k].length)continue;const mesh=new THREE.InstancedMesh(...assets[k],lists[k].length);lists[k].forEach((m,i)=>{
@@ -84,5 +107,7 @@ export function buildShinikeBankLandscapeR97(root,features,network,legacy,collid
     mesh.setColorAt(i,new THREE.Color(light*(.98+.22*hue),light,light*(1-.18*hue)));
    }
   });mesh.name=['Shin-ike bank source trunks R97','Shin-ike bank mature crowns R97','Shin-ike bank low growth R97'][k];mesh.castShadow=k!==2;mesh.receiveShadow=true;mesh.userData.nearForest=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();triangles+=(assets[k][0].index?.count??assets[k][0].attributes.position.count)/3*lists[k].length;group.add(mesh);}
- group.userData={built:group.children.length>0,seed:9717,trees,growth,cascades,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,source:'DSC_0009_20190202 actual opposite/side-bank dense woodland; P3600707_20190210 dense forest behind pond',limits:'Inferred bank stations/root/crown dimensions, not surveyed trees. Tree roots use rendered terrain. Cascading shrubs use exposed soil on the rendered collar. Foliage can overhang water. Conservative crown envelopes exclude routes/roofs, low growth checks actual footprint support. West shrine-facing shore left open except for low groundcover. Existing tree solids suppress duplicates; no architecture, bank profile or water level change.'};if(group.userData.built){root.add(group);colliders.push(...pending);}return group.userData;
+ const shore=buildShinikeShore(water,soil,clearLand);
+ if(shore){triangles+=shore.userData.triangles;group.add(shore);}
+ group.userData={built:group.children.length>0,shore:shore?.userData,seed:9717,trees,growth,cascades,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,source:'DSC_0009_20190202 actual opposite/side-bank dense woodland; P3600707_20190210 dense forest behind pond',limits:'Inferred bank stations/root/crown dimensions, not surveyed trees. Tree roots use rendered terrain. Cascading shrubs use exposed soil on the rendered collar. Foliage can overhang water. Conservative crown envelopes exclude routes/roofs, low growth checks actual footprint support. West shrine-facing shore left open except for low groundcover. Existing tree solids suppress duplicates; no architecture, bank profile or water level change.'};if(group.userData.built){root.add(group);colliders.push(...pending);}return group.userData;
 }

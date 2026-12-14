@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {shadeWaterMargin} from './water-margin.mjs';
+import {installGardenReflections} from './yashimaga-reflections.mjs';
 import {buildMappedPondSurfaces} from './office-pond-surfaces.mjs?v=86';
 import {buildYashimagaBuildings} from './yashimaga-buildings.mjs';
 import {plantYashimagaGarden} from './yashimaga-garden.mjs';
@@ -144,6 +146,7 @@ function finishYashimagaShore({record,shoreline,water,basin},ground,materials){
  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
  geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
  basin.geometry.dispose();basin.geometry=geo;
+ shadeWaterMargin(water.material,positions,level);
  const mat=basin.material;
  mat.vertexColors=true;mat.color.set(0xffffff);mat.map=materials.gravelMat?.map??null;
  mat.normalMap=mat.bumpMap=mat.roughnessMap=null;mat.roughness=1;
@@ -156,7 +159,10 @@ export function buildYashimagaPond(root,features,surfaces,materials={},terrainPo
  if(existing)return existing.userData;
  const ground=forestFloor(terrainPositions,surfaces.terrainHeight);
  const pond=buildMappedPondSurfaces(root,features,surfaces,materials,{
-  name,ids:['way/301527735'],caption:'Yashimaga',onShoreline:data=>finishYashimagaShore(data,ground,materials)
+  name,ids:['way/301527735'],caption:'Yashimaga',onShoreline:data=>{
+   finishYashimagaShore(data,ground,materials);
+   installGardenReflections(root,data.record,data.water.material);
+  }
  });
  pond.provenance='Mapped Yashimaga shoreline at Teichoan. Water elevation inferred conservatively from actual ground triangles.';
  pond.buildings={builtIds:[]};

@@ -72,7 +72,18 @@ export function buildOmotesandoBollards(root,features,surfaces,materials,collide
     matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();group.add(mesh);
   }
   for(const {x,z,base,footingBottom}of placed)colliders.push({type:'cylinder',args:[x,z,.16,footingBottom,base+1.32,'omotesando_narrow_light']});
-  group.userData={records:placed,count:placed.length,materialBatches:batches.size,pointLights:0,
+  // Emit into the avenue, just beyond the two illuminated faces. The route
+  // light pool supplies the spill; columns have no light objects of their own.
+  const lights=placed.map(({x,z,yaw,base})=>{
+    const s=Math.sin(yaw),c=Math.cos(yaw);
+    return [x+.37*s-.16*c,base+.79,z+.37*c+.16*s];
+  });
+  function setMode(mode){
+    const on=mode==='gold'||mode==='night';
+    diffuser.emissive.set(on?0xffb768:0xb9c8a2);
+    diffuser.emissiveIntensity=!on?.12:mode==='night'?2.55:1.18;
+  }
+  group.userData={records:placed,count:placed.length,materialBatches:batches.size,pointLights:0,lights,setMode,
     provenance:'Video iqK2tg-TxbY 00:28 and 00:43, directly inspected local reference frames r56. Narrow grey-green light columns with pale vertical panels observed; at most three pairs, with mapped-obstacle exclusions; 44/66/88m axis stations, unequal shoulder offsets and 1.32m height visually inferred, not surveyed.',
     constraints:'OSM way/105449722 axis; central 8m corridor and transverse routes/building footprints excluded. No new buildings, trees, stone-lantern row or runtime lights.'};
   root.add(group);return group.userData;

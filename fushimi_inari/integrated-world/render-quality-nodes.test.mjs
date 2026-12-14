@@ -262,9 +262,12 @@ test('High-only GTAO uses scene depth without MRT, never renders in Balanced and
  });}finally{GTAO.prototype.updateBefore=render;}
 });
 
-test('r187 emits nine distinct AO taps and eight depth neighbours inside the non-uniform WGSL branch',async()=>{
+for(const withAir of [false,true])test(withAir?
+ 'r187 shares a single depth read between aerial perspective and conditional occlusion':
+ 'r187 emits nine distinct AO taps and eight depth neighbours inside the non-uniform WGSL branch',async()=>{
  const {ambientOcclusionResolve}=await import('./render-quality-nodes.mjs');
- const {texture,passTexture,float,vec3,uniform}=await import('three/tsl');
+ const {texture,passTexture,float,vec3,uniform,uv,reference,perspectiveDepthToViewZ}=await import('three/tsl');
+ const {createAerialPerspective}=await import('./aerial-perspective.mjs');
  const camera=new THREE.PerspectiveCamera(),mesh=new THREE.Mesh(new THREE.PlaneGeometry());
  const renderer=new THREE.WebGPURenderer({canvas:{style:{},addEventListener(){}}});
  renderer.hasFeature=()=>true;renderer.hasCompatibility=()=>true;
@@ -272,7 +275,12 @@ test('r187 emits nine distinct AO taps and eight depth neighbours inside the non
  const depth=texture(new THREE.DepthTexture(1,1)),aoTexture=passTexture(float(1),new THREE.Texture());
  const builder=renderer.backend.createNodeBuilder(mesh,renderer);
  builder.camera=camera;builder.setShaderStage('fragment');
- const flow=builder.flowStagesNode(ambientOcclusionResolve({camera,depth,color:vec3(.4),aoTexture,strength:uniform(.7)}),'float');
+ const near=reference('near','float',camera),far=reference('far','float',camera);
+ const distance=withAir?perspectiveDepthToViewZ(texture(depth,uv(),0).r,near,far).negate().toVar():undefined;
+ const color=vec3(.4),ao=ambientOcclusionResolve({camera,depth,distance,color,aoTexture,strength:uniform(.7)});
+ const flow=withAir?builder.flowStagesNode(createAerialPerspective(camera,distance).apply(color.mul(ao)),'vec3'):
+   builder.flowStagesNode(ao,'float');
+ if(withAir)assert.ok(flow.code.indexOf('textureLoad(')<flow.code.indexOf('if ('),'centre depth is available even when AO is off');
  const split=flow.code.search(/if \( \( \w+ < 1\.0/);
  assert.ok(split>0);const prefix=flow.code.slice(0,split),region=flow.code.slice(split);
  assert.equal((prefix.match(/textureLoad\(/g)??[]).length,1);

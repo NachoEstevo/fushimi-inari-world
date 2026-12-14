@@ -776,7 +776,8 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   buildEntranceSidePlanting(root,byId.romon);
   buildOmotesandoShoulders(root,features,ground,surfaces,legacy.materials);
   await checkpoint('buildOmotesandoBollards');
-  telemetry.report('omotesandoBollards',buildOmotesandoBollards(root,features,surfaces,legacy.materials,colliders));
+  const omotesandoBollards=buildOmotesandoBollards(root,features,surfaces,legacy.materials,colliders);
+  telemetry.report('omotesandoBollards',omotesandoBollards);
   await checkpoint('buildEntranceMappedBoundaries');
   const mappedBoundaries=buildEntranceMappedBoundaries(root,entranceBarriers,ground,legacy.materials,colliders);
   await checkpoint('buildApproachContextR87');
@@ -1229,6 +1230,6 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     stationPlacement.placed ? [mappedStationId] : [], omatsuAltar ? [omatsuAltar.osm] : [],
     teaHouses.map(shop => shop.id), yotsutsuji.westBuilding?[yotsutsuji.westBuilding.id]:[]
   ], anchors);
-  return {root,streetFinish,inariParking,architecturalSurfaces,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,hommachiShops,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(stationHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
+  return {root,streetFinish,inariParking,architecturalSurfaces,omotesandoBollards,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,hommachiShops,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(stationHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
     excludesBuilding};
 }

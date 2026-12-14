@@ -1,7 +1,6 @@
 import {teaSeller,visibleAtTeaCounter} from './visitor-hommachi.mjs';
 import {fitCounterPose} from './visitor-counter.mjs';
 import {visitorContacts} from './visitor-contacts.mjs';
-import {trackWalker,preparePassing} from './visitor-yield.mjs';
 import {inaSite} from './ina-matcha-counter.mjs';
 import {yataiSite} from './keihan-yatai-grill.mjs';
 import {presentServing,bindYataiCook} from './visitor-serving.mjs';
@@ -102,8 +101,7 @@ export function planKeihanStreetLife(assembly,patrols=STREET_PATROLS,clear){
   if(best&&outbound)best.points.reverse();
   if(best&&verge){
    best.landmark=tea.awning;
-   // The painted verge starts two metres from the centre line. A
-   // sidestep away from the shop can land on the lower asphalt.
+   // The painted verge starts two metres from the centre line.
    const sample=assembly.surfaces.sample;
    if(sample)best.paving=(x,z)=>{
     const p=sample(x,z);
@@ -188,8 +186,7 @@ function streetViews(assembly){
 }
 
 export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
- const clear=streetPersonClearance(assembly);
- plan??=planKeihanStreetLife(assembly,STREET_PATROLS,clear);
+ plan??=planKeihanStreetLife(assembly);
  const owner=new THREE.Group();owner.name='Keihan street pedestrians and food attendants';assembly.root.add(owner);
  const views=streetViews(assembly);
  // Append the neighbor after the original market staff so everyone's
@@ -208,7 +205,8 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
   const index=Math.min(seats[i],people.length);
   people.splice(index,0,{state:{...vendor,travel:0,phase:0},vendor:true,index});
  }
- const cameraBlocker={x:0,y:0,z:0},teaVisit={replies:0};
+ const teaVisit={replies:0};
+ let eye=null;
  for(const p of people){
   const tea=p.state.kind==='otani';
   p.root=new THREE.Group();p.root.name=tea?'Tea shop · Ōtani':p.vendor?`Food attendant · ${p.state.id}`:`Street visitor · ${p.state.route.zone}`;
@@ -216,7 +214,7 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
   p.root.position.set(p.state.x,p.state.y+caseFloor,p.state.z);p.root.rotation.y=p.state.yaw;p.root.visible=false;
   p.interaction=createPersonInteraction({vendor:p.vendor,seed:p.index,zone:p.state.route?.zone,kind:p.state.kind,teaVisit});
   p.root.userData.interactable=p.interaction.data;
-  if(tea)Object.assign(p.interaction.data,{focus:p.state.focus,isAvailable:()=>visibleAtTeaCounter(p.state,cameraBlocker)});
+  if(tea)Object.assign(p.interaction.data,{focus:p.state.focus,isAvailable:()=>!!eye&&visibleAtTeaCounter(p.state,eye)});
   else if(p.vendor)p.root.userData.presentServing=(order,model,stock)=>{
    if(!p.root.visible||!p.bones)return false;
    p.serving=presentServing(p,order,model,stock);
@@ -225,10 +223,7 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
   assembly.legacy?.interactables?.push(p.root);
   p.root.matrixAutoUpdate=false;p.root.updateMatrix();owner.add(p.root);
  }
- for(const p of people){
-  p.blockers=people.filter(q=>q!==p).map(q=>q.state).concat(cameraBlocker);
-  if(!p.vendor)preparePassing(p,assembly,clear,cameraBlocker);
- }
+ for(const p of people)if(!p.vendor)p.blockers=people.filter(q=>q!==p).map(q=>q.state);
  const stats={pedestrians:plan.routes.length,attendants:plan.vendors.length,omitted:plan.omitted,active:0,animated:0,loadedModels:0,assetRequests:0,loadErrors:0,loading:false};
  const models=openVisitorModels(assembly.root,loadAsset),wardrobe=new Set();
  let loading=null,lastTime=null,lastReport=-Infinity,disposed=false,wasBlocked=false;
@@ -271,7 +266,7 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
    const dt=lastTime===null||blocked||wasBlocked?0:Math.min(.05,Math.max(0,time-lastTime));lastTime=time;wasBlocked=blocked;
    for(const p of people)p.interaction.advance(dt,blocked,options?.light);
    if(blocked)return;
-   const eye=camera.position;trackWalker(cameraBlocker,eye,dt);
+   eye=camera.position;
    stats.active=0;stats.animated=0;
    for(const p of people){
     const s=p.state,d=Math.hypot(s.x-eye.x,s.z-eye.z),dy=Math.abs(s.y+1.7-eye.y);

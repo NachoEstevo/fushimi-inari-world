@@ -131,6 +131,27 @@ test('Aki adapts to evening light without losing the field note or the framing c
  assert.doesNotMatch(JSON.stringify(story.choices),/tea/);
 });
 
+test('Aki keeps the same spot when a player approaches at the station or lookout',async t=>{
+ const b=readFileSync(new URL('../assets/models/visitors/Casual_Male.glb',import.meta.url));
+ const source=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+ const asset=prepareVisitorTemplate(source),root=new Group();
+ root.add(asset.scene);
+ const assembly={root:new Group(),colliders:[],legacy:{interactables:[]},walkHeight:()=>1,isWalkable:()=>true,
+  keihanStation:{spec:{route:{turn:[10,1,3]}}},spatial:{byId:{yotsu:{target:[100,1,50]}}}};
+ const camera={position:new Vector3()},visitors={people:[{root,idle:asset.animations[0]}]};
+ const actor=createZenStoryPeople({assembly,camera,visitors});
+ t.after(()=>{actor.dispose();asset.dispose();});
+ await actor.ready;
+ for(const site of ['station','view']){
+  const [x,y,z]=actor.stats.positions[site];
+  for(let i=0;i<42;i++){
+   camera.position.set(x-5+i*.2,y+1.7,z);actor.update(.04,i);
+   assert.ok(actor.group.visible);
+   assert.deepEqual(actor.group.position.toArray(),[x,y,z]);
+  }
+ }
+});
+
 test('passing the lookout without a photo or reply leaves Aki at the station on return',async()=>{
  const assembly={root:new Group(),colliders:[],legacy:{interactables:[]},walkHeight:()=>1,isWalkable:()=>true,
   keihanStation:{spec:{route:{turn:[10,1,3]}}},spatial:{byId:{yotsu:{target:[100,1,50]}}}};

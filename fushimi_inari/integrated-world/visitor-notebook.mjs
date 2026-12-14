@@ -68,7 +68,7 @@ export function bindNotebook(person,model,owned){
  let lift=0,attention=0,velocity=0;
  return (dt,greeting,distance)=>{
   if(reducePersonMotion()||distance>20){lift=attention=velocity=0;return;}
-  const quiet=distance<16&&person.rest!==undefined&&!person.aside&&Math.abs(person.state.turnRate)<.2;
+  const quiet=distance<16&&person.rest!==undefined&&Math.abs(person.state.turnRate)<.2;
   const pondering=quiet&&greeting===null&&(person.animationTime%13)<3.4;
   const sharing=greeting!==null&&greeting<.7&&person.interaction.gesture==='sketch';
   if(!lift&&!sharing&&!pondering)return;

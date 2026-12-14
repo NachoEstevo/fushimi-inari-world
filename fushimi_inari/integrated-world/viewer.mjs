@@ -636,6 +636,7 @@ try {
   const routeLighting=installRouteLighting(scene,assembly.spatial.main,assembly.ground,{
     extraRoutes:[assembly.spatial.returning,...assembly.spatial.twins.map(path=>Array.from({length:81},(_,i)=>path.at(i/80).point))],
     extraEmitters:[...streetEmitters,...(assembly.inventory.reception?.merchantEmitters??[]),...assembly.romonLamps.standing,...(assembly.okumiyaStandards?.lights??[])],
+    bollardEmitters:assembly.omotesandoBollards?.lights,
     hangingEmitters:[...assembly.senbonEmitters,...assembly.teaHouses.emitters,...assembly.romonLamps.hanging,...assembly.gehaidenLamps,...assembly.naihaidenLamps,...assembly.hondenLamps],
     lanternMaterial:assembly.legacy.materials.lanternGlowMat,existingLights:assembly.legacy.lanternPointLights
   });
@@ -648,6 +649,7 @@ try {
     hemi.intensity=preset.fill;hemi.color.set(preset.sky);hemi.groundColor.set(preset.ground);
     sunShadows.invalidate();renderer.toneMappingExposure=preset.exposure;sky.setMode(mode);routeLighting.setMode(mode);viewingDistance.setTimeOfDay(mode);panorama.setMode(mode);
     eveningStreet.setMode(mode);
+    assembly.omotesandoBollards?.setMode(mode);
     senbonLight?.setMode(mode);
     wallLight.setMode(mode);
     assembly.inariStation?.setMode(mode);
@@ -664,6 +666,7 @@ try {
   await startupCheckpoint('createRenderQuality');
   const shaftVolumeScene=query.get('shaftVolumes')!=='0'&&renderer.backend.isWebGPUBackend?new THREE.Scene():null;
   const quality=createRenderQuality({renderer,scene,camera,sun,sky:query.get('sunsetHalo')==='0'?null:sky,cityHorizon,shaftScene:shaftVolumeScene,aoEarlyOut:query.get('aoEarlyOut')!=='0',projectedCrowns:query.get('projectedCrowns')==='1'});
+  quality.setTimeOfDay($('light').value);
   let auditCompileDepth=0;
   if(renderBuildAudit){
     const compile=quality.compileAsync;
@@ -710,7 +713,7 @@ try {
   const applyTimeOfDay=$('light').onchange;
   function relight(){
     const mode=$('light').value;
-    appearance.updateBaseLighting(applyTimeOfDay);appearance.setTimeOfDay(mode);
+    appearance.updateBaseLighting(applyTimeOfDay);appearance.setTimeOfDay(mode);quality.setTimeOfDay(mode);
     leafLight.setMode(mode);sunShafts.setMode(mode);sunShafts.update(camera);
     document.body.dataset.precinctLeafLight=JSON.stringify(leafLight.stats);
   }
@@ -783,7 +786,7 @@ try {
   const yieldPreparation=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
   const checkpointStatus=document.createElement('output');checkpointStatus.id='checkpoint-status';checkpointStatus.hidden=true;
   checkpointStatus.setAttribute('role','status');checkpointStatus.setAttribute('aria-live','polite');checkpointStatus.setAttribute('aria-atomic','true');document.body.append(checkpointStatus);
-  let checkpointStatusTimer=null;
+  let checkpointStatusTimer=null,pondReflections=null;
   function showCheckpointStatus(message,failed=false){
     clearTimeout(checkpointStatusTimer);checkpointStatus.textContent=message;checkpointStatus.hidden=false;checkpointStatus.classList.toggle('is-error',failed);
     if(failed)checkpointStatusTimer=setTimeout(()=>{checkpointStatus.hidden=true;},8000);
@@ -858,6 +861,7 @@ try {
       interruptArrival();
       if(!walker.teleport(destination.point,destination.target,destination.aimHeight)){$('position').textContent='No clear access found at this checkpoint.';return false;}
       if(sectorPause)sectorPause.committed=true;
+      pondReflections?.arrive?.(camera.position,pondAppearanceKey(),prepareNearby);
       walking=false;marker.visible=false;$('stop').disabled=true;$('place').value=destination.id;
       $('position').textContent=`${destination.label} · Ready to walk${destination.textureFailures?' · Some textures unavailable':''}`;
       document.body.dataset.checkpoint=destination.id;return true;
@@ -1016,7 +1020,7 @@ try {
   appearance.setTimeOfDay($('light').value);
   const shinikeWater=assembly.root.getObjectByName('Shin-ike flat olive-gray water R97');
   const pondGlazing=createPondGlazingReflections(assembly.root);
-  const pondReflections=installShinikeReflections({scene,renderer,water:shinikeWater,onEnvironment:pondGlazing.setEnvironment,
+  pondReflections=installShinikeReflections({scene,renderer,sky,water:shinikeWater,onEnvironment:pondGlazing.setEnvironment,
     forestChunks:assembly.forestChunks,overlays:()=>[routeLine,marker,landmarkGroup,...pondGlazing.meshes]});
   const pondPosition=pondReflections.position,pondKeyState={};
   function pondAppearanceKey(){
@@ -1038,7 +1042,7 @@ try {
   };
   loadingStage('Preparing pond reflections…',7);
   try{
-    const prepared=await prepareShinikeForWalking({probe:pondReflections,water:shinikeWater,camera,scene,quality,detailChunks,textureStreaming,
+    const prepared=await prepareShinikeForWalking({probe:pondReflections,water:shinikeWater,camera,scene,quality,detailChunks,canopy,textureStreaming,
       waitForTextures:false,restoreView:prepareNearby,settle:()=>settleRenderer(renderer),getLights:compilationLights.getLights,getAppearanceKey:pondAppearanceKey});
     if(!prepared.prepared)pondGlazing.dispose();
     if(prepared.prepared&&pondGlazing.meshes.length)await compileSelectedVisuals(quality,scene,pondGlazing.meshes,camera,{batchSize:1,reuseRenderScene:true,includeHiddenRoots:true,getLights:compilationLights.getLights});

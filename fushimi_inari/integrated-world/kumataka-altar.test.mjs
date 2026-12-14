@@ -57,7 +57,15 @@ test('Shin-ike slope growth follows dry exposed collar triangles and preserves s
  const positions=surface.geometry.attributes.position.array.slice();
  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.52,9.8,12,8).translate(0,4.9,0),new THREE.MeshStandardMaterial());
  const report=buildShinikeBankLandscapeR97(root,features,{},{foliage:[trunk]},[],{water,terrainPositions});
- assert.equal(report.drawBatches,3);assert.ok(report.triangles<25000);
+ assert.equal(report.drawBatches,4);
+ assert.ok(report.triangles<25000);
+ assert.ok(report.growth.some(p=>p.back));
+ assert.ok(report.shore.triangles<7000);
+ assert.ok(report.shore.tufts>35&&report.shore.stones>20);
+ const fringe=root.getObjectByName('Shin-ike · sedges and mossy stones');
+ assert.ok(fringe.receiveShadow&&!fringe.castShadow);
+ assert.equal(fringe.geometry.index.count,report.shore.triangles*3);
+ assert.ok(fringe.geometry.attributes.position.array.every(Number.isFinite));
  assert.equal(report.trees.length,report.newColliders);
  assert.ok(report.cascades.length>45);
  const crowns=root.getObjectByName('Shin-ike bank mature crowns R97');

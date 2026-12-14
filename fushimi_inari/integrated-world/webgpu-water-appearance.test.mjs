@@ -48,13 +48,31 @@ test('native probe retains one generator and two alternating textures until disp
   getRenderTarget:()=>null,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,getClearColor:v=>v,getClearAlpha:()=>1,
   getViewport:v=>v,getScissor:v=>v,getScissorTest:()=>false,setClearColor(){},setRenderTarget(){},setViewport(){},setScissor(){},setScissorTest(){}};
  const water=new THREE.Mesh(new THREE.PlaneGeometry(5,5),createWaterAppearance({kind:'shinike'})),scene=new THREE.Scene();scene.environment=new THREE.Texture();const environment=scene.environment;scene.add(water);
- let time=0;const reflection=installShinikeReflections({renderer,scene,water,now:()=>time});
+ let centered=false,restores=0;
+ const sky={centerForCapture(point){
+  assert.equal(centered,false);assert.ok(Math.abs(point.y-.12)<1e-7);centered=true;
+  return ()=>{centered=false;restores++;};
+ }};
+ let time=0;const reflection=installShinikeReflections({renderer,scene,water,sky,now:()=>time});
  try{
-  const textures=[];for(const key of ['day','gold','night','day']){reflection.update(new Vector3(),key);time+=1000;reflection.update(new Vector3(),key);textures.push(water.material.envMap);}
+  const textures=[],nodes=[];
+  for(const key of ['day','gold','night','day']){
+   water.material.userData.waterAppearance.setMode(key);
+   reflection.update(new Vector3(),key);time+=1000;reflection.update(new Vector3(),key);
+   textures.push(water.material.envMap);nodes.push(water.material.envNode);
+   assert.equal(centered,false);
+   assert.equal(water.material.envNode.value,water.material.envMap);
+   assert.equal(water.material.envMapIntensity,key==='night'?1.86:1.15);
+  }
+  assert.equal(new Set(nodes).size,1);assert.equal(restores,4);
   assert.ok(environments.every(value=>value===environment));assert.equal(scene.environment,environment);
   assert.equal(reflection.stats.error,null);assert.equal(reflection.stats.captures,4);assert.equal(generators.size,1);assert.equal(targets.size,2);
   assert.equal(textures[0],textures[2]);assert.equal(textures[1],textures[3]);assert.notEqual(textures[0],textures[1]);assert.equal(releases,0);
-  reflection.dispose();assert.equal(releases,2);
+  THREE.PMREMGenerator.prototype.fromScene=()=>{throw new Error('No probe');};
+  reflection.update(new Vector3(),'unavailable');time+=1000;reflection.update(new Vector3(),'unavailable');
+  assert.equal(centered,false);assert.equal(restores,5);assert.equal(reflection.stats.error,'No probe');
+  assert.equal(scene.environment,environment);assert.equal(water.material.envNode.value,textures.at(-1));
+  reflection.dispose();assert.equal(releases,2);assert.equal(water.material.envNode,null);
  }finally{reflection.dispose();THREE.PMREMGenerator.prototype.fromScene=original;}
 });
 
@@ -105,4 +123,47 @@ test('Shin-ike does not capture during normal per-frame walking',{skip:!['180','
  time+=299;reflection.update(position,'day');assert.equal(captures,0);
  time+=1;reflection.update(position,'day');assert.equal(captures,1);
  reflection.dispose();
+});
+
+test('the reflected tree line encloses translated and rotated water with 2.4 metres of bank clearance',{skip:REVISION!=='187'},async()=>{
+ const {pondProbeHull}=await import('./webgpu-shinike-reflections.mjs');
+ const water=new Mesh(new PlaneGeometry(35,57).rotateX(-Math.PI/2));
+ water.rotation.y=.35;water.position.set(550,65,-100);water.updateMatrixWorld();
+ const center=water.position.clone();center.y+=.12;
+ const {nx,nz,distance}=pondProbeHull(water,center);
+ const p=water.geometry.attributes.position,v=new Vector3();
+ for(let k=0;k<4;k++){
+  let nearest=Infinity;
+  for(let i=0;i<p.count;i++){
+   v.fromBufferAttribute(p,i).applyMatrix4(water.matrixWorld).sub(center);
+   nearest=Math.min(nearest,(distance[k]-v.x*nx[k]-v.z*nz[k])/Math.hypot(nx[k],nz[k]));
+  }
+  assert.ok(Math.abs(nearest-2.4)<1e-6);
+ }
+ water.geometry.dispose();water.material.dispose();
+});
+
+test('a prepared checkpoint warms the pond on arrival once, distant destinations and later idle frames do not recapture',{skip:REVISION!=='187'},async()=>{
+ const {createWaterAppearance}=await import('./webgpu-water-appearance.mjs');
+ const {installShinikeReflections}=await import('./webgpu-shinike-reflections.mjs');
+ const water=new Mesh(new PlaneGeometry(50,30),createWaterAppearance({kind:'shinike'}));
+ let time=0;
+ const events=[],select=()=>events.push('select');
+ const probe=installShinikeReflections({water,now:()=>time},()=>{
+  events.push('capture');
+  return {texture:{},dispose(){}};
+ });
+ const nearby=new Vector3(5,1,1);
+ assert.equal(probe.arrive(nearby,'day',select),false);
+ await probe.prepare();events.length=0;
+ assert.equal(probe.arrive(new Vector3(200,2,0),'day',select),false);
+ assert.equal(probe.arrive(nearby,'day',select),true);
+ assert.equal(probe.arrive(nearby,'day',select),false);
+ probe.update(nearby,'day');time=1500;probe.update(nearby,'day');
+ assert.deepEqual(events,['select','capture']);
+ assert.equal(probe.arrive(nearby,'gold',select),true);
+ probe.dispose();
+ assert.equal(probe.arrive(nearby,'night',select),false);
+ assert.deepEqual(events,['select','capture','select','capture']);
+ water.geometry.dispose();water.material.dispose();
 });

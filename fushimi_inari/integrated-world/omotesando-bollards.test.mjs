@@ -22,3 +22,21 @@ test('columns seat on sloping ground, retain unrelated scene work, and do not du
   root.updateWorldMatrix(true,true);const box=new THREE.Box3().setFromObject(root.children[1]);assert.ok(Number.isFinite(box.min.y)&&Number.isFinite(box.max.y));
   assert.throws(()=>buildOmotesandoBollards(new THREE.Group(),features,{height:()=>NaN},materials,[]),/Nonfinite/);
 });
+
+test('the avenue shares one warm diffuser and resets to daytime without local light objects',()=>{
+ const root=new THREE.Group();
+ const report=buildOmotesandoBollards(root,features,{height:()=>39},{entryStoneMat:new THREE.MeshStandardMaterial()},[]);
+ const diffusers=new Set();
+ root.traverse(o=>{
+  assert.ok(!o.isLight);
+  if(o.material?.emissive?.getHex()===0xb9c8a2)diffusers.add(o.material);
+ });
+ assert.equal(diffusers.size,1);assert.equal(report.lights.length,report.count);
+ const [diffuser]=diffusers;
+ const day=diffuser.emissiveIntensity;
+ report.setMode('gold');const dusk=diffuser.emissiveIntensity;
+ report.setMode('night');
+ assert.ok(diffuser.emissiveIntensity>dusk&&dusk>day);
+ assert.equal(diffuser.emissive.getHex(),0xffb768);
+ report.setMode('day');assert.equal(diffuser.emissiveIntensity,day);assert.equal(diffuser.emissive.getHex(),0xb9c8a2);
+});

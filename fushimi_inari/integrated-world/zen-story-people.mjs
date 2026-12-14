@@ -106,8 +106,7 @@ export function createAkiConversation(onAction=()=>{}){
 
 export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=()=>{},document:doc=globalThis.document}){
  const group=new THREE.Group();group.name='Aki · fictional fellow traveler';group.userData.zenMoment='aki';assembly.root.add(group);
- const clear=storyClearance(assembly);
- const sites=planZenStorySites(assembly,clear),interactionRoots=[],ownedMaterials=new Set(),skeletons=new Set(),conversation=createAkiConversation(onAction);
+ const sites=planZenStorySites(assembly),interactionRoots=[],ownedMaterials=new Set(),skeletons=new Set(),conversation=createAkiConversation(onAction);
  let fieldChoices=[],opener=null,placed=null,light='day',passed=false;
  function syncJourney(state){
   conversation.seedJourney(state);
@@ -163,7 +162,7 @@ export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=
    if(!o.isMesh||!o.visible)return;
    stats.batches++;stats.triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;o.frustumCulled=false;
   });
-  if(person.idle)motion=animateAki(group,model,person.idle,assembly,clear);
+  if(person.idle)motion=animateAki(group,model,person.idle,assembly);
   stats.loadedModels=1;stats.storyPeople=sites[stage]?1:0;
  }).catch(error=>{stats.loadError=error.message;});
  return {group,interactionRoots,stats,ready,get active(){return !!dialog?.open;},update(dt,now,{blocked:hold=false,light:timeOfDay='day'}={}){

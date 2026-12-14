@@ -9,7 +9,9 @@ import {preservedForestLOD} from './forest-lod.mjs';
 
 const box=(a,b)=>new THREE.Box3(new THREE.Vector3(...a),new THREE.Vector3(...b));
 const crown=()=>box([-2,8,-2],[2,12,2]);
-function texelAt(effect,x,z){
+function texelAt(effect,qx,qz){
+  const m=leafPlane(new THREE.Vector3(...LIGHT_PRESETS[effect.stats.mode].offset).normalize());
+  const x=qx*m.x+qz*m.y,z=qx*m.y+qz*m.z;
   const {bounds}=effect.stats,{data,width}=effect.texture.image;
   const ix=Math.min(width-1,Math.max(0,Math.floor((x-bounds.xmin)/(bounds.xmax-bounds.xmin)*width)));
   const iz=Math.min(width-1,Math.max(0,Math.floor((z-bounds.zmin)/(bounds.zmax-bounds.zmin)*width)));
@@ -84,7 +86,7 @@ test('single deterministic atlas carries bounded real crown coverage, roof heigh
   assert.ok(canopy[0]>240);assert.ok(canopy[1]>0);assert.ok(roof[2]>0);assert.ok(roof[2]<canopy[1]);
   const {data}=a.texture.image,alphas=Array.from({length:data.length/4},(_,i)=>data[i*4+3]);
   assert.ok(alphas.includes(0));assert.ok(alphas.includes(255));assert.ok(alphas.some(n=>n>0&&n<255));
-  const edge=texelAt(a,a.stats.bounds.xmin,a.stats.bounds.zmin);assert.equal(edge[0],0);
+  assert.equal(data[0],0);
   assert.equal(a.stats.extraDraws,0);assert.equal(a.stats.extraLights,0);
   a.dispose();b.dispose();
 });
@@ -124,8 +126,19 @@ test('golden canopy projection follows the same solar direction as the visible d
  const canopy=crown(),effect=installPrecinctLeafLight({canopies:[canopy]},{mode:'gold'});
  try{
   const [x,y,z]=LIGHT_PRESETS.gold.offset,sx=x/y,sz=z/y;
-  assert.ok(Math.abs(effect.stats.bounds.xmin-(canopy.min.x-Math.max(sx*canopy.min.y,sx*canopy.max.y)-1))<1e-10);
-  assert.ok(Math.abs(effect.stats.bounds.zmax-(canopy.max.z-Math.min(sz*canopy.min.y,sz*canopy.max.y)+1))<1e-10);
+  const {bounds}=effect.stats;
+  // A 4 m tall crown must not use a 60 m wide patch at grazing incidence.
+  assert.ok(bounds.xmax-bounds.xmin<10&&bounds.zmax-bounds.zmin<10);
+  const u=-sx*10,v=-sz*10;
+  assert.ok(texelAt(effect,u,v)[0]>245);
+  assert.ok(texelAt(effect,u+12,v-12*35/65)[0]>160);
+  assert.equal(texelAt(effect,u+12,v+7)[0],0);
+  // A second distant tree keeps that off-axis point inside the atlas.
+  const other=crown().translate(new THREE.Vector3(18,0,11));
+  const field=installPrecinctLeafLight({canopies:[canopy,other],roofs:[canopy]},{mode:'gold'});
+  assert.deepEqual(texelAt(field,u+12,v+7).slice(0,3),[0,0,0]);
+  assert.ok(texelAt(field,u,v)[2]>0);
+  field.dispose();
   assert.equal(effect.stats.extraLights,0);assert.equal(effect.stats.extraDraws,0);assert.equal(effect.stats.sourceBytes,65536);
  }finally{effect.dispose();}
 });

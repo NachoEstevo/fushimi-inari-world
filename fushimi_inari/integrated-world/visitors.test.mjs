@@ -52,6 +52,26 @@ test('an incomplete visitor rig fails closed instead of crashing the frame loop'
  }finally{visitors?.dispose();console.warn=previousWarn;GLTFLoader.prototype.loadAsync=previousLoad;globalThis.document=previousDocument;}
 });
 
+test('precinct walkers keep their pause and pace as the player runs past or stands ahead',async t=>{
+ const previousDocument=globalThis.document,previousLoad=GLTFLoader.prototype.loadAsync;
+ globalThis.document={body:{dataset:{}}};
+ GLTFLoader.prototype.loadAsync=loadVisitor;
+ t.after(()=>{GLTFLoader.prototype.loadAsync=previousLoad;globalThis.document=previousDocument;});
+ const assembly={root:new THREE.Group(),colliders:[],walkHeight:()=>0,isWalkable:()=>true,
+  surfaces:{segments:[{id:'path',a:[0,0,0],b:[7,0,0],distance:0,width:4,kind:'path'}]},spatial:{byId:{romon:{target:[0,0,0]}}}};
+ const visitors=installVisitors(assembly);
+ t.after(()=>visitors.dispose());
+ await visitors.ready;
+ const [p]=visitors.people,start=p.root.position.clone(),camera={position:new THREE.Vector3()};
+ for(let i=0;i<20;i++){
+  camera.position.set(4-i*.25,1.7,start.z);visitors.update(camera,i*.05);
+  assert.ok(p.root.position.equals(start));
+ }
+ camera.position.set(.6,1.7,start.z);
+ for(let i=20;i<60;i++)visitors.update(camera,i*.05);
+ assert.ok(p.state.x>camera.position.x&&p.state.z===start.z);
+});
+
 test('precinct walkers use the nearer lantern on the face visible from each path',async()=>{
  const previousDocument=globalThis.document,previousLoad=GLTFLoader.prototype.loadAsync;
  globalThis.document={body:{dataset:{}}};

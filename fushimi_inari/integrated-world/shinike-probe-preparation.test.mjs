@@ -12,6 +12,7 @@ function fixture(failure){
  const args={camera,water,scene,quality,now:()=>1000,
   textureStreaming:{async prepareAt(position){assert.deepEqual(position,pondPosition);step('textures');residency.texture='ready';}},
   detailChunks:{update(view,time,scale,force){assert.notEqual(view,camera);assert.deepEqual(view.position,pondPosition);assert.equal(time,1);assert.equal(scale,1.25);assert.equal(force,true);residency.near='pond';step('admit');}},
+  canopy:{update(view){assert.notEqual(view,camera);assert.deepEqual(view.position,pondPosition);step('canopy');}},
   getAppearanceKey:()=>residency.texture,probe:{get position(){return pondPosition.clone();},async prepare({settle,appearanceKey}){assert.equal(appearanceKey,'ready');assert.equal(residency.near,'pond');step('capture');await settle();return {prepared:true,captures:2,error:null};}},
   async compile(q,s,roots,view,options){assert.equal(q,quality);assert.equal(s,scene);assert.deepEqual(roots,[water]);assert.equal(view,camera);assert.equal(options.includeHiddenRoots,true);step('receiver');},
   async settle(){step('settle');},restoreView(){residency.near='station';events.push('restore');}};
@@ -22,11 +23,11 @@ function fixture(failure){
 test('welcome prepares complete pond scenery and the reflected receiver while preserving the player camera',async()=>{
  const f=fixture(),result=await prepareShinikeForWalking(f.args);
  assert.equal(result.prepared,true);assert.equal(result.captures,2);
- assert.deepEqual(f.events,['textures','admit','capture','settle','receiver','settle','restore']);f.restored();
+ assert.deepEqual(f.events,['textures','admit','canopy','capture','settle','receiver','settle','restore']);f.restored();
 });
 
 test('every failed pond preparation stage restores walking residency and propagates its original error',async()=>{
- for(const stage of ['textures','admit','capture','receiver','settle']){
+ for(const stage of ['textures','admit','canopy','capture','receiver','settle']){
   const f=fixture(stage);await assert.rejects(prepareShinikeForWalking(f.args),error=>error===f.error);f.restored();
  }
 });
@@ -48,7 +49,7 @@ test('station startup warms both pond targets without fetching distant images or
  f.args.probe.prepare=async({settle,appearanceKey})=>{assert.equal(appearanceKey,undefined);f.events.push('capture');await settle();return {prepared:true,captures:2,error:null};};
  const result=await prepareShinikeForWalking(f.args);
  assert.equal(result.prepared,true);assert.equal(result.captures,2);assert.equal(keyRequested,false);
- assert.deepEqual(f.events,['admit','capture','settle','receiver','settle','restore']);f.restored();
+ assert.deepEqual(f.events,['admit','canopy','capture','settle','receiver','settle','restore']);f.restored();
 });
 
 test('unkeyed station warmup refreshes the real retained pond after nearby image residency changes',async()=>{

@@ -54,7 +54,7 @@ export function poseWalkingVisitor(p,dt,distance){
  // player, keep the same planted foot through stops, slopes and turns.
  // Acquire the close pose as the feet pass one another. Keep it when
  // moving away to avoid switching gaits halfway through a step.
- if(p.steps||p.aside||distance<12&&((p.gait??0)<.02||Math.abs(Math.cos(s.phase))<.15)){
+ if(p.steps||distance<12&&((p.gait??0)<.02||Math.abs(Math.cos(s.phase))<.15)){
   p.steps=plantVisitorSteps(p,dt,Math.PI/(2*cadence));
  }
  p.gait=MathUtils.damp(p.gait??0,s.travel>0?1:0,9,dt);
@@ -91,10 +91,12 @@ export function poseVisitorGait(rig,phase,weight,cadence=gaitRadiansPerMeter,ste
  }
  body.position.y+=(height-body.position.y)*load;
  if(rig.Torso){
-  const twist=stride*.083*weight;
+  const twist=stride*.083*weight,lean=-.022*sway*load;
   rig.Torso.bone.rotateX(.068*weight);rig.Head.bone.rotateX(-.02*weight);
-  rig.Torso.bone.rotateY(twist);rig.Torso.bone.rotateZ(-.022*sway*load);
+  rig.Torso.bone.rotateY(twist);rig.Torso.bone.rotateZ(lean);
+  // Keep the eyes nearly level as weight transfers onto the other foot.
   rig.Head.bone.rotateY(-twist*.82);
+  rig.Head.bone.rotateZ(-lean*.68);
  }
  for(let i=0;i<2;i++){
   const {hip,knee,foot,arm,lateral}=legs[i];

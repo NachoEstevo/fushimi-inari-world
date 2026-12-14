@@ -5,6 +5,7 @@ import {Vector3,AnimationMixer,Quaternion,Group,Box3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {bindVisitorRig,resetVisitorRig,captureVisitorPose,poseVisitorGait,setVisitorStride} from './visitor-rig.mjs';
 import {gaitRadiansPerMeter} from './visitor-navigation.mjs';
+import {bindPersonPresence} from './person-presence.mjs';
 for(const name of ['Casual_Male','Casual_Female','Kimono_Female'])test(`${name}: loaded joints and actual skinned vertices alternate during walking`,async()=>{
  const b=fs.readFileSync(new URL(`../assets/models/visitors/${name}.glb`,import.meta.url));
  const asset=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
@@ -29,6 +30,22 @@ for(const name of ['Casual_Male','Casual_Female','Kimono_Female'])test(`${name}:
   for(const name of ['UpperArm.L','UpperArm.R','UpperLeg.L','UpperLeg.R','Head'])assert.ok(rig[name].bone.quaternion.toArray().every((v,i)=>Math.abs(v-expected[name].bone.quaternion.toArray()[i])<1e-6),`base pose diverged on frame ${frame}: ${name}`);
   poseVisitorGait(rig,frame*.15,frame<120||frame>240?1:0);
  }
+});
+
+test('the head stays steadier than the shoulders as weight shifts between feet',async()=>{
+ const b=fs.readFileSync(new URL('../assets/models/visitors/Casual_Male.glb',import.meta.url));
+ const {scene,animations}=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+ const mixer=new AnimationMixer(scene);mixer.clipAction(animations[0]).play();mixer.update(0);
+ const rig=bindPersonPresence(bindVisitorRig(scene),scene);
+ const roll=bone=>new Vector3(1,0,0).applyQuaternion(bone.getWorldQuaternion(new Quaternion())).y;
+ const lean=[];
+ for(const phase of [Math.PI/2,3*Math.PI/2]){
+  resetVisitorRig(rig);poseVisitorGait(rig,phase,1);
+  lean.push({shoulders:roll(rig.Torso.bone),head:roll(rig.Head.bone)});
+ }
+ const shoulders=Math.abs(lean[0].shoulders-lean[1].shoulders);
+ const head=Math.abs(lean[0].head-lean[1].head);
+ assert.ok(shoulders>.03&&head>0&&head<shoulders*.5);
 });
 
 test('the character-space solver reuses one quaternion workspace per rig',async()=>{

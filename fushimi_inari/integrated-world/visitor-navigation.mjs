@@ -1,5 +1,4 @@
 import {SpatialCollisionWorld} from './collision.mjs';
-import {yieldToWalker} from './visitor-yield.mjs';
 export const visitorRadius=.48;
 export const gaitRadiansPerMeter=7;
 export const lowerPrecinct=(x,z)=>x>=-160&&x<=120&&z>=-100&&z<=100;
@@ -162,7 +161,6 @@ export function planViewStop(route,landmark){
 
 export function moveVisitor(person,eye,dt,greeting){
  const s=person.state,stop=person.stop;
- if(yieldToWalker(person,dt,greeting))return;
  if(greeting!==null){
   s.travel=0;
   if(stop)stop.landing=null;
@@ -201,7 +199,7 @@ export function moveVisitor(person,eye,dt,greeting){
  stepVisitor(s,dt,person.blockers);
  if(s.pause<=0)person.looking=false;
  if(previous!==stop.index||s.target===previous||s.direction!==stop.direction)return;
- // Occasionally walk straight past, and leave room for an approaching player.
- if(++stop.visits%3===0||Math.hypot(s.x-eye.x,s.z-eye.z)<1.45)return;
+ // Walk straight past the display every third time.
+ if(++stop.visits%3===0)return;
  stop.landing=(Math.ceil(s.phase/Math.PI-.5)+.5)*Math.PI;
 }

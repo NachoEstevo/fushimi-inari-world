@@ -30,6 +30,42 @@ export function createVisitorClothTexture(){
  texture.userData={meanLinear:mean/(size*size)};texture.needsUpdate=true;return texture;
 }
 
+// Work in the three shared portraits' rest coordinates before instancing.
+// Use the existing linear vertex colours, keeping eye ink, teeth, pins and
+// brows untouched. The face and the cloth still use their original shaders.
+function shadePortrait(geometry,bones,material){
+ const {color,position,skinIndex}=geometry.attributes;
+ if(!color)return;
+ const ramp=THREE.MathUtils.smoothstep;
+ for(let i=0;i<position.count;i++){
+  const bone=bones[skinIndex.getX(i)].name;
+  const x=Math.abs(position.getX(i)),y=position.getY(i),z=position.getZ(i);
+  let r=color.getX(i),g=color.getY(i),b=color.getZ(i);
+  if(material==='Skin'){
+   if(bone!=='Face'||z<.05||r<.32)continue;
+   const cheek=Math.exp(-(((x-.13)/.071)**2+((y-2.247)/.05)**2));
+   const hairline=ramp(y,2.34,2.43)*(.13+.12*ramp(x,.09,.2));
+   const side=ramp(x,.145,.235);
+   r*=1.04+cheek*.12-hairline;
+   g*=1.02-cheek*.124-side*.079-hairline;
+   b*=1.01-cheek*.073-side*.047-hairline*.78;
+  }else if(material==='Hair'){
+   // Soft lighter band across the curved locks, broken at the parting.
+   const fall=y+Math.sin(x*23+z*7)*.018;
+   const sheen=Math.exp(-(((fall-2.54)/.05)**2));
+   const value=.79+.19*ramp(y,2.1,2.46)+.16*sheen;
+   r*=value;g*=value;b*=value+.049*sheen;
+  }else{
+   if(bone!=='Torso'&&bone!=='Abdomen'&&bone!=='Hips')continue;
+   const underChin=(1-ramp(x,.044,.247))*ramp(y,1.79,2.03);
+   const seam=ramp(x,.18,.31)*ramp(y,1.33,1.6)*(1-ramp(y,1.78,1.91));
+   const occlusion=.21*underChin+.18*seam;
+   r*=1-occlusion;g*=1-.94*occlusion;b*=1-.79*occlusion;
+  }
+  color.setXYZ(i,Math.min(1,r),Math.min(1,g),Math.min(1,b));
+ }
+}
+
 // Prepare once before SkeletonUtils clones the pedestrian instances. Preserve
 // shoulders and hand size; shorten only the upper/forearm lengths in bind space
 // and in all exported position tracks. No correction runs in the frame loop.
@@ -56,7 +92,8 @@ export function prepareVisitorTemplate(asset,{clothTexture,armFactor=.85}={}){
     firstArm=i;break;
    }
   }
-  if(apparel||firstArm>=0){
+  const portrait=mesh.material.name==='Hair'||mesh.material.name==='Skin';
+  if(apparel||portrait||firstArm>=0){
    const geometry=original.clone(),position=geometry.attributes.position;
    if(firstArm>=0){
     const transforms=bones.map(bone=>{
@@ -87,6 +124,7 @@ export function prepareVisitorTemplate(asset,{clothTexture,armFactor=.85}={}){
     }
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
    }
+   if(apparel||portrait)shadePortrait(geometry,bones,mesh.material.name);
    mesh.geometry=geometry;ownedGeometries.add(geometry);
   }
   skeletons.add(mesh.skeleton);

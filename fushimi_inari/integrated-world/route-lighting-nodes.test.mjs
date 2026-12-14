@@ -30,3 +30,15 @@ test('Neutral-calibrated exposures keep night readable without lighting it as da
  assert.ok(day.sun/day.fill<2.15/1.55,'daylight sun-to-fill ratio is softened for unclipped plaster and paving');
  assert.ok((night.sun+night.fill)*night.exposure<(day.sun+day.fill)*day.exposure*.6,'night remains far below daylight output');
 });
+
+test('evening spill at a low column uses an existing slot below full lantern power',()=>{
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),post=[0,.8,0],lantern=[2,.8,0];
+ const route=Array.from({length:90},(_,i)=>[60+i,0,0]);
+ const lighting=installRouteLighting(scene,route,()=>0,{bollardEmitters:[post],extraEmitters:[lantern]});
+ const lights=scene.children.filter(o=>o.isPointLight);
+ camera.position.set(1,1.65,0);lighting.setMode('night');lighting.update(camera,1);
+ const at=xyz=>lights.find(o=>o.position.equals(new THREE.Vector3(...xyz)))?.intensity;
+ assert.equal(lights.length,3);assert.ok(at(post)>0&&at(post)<at(lantern)*.3);
+ lighting.setMode('day');lighting.update(camera,1);
+ assert.ok(lights.every(light=>light.intensity===0&&!light.castShadow));
+});
