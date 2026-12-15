@@ -16,4 +16,5 @@ The spring soundscape is an interpretation, not an on-site acoustic survey.
 
 Breeze and occasional small chimes are synthesized. Chime placement by tea
 houses is interpretive; no claim is made that those shops have wind chimes.
-The original interaction bell, water and footsteps remain available.
+The shrine and conversation sounds are described in
+[Encounters](encounters/CREDITS.md).

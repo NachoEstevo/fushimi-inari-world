@@ -137,7 +137,7 @@ export function ladleInteraction(ladle,active,callbacks){
   water.draw(t,still);
  }
  return {
-  title:'Temizu · water ladle',focus,
+  title:'Temizu · water ladle',cue:'ladle',focus,
   prompt:'Lift and pour water · '+(dark?'dark':'light')+' handle',
   description:'Lift the ladle, pour gently and return it to its rest. The basin is for purification, not drinking directly from the ladle.',
   actions:[{label:'Lift and pour water',run(){

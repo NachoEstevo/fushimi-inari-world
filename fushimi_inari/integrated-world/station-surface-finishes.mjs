@@ -22,9 +22,7 @@ export function createStationSurfaceFinishes(station,bindings){
    if(!baked)material.aoMap=deck?textures.contact:maps.roughnessMap;
    material.aoMapIntensity=1;
    material.emissiveIntensity=0;material.envMapIntensity=deck?.35:.3;
-   // Albedo maps are neutral modulation, not a second grey paint layer.
-   const wallTint=base.map?(base.userData.stationMaterialStudy==='stone'?.77:.66):1;
-   material.color.multiplyScalar(deck?1.06:1.04*wallTint);
+   // Same paint in both tiers. Only the encoding and relief change.
    materials.set(base,material);
   }
   const sourceGeometry=mesh.geometry;

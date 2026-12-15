@@ -6,12 +6,12 @@ import {platformChairs,wallX,wallYaw,posterZ,gateHeader,mountPlatformPrints} fro
 export {KEIHAN_POSTER_CONTENT} from './keihan-station-posters.mjs';
 import {keihanCab} from './keihan-cab.mjs';
 import {carriageFinish,carriageFinishMaterial} from './keihan-train-finishes.mjs';
-import {carriageWindow,carriageSide,detailKeihanCar,detailKeihanDoor,keihanServiceMaterial} from './keihan-train-detail.mjs';
+import {boardingWindowTrim,carriageWindow,carriageSide,detailKeihanCar,detailKeihanDoor,keihanServiceMaterial} from './keihan-train-detail.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {createKeihanStationSpec} from './keihan-station-spec.mjs?v=recorded-immersion-8';
 import {stationSleepers,undercarriage} from './keihan-undercarriage.mjs';
 import {warningRuns,warningTileUV} from './station-tactile-detail.mjs';
-import {stationCanopy,section,shadeLacquer} from './keihan-platform-canopy.mjs';
+import {stationCanopy,shadeLacquer} from './keihan-platform-canopy.mjs';
 import {lightPlatform} from './keihan-platform-light.mjs';
 import {keihanRampMaterial} from './keihan-ramp-material.mjs';
 
@@ -40,7 +40,7 @@ export function buildKeihanStation(root,materials,features,surfaces,options={}){
  const previous=root.getObjectByName(NAME);if(previous)return previous.userData.api;
  const spec=options.spec??createKeihanStationSpec(features,surfaces);if(!spec)return {built:false,builtIds:[],reason:'Keihan mapped gate/platform contract unavailable'};
  const group=new THREE.Group();group.name=NAME;
- const p={floor:new THREE.MeshStandardMaterial({color:'#777b79',roughness:.98}),stone:new THREE.MeshStandardMaterial({color:'#b7b6ac',roughness:.94}),dark:new THREE.MeshStandardMaterial({color:'#27323a',roughness:.78}),red:new THREE.MeshStandardMaterial({color:'#c03220',roughness:.55}),cream:new THREE.MeshStandardMaterial({color:'#e6e3d6',roughness:.91}),metal:new THREE.MeshStandardMaterial({color:'#9aa3a5',metalness:.5,roughness:.4}),yellow:new THREE.MeshStandardMaterial({color:'#d7ae35',roughness:.85}),green:new THREE.MeshStandardMaterial({color:'#245b4b',roughness:.63}),seat:carriageFinishMaterial(),wood:new THREE.MeshStandardMaterial({color:'#706049',roughness:.9}),glass:new THREE.MeshStandardMaterial({color:'#aec1be',transparent:true,opacity:.12,depthWrite:false,roughness:.12,side:THREE.DoubleSide}),light:new THREE.MeshStandardMaterial({color:'#eee9da',emissive:'#f6e3b8',emissiveIntensity:.35})};
+ const p={floor:new THREE.MeshStandardMaterial({color:'#777b79',roughness:.98}),stone:new THREE.MeshStandardMaterial({color:'#b7b6ac',roughness:.94}),dark:new THREE.MeshStandardMaterial({color:'#27323a',roughness:.78}),red:new THREE.MeshStandardMaterial({color:'#c03220',roughness:.55}),cream:new THREE.MeshStandardMaterial({color:'#e6e3d6',roughness:.91}),metal:new THREE.MeshStandardMaterial({color:'#9aa3a5',metalness:.5,roughness:.4}),yellow:new THREE.MeshStandardMaterial({color:'#d7ae35',roughness:.85}),green:new THREE.MeshStandardMaterial({color:'#245b4b',roughness:.63}),seat:carriageFinishMaterial(),glass:new THREE.MeshStandardMaterial({color:'#aec1be',transparent:true,opacity:.12,depthWrite:false,roughness:.12,side:THREE.DoubleSide}),light:new THREE.MeshStandardMaterial({color:'#eee9da',emissive:'#f6e3b8',emissiveIntensity:.35})};
  p.glass.alphaMap=p.seat.map;
  p.wallBand=new THREE.MeshStandardMaterial({color:'#66707c',roughness:.9,emissive:'#66707c',emissiveIntensity:.035});
  // Separate surface ownership before batching: train shells, seats, roof beams
@@ -100,7 +100,6 @@ export function buildKeihanStation(root,materials,features,surfaces,options={}){
  // walking ramp is west of these posts; no flat slab hides its slope.
  box(5.5,.26,20.1,-302.55,spec.publicExit.position[1]+3.4,-142.22,p.dark);
  for(let z=-150.7;z<=-132.4;z+=1.35){parts.beam([-300.48,rampY(-300.48,z),z],[-300.48,spec.publicExit.position[1]+3.27,z],.095,p.red,.095,8);box(5.3,.075,.075,-302.55,spec.publicExit.position[1]+3.24,z,p.red);collider(-300.48,z,.20,.20,0,rampY(-300.48,z),spec.publicExit.position[1]+3.3,'keihan-entry-column');}
- for(let x=-305.18;x<=-300.4;x+=.25)section(parts,p.wood,.045,.035,19.7,x,spec.publicExit.position[1]+3.24,-142.22);
  // Retain mapped shop/office envelope west of the public exit. Its south
  // shutter and fascia are visible from the user's October2024 Street View.
  const shopFloor=spec.gate.rampFoot[1];box(3.77,2.65,9.84,-307.568,shopFloor+1.325,-137.235,p.dark);
@@ -109,7 +108,13 @@ export function buildKeihanStation(root,materials,features,surfaces,options={}){
  for(let y=shopFloor+.5;y<=shopFloor+2.05;y+=.12)box(3.38,.015,.035,-307.568,y,-132.258,p.metal);
  label('SENBONINARI  千本いなり',2.761,.395,[-307.29,shopFloor+2.32,-132.24],0,undefined,drawStationShutter);
  label('KEIHAN  京阪電車  伏見稲荷駅',4.89,.705,[-302.8,spec.publicExit.position[1]+3.103,-132.13],0,undefined,drawStationFascia);
- for(const x of [-305.0,-303.4,-301.8]){box(.40,.87,1.45,x,spec.platformFloor+.435,-151.45,p.metal);box(.39,.07,1.45,x,spec.platformFloor+.90,-151.45,p.dark);box(.26,.035,.26,x,spec.platformFloor+.955,-151.10,p.green);collider(x,-151.45,.4,1.45,0,spec.platformFloor,spec.platformFloor+.96,'keihan-fare-gate');}
+ for(const x of [-305.0,-303.4,-301.8]){
+  box(.40,.87,1.45,x,spec.platformFloor+.435,-151.45,p.metal);
+  box(.39,.07,1.45,x,spec.platformFloor+.90,-151.45,p.dark);
+  // The reader plinth shares the casing finish, keeping the green enamel on the cars.
+  box(.26,.035,.26,x,spec.platformFloor+.955,-151.10,p.dark);
+  collider(x,-151.45,.4,1.45,0,spec.platformFloor,spec.platformFloor+.96,'keihan-fare-gate');
+ }
  const exitSignZ=posterZ[1],exitSignX=wallX(exitSignZ)-.238;
  const exitCase=new THREE.BoxGeometry(2.311,.435,.095).rotateY(wallYaw);
  parts.put(exitCase.translate(exitSignX+.052,spec.platformFloor+2.702,exitSignZ),p.dark);
@@ -146,23 +151,24 @@ export function buildKeihanStation(root,materials,features,surfaces,options={}){
  const destination=keihanServiceMaterial(),trainPalette={...p,service:destination};labels.push(destination);
  for(const [carIndex,center]of spec.train.carCenters.entries()){
   const {carWidth:W,carLength:L}=spec.train,selectedCar=carIndex===spec.train.selectedCar;
+  const cabin=selectedCar?p.cream:null,doorPanel=selectedCar?p.dark:null;
   trainParts.box(W,.16,L,0,-.08,center,p.floor);trainParts.box(W,.15,L,0,2.98,center,p.cream);trainParts.box(2.0,.27,L-1,0,3.18,center,p.metal);
   for(const end of [-1,1]){if(end===1&&carIndex===spec.train.carCenters.length-1)continue;trainParts.box(W,2.95,.12,0,1.45,center+end*L/2,p.cream);trainParts.box(.80,1.9,.025,0,1.13,center+end*(L/2+.065),p.dark);}
   for(const side of [-1,1]){
-   carriageSide(trainParts,.075,.35,L,side*W/2,2.775,center,p.green);
+   carriageSide(trainParts,.075,.35,L,side*W/2,2.775,center,p.green,false,cabin);
    const boundaries=[-L/2,...spec.train.doorOffsets.flatMap(v=>[v-.65,v+.65]),L/2];
    for(let i=0;i<boundaries.length-1;i+=2){const lo=boundaries[i],hi=boundaries[i+1],span=hi-lo,mid=(lo+hi)/2;
     carriageSide(trainParts,.075,1.08,span,side*W/2,.54,center+mid,p.cream,selectedCar);
     const belt=new THREE.PlaneGeometry(span-.01,.080).rotateY(side*Math.PI/2);
     carriageFinish(trainParts,p.seat,'grip',belt.translate(side*(W/2+.071),1.029,center+mid));
-    carriageSide(trainParts,.075,.22,span,side*W/2,1.19,center+mid,p.green,selectedCar);
-    carriageSide(trainParts,.075,.21,span,side*W/2,2.50,center+mid,p.green,selectedCar);
+    carriageSide(trainParts,.075,.22,span,side*W/2,1.19,center+mid,p.green,selectedCar,cabin);
+    carriageSide(trainParts,.075,.21,span,side*W/2,2.50,center+mid,p.green,selectedCar,cabin);
     for(const edge of [lo+.04,hi-.04])carriageSide(trainParts,.08,1.10,.08,side*W/2,1.85,center+edge,p.dark,true);
     const a=selectedCar&&lo>-L/2 ? .609 : 0,b=selectedCar&&hi<L/2 ? .609 : 0;
     carriageWindow(trainParts,side,side*W/2,1.85,center+mid+(a-b)*.5,Math.max(.04,span-.16-a-b),1.1,p.glass);
     // Bucket seats and end partitions are built by detailKeihanCar.
    }
-   for(const v of spec.train.doorOffsets)carriageSide(trainParts,.075,.21,1.30,side*W/2,2.50,center+v,p.green);
+   for(const v of spec.train.doorOffsets)carriageSide(trainParts,.075,.21,1.30,side*W/2,2.50,center+v,p.green,false,cabin);
    for(const [doorIndex,v]of spec.train.doorOffsets.entries())for(const half of [-1,1]){
     const selected=selectedCar&&doorIndex===spec.train.selectedDoor&&side===1,leaf=new THREE.Group();leaf.name=`Keihan car ${carIndex+1} door ${doorIndex+1} ${side} ${half}`;leaf.position.set(side*(W/2+.01),0,center+v+half*.325);
     const lp=selected?staticParts(leaf):trainParts;
@@ -182,13 +188,16 @@ export function buildKeihanStation(root,materials,features,surfaces,options={}){
      }
     }
     carriageSide(lp,.06,1.08,.648,dx,.54,dz,p.cream,selectedCar);
-    carriageSide(lp,.06,.14,.64,dx,1.15,dz,p.green,selectedCar);
-    carriageSide(lp,.06,.30,.64,dx,2.25,dz,p.green,selectedCar);
-    for(const edge of [-1,1])carriageSide(lp,.06,.88,.085,dx,1.66,dz+edge*.2775,p.green,selectedCar);
+    carriageSide(lp,.06,.14,.64,dx,1.15,dz,p.green,selectedCar,doorPanel);
+    carriageSide(lp,.06,.30,.64,dx,2.25,dz,p.green,selectedCar,doorPanel);
+    for(const edge of [-1,1])carriageSide(lp,.06,.88,.085,dx,1.66,dz+edge*.2775,p.green,selectedCar,doorPanel);
     carriageWindow(lp,side,dx,1.66,dz,.47,.88,p.glass);
     lb(.075,.045,.64,0,.025,0,p.yellow);
     if(selectedCar)detailKeihanDoor(lb,p,side,half);
-    if(selected){lp.flush();trainGroup.add(leaf);doors.push({leaf,base:leaf.position.z,half});}
+    if(selectedCar&&doorIndex===spec.train.selectedDoor)boardingWindowTrim(lp,p.seat,dx,dz,selected?[-1,1]:[-side]);
+    if(selected){
+     lp.flush();trainGroup.add(leaf);doors.push({leaf,base:leaf.position.z,half});
+    }
    }
   }
   detailKeihanCar(trainParts,spec,trainPalette,carIndex,center);

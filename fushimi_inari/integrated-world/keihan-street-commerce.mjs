@@ -1,4 +1,6 @@
 import {buildCabinets,compactDisplay,streetMachines} from './vending-cabinets.mjs';
+import {coaster} from './keihan-dessert-counter.mjs';
+import {paintSauces,sauceBottles} from './keihan-grill-counter.mjs';
 import {drawFoodFinish,foodUV,servingCaddy} from './keihan-food-finish.mjs';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -40,6 +42,7 @@ function atlasTexture(){
  for(const [i,label]of ['焼きだんご','お茶  •  TEA','串焼き  •  GRILL','できたて'].entries()){c.fillText(label,768,157+i*85);c.fillStyle='#b99d6c';c.fillRect(553,197+i*85,430,2);c.fillStyle='#efe3bb';}
  c.fillStyle='#faf0da';c.fillRect(512,512,512,512);c.fillStyle='#51432e';c.font='bold 42px serif';c.fillText('本日のおすすめ',768,565);
  for(let i=0;i<3;i++){c.strokeStyle='#a97d45';c.lineWidth=4;c.beginPath();c.moveTo(565,650+i*105);c.lineTo(970,650+i*105);c.stroke();for(let j=0;j<4;j++){c.fillStyle=['#c8954f','#d9b46a','#7c9961'][i];c.beginPath();c.arc(620+j*86,640+i*105,24,0,Math.PI*2);c.fill();}}
+ paintSauces(c);
  drawFoodFinish(c);
  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
@@ -178,8 +181,9 @@ export function installKeihanStreetCommerce(assembly){
  for(const s of assembly.keihanFrontages?.storefronts??[]){
   if(!['senbei','soft-serve','grill'].includes(s.kind))continue;
   const a=s.points[s.edge],owner=new THREE.Group();owner.name=`Counter details ${s.id}`;owner.position.set(a[0],s.floor,a[2]);owner.rotation.y=s.yaw;owner.userData.detailRadius=32;group.add(owner);detailGroups.push(owner);
-  const b=geometryBatch(owner,palette),box=(w,h,d,u,y,v,key,color)=>b.box(w,h,d,u,y,-v,key,color);
-  const onCounter=s.kind==='grill'?1.04:1.235;
+  const b=geometryBatch(owner,s.kind==='soft-serve'?servingPalette:palette);
+  const box=(w,h,d,u,y,v,key,color)=>b.box(w,h,d,u,y,-v,key,color);
+  const onCounter=s.kind==='grill'?1.02:1.235;
   if(s.kind==='grill'){
    // On the two existing grills: three actual bamboo skewers each, with
    // individually rounded and lightly toasted dango resting on the bars.
@@ -203,7 +207,8 @@ export function installKeihanStreetCommerce(assembly){
     // Two legible servings per tray. The old blank upright block hid the cup
     // lip from pavement height. The storefront's own signs identify the shop.
     for(const [du,item] of [[-.12,j?'matcha':'tofu'],[.12,j?'tofu':'matcha']]){
-     appendStreetFood(b,'soft-serve',item,{position:[u+du,trayY,.30]});
+     b.put(coaster(item).translate(u+du,trayY,.30),'color');
+     appendStreetFood(b,'soft-serve',item,{position:[u+du,trayY+.016,.30]});
     }
    }
   }
@@ -213,9 +218,12 @@ export function installKeihanStreetCommerce(assembly){
   const side=.27;
   b.cylinder(.066,.055,.15,side,onCounter+.075,.36,'color','#533d2b');
   for(let i=0;i<7;i++)box(.009,.24,.009,side-.04+i*.012,onCounter+.18,-.36,'color','#cfb98e');
-  for(let i=0;i<3;i++){b.cylinder(.028,.031,.13,s.width-.27-i*.09,onCounter+.065,.36,'color',i?'#95542e':'#a53925',8);b.cylinder(.02,.02,.035,s.width-.27-i*.09,onCounter+.147,.36,'dark',undefined,8);}
+  sauceBottles(b,s.width,onCounter);
   for(let i=0;i<4;i++)b.cylinder(.045,.036,.045,s.width-.30,onCounter+.025+i*.035,.58,'white',undefined,8);
-  box(.014,.018,.13,.50,onCounter+.04,-.15,'metal');box(.014,.018,.13,.55,onCounter+.04,-.15,'metal');
+  for(const side of [-1,1]){
+   const arm=new THREE.BoxGeometry(.012,.018,.156).rotateY(-side*.159);
+   b.put(arm.translate(.519+side*.013,onCounter+.009,.175),'metal');
+  }
   // Printed menu hangs above head clearance, facing the public street.
   const menu=new THREE.PlaneGeometry(.50,.66);const uv=menu.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)*.5,.5+uv.getY(i)*.5);menu.rotateY(Math.PI);menu.translate(.45,s.kind==='grill'?1.62:1.80,-.025);b.put(menu,'print');
   for(const u of [s.width*.25,s.width*.5,s.width*.75]){box(.035,.38,.035,u,2.55,.11,'color','#714b30');const g=new THREE.SphereGeometry(.12,10,6);g.scale(1,1.32,1);g.translate(u,2.36,-.11);b.put(g,'color','#b94730');for(const y of [2.18,2.53])b.cylinder(.08,.08,.03,u,y,-.11,'dark',undefined,8);}

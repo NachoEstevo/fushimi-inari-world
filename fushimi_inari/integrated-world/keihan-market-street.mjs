@@ -16,7 +16,7 @@ function badge(d,x,y,z,r,tint){
 
 function cup(d,x,y,z,tint){
  const p=(i,k,h)=>[x+k*Math.sin(i*Math.PI/3),y+h,z+k*Math.cos(i*Math.PI/3)];
- for(let j=0;j<6;j++)d.quad(p(j,.051,0),p(j+1,.051,0),p(j+1,.078,.19),p(j,.078,.19),tint,'paper',.56,1);
+ for(let j=0;j<6;j++)d.quad(p(j,.051,0),p(j+1,.051,0),p(j+1,.078,.19),p(j,.078,.19),tint,'pearls',.72,1.12,tint,((j+2)%3)/3,((j+2)%3+1)/3);
  for(const j of [0,3])d.quad(...[0,1,2,3].map(i=>p(j+i,.079,.19)),bone);
  d.block(x,y+.237,z,.014,.119,.015,ink,'paper','post');
  d.panel(x,y+.106,z+.075,.064,.052,'owl');
@@ -151,7 +151,7 @@ export function ippachi(d,w){
  d.block(.534,.966,-.323,w*.546,.082,.533,'#b4ada4','shutter');
  for(let j=0;j<4;j++)d.panel(-.15+j*.456,.591,-.049,.418,.592,['sake','gyoza','yakitori','sake'][j]);
  d.block(1.112,1.045,-.307,.683,.082,.452,ink,'board');
- lacquerTray(d,.564,1.007,-.315,.384,1,steel,'#6b3920');
+ lacquerTray(d,.564,1.007,-.315,.384,1,steel,'#6b3920','teaFoam');
  const pot=(j,h)=>[.021+.181*Math.sin(j*Math.PI/6),1.009+h,-.328+.181*Math.cos(j*Math.PI/6)];
  for(let j=0;j<12;j++)d.quad(pot(j,0),pot(j+1,0),pot(j+1,.37),pot(j,.37),j%5===1?bone:steel,'paper',.43,1);
  for(let j=1;j<11;j++)d.triangle(pot(0,.368),pot(j,.368),pot(j+1,.368),ink);

@@ -21,17 +21,57 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
   const proximity=createProximityInteractions({targets:assembly.legacy?.interactables??[],camera,obstacles});
   const prompts=document.createElement('div');prompts.id='interaction-stack';
   const hint=document.createElement('div');hint.id='interaction-hint';hint.hidden=true;hint.setAttribute('role','status');
-  const hintKey=document.createElement('kbd'),hintText=document.createElement('span');hintKey.textContent='E';hint.append(hintKey,hintText);
+  const interactButton=document.createElement('button');
+  interactButton.id='zen-interact';interactButton.type='button';interactButton.setAttribute('aria-keyshortcuts','E');
+  interactButton.onkeydown=event=>{
+    if(event.code!=='KeyE'||event.repeat)return;
+    event.preventDefault();event.stopPropagation();interactButton.click();
+  };
+  interactButton.onclick=()=>{
+    interactButton.blur();
+    if(!hint.hidden&&!inputBlocked(null)&&!interactButton.disabled)interact();
+  };
+  const hintKey=document.createElement('kbd'),hintText=document.createElement('span');hintKey.textContent='E';hintKey.setAttribute('aria-hidden','true');
+  interactButton.append(hintKey,hintText);hint.append(interactButton);
   const feedback=document.createElement('div');feedback.id='interaction-feedback';feedback.hidden=true;feedback.setAttribute('role','status');
+  const speaker=document.createElement('b'),subtitle=document.createElement('span');
+  feedback.append(speaker,subtitle);feedback.setAttribute('aria-atomic','true');
   prompts.append(feedback,hint);document.body.append(prompts);
-  let feedbackUntil=0;
+  let feedbackUntil=0,dismissVoice,nearby=null;
+  function clearFeedback(){
+    dismissVoice?.();dismissVoice=null;feedbackUntil=0;feedback.hidden=true;
+  }
+  function showFeedback(message,object){
+    clearFeedback();
+    if(!message)return;
+    const data=object.userData.interactable,person=data.speaker?.()??(data.visibleVisitor?object:null);
+    const spoken=!!person&&!/^The (attendant|visitor) smiles\.$/.test(message);
+    speaker.hidden=!spoken;speaker.textContent=spoken?data.title:'';
+    feedback.className=spoken?'spoken':'';
+    subtitle.textContent=message;feedback.hidden=false;
+    // Leave a full reading interval even with sound off or a slow download.
+    feedbackUntil=performance.now()+(spoken?Math.max(3350,message.length*63+700):2600);
+    if(spoken)dismissVoice=audio.speak?.(message,person,duration=>{
+      feedbackUntil=Math.max(feedbackUntil,performance.now()+duration*1000+550);
+    });
+  }
   const interactionParams=new URLSearchParams(location.search),interactionAudit=interactionParams.has('audit')||interactionParams.has('textureAudit');let lastInteractionAudit=0;
   const inputBlocked=(target,interaction=true)=>interactionInputBlocked({active,paused,flying:interaction&&flying,body:document.body,document,target});
   function updateInteraction(){
-    const blocked=inputBlocked(document.activeElement),target=blocked?null:proximity.find(),data=target?.userData.interactable;
+    const blocked=inputBlocked(document.activeElement===interactButton?null:document.activeElement),target=blocked?null:proximity.find(),data=target?.userData.interactable;
     if(hint.hidden===!!target)hint.hidden=!target;
     const hintClass=target?.userData.fieldNote?'field-note-hint':data?.vending?'vending-hint':'';if(hint.className!==hintClass)hint.className=hintClass;
-    if(data){const prompt=interactionPrompt(data);if(hintText.textContent!==prompt)hintText.textContent=prompt;}
+    if(nearby!==data){
+      nearby=data;
+      if(data&&(data.cue||data.openingLine))audio.prepareEncounter?.(data);
+    }
+    if(data){
+      const prompt=interactionPrompt(data);
+      if(hintText.textContent!==prompt){
+        hintText.textContent=prompt;
+        interactButton.disabled=!!data.preparing;
+      }
+    }
     const hideFeedback=blocked||performance.now()>feedbackUntil;
     if(feedback.hidden!==hideFeedback)feedback.hidden=hideFeedback;
     if(interactionAudit&&performance.now()-lastInteractionAudit>500){lastInteractionAudit=performance.now();document.body.dataset.nearbyInteraction=JSON.stringify({active,paused,flying,blocked,focus:document.activeElement?.tagName,target:target?.name,candidates:proximity.inspect()});}
@@ -49,7 +89,7 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
   function stop(){
     cancelInteraction?.();
     settle();padInput?.setVisible(false);
-    hint.hidden=true;feedback.hidden=true;active=false;flying=false;keys.clear();pointerLook.release();controls.enabled=allowDebugCamera;crosshair.hidden=true;
+    hint.hidden=true;clearFeedback();active=false;flying=false;keys.clear();pointerLook.release();controls.enabled=allowDebugCamera;crosshair.hidden=true;
     controls.target.copy(camera.position).add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(8));
     document.body.classList.remove('walking');button.textContent='Walk · WASD';
   }
@@ -78,7 +118,7 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
     // Modal and camera-owned activities announce their own status. A quick
     // cancellation must not resurface the opening message afterwards.
     const message=!active||paused||document.querySelector('dialog[open]')?'':result.message;
-    panel.hidden=true;feedback.textContent=message;feedbackUntil=message?performance.now()+2600:0;feedback.hidden=!message;
+    panel.hidden=true;showFeedback(message,result.object);
     updateInteraction();
   }
   addEventListener('keydown',e=>{if(e.code==='Escape'&&!e.repeat)cancelInteraction?.();},true);
@@ -104,7 +144,7 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
     setCancelInteraction(fn){cancelInteraction=typeof fn==='function'?fn:null;},
     interact:()=>{if(!inputBlocked(null,true))interact();},get pointerLooking(){return pointerLook.engaged;},releasePointerLock:()=>pointerLook.release(),fly:()=>start(true),get mode(){return active?(flying?'fly':'walk'):'orbit';},get pace(){return pace;},setPace(value){pace=value==='fast'?'fast':'slow';},
     get viewOffset(){return {x:view.x,y:view.y,z:view.z};},
-    pause(value){paused=value;keys.clear();settle();padInput?.setVisible(active&&!paused&&!flying);if(value){cancelInteraction?.();pointerLook.release();hint.hidden=true;feedback.hidden=true;}},get active(){return active;},get paused(){return paused;},teleport(point,target,aimHeight=false){
+    pause(value){paused=value;keys.clear();settle();padInput?.setVisible(active&&!paused&&!flying);if(value){cancelInteraction?.();pointerLook.release();hint.hidden=true;clearFeedback();}},get active(){return active;},get paused(){return paused;},teleport(point,target,aimHeight=false){
     cancelInteraction?.();
     keys.clear();settle();pointerLook.release();panel.hidden=true;
     // Check the same public paving as walking, including the sloped terrace
@@ -117,7 +157,7 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
       if(Math.hypot(resolved.x-x,resolved.z-z)>=.05)continue;
       const candidate=[x,y,z];
       if(resolveMove&&!resolveMove(candidate,candidate,.28))continue;
-      feedbackUntil=0;feedback.hidden=true;
+      clearFeedback();
       camera.position.set(x,y,z);camera.lookAt(target[0],aimHeight?target[1]:y,target[2]);
       start();return true;
     }

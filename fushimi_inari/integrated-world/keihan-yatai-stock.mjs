@@ -1,19 +1,9 @@
+import {daifuku as riceCake,grilledBite,gyoza,nigiri,strawberry} from './counter-food.mjs';
 import {boxedStock,lacquerTray} from './keihan-merchant-display.mjs';
 
 const cream='#ffedc7',wine='#752d23',oak='#ce9159',steel='#d2cebb',ink='#292122';
-const berry=['#dc5641','#a93534','#ea7880','#fbd9b3'];
+const berry=['#ffede1','#e9a887','#fffadc','#fad3ba'];
 const bread=['#e4a64a','#c76b21','#9f411b','#f2a855'];
-
-// Rounded fruit, dumplings and steamed cakes. Two strips form the cap
-// and the taper to the tray, with a highlight across the crown.
-function cake(d,x,y,z,r,tint){
- const p=(i,a,h)=>[x+r*a*Math.sin(i*Math.PI/3),y+r*h,z+r*a*Math.cos(i*Math.PI/3)];
- for(let j=0;j<6;j++){
-  d.quad(p(j,.78,0),p(j+1,.78,0),p(j+1,1,.72),p(j,1,.72),tint,'paper',.31,.89);
-  d.quad(p(j,1,.72),p(j+1,1,.72),p(j+1,.6,1.35),p(j,.6,1.35),tint,'paper',.88,1.11);
- }
- for(const j of [0,3])d.quad(...[0,1,2,3].map(i=>p(j+i,.6,1.35)),tint);
-}
 
 export function iceCase(d,x,w,h){
  d.block(x,.18,-.337,w-.12,.58,.595,'#858986','shutter');
@@ -22,10 +12,11 @@ export function iceCase(d,x,w,h){
  for(const s of [-1,1])d.block(x+s*(w*.5-.038),.789,-.315,.071,.607,.609,steel,'board','post');
  for(const [j,base]of [.51,.742].entries()){
   d.block(x,base,-.28-j*.108,w-.121,.039,.321,'#f1f2d5','paper','rail');
-  for(let i=0;i<9;i++){
-   const u=x+(i-4)*(w-.21)/9,z=-.225-j*.133;
-   cake(d,u,base+.02,z,.088,i%3===1?'#ffe3ee':i%4===2?'#eee3b0':'#f1e9da');
-   d.block(u,base+.153,z,.066,.069,.062,berry[(i+j)%4]);
+  for(let i=0;i<8;i++){
+   const u=x+(i-3.5)*(w-.21)/8,z=-.225-j*.133;
+   const r=.075+.003*((i+j)%3),y=base+.0195;
+   riceCake(d,u,y,z,r,i%3===1?'#ffbdcc':i%4===2?'#c6cf8d':'#fff5ec');
+   strawberry(d,u,y+1.25*r,z,.041,berry[(i+j)%4]);
   }
   d.panel(x,base+.01,-.11-j*.118,w-.163,.037,'paper','#dffbff');
   for(const s of [-.29,.04,.29])d.panel(x+w*s,base+.014,-.101-j*.116,.218,.077,'daifuku');
@@ -99,32 +90,33 @@ export function aisleCounter(d,lit,id,w){
   const x=side*span*.265;
   if(skewer){
    d.block(x,1.033,-.342,span*.446,.075,.514,ink);
-   for(let j=-3;j<=3;j++){
-    const u=x+j*span*.06;
-    d.block(u,1.086,-.304,.017,.022,.52,cream);
+   for(let j=-3;j<=2;j++){
+    const u=x+(j+.5)*span*.07;
+    d.block(u,1.089,-.304,.012,.014,.52,cream,'paper','rail');
     for(let i=0;i<3;i++){
-     d.block(u,1.118,-.178-i*.131,.116,.079,.115,bread[(i+j+3)%4]);
+     grilledBite(d,u,1.071,-.178-i*.131,.056,.056,bread[(i+j+3)%4],id==='yakitori'?'seared':'soyGlaze');
     }
    }
   }else if(daifuku||dumplings){
    d.block(x,1.025,-.273,span*.45,.067,.434,daifuku?cream:ink);
-   for(let j=-3;j<=3;j++){
-    const u=x+j*span*.06;
-    cake(d,u,1.06,-.253,.096,daifuku?j%2?cream:'#ffbfbb':bread[(j+3)%4]);
-    if(daifuku)d.block(u,1.198,-.253,.082,.092,.078,berry[(j+3)%4]);
+   for(let j=-3;j<=2;j++){
+    const u=x+(j+.5)*span*.07;
+    if(id==='gyoza'){gyoza(d,u,1.0585,-.253);continue;}
+    const r=.081+.002*Math.sin(j*3.5),y=1.0585;
+    riceCake(d,u,y,-.253,r,daifuku?j%2?cream:'#ffbfbb':bread[(j+3)%4],daifuku?'flour':'soyGlaze');
+    if(daifuku)strawberry(d,u,y+1.25*r,-.253,.041,berry[(j+3)%4]);
    }
   }else if(fish){
    d.block(x,1.024,-.294,span*.434,.056,.478,ink);
-   for(let j=-4;j<=4;j++){
-    const u=x+j*span*.047;
-    d.block(u,1.088,-.279,.121,.069,.227,cream);
-    d.block(u,1.147,-.279,.145,.052,.262,['#f57e50','#801a16','#e1a324','#d94131'][(4+j)%4]);
+   for(let j=-4;j<=3;j++){
+    const u=x+(j+.5)*span*.051;
+    nigiri(d,u,1.052,-.279,5+j+side);
    }
   }else lacquerTray(d,x,.991,-.29,span*.438,6,wine,side<0?'#ffb84c':'#ed7240');
   d.panel(x,1.043,.037,span*.171,.147,id,'#f3e4c7',.024);
  }
  if(skewer){
-  boxedStock(d,-.414,1.348,-.936,1.998,8,bread,'board');
+  boxedStock(d,-.414,1.348,-.936,1.998,8,bread,'gift');
  }else if(dumplings){
   d.panel(-1.14,1.734,-.706,.498,.348,id);
  }

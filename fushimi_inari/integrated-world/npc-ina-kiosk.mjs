@@ -70,10 +70,15 @@ function structure(d,counter){
  }
  for(const s of [-1,1]){
   const u=s*.841;
-  streetBeam(d.quad,d.triangle,[u,height,.212],[u,height+.119,.212],.049,s>0?'#be915e':'#828d55',5,true);
+  const p=(i,y)=>[u+.049*Math.sin(i*Math.PI/3),height+y,.212+.049*Math.cos(i*Math.PI/3)];
+  for(let i=-1;i<5;i++){
+   const id=i<1?s>0?'soyCup':'teaCup':'paper',tint=i<1?'#fff7d8':s>0?'#d1995c':'#719452';
+   d.quad(p(i,0),p(i+1,0),p(i+1,.119),p(i,.119),tint,id,.63,1.14,tint,(i+1)%2*.5,(1+(i+1)%2)*.5);
+  }
+  for(let i=1;i<5;i++)d.triangle(p(0,.119),p(i,.119),p(i+1,.119),'#b78d57');
  }
- for(const [u,print] of [[-.994,'ujiTea'],[1.038,'cone']])d.panel(u,1.405,.003,.178,.331,print);
- for(const [v,print]of [[-.187,'cone'],[-2.492,'matcha'],[-3.263,'cone']]){
+ for(const [u,print] of [[-.994,'ujiTea'],[1.038,'matchaSample']])d.panel(u,1.405,.003,.178,.331,print);
+ for(const [v,print]of [[-.187,'matchaSample'],[-2.492,'matcha'],[-3.263,'cone']]){
   const u=1.181,h=v===-.187?.143:.261;
   d.quad([u,1.146,v+h],[u,1.146,v-h],[u,1.792,v-h],[u,1.792,v+h],'#f3eedf',print);
  }

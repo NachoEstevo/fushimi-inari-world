@@ -40,11 +40,32 @@ export function turnedDish(d,x,y,z,profile,tint,n=8,id='paper'){
 // Trays of three vary slightly in diameter, slope and glaze.
 function sweets(d,x,y,z,r,tint,yam){
  const p=(i,size,h)=>{
-  const a=i*Math.PI/3,u=Math.sin(a)*size,v=Math.cos(a)*size;
+  const a=i*Math.PI/3+x*8,k=size*(yam?1+.086*Math.sin(a*2):1);
+  const u=Math.sin(a)*k,v=Math.cos(a)*k;
   return [x+u*r+(yam?v*.048:0),y+h*r,z+v*r*(yam?1.59:1)];
  };
- for(let i=0;i<6;i++)d.quad(p(i,1,0),p(i+1,1,0),p(i+1,.688,.68),p(i,.688,.68),tint,'paper',.58,.979);
- for(const i of [0,3])d.quad(p(i,.688,.68),p(i+1,.688,.68),p(i+2,.688,.68),p(i+3,.688,.68),tint);
+ const finish=yam?'soyGlaze':'flour',size=yam?.55:.704,rise=yam?.73:.91;
+ for(let i=0;i<6;i++)d.quad(p(i,1,0),p(i+1,1,0),p(i+1,size,rise),p(i,size,rise),tint,finish,.45,1.11);
+ for(const i of [0,3])d.quad(p(i,size,rise),p(i+1,size,rise),p(i+2,size,rise),p(i+3,size,rise),tint,finish);
+}
+
+// Centre one label below the glass shoulder. Align the lacquered cap
+// on the same perimeter, including the top of the lid.
+function jar(d,x,y,z,h,tint,tea){
+ const angle=i=>(i-.5)*Math.PI/3+.071*Math.cos(x*15);
+ const p=(i,r,v)=>[x+r*Math.sin(angle(i)),y+v,z+r*Math.cos(angle(i))];
+ const lid=tea?'#e2b451':'#39251e',top=i=>p(i,.044,h+.037);
+ for(let i=-1;i<5;i++){
+  const a=p(i,.055,h),b=p(i+1,.055,h),u=p(i,.044,h+.013),v=p(i+1,.044,h+.013);
+  if(i===0){
+   const left=p(i,.054,h*.23),right=p(i+1,.054,h*.23);
+   d.quad(p(i,.054,0),p(i+1,.054,0),right,left,tint,'riceGrain',.48,1.16);
+   d.quad(left,right,b,a,'#fff',tea?'teaLabel':'spiceLabel',.81,1.2);
+  }else d.quad(p(i,.054,0),p(i+1,.054,0),b,a,tint,'riceGrain',.61,1.16);
+  d.quad(a,b,v,u,tint,'paper',1.26,.88);
+  d.quad(u,v,top(i+1),top(i),lid,'porcelain',.43,1);
+ }
+ for(let i=1;i<5;i++)d.triangle(top(0),top(i),top(i+1),lid);
 }
 
 const rice=['#ffeccc','#dfada6','#d6dca4','#dea965','#b78052','#502a25'];
@@ -56,9 +77,7 @@ export function hommachiStock(d,x,y,z,w,kind,n,tier){
   if(kind==='spice'||kind==='tea'){
    const tea=kind==='tea',tint=tea?'#849152':spices[j%spices.length];
    const h=tea?.177:.108+.013*(j%2);
-   turnedDish(d,u,y,z,[[.054,0],[.055,h],[.043,h+.013]],tint,6);
-   d.block(u,y+h+.021,z,.084,.02,.082,tea?'#edc77a':'#352a22');
-   d.panel(u,y+h/2,z+.056,.061,h*.623,tea?'teaLabel':'spiceLabel');
+   jar(d,u,y,z,h,tint,tea);
    continue;
   }
   const yam=kind==='yam',m=yam?4:Math.min(4,Math.floor(step/.138));

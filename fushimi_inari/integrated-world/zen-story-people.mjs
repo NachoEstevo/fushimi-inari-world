@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {addChoice,dialogVoice,installChoiceKeys} from './encounter-choices.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {visitorClearance} from './visitor-navigation.mjs';
 import {withinZenInteractionReach} from './zen-interaction-reach.mjs';
@@ -73,6 +74,10 @@ const postcards={
 export function createAkiConversation(onAction=()=>{}){
  const met=new Set();
  let stage=null,story=null,responded=false,choices=[],pending=null,postcard=null;
+ function greeting(site,chapter){
+  if(site==='return'&&postcard)return postcards[postcard];
+  return met.has(site)?chapter?.again:chapter?.intro;
+ }
  return {
   open(site,extraChoices=[],light='day',passed=false){
    const chapter=conversationAt(site,light,passed&&met.has('station'));if(!chapter)return false;
@@ -82,10 +87,8 @@ export function createAkiConversation(onAction=()=>{}){
    return true;
   },
   get choices(){return choices;},
-  get intro(){
-   if(stage==='return'&&postcard)return postcards[postcard];
-   return met.has(stage)?story.again:story?.intro;
-  },
+  get intro(){return greeting(stage,story);},
+  preview(site,light,passed){return greeting(site,conversationAt(site,light,passed&&met.has('station')));},
   respond(index){
    if(!stage||!Number.isInteger(index)||!choices[index])return false;
    responded=true;pending=choices[index][2];return true;
@@ -104,7 +107,7 @@ export function createAkiConversation(onAction=()=>{}){
  };
 }
 
-export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=()=>{},document:doc=globalThis.document}){
+export function createZenStoryPeople({assembly,camera,visitors,journey,audio,onAction=()=>{},document:doc=globalThis.document}){
  const group=new THREE.Group();group.name='Aki · fictional fellow traveler';group.userData.zenMoment='aki';assembly.root.add(group);
  const sites=planZenStorySites(assembly),interactionRoots=[],ownedMaterials=new Set(),skeletons=new Set(),conversation=createAkiConversation(onAction);
  let fieldChoices=[],opener=null,placed=null,light='day',passed=false;
@@ -113,15 +116,21 @@ export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=
   fieldChoices=FIELD_OBSERVATIONS.filter(({id})=>state?.moments?.[id]).map(({share,reply})=>[share,reply]);
  }
  syncJourney(journey?.snapshot?.());const unsubscribe=journey?.subscribe?.(syncJourney);
- let disposed=false,blocked=false,stage=sites.station?'station':'view',dialogStage=null,answer=false,motion=null,model=null;
+ let disposed=false,blocked=false,stage=sites.station?'station':'view',dialogStage=null,motion=null,model=null;
  const stats={storyPeople:0,loadedModels:0,batches:0,triangles:0,assetRequests:0,sites:Object.keys(sites).filter(key=>sites[key]),positions:sites,fictional:true,get stage(){return stage;}};
  const dialog=doc?.createElement?.('dialog');
- if(dialog){dialog.id='zen-aki';dialog.className='zen-moment zen-conversation';dialog.setAttribute('aria-labelledby','zen-aki-title');dialog.innerHTML='<button class="zen-close" type="button" aria-label="Continue your walk">×</button><h2 id="zen-aki-title"></h2><p class="zen-aki-words" data-aki-words aria-live="polite"></p><div class="zen-aki-choices" data-aki-choices></div>';doc.body.append(dialog);}
+ if(dialog){
+  dialog.id='zen-aki';dialog.className='encounter';dialog.setAttribute('aria-labelledby','zen-aki-title');
+  dialog.innerHTML='<h2 id="zen-aki-title"></h2><button class="replay" type="button"></button><button class="zen-close" type="button" aria-label="Continue your walk">×</button><p data-aki-words class="dialogue" aria-live="polite"></p><div class="zen-aki-choices" data-aki-choices></div>';
+  doc.body.append(dialog);
+ }
  const $=selector=>dialog?.querySelector(selector);
- function close(){if(dialog?.open)dialog.close();dialogStage=null;}
+ const choices=$('[data-aki-choices]'),voice=dialog&&dialogVoice(audio,$('[data-aki-words]'),$('.replay'));
+ if(dialog)installChoiceKeys(dialog,choices,doc);
+ function close(){voice?.stop();if(dialog?.open)dialog.close();dialogStage=null;}
  if(dialog){$('.zen-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('close',()=>{
    if(dialog.open)return;
-   dialogStage=null;
+   dialogStage=null;voice.stop();
    if(!disposed&&doc.activeElement===doc.body){
     const focus=opener&&opener!==doc.body?opener:doc.querySelector?.('#world canvas');
     focus?.focus?.({preventScroll:true});
@@ -130,13 +139,21 @@ export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=
   });
  }
  function render(){
-  if(!dialog||!dialogStage)return;const story=CONVERSATIONS[dialogStage];$('#zen-aki-title').textContent=story.title;const choices=$('[data-aki-choices]');choices.replaceChildren();
-  if(!answer){$('[data-aki-words]').textContent=conversation.intro;for(const [index,[label,reply]]of conversation.choices.entries()){const b=doc.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{answer=conversation.respond(index);motion?.react(dialogStage==='view'?'camera':'reply');$('[data-aki-words]').textContent=reply;renderFarewell();};choices.append(b);}}
-  else renderFarewell();
- }
- function renderFarewell(){
-  const choices=$('[data-aki-choices]');choices.replaceChildren();const b=doc.createElement('button');b.type='button';b.textContent=CONVERSATIONS[dialogStage].farewell;
-  b.onclick=()=>{conversation.finish();motion?.react('wave');close();};choices.append(b);b.focus();
+  $('#zen-aki-title').textContent=CONVERSATIONS[dialogStage].title;
+  choices.replaceChildren();
+  voice.say(conversation.intro,group);
+  for(const [index,[label,reply]]of conversation.choices.entries()){
+   addChoice(doc,choices,label,()=>{
+    if(!conversation.respond(index))return;
+    motion?.react(dialogStage==='view'?'camera':'reply');
+    voice.say(reply,group);
+    choices.replaceChildren();
+    const done=addChoice(doc,choices,CONVERSATIONS[dialogStage].farewell,()=>{
+     conversation.finish();motion?.react('wave');close();
+    });
+    done.focus();
+   });
+  }
  }
  const action=()=>{
   if(disposed||blocked||!model||!dialog||dialog.open||!withinZenInteractionReach(camera,group))return 'Aki is nearby.';
@@ -146,9 +163,9 @@ export function createZenStoryPeople({assembly,camera,visitors,journey,onAction=
   dialog.setAttribute('data-side',face.x>.04?'left':'right');
   dialog.setAttribute('data-edge',face.y<(stage==='view'?.285:0)?'top':'bottom');
   dialog.setAttribute('data-site',stage);
-  dialogStage=stage;conversation.open(stage,stage==='return'?fieldChoices:[],light,passed);answer=false;motion?.react(conversation.hasMet(stage)?'again':'greet');render();dialog.showModal();$('[data-aki-choices] button')?.focus();return 'Talking with Aki.';
+  dialogStage=stage;conversation.open(stage,stage==='return'?fieldChoices:[],light,passed);motion?.react(conversation.hasMet(stage)?'again':'greet');render();dialog.showModal();$('[data-aki-choices] button')?.focus();return 'Talking with Aki.';
  };
- group.userData.interactable={language:'en',title:'Aki',proximity:true,visibleVisitor:true,reach:2.5,cooldownMs:900,get prompt(){return conversation.hasMet(stage)?'Talk with Aki again':'Talk with Aki';},directAction:action};
+ group.userData.interactable={language:'en',title:'Aki',proximity:true,visibleVisitor:true,reach:2.5,cooldownMs:900,openingLine:()=>conversation.preview(stage,light,passed),get prompt(){return conversation.hasMet(stage)?'Talk with Aki again':'Talk with Aki';},directAction:action};
  if(sites[stage]){group.position.set(...sites[stage]);assembly.legacy.interactables.push(group);interactionRoots.push(group);}
  group.visible=false;
  const ready=Promise.resolve(visitors?.ready).then(()=>{

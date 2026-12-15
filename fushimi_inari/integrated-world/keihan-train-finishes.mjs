@@ -6,9 +6,10 @@ import * as THREE from 'three';
 const width=1024,height=768;
 const tiles={
  aisle:[0,0,384,384],ceiling:[384,0,640,384],back:[0,384,256,256],
- cushion:[256,384,256,256],partition:[512,384,128,256],gangway:[640,384,192,384],
+ cushion:[256,384,256,256],partition:[512,384,64,256],lining:[576,384,64,256],gangway:[640,384,192,384],
  hills:[832,384,192,192],water:[832,576,192,192],grille:[0,640,256,128],
- glazing:[256,640,256,128],grip:[512,640,64,64],sill:[512,704,64,64],cab:[576,640,64,128]
+ glazing:[256,640,256,128],grip:[512,640,64,32],sill:[512,672,64,32],
+ bead:[512,704,64,64],cab:[576,640,64,128]
 };
 const white='#f3f1e8',slate='#344248';
 function rect(c,color,x,y,w,h){
@@ -21,9 +22,11 @@ function shade(c,colors,w,h){
 }
 
 function aisle(c){
- const side=shade(c,['#20242a','#3c444d','#51565b','#55595f','#55595f','#51565b','#3c444d','#20242a'],384,0);
+ const side=shade(c,['#161d23','#283138','#444c51','#53595e','#53595e','#444c51','#283138','#161d23'],384,0);
  rect(c,side,0,0,384,384);
  for(let i=0;i<=8;i++){
+  rect(c,'#13212a42',0,i*47.5+1,384,1);
+  rect(c,'#13212a42',i*47.5+1,0,1,384);
   rect(c,'#a1a6b039',0,i*47.5+2,384,1);
   rect(c,'#a1a6b039',i*47.5+2,0,1,384);
  }
@@ -60,16 +63,28 @@ function ceiling(c){
 }
 
 function fabric(c,green){
- const base=green?['#509644','#82b853','#7db84b','#77b44c','#4d933f']:['#101a29','#293646','#263446','#182438','#111a2c'];
+ const base=green?['#215540','#3b9d55','#62b866','#50ac58','#30794b']:['#101a29','#293646','#263446','#182438','#111a2c'];
  rect(c,shade(c,base,0,256),0,0,256,256);
- if(!green){
-  c.strokeStyle='#b6734e';c.lineWidth=2.4;
-  for(const [x,y]of [[9,-12],[-200,111],[84,151]]){
-   c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+39,y+78,x+113,y+56,x+192,y+116);c.stroke();
+ // Woven arcs on the green moquette, fine copper threads on the back.
+ // Keep them in the original tiles so the mips absorb the weave at distance.
+ if(green){
+  c.lineWidth=2;
+  for(let i=0;i<45;i++){
+   const x=9*i-82;
+   c.strokeStyle=i%3===0?'#d0e89129':'#174d372d';
+   c.beginPath();c.moveTo(x,0);c.bezierCurveTo(x+115,68,x-75,151,x,256);c.stroke();
+  }
+ }else{
+  c.strokeStyle='#b6754b';c.lineWidth=2.6;
+  for(const [x,y]of [[15,48],[-144,149],[113,178]]){
+   c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+49,y+45,x+128,y+14,x+202,y+59);c.stroke();
   }
  }
  for(let i=0;i<256;i+=4){
   rect(c,'#f1efde0d',0,i,256,1);rect(c,'#0000000d',i,0,1,256);
+ }
+ for(const x of [9,246]){
+  rect(c,'#0d211d61',x,0,2,256);rect(c,'#f8ffe327',x+1,0,1,256);
  }
  const seam=shade(c,['#06141367','#00000000','#00000000','#00000000','#00000000','#00000000','#06141367'],256,0);
  rect(c,seam,0,0,256,256);
@@ -107,23 +122,40 @@ function draw(c,tile,w,h){
   case 'aisle':return aisle(c);
   case 'ceiling':return ceiling(c);
   case 'back':case 'cushion':return fabric(c,tile==='cushion');
-  case 'partition':return rect(c,shade(c,['#243044','#19212d','#202f3c','#141e28'],0,h),0,0,w,h);
+  case 'partition':
+   rect(c,shade(c,['#243044','#19212d','#202f3c','#141e28'],0,h),0,0,w,h);
+   rect(c,shade(c,['#a48b71','#4d4541','#3f4041','#918b75'],w,0),0,0,5,h);
+   rect(c,'#bdac8f',w-4,0,4,h);
+   return;
   case 'gangway':return gangway(c);
   case 'hills':case 'water':return scenery(c,tile==='water');
   case 'glazing':{
    // An opacity field leaves the live station environment as the reflection.
-   rect(c,shade(c,['#ffffff','#f1f1f1','#bdbdbd','#c8c8c8','#ededed'],0,h),0,0,w,h);
+   rect(c,shade(c,['#ffffff','#d9d9d9','#959595','#a8a8a8','#dddddd'],0,h),0,0,w,h);
+   rect(c,shade(c,['#ffffffa8','#ffffff00','#ffffff00','#ffffff00','#ffffff98'],w,0),0,0,w,h);
    c.transform(1,0,-.26,1,0,0);
-   for(const [x,width]of [[63,7],[73,27],[211,12]])rect(c,'#ffffff7a',x,0,width,h);
+   for(const [x,width]of [[63,5],[73,27],[211,12]])rect(c,'#ffffff54',x,0,width,h);
    return;
   }
+  case 'lining':
+   rect(c,shade(c,['#958d7e','#d5cfc2','#efe8d8','#ebe6da','#c4bfb7','#746f67'],0,h),0,0,w,h);
+   rect(c,shade(c,['#25323883','#25323800','#25323800','#25323800','#25323878'],w,0),0,0,w,h);
+   for(const x of [3,58]){
+    rect(c,'#565f60',x,0,3,h);rect(c,'#cacdc8',x+1,0,1,h);
+   }
+   rect(c,'#555c60',0,h-17,w,15);rect(c,'#c4c8c6',0,h-17,w,2);
+   return;
+  case 'bead':
+   // From the glass outwards: black rubber, rolled alloy and a recessed lip.
+   rect(c,shade(c,['#10181d','#283036','#0f191d','#828f8f','#f3f4eb','#949b9c','#556269','#d3d8d3','#22282b','#192227'],0,h),0,0,w,h);
+   return;
   case 'cab':
    rect(c,shade(c,['#233945','#315d6a','#1f404b','#17313a','#10252d'],0,h),0,0,w,h);
    c.transform(1,0,.24,1,0,0);
    for(const [x,a]of [[-8,17],[12,3],[47,7]])rect(c,'#adc8d026',x,0,a,h);
    return;
-  case 'sill':return rect(c,'#d6a036',0,0,w,h);
-  case 'grip':return rect(c,'#7db432',0,0,w,h);
+  case 'sill':return rect(c,shade(c,['#9f5b22','#f5a632','#ffb43e','#d67a20'],w,0),0,0,w,h);
+  case 'grip':return rect(c,shade(c,['#598a26','#96c746','#87bd3e','#6b972c'],0,h),0,0,w,h);
   case 'grille':
    rect(c,slate,0,0,w,h);
    for(let y=4;y<h;y+=9)rect(c,'#9aa5a3',3,y,w-6,5);

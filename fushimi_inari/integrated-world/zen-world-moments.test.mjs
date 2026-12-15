@@ -61,6 +61,22 @@ test('tea requires pouring then lifting, and seated E actions cannot be farmed',
  runtime.dispose();
 });
 
+test('tea buttons describe the current gesture and the completed cup leaves only Stand up',async()=>{
+ const f=fixture(),doc=documentFixture(),heard=[];
+ const runtime=f.create({document:doc,audio:{effect:k=>heard.push(k)&&(()=>heard.push('stop')),prepareEncounter:({cue})=>heard.push(cue)}});
+ await runtime.ready;
+ const tea=runtime.interactionRoots.find(o=>o.userData.zenMoment==='tea'),overlay=doc.getElementById('zen-tea');
+ const button=overlay.querySelector('[data-tea-action]'),leave=overlay.querySelector('[data-tea-leave]');
+ f.camera.position.copy(tea.position).add(new THREE.Vector3(0,1.4,1));
+ tea.userData.interactable.directAction();runtime.setSeated(true);
+ button.click();assert.ok(button.disabled);assert.match(button.textContent,/Pouring/);
+ runtime.setSeated(false);assert.deepEqual(heard,['pour','stop']);
+ runtime.setSeated(true);button.click();advance(runtime,0,1.6);
+ assert.match(button.textContent,/Lift/);button.click();assert.match(button.textContent,/sip/);
+ advance(runtime,1.6,2.2);assert.equal(button.hidden,true);assert.match(leave.textContent,/Stand up/);
+ assert.deepEqual(heard,['pour','stop','pour','porcelain']);runtime.dispose();
+});
+
 test('a menu or hidden-tab pause does not finish an unattended sip',async()=>{
  const f=fixture(),runtime=f.create();await runtime.ready;const tea=runtime.interactionRoots.find(o=>o.userData.zenMoment==='tea');f.camera.position.copy(tea.position).add(new THREE.Vector3(0,1.4,1));tea.userData.interactable.directAction();runtime.setSeated(true);runtime.performTeaAction();advance(runtime,0,1.6);runtime.performTeaAction();
  runtime.update(.1,100,{blocked:true,mode:'walk'});runtime.update(.1,101,{blocked:false,mode:'walk'});assert.equal(f.actions.filter(e=>e.type==='tea').length,0);
@@ -185,6 +201,22 @@ test('world actions reject the exact reach boundary whenever walking hides their
 test('a standard accessible click animates exactly one postcard stamp',async()=>{
  const f=fixture(),doc=documentFixture(),runtime=f.create({document:doc});await runtime.ready;const owner=runtime.interactionRoots.find(o=>o.userData.zenMoment==='postcard');f.camera.position.copy(owner.position).add(new THREE.Vector3(0,1.1,1));owner.userData.interactable.directAction();const dialog=doc.getElementById('zen-paper'),button=dialog.querySelector('[data-paper-action]');
  button.click({detail:0});assert.equal(f.actions.length,0);runtime.update(.1,.3,{mode:'walk'});assert.equal(f.actions.length,0);runtime.update(.1,.8,{mode:'walk'});assert.equal(f.actions.filter(e=>e.type==='postcard').length,1);button.click({detail:0});runtime.update(.1,2,{mode:'walk'});assert.equal(f.actions.filter(e=>e.type==='postcard').length,1);runtime.dispose();
+});
+
+test('E can finish a keepsake and put it away without losing focus or repeating the reward',async()=>{
+ const f=fixture(),doc=documentFixture(),runtime=f.create({document:doc});await runtime.ready;
+ const dialog=doc.getElementById('zen-paper'),action=dialog.querySelector('[data-paper-action]'),exit=dialog.querySelector('.zen-close');
+ const press=()=>dialog.dispatch('keydown',{code:'KeyE',stopPropagation(){}});
+ for(const [i,kind]of ['map','postcard'].entries()){
+  const owner=runtime.interactionRoots.find(o=>o.userData.zenMoment===kind);
+  f.camera.position.copy(owner.position).add(new THREE.Vector3(0,1.1,1));
+  owner.userData.interactable.directAction();assert.equal(doc.activeElement,action);
+  press();assert.equal(doc.activeElement,exit);press();assert.equal(dialog.open,true);
+  runtime.update(.1,i+1,{mode:'walk'});press();assert.equal(dialog.open,false);
+  owner.userData.interactable.directAction();assert.equal(doc.activeElement,exit);press();
+  assert.equal(dialog.open,false);assert.equal(f.actions.filter(e=>e.type===kind).length,1);
+ }
+ runtime.dispose();
 });
 
 test('pointer hold has no duplicate click award and closing or cancelling clears pressing visuals',async()=>{

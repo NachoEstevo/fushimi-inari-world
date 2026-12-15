@@ -24,11 +24,23 @@ export function platformChairs(parts,materials,floor,collider){
  for(const [i,[z,y]]of section.entries())i?body.lineTo(z,y):body.moveTo(z,y);
  const shell=new THREE.ExtrudeGeometry(body,{depth:.554,steps:1,bevelEnabled:false});
  shell.translate(0,0,-.277).rotateY(-Math.PI/2);
+ // A satin moulded shell catches light along the rolled lip and loses it
+ // where the back folds into the pan. All eight chairs use one batch.
+ const resin=new THREE.MeshStandardMaterial({color:'#47454a',roughness:.36,vertexColors:true});
+ const {position,normal}=shell.attributes,shade=new Float32Array(position.count*3);
+ for(let i=0;i<position.count;i++){
+  const h=position.getY(i),d=position.getZ(i),up=normal.getY(i);
+  const rise=THREE.MathUtils.smoothstep(h,.54,1.045);
+  const lip=THREE.MathUtils.smoothstep(-d,.16,.28);
+  const k=.44+.73*rise+.35*lip+.5*up;
+  shade.fill(Math.max(.28,k),3*i,3*i+3);
+ }
+ shell.setAttribute('color',new THREE.BufferAttribute(shade,3));
  const armCurve=new THREE.CatmullRomCurve3([[-.17,.48],[-.229,.564],[-.217,.698],[-.156,.739],[.131,.752],[.213,.701],[.216,.57],[.162,.50]].map(([z,y])=>new THREE.Vector3(0,y,z)));
  const arm=new THREE.TubeGeometry(armCurve,8,.016,5,false);
  for(const [z,sign]of platformRows){
   for(const x of platformSeats){
-   parts.put(shell.clone().rotateY(sign>0?0:Math.PI).translate(x,floor,z),dark);
+   parts.put(shell.clone().rotateY(sign>0?0:Math.PI).translate(x,floor,z),resin);
    const foot=new THREE.BoxGeometry(.135,.42,.165),p=foot.attributes.position;
    for(let i=0;i<p.count;i++){
     const top=p.getY(i)>0;

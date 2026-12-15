@@ -2,6 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createStationSurfaceFinishes} from './station-surface-finishes.mjs';
+import {stationBaseSurfaces,createStationSurfaceTextures} from './station-surface-textures.mjs';
+
+test('both tiers register stone courses to the floor and keep splashback off the upper wall',()=>{
+ const floor=30.93;
+ const base=stationBaseSurfaces(floor),high=createStationSurfaceTextures(floor,false);
+ for(const tile of [base.wall,high.wall.map]){
+  tile.updateMatrix();
+  const {width,height,data}=tile.image;
+  const at=(z,h)=>tile.transformUv(new THREE.Vector2(z/1.5,(floor+h)/1.5));
+  assert.ok(Math.abs(at(-198.4,1.55).x-.5)<1e-8);
+  assert.ok(Math.abs(at(-198.4,1.55).y-.5)<1e-8);
+  assert.equal(tile.wrapT,THREE.ClampToEdgeWrapping);
+  assert.equal(tile.minFilter,THREE.LinearMipmapLinearFilter);
+  const strip=h=>{
+   const start=Math.floor(at(-198.4,h).y*height)*width;
+   let sum=0;
+   for(let x=0;x<width;x++)sum+=data[(start+x)*4];
+   return sum/width;
+  };
+  for(const h of [.27,.54,.81]){
+   assert.ok(strip(h)+15<strip(h+.06),'joint is darker than the course');
+  }
+  assert.ok(strip(.19)+20<strip(.95),'splashback above the skirting');
+  assert.ok(strip(3.09)>strip(.19)+20,'no vertical repeat at the cornice');
+ }
+ for(const map of [...Object.values(base),...Object.values(high.deck),...Object.values(high.wall)])map.dispose();
+});
 
 const fixture=()=>{
  const geometry=new THREE.BoxGeometry(4,.2,12).translate(-302,31,-176);

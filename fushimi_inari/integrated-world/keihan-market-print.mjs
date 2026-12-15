@@ -1,5 +1,6 @@
 // The menus and storefront categories are based on the market surveys.
 // Original lettering and illustrations, without prices or copied logos.
+import {coneArt} from './keihan-dessert-print.mjs';
 import {signCells,signArt} from './keihan-sign-layout.mjs';
 import {boardSpace,line,column,splitLabel,gothic,mincho} from './keihan-sign-type.mjs';
 
@@ -132,8 +133,7 @@ function foodSamples(c,id,w){
    c.fillStyle=ink;c.fillRect(x+2,-42,4,12);
    for(let j=0;j<8;j++)disc(c,x+j%4*7-10,12-7*(j>>2),3,ink);
   }else{
-   c.fillStyle='#d99240';c.beginPath();c.moveTo(x-15,-8);c.lineTo(x,21);c.lineTo(x+15,-8);c.fill();
-   for(let j=0;j<5;j++)disc(c,x+(j%2?2:-2),-8-j*6,15-2*j,['#653c2f','#7b9444','#e87b62'][i]);
+   coneArt(c,x,-6,Math.min(.87,pitch/42),i%2===0);
   }
  }
  const text=id==='cone'?'SOFT CREAM':id==='boba'?'ICE & HOT':'WAFFLE';

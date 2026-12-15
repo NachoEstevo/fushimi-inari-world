@@ -138,6 +138,7 @@ export function createProximityInteractions({targets,camera,obstacles,now=()=>pe
  function run(){
   const object=find(true);if(!object)return null;
   const data=object.userData.interactable,time=now();
+  if(data.preparing)return null;
   if(time-(lastRun.get(data)??-Infinity)<(data.cooldownMs??1800))return null;
   lastRun.set(data,time);
   const action=data.directAction??data.actions?.[0]?.run??data.onTrigger;

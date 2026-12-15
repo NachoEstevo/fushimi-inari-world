@@ -29,6 +29,17 @@ test('buttons report presses on edges only and a reset primes held buttons',()=>
   r.pad.buttons[1].value=.9;assert.equal(r.input.poll().back,true);
   r.pad.buttons[7].value=.8;assert.equal(r.input.poll().sprint,true);r.pad.buttons[7].value=.2;assert.equal(r.input.poll().sprint,false);
 });
+test('d-pad choices never become walking input and holding A cannot confirm twice',()=>{
+  const r=rig();r.listeners.gamepadconnected();r.input.poll();
+  r.pad.buttons[0].pressed=true;assert.equal(r.input.poll().interact,true);
+  for(const [i,key,delta]of [[12,'moveY',-1],[13,'moveY',1],[14,'moveX',-1],[15,'moveX',1]]){
+    r.pad.buttons[i].pressed=true;
+    assert.equal(r.input.poll(true)[key],delta);
+    assert.equal(r.input.poll(true).interact,false);
+    assert.equal(r.input.poll()[key],0);
+    r.pad.buttons[i].pressed=false;
+  }
+});
 test('missing Gamepad API or a throwing getter is harmless',()=>{
   const listeners={},input=createGamepadInput({getGamepads(){throw Error('blocked by policy');},events:{addEventListener(t,f){listeners[t]=f;}}});
   listeners.gamepadconnected();assert.equal(input.poll().connected,false);

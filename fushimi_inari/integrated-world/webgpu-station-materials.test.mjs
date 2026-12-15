@@ -128,12 +128,24 @@ test('actual station keeps every source buffer and draw owner while its six shar
   const ownedMaterials=new Set(),ownedTextures=new Set();
   for(const {mesh,material}of source)if(mesh.material!==material){
     for(const m of [mesh.material].flat())if(m.userData.stationMaterialStudy){
-      ownedMaterials.add(m);for(const key of ['bumpMap','roughnessMap'])if(m[key])ownedTextures.add(m[key]);
+      ownedMaterials.add(m);for(const key of ['map','bumpMap','roughnessMap'])if(m[key])ownedTextures.add(m[key]);
     }
   }
   assert.equal(ownedTextures.size,6);assert.equal(study.stats.materials,ownedMaterials.size);
   assert.ok([...ownedMaterials].some(m=>m.userData.stationMaterialStudy==='vinyl'));
   assert.ok([...ownedMaterials].some(m=>m.userData.stationMaterialStudy==='entrance'));
+  const shell=[...ownedMaterials].find(m=>m.userData.stationMaterialStudy==='green');
+  assert.ok(shell.map&&shell.map===shell.roughnessMap);
+  const wall=[...ownedMaterials].filter(m=>m.userData.stationSurfaceRole==='platform-wall');
+  assert.equal(new Set(wall.map(m=>m.map)).size,1);
+  assert.notEqual(wall[0].map,shell.map);
+  for(const leaf of station.trainGroup.children.filter(o=>o.isGroup)){
+    const door=leaf.children.find(o=>o.material===shell);
+    const {position,uv}=door.geometry.attributes;
+    for(let i=0;i<position.count;i++){
+      assert.ok(Math.abs(uv.getY(i)*shell.map.repeat.y-position.getY(i)/3)<1e-6,'door finish uses train-local height');
+    }
+  }
   for(const mode of ['high','balanced','ultra']){
     study.setQuality(mode);let meshes=0;station.group.traverse(o=>{if(o.isMesh)meshes++;});assert.equal(meshes,source.length+1);
     assert.equal(tactile.visible,mode!=='balanced');assert.equal(study.stats.tactileDetail.draws,Number(mode!=='balanced'));

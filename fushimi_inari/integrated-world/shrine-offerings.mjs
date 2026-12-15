@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {carvePeakFox} from './peak-fox.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // The shrine describes otsuka as individually dedicated, inscribed stones.
@@ -104,6 +105,11 @@ function steleTexture(){
       ctx.fillStyle=random()<.45?'rgba(234,229,207,.19)':'rgba(49,53,47,.19)';
       ctx.fillRect(x+2+random()*58,y+2+random()*245,.5+random()*2,1+random()*2.5);
     }
+    if(tile===3){
+      // Pigments in the unlettered gutter never cross the stone face.
+      ctx.fillStyle='#201d19';ctx.fillRect(x,y,6,8);
+      ctx.fillStyle='#5b5249';ctx.fillRect(x+6,y,8,8);
+    }
     const letters=[...texts[tile]];
     ctx.font='37px "Hiragino Mincho ProN","Yu Mincho",serif';
     for(let n=0;n<letters.length;n++){
@@ -154,13 +160,34 @@ function seatOnPeak(mesh,levels,footHeight,radius){
   if(support)mesh.position.y=support.position.y+support.geometry.parameters.height/2+footHeight-.008;
 }
 
+let sharedGate;
+function votiveGate(){
+  if(sharedGate)return sharedGate;
+  const lintel=new THREE.BoxGeometry(.36,.04,.06,4);
+  const lip=lintel.attributes.position;
+  for(let i=0;i<lip.count;i++)lip.setY(i,lip.getY(i)+.175+.015*(lip.getX(i)/.18)**2);
+  lintel.computeVertexNormals();
+  const pieces=[lintel,new THREE.BoxGeometry(.29,.035,.05).translate(0,.10,0),
+    new THREE.BoxGeometry(.035,.048,.028).translate(0,.136,.012)];
+  for(const s of [-1,1]){
+    const post=new THREE.BoxGeometry(.04,.38,.06);
+    const p=post.attributes.position;
+    for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)+s*(.115-.063*p.getY(i)));
+    post.computeVertexNormals();
+    pieces.push(post.translate(0,-.02,0));
+  }
+  sharedGate=mergeGeometries(pieces);
+  pieces.forEach(p=>p.dispose());
+  return sharedGate;
+}
+
 // Mitsurugi panorama, Luke Hall, April 2018: miniature torii have open
 // centers. All four legacy peak compounds reuse the same solid offering proxy.
 // Keep authored placements and dimensions; these are not surveyed.
 export function refineShrineOfferings(object){
   const zone=object.userData.zone;
   if(!['kumataka','mitsurugi','sannomine','ninomine','summit'].includes(zone))return;
-  const targets=[],materials=new Map(),supports=new Map();
+  const foxes=[],bibs=[],materials=new Map(),supports=new Map();
   function seat(mesh,height,radius){
     if(zone==='kumataka'||!mesh.parent)return;
     if(!supports.has(mesh.parent))supports.set(mesh.parent,peakSupports(mesh.parent,zone==='summit'));
@@ -169,12 +196,12 @@ export function refineShrineOfferings(object){
   object.traverse(mesh=>{
     const p=mesh.geometry?.parameters;
     if(mesh.geometry?.type==='BoxGeometry'&&p.width===.36&&p.height===.42&&p.depth===.06){
-      seat(mesh,.21,.027);targets.push(mesh);
+      seat(mesh,.21,.027);mesh.geometry=votiveGate();return;
     }
     // These paired fox and bib proxies sit immediately in front of the rows.
-    if(mesh.position.z<-3&&p){
-      if(mesh.geometry.type==='ConeGeometry'&&near(p.radius,.16)&&near(p.height,.52))seat(mesh,.26,.16);
-      if(mesh.geometry.type==='CylinderGeometry'&&near(p.radiusTop,.13)&&near(p.radiusBottom,.16)&&near(p.height,.15))seat(mesh,.19,.16);
+    if(zone!=='kumataka'&&mesh.position.z<-3&&p){
+      if(mesh.geometry.type==='ConeGeometry'&&p.radialSegments===6&&near(p.radius,.16)&&near(p.height,.52))foxes.push(mesh);
+      if(mesh.geometry.type==='CylinderGeometry'&&p.radialSegments===8&&near(p.radiusTop,.13)&&near(p.radiusBottom,.16)&&near(p.height,.15))bibs.push(mesh);
     }
     const principal=principalStele(mesh,zone);
     if(!mesh.userData.otsukaShape&&(principal||isLegacyStele(mesh,zone))){
@@ -185,14 +212,15 @@ export function refineShrineOfferings(object){
       mesh.userData.otsukaShape=true;
     }
   });
-  if(!targets.length)return;
-  const pieces=[
-    new THREE.BoxGeometry(.04,.38,.06).translate(-.115,-.02,0),
-    new THREE.BoxGeometry(.04,.38,.06).translate(.115,-.02,0),
-    new THREE.BoxGeometry(.36,.04,.06).translate(0,.19,0),
-    new THREE.BoxGeometry(.29,.035,.05).translate(0,.10,0),
-  ];
-  const geometry=mergeGeometries(pieces);
-  pieces.forEach(p=>p.dispose());
-  for(const mesh of targets)mesh.geometry=geometry;
+  // Reuse the stone batch at this compound. Its unlettered tile avoids
+  // projecting the mossy joints of the surrounding wall onto a tiny face.
+  const stoneFinish=materials.values().next().value;
+  for(const fox of foxes){
+    const {x,y,z}=fox.position;
+    const bib=bibs.find(b=>b.parent===fox.parent&&near(x,b.position.x)&&near(y-.07,b.position.y)&&near(z,b.position.z));
+    if(!bib)continue;
+    seat(fox,.26,.16);seat(bib,.19,.16);
+    carvePeakFox(fox,bib);
+    if(stoneFinish)fox.material=stoneFinish;
+  }
 }

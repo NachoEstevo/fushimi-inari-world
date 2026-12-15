@@ -5,6 +5,7 @@ import {postLines,postX} from './keihan-platform-canopy.mjs';
 
 export const directionArt=i=>[0,150*i,900,150];
 export const guideGrid=[0,456,261,118],drain=[266,456,117,118],bars=[390,456,241,118];
+export const rampSoffit=[636,456,264,118];
 const prints=[[906,0,245,286],[906,289,245,286]];
 const fill=(c,ink,x,y,w,h)=>{c.fillStyle=ink;c.fillRect(x,y,w,h);};
 const circle=(c,ink,x,y,r)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=ink;c.fill();};
@@ -85,6 +86,20 @@ export function paintPlatformGallery(c){
  for(let i=0;i<12;i++){
   fill(c,'#155848',390+i*20,5,11,108);
   fill(c,'#307e62',390+i*20,5,1,108);
+ }
+ // Recessed transverse slats between the red cross-members, as seen
+ // over the east steps. Use the blank space to the right of the grille.
+ c.translate(rampSoffit[0],0);
+ const timber=c.createLinearGradient(0,0,264,0);
+ for(const [u,tone]of [[0,'#554332'],[.19,'#9d7653'],[.52,'#b08762'],[.8,'#997755'],[1,'#574335']]){
+  timber.addColorStop(u,tone);
+ }
+ fill(c,timber,0,0,264,118);
+ for(let i=0;i<15;i++){
+  const y=i*8;
+  fill(c,'#2a201cad',0,y,264,2);
+  fill(c,'#efcb9163',0,y+2,264,1);
+  fill(c,i%3?'#76563e33':'#edd3971f',0,y+3,264,5);
  }
  c.restore();
 }

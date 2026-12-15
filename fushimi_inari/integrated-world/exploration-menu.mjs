@@ -59,7 +59,7 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
   document.body.append(menu);
 
   $('pane-0').innerHTML=`<div class="movement-modes" id="camera-modes"><button id="mode-walk">Walk</button>${allowDebugCamera?'<button id="mode-fly">Fly</button><button id="mode-orbit">Orbit</button>':''}</div>
-    <details><summary>Keyboard, touch and gamepad</summary><ul class="menu-keys"><li><kbd>W A S D</kbd> move</li><li><kbd>T</kbd> cycle day, sunset and night</li><li><kbd>Click</kbd> enter mouse look · <kbd>Esc</kbd> release</li><li><kbd>Touch</kbd> drag the left circle to walk and swipe the view to look around</li><li><kbd>Shift</kbd> run</li><li><kbd>E</kbd> interact</li><li><kbd>J</kbd> journal</li><li><kbd>Esc</kbd> menu</li><li><kbd>M</kbd> mute</li><li><kbd>L</kbd> flashlight</li><li><kbd>Gamepad</kbd> left stick move · right stick look · <kbd>A</kbd> interact · shoulder or trigger run · <kbd>Start</kbd> menu</li>${allowDebugCamera?'<li><kbd>R</kbd> / <kbd>F</kbd> fly up / down</li>':''}</ul></details>
+    <details><summary>Keyboard, touch and gamepad</summary><ul class="menu-keys"><li><kbd>W A S D</kbd> move</li><li><kbd>T</kbd> cycle day, sunset and night</li><li><kbd>Click</kbd> enter mouse look · <kbd>Esc</kbd> release</li><li><kbd>Touch</kbd> drag the left circle to walk and swipe the view to look around</li><li><kbd>Shift</kbd> run</li><li><kbd>E</kbd> interact or confirm</li><li><kbd>1–9</kbd> choose a reply or item</li><li><kbd>↑ ↓</kbd> browse choices</li><li><kbd>J</kbd> journal</li><li><kbd>Esc</kbd> menu</li><li><kbd>M</kbd> mute</li><li><kbd>L</kbd> flashlight</li><li><kbd>Gamepad</kbd> left stick move · right stick look · <kbd>A</kbd> interact or choose · D-pad browse · <kbd>B</kbd> back · shoulder or trigger run · <kbd>Start</kbd> menu</li>${allowDebugCamera?'<li><kbd>R</kbd> / <kbd>F</kbd> fly up / down</li>':''}</ul></details>
     ${allowFastTravel?'<h3 class="menu-section">Go to a place</h3>':''}`;
   places.hidden=!allowFastTravel;$('pane-0').append(places);
   $('overview').hidden=!allowDebugCamera;$('overview').textContent='Aerial overview';$('overview').classList.add('menu-link');$('pane-0').append($('overview'));
@@ -68,6 +68,7 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
     <div id="portable-light"></div>
     <label class="switch"><input id="sound-switch" type="checkbox"> Sound</label>
     <div id="sound-settings"><label for="ambient-volume">Volume</label><input id="ambient-volume" type="range" min="0" max="100" value="55">
+    <label class="check"><input id="ambient-voices" type="checkbox" checked> Japanese voices</label>
     <label class="check"><input id="ambient-music" type="checkbox" checked> Music</label>
     <label class="check"><input id="ambient-birds" type="checkbox" checked> Birds</label>
     <label class="check"><input id="ambient-wind" type="checkbox" checked> Wind</label>

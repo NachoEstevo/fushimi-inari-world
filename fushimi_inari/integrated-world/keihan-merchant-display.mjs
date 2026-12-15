@@ -20,10 +20,21 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
   vertex(a,u,v,ink,low);vertex(b,s,v,ink,low);vertex(c,s,t,top,high);
   vertex(c,s,t,top,high);vertex(d,u,t,top,high);vertex(a,u,v,ink,low);
  }
- function triangle(a,b,c,tint){
+ function triangle(a,b,c,tint,id='paper'){
   if(!pigments.has(tint))pigments.set(tint,new THREE.Color(tint));
-  const ink=pigments.get(tint),[u,v,s,t]=bounds('paper');
+  const ink=pigments.get(tint),[u,v,s,t]=bounds(id);
   vertex(a,u,v,ink,.68);vertex(b,s,v,ink,.89);vertex(c,(u+s)/2,t,ink,1);
+ }
+ // Project a single print across a flat polygon, including its rim. Each
+ // corner shares the UV of its neighbour, so the artwork survives rotation.
+ function dishTop(ring,id,tint,angle){
+  if(!pigments.has(tint))pigments.set(tint,new THREE.Color(tint));
+  const ink=pigments.get(tint),[l,b,r,t]=bounds(id);
+  const emit=i=>{
+   const a=i*2*Math.PI/ring.length+angle;
+   vertex(ring[i],(l+r+Math.sin(a)*(r-l))*.5,(b+t-Math.cos(a)*(t-b))*.5,ink,1);
+  };
+  for(let i=1;i<ring.length-1;i++){emit(0);emit(i);emit(i+1);}
  }
  function panel(x,y,z,w,h,id,tint='#ffffff',tilt=0){
   const a=x-w/2,b=x+w/2,u=y-h/2,v=y+h/2;
@@ -87,29 +98,49 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
   g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));
   g.computeVertexNormals();return g;
  }
- return {quad,triangle,panel,block,noren,blade,lantern,finish};
+ return {quad,triangle,dishTop,panel,block,noren,blade,lantern,finish};
 }
 
 // A stock row uses the same shelf datum for supports, cartons and paper obi.
 // Never let a shelf float behind the recess or put stock on the public side.
-export function boxedStock(d,x,base,z,w,n,colors,print){
+export function boxedStock(d,x,base,z,w,n,colors,print,packed=false){
  const step=w/n,a=step*.87,h=Math.min(.17,step*.72);
  d.block(x,base-.025,z,w+.04,.05,.28,'#af7652','board','rail');
  for(let j=0;j<n;j++){
-  const u=x+(j-(n-1)/2)*step,y=base+h*.5;
-  d.block(u,y,z,a,h,.19,colors[j%colors.length],print);
-  if(!print)d.panel(u,y,z+.097,a*.26,h,'paper','#ffe5b3');
+  const u=x+(j-(n-1)/2)*step,tone=colors[j%colors.length];
+  // In a packed row the cartons share closed ends and a continuous top.
+  // Only the two outside cheeks are exposed to a pedestrian at the jamb.
+  if(packed){
+   d.block(u,base+h/2,z,step,h,.19,tone,print||'gift','rail');
+   if(j===0||j===n-1){
+    const s=j===0?-1:1,l=x+s*w/2,a=z+s*.095,b=z-s*.095;
+    d.quad([l,base,a],[l,base,b],[l,base+h,b],[l,base+h,a],tone,'paper',.46,.74);
+   }
+   continue;
+  }
+  const rise=h*(1-.085*((j+Math.round(base*7))%3));
+  const depth=.186+.014*Math.cos(u*19+base*12);
+  d.block(u,base+rise/2,z,a,rise,depth,tone,print||'gift');
+  if(!print&&base+rise/2<1.7){
+   const l=u+.062*a,r=u+.272*a,y=base+rise+.0015;
+   d.quad([l,y,z+depth/2],[r,y,z+depth/2],[r,y,z-depth/2],[l,y,z-depth/2],tone);
+  }
  }
 }
 
 // Open tray with rice or tea bowl silhouettes, coloured contents, and a
 // narrow turned lip. Flat tops and shaded skirts keep the work per bowl low.
-export function lacquerTray(d,x,base,z,w,n,tint,fill){
+export function lacquerTray(d,x,base,z,w,n,tint,fill,dish='broth'){
  d.block(x,base+.018,z,w,.036,.27,'#421f17','board');
  for(let j=0;j<n;j++){
   const u=x+(j-(n-1)/2)*w/n,r=Math.min(.108,w/n*.46);
-  const p=(i,k,y)=>[u+r*k*Math.sin(i*Math.PI/3),base+y,z+r*k*Math.cos(i*Math.PI/3)];
-  for(let i=0;i<6;i++)d.quad(p(i,.58,.036),p(i+1,.58,.036),p(i+1,1,.14),p(i,1,.14),tint,'paper',.35,1);
-  for(const i of [0,3])d.quad(p(i,1,.14),p(i+1,1,.14),p(i+2,1,.14),p(i+3,1,.14),fill);
+  const liquid=dish==='teaFoam',size=liquid?.79:1,height=liquid?.154:.14,sides=n>=4?6:8;
+  const p=(i,k,y)=>[u+size*r*k*Math.sin(i*2*Math.PI/sides),base+y,z+size*r*k*Math.cos(i*2*Math.PI/sides)];
+  const lip=Array.from({length:sides},(_,i)=>p(i,1,height));
+  for(let i=0;i<sides;i++){
+   const a=(i+2)%(sides/2);
+   d.quad(p(i,liquid?.71:.48,.036),p(i+1,liquid?.71:.48,.036),lip[(i+1)%sides],lip[i],tint,'porcelain',.28,1.21,tint,2*a/sides,2*(a+1)/sides);
+  }
+  d.dishTop(lip,dish,liquid||dish==='riceGrain'?fill:'#fff9eb',j*2.39+base*9);
  }
 }

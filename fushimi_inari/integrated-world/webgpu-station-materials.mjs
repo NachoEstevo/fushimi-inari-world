@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {createStationTactileDetail} from './station-tactile-detail.mjs';
+import {stationBaseSurfaces} from './station-surface-textures.mjs';
 import {createStationSurfaceFinishes} from './station-surface-finishes.mjs';
 
 // Station palette adapter. keihan-station currently leaves palette materials
@@ -10,7 +11,7 @@ const PALETTE = new Map([
   ['777b79', 'pavement'], ['b7b6ac', 'stone'], ['27323a', 'dark'],
   ['c03220', 'paint'], ['e6e3d6', 'wall'], ['9aa3a5', 'metal'],
   ['d7ae35', 'tactile'], ['245b4b', 'green'], ['42677a', 'seat'],
-  ['706049', 'wood'], ['aec1be', 'glass'], ['66707c', 'wall'],
+  ['aec1be', 'glass'], ['66707c', 'wall'],
 ]);
 
 function grainTexture(kind) {
@@ -21,9 +22,18 @@ function grainTexture(kind) {
     n = Math.imul(n ^ (n >>> 13), 1274126177);
     return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
   };
+  // One repeat covers the carriage from skirt to eaves. Metric UVs are
+  // leaf-local even when the doors are moving, so the waist lines stay level.
+  const paint = kind === 'paint' ? new Float32Array(size) : null;
+  if (paint) for (let y = 0; y < size; y++) {
+    const h = y * 3 / size;
+    const strip = (at, width) => Math.exp(-(((h - at) / width) ** 2));
+    paint[y] = .66 - .235 * strip(0,.27) - .16 * strip(3,.16)
+      + .103 * strip(.80,.34) + .095 * strip(1.15,.057)
+      - .075 * strip(1.30,.064) + .081 * strip(2.58,.16);
+  }
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const fine = hash(x, y) - .5;
-    const broad = Math.sin(x * Math.PI / 32) * Math.cos(y * Math.PI / 64);
     let value;
     if (kind === 'tactile') {
       // One inferred 300 mm warning tile, with five rounded studs per side.
@@ -40,24 +50,16 @@ function grainTexture(kind) {
       const warp = Math.sin(x * Math.PI / 4), weft = Math.sin(y * Math.PI / 4);
       const over = (Math.floor(x / 8) + Math.floor(y / 8)) % 2;
       value = .5 + (over ? warp : weft) * .12 + (over ? weft : warp) * .025;
-    } else if (kind === 'mineral') {
-      const aggregate = hash((x >> 2) + 73, y >> 2) - .5;
-      const chips = hash((x >> 1) + 101, y >> 1);
-      const fleck = chips < .05 ? -.14 : chips > .956 ? .17 : 0;
-      value = .775 + fine * .365 + aggregate * .21 + broad * .06 + fleck;
     } else if (kind === 'metal') {
-      value = .54 + (hash(0, y) - .5) * .13 + fine * .018;
-    } else if (kind === 'wood') {
-      const wave = Math.sin(x * Math.PI / 8 + Math.sin(y * Math.PI / 128) * .6);
-      value = .65 + wave * .09 + fine * .035;
+      value = .54 + (hash(0, y) - .5) * .139 + fine * .03
+        + .087 * Math.sin(y * Math.PI / 128) - .045 * Math.cos(y * Math.PI / 32);
     } else {
-      const run = hash(x >> 2, 17) - .5;
-      value = .66 + fine * .091 + broad * .016 + run * (.03 + .052 * y / size);
+      const run = hash(x, 17) - .5;
+      const foot = Math.max(0,1 - y / 45);
+      value = paint[y] + fine * .046 + run * (.018 + .086 * foot);
     }
     const v = Math.round(THREE.MathUtils.clamp(value, 0, 1) * 255), i = (y * size + x) * 4;
-    const sand = kind === 'mineral' ? Math.round(11 * fine + 6 * broad + 4) : 0;
-    data[i] = v; data[i + 1] = Math.min(255, v - (sand >> 2));
-    data[i + 2] = Math.min(255, v - sand); data[i + 3] = 255;
+    data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255;
   }
   const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   texture.name = `Station study ${kind}`;
@@ -68,6 +70,7 @@ function grainTexture(kind) {
   texture.anisotropy = 4;
   if (kind === 'tactile') texture.repeat.set(5, 5);
   if (kind === 'weave') texture.repeat.set(16, 16);
+  if (kind === 'paint') texture.repeat.set(.5, .5);
   texture.needsUpdate = true;
   return texture;
 }
@@ -75,7 +78,8 @@ function grainTexture(kind) {
 export function createStationMaterialStudy(station) {
   const group = station?.group ?? station;
   if (!group?.traverse) throw new TypeError('Station material study requires a station group');
-  const textures = Object.fromEntries(['mineral', 'metal', 'wood', 'paint', 'tactile', 'weave'].map(k => [k, grainTexture(k)]));
+  const textures = stationBaseSurfaces(station?.spec?.platformFloor);
+  for (const k of ['metal', 'paint', 'tactile', 'weave']) textures[k] = grainTexture(k);
   const replacements = new Map(), trainReplacements = new Map(), bindings = [];
   const stats = { meshes: 0, materials: 0, textures: 6, textureSize: 256, skippedMaterials: 0, enabled: false };
   const skipped = new Set();
@@ -85,10 +89,10 @@ export function createStationMaterialStudy(station) {
       if (original) skipped.add(original);
       return original;
     }
-    // The builder shares these two palette materials between indoor and
-    // outdoor batches. Mineral asphalt and warning studs do not belong inside.
+    // Keep the train's enamel and thresholds separate from the gate and platform.
+    const shell = inTrain && (kind === 'green' || kind === 'wall');
     const trainVariant = inTrain && (kind === 'pavement' || kind === 'tactile');
-    const cache = trainVariant ? trainReplacements : replacements;
+    const cache = trainVariant || shell ? trainReplacements : replacements;
     if (cache.has(original)) return cache.get(original);
     if (trainVariant) kind = kind === 'pavement' ? 'vinyl' : 'entrance';
     const material = new THREE.MeshPhysicalMaterial();
@@ -105,6 +109,8 @@ export function createStationMaterialStudy(station) {
       material.ior = 1.5; material.specularIntensity = 1;
     } else if (kind === 'metal') {
       material.metalness = .78; material.roughness = .52;
+      material.map = textures.metal;
+      material.color.set('#b1b6b5').multiplyScalar(1 / .54);
       material.roughnessMap = textures.metal;
       material.bumpMap = textures.metal; material.bumpScale = .00035;
     } else if (kind === 'green' || kind === 'paint') {
@@ -117,22 +123,21 @@ export function createStationMaterialStudy(station) {
       // metric-UV batches can read as repeated dents under grazing reflections.
     } else {
       const mineral = kind === 'stone' || kind === 'pavement';
-      const texture = kind === 'wood' ? textures.wood : mineral ? textures.mineral : textures.paint;
-      material.roughness = mineral ? 1 : kind === 'wood' ? .98 : .92;
+      const role = original.userData.stationSurfaceRole;
+      const texture = role === 'platform-wall' ? textures.wall : mineral ? textures.mineral : textures.paint;
+      material.roughness = mineral ? 1 : .92;
       material.roughnessMap = texture;
-      if (mineral || kind === 'wood') {
+      if (mineral) {
         material.bumpMap = texture;
-        material.bumpScale = mineral ? .003 : .0003;
+        material.bumpScale = .003;
       }
       if (kind === 'pavement') {
-        // Reuse the linear height field as neutral aggregate albedo, retaining
-        // its previous mean brightness instead of darkening the whole platform.
         material.map = textures.mineral;
-        material.color.multiplyScalar((material.userData.stationSurfaceRole === 'platform-deck' ? .82 : 1) / .77);
-      } else if (material.userData.stationSurfaceRole === 'platform-wall') {
-        // Give even Normal the mineral grain below the painted panels.
-        material.map = texture;
-        material.color.multiplyScalar(1 / (mineral ? .77 : .66));
+        if (role === 'platform-deck') material.color.set('#766f68');
+        else material.color.multiplyScalar(1 / .78);
+      } else if (role === 'platform-wall') {
+        material.map = textures.wall;
+        material.color.set(mineral ? '#d4d0c7' : original.color.getHex() === 0x66707c ? '#555b66' : '#f2ebd8');
       }
       if (kind === 'vinyl') {
         material.bumpMap = textures.paint; material.bumpScale = .00015;
@@ -146,6 +151,12 @@ export function createStationMaterialStudy(station) {
         material.bumpMap = kind === 'seat' ? textures.weave : textures.tactile;
         material.bumpScale = 0;
       }
+    }
+    if (shell) {
+      material.map = textures.paint;
+      material.color.set(kind === 'green' ? '#17694e' : '#e7e6de').multiplyScalar(1 / .66);
+      material.envMapIntensity = .82;
+      if (kind === 'wall') material.roughness = .65;
     }
     cache.set(original, material);
     return material;

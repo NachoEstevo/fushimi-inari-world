@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import {paintCounter} from './counter-print.mjs';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
 import {shopTypeface} from './trail-shop-signs.mjs';
 
 const width=1024,height=768;
 const tiles={
+ broth:[375,602,54,52],porcelain:[375,654,54,22],gift:[243,598,43,31],foxFigure:[243,631,43,45],
  paper:[0,0,32,32],brocade:[0,34,34,90],timber:[36,0,220,123],tatami:[0,127,256,129],
  boards:[258,0,236,256],glass:[496,0,264,144],bamboo:[496,146,264,110],
  case:[762,0,262,256],
@@ -53,6 +55,7 @@ function paint(c){
   // inset on every edge. One texel is seldom square on these tall strips.
   const fit=aspect=>(w-4)/(h-4)/aspect;
   c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();rect(0,0,w,h,'#fff');
+  if(key==='gift'||key==='porcelain'||key==='broth')paintCounter(c,key,w,h);
   if(key==='timber'||key==='boards'){
    for(let k=0;k<w;k+=2){
     const shade=.095+Math.sin(k*.145)*.04+Math.cos(k*.96)*.05;
@@ -84,6 +87,17 @@ function paint(c){
     rect(i,0,6,h,shade(i,0,i+6,0,'#e3bc88','#a5805e','#604631'));
    }
   }
+  if(key==='foxFigure'){
+   rect(0,0,w,h,shade(0,0,0,h,'#f9eedb','#fffef7','#f2d5b2'));
+   oval(21.5,11,2.2,5.8,'#bc2d1f');
+   oval(21.5,33,4.5,2.5,'#382220');
+   for(const s of [-1,1]){
+    const u=21.5+s*9;
+    oval(u,20,5.1,2.7,'#30232a');oval(u-s,19,1,1,'#fff');
+    oval(u+s,14,3.6,1.5,'#bf341f');
+    for(let j=0;j<2;j++)oval(u+s*4,25+j*4,4-j,1.2,'#d14c33');
+   }
+  }
   if(key==='cat'||key==='tabby'){
    const tabby=key==='tabby',fur=tabby?'#b77042':'#22272c';
    rect(4,4,w-8,h-8,tabby?'#aac3ac':'#e5b689');
@@ -92,6 +106,12 @@ function paint(c){
    oval(32,32,13,7,'#fff7df');oval(32,29,4,3,'#6a4335');
    for(const x of [23,41]){oval(x,22,5,4,'#fae994');oval(x,22,2,4,'#25231d');}
    if(tabby)for(const x of [25,31,37])rect(x,12,3,6,'#70452c');
+   for(const s of [-1,1]){
+    oval(31+9*s,21,1.1,1.3,'#fff');
+    oval(32+12*s,29,3.6,1.9,'#ef927d');
+    for(const dy of [30,33])rect(32+15*s-5,dy,10,1,'#86563b');
+   }
+   rect(17,38,30,4,'#b52118');oval(32,42,4,4,'#ecac26');oval(31,41,1.5,1.5,'#fff8bf');
   }
   if(key==='case'||key==='stock'){
    const rows=key==='case'?3:2,cols=key==='case'?9:5;

@@ -4,7 +4,7 @@ import {platformRows,platformSeats} from './keihan-station-platform.mjs';
 // Original, tileable PBR fields. The dated platform photo informs scale and
 // restrained concrete wear, never supplies photo pixels or baked sunlight:
 // https://ameblo.jp/kaze-no-fukumamani/entry-12964772013.html
-const SIZE=512,clamp=THREE.MathUtils.clamp;
+const clamp=THREE.MathUtils.clamp;
 const hash=(x,y)=>{let n=Math.imul(x,374761393)^Math.imul(y,668265263);n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295;};
 function noise(u,v,cells){
  const x=u*cells,y=v*cells,ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
@@ -15,47 +15,72 @@ function texture(data,width,height,name,colorSpace=THREE.NoColorSpace){
  const map=new THREE.DataTexture(data,width,height,THREE.RGBAFormat);map.name=name;map.colorSpace=colorSpace;
  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.generateMipmaps=true;map.minFilter=THREE.LinearMipmapLinearFilter;map.magFilter=THREE.LinearFilter;map.anisotropy=8;map.needsUpdate=true;return map;
 }
-function surface(kind,floor){
- const count=SIZE*SIZE,color=new Uint8Array(count*4),packed=new Uint8Array(count*4),heights=new Float32Array(count),normal=new Uint8Array(count*4);
- for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
-  const u=x/SIZE,v=y/SIZE,n=hash(x+61,y+31),macro=noise(u,v,4),medium=noise(u,v,32),i=(y*SIZE+x)*4;
-  let shade,height,rough,ao=1;
-  if(kind==='deck'){
-   // 3 m patch, with discreet 1.5 m construction joints and 6–12 mm aggregate.
-   const edge=Math.min((u*2)%1,1-(u*2)%1,(v*2)%1,1-(v*2)%1);
-   const joint=1-THREE.MathUtils.smoothstep(edge,0,.006);
-   const chip=hash(x>>1,y>>1),fleck=chip>.94?.118:chip<.074?-.14:0;
-   const grain=(macro-.5)*.167+(medium-.5)*.095+(n-.5)*.185;
-   shade=.897+grain+fleck-joint*.145;
-   height=(n-.5)*.0012+(medium-.5)*.0009+fleck*.0014-joint*.0018;
-   rough=.852+(medium-.5)*.133+(n-.5)*.139;ao=1-joint*.11;
+// The balanced study packs colour and grain into one linear field per surface.
+// High repeats the same setting-out at twice the density with separate relief.
+// Stone courses and staining at the chair wall: fushimiinari-guide.com/fushimiinari-station/
+function surface(kind,floor,high=true){
+ const deck=kind==='deck',size=high?512:256,count=size*size;
+ const color=new Uint8ClampedArray(count*4);
+ const packed=high&&new Uint8Array(count*4),heights=high&&new Float32Array(count);
+ const metres=deck?[3,3]:[3.2,3.1];
+ const seam=(x,width)=>1-THREE.MathUtils.smoothstep(Math.abs(x-Math.round(x)),0,width);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=(x+.5)/size,v=(y+.5)/size,n=hash(x+61,y+31)-.5,i=(y*size+x)*4;
+  const macro=noise(u,v,5)-.5,medium=noise(u,v,32)-.5;
+  let shade,height,rough,ao,warmth;
+  if(deck){
+   // Dark fine aggregate. The narrow cuts lose their edges over worn patches.
+   const joint=Math.max(seam(u*2,.009),seam(v*2,.009))*(.76+.45*medium+.27*n);
+   const chip=high?hash(x>>1,y>>1):hash(x,y),fleck=chip>.935?.11:chip<.08?-.145:0;
+   const wear=THREE.MathUtils.smoothstep(macro+medium*.56,.06,.47);
+   shade=.883+macro*.097+medium*.092+n*.162+fleck-joint*.17+wear*.06;
+   height=n*.0012+medium*.0009+fleck*.0014-joint*.0018;
+   rough=.902+medium*.12+n*.11-wear*.083;ao=1-joint*.11;
+   warmth=.032+macro*.048+n*.032+wear*.025;
   }else{
-   // 3.2 m wide painted concrete panels; weathering gathers near the base.
-   const edge=Math.min(u,1-u),joint=1-THREE.MathUtils.smoothstep(edge,0,.0018);
-   const base=Math.exp(-v*13),streak=Math.pow(noise(u,.36,64),3)*(.15+.85*(1-v));
-   shade=.97+(macro-.5)*.069+(medium-.5)*.036+(n-.5)*.033-base*.183-streak*.156-joint*.16;
-   height=(medium-.5)*.00025+(n-.5)*.00008-joint*.0011;rough=.87+(medium-.5)*.09+base*.04;ao=1-joint*.14-base*.03;
+   const h=metres[1]*v,stone=h<1.08;
+   const row=h/.27,course=Math.floor(row),tile=u*5+(course%2)*.5;
+   const slab=hash(Math.floor(tile)%5,course+103)-.5;
+   const joint=stone?Math.max(seam(row,.048),seam(tile,.021)):seam(u*2,.007);
+   // Uneven splashback above the skirting. Do not streak the full wall.
+   const wet=1-THREE.MathUtils.smoothstep(h,.105,.38+macro*.29+medium*.15);
+   const grit=wet*(.17+medium*.17+n*.21);
+   const grain=stone?slab*.132+medium*.048+n*.059:medium*.023+n*.022;
+   shade=.958+macro*.054+grain-grit-joint*.15;
+   height=medium*.00024+n*(stone?.00032:.00008)-joint*.00145;
+   rough=(stone?.86:.81)+medium*.086+n*.074+joint*.1;ao=1-joint*.14;
+   warmth=stone?.027+slab*.066+grit*.24:.006;
   }
-  heights[y*SIZE+x]=height;
-  const warmth=kind==='deck'?(.013+(macro-.5)*.033+(n-.5)*.041):.01;
-  color[i]=Math.round(clamp(shade,0,1)*255);
-  color[i+1]=Math.round(clamp(shade-warmth*.24,0,1)*255);
-  color[i+2]=Math.round(clamp(shade-warmth,0,1)*255);
-  color[i+3]=255;packed[i]=Math.round(ao*255);packed[i+1]=Math.round(clamp(rough,0,1)*255);packed[i+2]=0;packed[i+3]=255;
+  // Linear approximation to the sRGB tile, also used as roughness in Balanced.
+  const value=high?shade:shade*shade,cast=high?warmth:2*warmth*shade;
+  color[i]=255*value;color[i+1]=255*(value-cast*.31);color[i+2]=255*(value-cast);color[i+3]=255;
+  if(!high)continue;
+  heights[y*size+x]=height;packed[i]=Math.round(ao*255);
+  packed[i+1]=Math.round(clamp(rough,0,1)*255);packed[i+3]=255;
  }
- const metres=kind==='deck'?[3,3]:[3.2,3.1];
- for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
-  const h=(a,b)=>heights[((b+SIZE)%SIZE)*SIZE+(a+SIZE)%SIZE];
-  const dx=(h(x+1,y)-h(x-1,y))*SIZE/(2*metres[0]),dy=(h(x,y+1)-h(x,y-1))*SIZE/(2*metres[1]);
-  const length=Math.hypot(dx,dy,1),i=(y*SIZE+x)*4;
-  normal[i]=Math.round((-.5*dx/length+.5)*255);normal[i+1]=Math.round((-.5*dy/length+.5)*255);normal[i+2]=Math.round((.5/length+.5)*255);normal[i+3]=255;
+ const maps={map:texture(new Uint8Array(color.buffer),size,size,'Station '+kind+' albedo',high?THREE.SRGBColorSpace:THREE.NoColorSpace)};
+ if(high){
+  const normal=new Uint8Array(count*4);
+  const h=(a,b)=>heights[((b+size)%size)*size+(a+size)%size];
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const dx=(h(x+1,y)-h(x-1,y))*size/(2*metres[0]),dy=(h(x,y+1)-h(x,y-1))*size/(2*metres[1]);
+   const length=Math.hypot(dx,dy,1),i=(y*size+x)*4;
+   normal[i]=Math.round((-.5*dx/length+.5)*255);normal[i+1]=Math.round((-.5*dy/length+.5)*255);
+   normal[i+2]=Math.round((.5/length+.5)*255);normal[i+3]=255;
+  }
+  maps.normalMap=texture(normal,size,size,'Station '+kind+' physical normal');
+  maps.roughnessMap=texture(packed,size,size,'Station '+kind+' occlusion / roughness');
  }
- const maps={map:texture(color,SIZE,SIZE,`Station ${kind} albedo`,THREE.SRGBColorSpace),normalMap:texture(normal,SIZE,SIZE,`Station ${kind} physical normal`),roughnessMap:texture(packed,SIZE,SIZE,`Station ${kind} occlusion / roughness`)};
  for(const map of Object.values(maps)){
   map.repeat.set(1.5/metres[0],1.5/metres[1]);
-  if(kind==='wall')map.offset.y=-floor/metres[1];
+  // The 3.2 m wall bays start at z=-200. Keep top and bottom texels separate.
+  if(!deck){map.offset.set(.5,-floor/metres[1]);map.wrapT=THREE.ClampToEdgeWrapping;}
  }
  return maps;
+}
+
+export function stationBaseSurfaces(floor=31){
+ return {mineral:surface('deck',floor,false).map,wall:surface('wall',floor,false).map};
 }
 
 export const STATION_CONTACT_BOUNDS=Object.freeze({minX:-323,maxX:-296,minZ:-305,maxZ:-148});

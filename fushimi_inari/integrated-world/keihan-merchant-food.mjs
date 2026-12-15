@@ -1,3 +1,5 @@
+import {dangoCounter} from './keihan-grill-counter.mjs';
+import {dessertCounter} from './keihan-dessert-counter.mjs';
 import {boxedStock,lacquerTray} from './keihan-merchant-display.mjs';
 
 const cream='#ffe7bc',ink='#3b2c27',cedar='#a26538',red='#b2392f',tea='#658056';
@@ -18,7 +20,7 @@ export function serviceCounter(d,bw,caseX,caseW,green,wide){
    if(j)d.block(caseX,base+.078,z,caseW-.09,.156,.29,cedar,'board');
    if(green){
     lacquerTray(d,caseX-.56,base+.156*j,z,.98,4,j?cream:ink,j?'#e69444':'#e7d4a4');
-    lacquerTray(d,caseX+.56,base+.156*j,z,.98,4,red,j?'#dfd4b2':'#85aa4f');
+    lacquerTray(d,caseX+.56,base+.156*j,z,.98,4,red,j?'#dfd4b2':'#85aa4f','riceBowl');
    }else boxedStock(d,caseX,base+.05+.156*j,z,caseW-.26,9,stock,j?'floral':null);
   }
   d.noren(0,2.423,-.39,bw-.35,.462,5,green?'#ede0be':'#914752');
@@ -27,7 +29,7 @@ export function serviceCounter(d,bw,caseX,caseW,green,wide){
   d.block(caseX+.27,base+.24,-.66,.54,.48,.35,'#b9b7a9','board');
   d.panel(caseX+.27,1.22,-.48,.43,.185,food);
   d.block(caseX+.27,1.10,-.44,.34,.051,.154,ink);
-  lacquerTray(d,caseX-.28,base,-.392,.79,3,cream,green?tea:ink);
+  lacquerTray(d,caseX-.28,base,-.392,.79,3,cream,green?tea:ink,'teaFoam');
   d.block(caseX-.48,1.782,-1.15,.35,.928,.146,cedar);
   d.panel(caseX-.48,1.782,-1.073,.297,.875,green?'teaBag':'teahouse');
   boxedStock(d,caseX+.26,1.637,-1.07,.94,4,stock,green?'teaWrap':null);
@@ -46,10 +48,12 @@ export function foodFront(d,w,kind){
    d.panel(x*.738,.43,-.08,1.3,.56,'board','#875433');
   }
  }else if(kind==='soft-serve'){
+  dessertCounter(d,w);
   d.blade(w/2-.2,4.53,'soy',1.37,.47);
   for(const x of [-w*.286,w*.286])d.panel(x,4.64,.027,1.434,.912,'screen','#86634a');
   d.noren(0,2.237,-.818,1.391,.311,4,'#63754b');
  }else{
+  dangoCounter(d,w);
   d.blade(w/2-.174,4.16,'dango',1.507,.405);
   d.panel(0,4.43,-.01,1.49,1.17,'window');
   d.panel(0,1.423,-1.34,w-.33,2.11,'tile','#947156');

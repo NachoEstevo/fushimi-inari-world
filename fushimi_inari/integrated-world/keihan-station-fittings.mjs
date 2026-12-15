@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {directionArt,bars,platformGallery} from './keihan-platform-gallery.mjs';
+import {directionArt,bars,platformGallery,rampSoffit} from './keihan-platform-gallery.mjs';
 import {platformEdgePaint} from './keihan-boarding.mjs';
-import {canopy,canopyX,postLines,postX} from './keihan-platform-canopy.mjs';
+import {canopy,canopyX,columnFinish,postLines,postX} from './keihan-platform-canopy.mjs';
 import {stationSightlines} from './keihan-station-sightlines.mjs';
 import {wallX,wallYaw,posterZ,gateHeader} from './keihan-station-platform.mjs';
 
@@ -17,20 +17,33 @@ export function addStationFittings(parts,map,station){
  const graphics=new THREE.MeshStandardMaterial({map,roughness:.66,emissive:'#f1eee0',emissiveMap:map,emissiveIntensity:.065});
  graphics.name='Keihan platform prints and ceiling';
  const y=spec.platformFloor;
- function color(g,tint){
-  paint.set(tint);const a=new Float32Array(g.attributes.position.count*3);
-  for(let i=0;i<a.length;i+=3)paint.toArray(a,i);
+ function color(g,tint,isBox=false){
+  const {position,normal}=g.attributes;
+  paint.set(tint);const a=new Float32Array(position.count*3);
+  for(let i=0;i<position.count;i++){
+   if(!isBox&&tint===red&&Math.abs(normal.getY(i))<.05){
+    columnFinish(a,3*i,normal.getX(i),normal.getZ(i),position.getY(i)-y,paint);
+    continue;
+   }
+   const up=normal.getY(i);
+   // Darker bottom returns on the metal casings. Follow the local grade
+   // for the stone kerbs rather than tinting the whole downhill end.
+   let shade=1+up*.39;
+   if(isBox)shade=Math.abs(up)>.5 ? 1+up*.13 : position.getY(i)>0 ? 1.22 : .71;
+   a[3*i]=paint.r*shade;a[3*i+1]=paint.g*shade;a[3*i+2]=paint.b*shade;
+  }
   g.setAttribute('color',new THREE.BufferAttribute(a,3));
  }
  function box(w,h,d,x,Y,z,tint,yaw=0,slope=0){
   const g=new THREE.BoxGeometry(w,h,d);
+  color(g,tint,true);
   if(slope){
    const p=g.attributes.position;
    for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+slope*p.getZ(i));
    g.computeVertexNormals();
   }
   if(yaw)g.rotateY(yaw);
-  color(parts.put(g.translate(x,y+Y,z),enamel),tint);
+  parts.put(g.translate(x,y+Y,z),enamel);
  }
  // No hidden caps for round collars embedded in a wall or column.
  function sleeve(x,Z,lo,hi,r,tint,n=10){
@@ -223,7 +236,7 @@ function approach({box,beam,sleeve,panel,parts,passengerPrint},spec){
   const z=-150.7+1.35*i;
   const t=Math.max(0,Math.min(1,((-300.48-a[0])*dx+(z-a[2])*dz)/length**2));
   const depth=Math.min(1.301,-132.32-z);
-  box(5.366,.035,depth,-302.56,top-.056,z+depth/2,'#275657');
+  panel(rampSoffit,5.366,depth,-302.56,top-.0735,z+depth/2,0,false,true);
   box(5.375,.08,.083,-302.55,top-.094,z,red);
   sleeve(-300.48,z,deck-.15,t*rise+.045,.101,red,8);
   beam([-300.48,t*rise,z],[-300.48,t*rise+.07,z],.114,steel);

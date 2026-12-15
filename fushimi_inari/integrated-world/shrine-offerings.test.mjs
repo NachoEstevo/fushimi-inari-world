@@ -129,11 +129,54 @@ test('small stones and votive offerings sit on the stonework that actually exten
   const fox=new THREE.Mesh(new THREE.ConeGeometry(.16,.52,6));fox.position.set(3.4,2.3,-5.8);
   const bib=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.15,8));bib.position.set(3.4,2.23,-5.8);
   compound.add(fox,bib);
+  const cloth=bib.material;
   refineShrineOfferings(group);
+  assert.equal(fox.material,buried.material,'small stone shares the existing stele batch');
+  assert.equal(bib.material,cloth);
+  for(const [mesh,l,b,r,t] of [[fox,.75,.5,1,1],[bib,.59,.18,.91,.68]]){
+    const uv=mesh.geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++)assert.ok(uv.getX(i)>l&&uv.getX(i)<r&&uv.getY(i)>b&&uv.getY(i)<t);
+  }
   for(const [mesh,h,top] of [[buried,.62,3.06],[elevated,.62,1.02],[farEdge,.62,1.02],[offering,.21,1.02],[fox,.26,1.02]]){
     assert.ok(Math.abs(mesh.position.y-h-top)<.009);
   }
   assert.ok(Math.abs(fox.position.y-bib.position.y-.07)<1e-6);
   const heights=compound.children.map(o=>o.position.y);
   refineShrineOfferings(group);assert.deepEqual(compound.children.map(o=>o.position.y),heights);
+});
+
+test('matched stone kitsune share the carved silhouettes and retain separate cloth owners',()=>{
+ const make=zone=>{
+  const group=new THREE.Group();group.userData.zone=zone;
+  const stone=new THREE.Mesh(new THREE.ConeGeometry(.16,.52,6));
+  const cloth=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.15,8));
+  stone.position.set(1,.32,-5);cloth.position.set(1,.25,-5);
+  const unmatched=stone.clone();unmatched.position.x+=.1;
+  const foreign=cloth.clone();foreign.position.x-=.1;
+  group.add(stone,cloth,unmatched,foreign);
+  const before=group.children.map(o=>[o.material.uuid,...o.position.toArray()]);
+  refineShrineOfferings(group);
+  assert.deepEqual(group.children.map(o=>[o.material.uuid,...o.position.toArray()]),before);
+  assert.equal(unmatched.geometry.type,'ConeGeometry');
+  assert.equal(foreign.geometry.type,'CylinderGeometry');
+  return {group,stone,cloth};
+ };
+ const {group,stone,cloth}=make('summit'),other=make('sannomine');
+ for(const [a,b] of [[stone,other.stone],[cloth,other.cloth]]){
+  const g=a.geometry;assert.equal(g,b.geometry);
+  assert.equal(g.type,'BufferGeometry');assert.ok(g.index.count/3<150);
+  g.computeBoundingBox();
+  const {min,max}=g.boundingBox;
+  assert.ok(min.x>=-.16&&max.x<=.16&&min.z>=-.16&&max.z<=.16);
+  assert.ok(min.y>=-.26&&max.y<=.26);
+  const n=g.attributes.normal;
+  for(let i=0;i<n.count;i++)assert.ok(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))>.99);
+ }
+ const p=stone.geometry.attributes.position,tips=new Set();
+ for(let i=0;i<p.count;i++)if(p.getY(i)>.24)tips.add(Math.sign(p.getX(i)));
+ assert.equal(tips.size,2);
+ refineShrineOfferings(group);
+ assert.equal(stone.geometry,other.stone.geometry);
+ assert.equal(cloth.geometry,other.cloth.geometry);
+ assert.equal(make('kumataka').stone.geometry.type,'ConeGeometry');
 });

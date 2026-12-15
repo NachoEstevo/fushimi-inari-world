@@ -123,8 +123,9 @@ function spice(d,w,h,{footprint,pane}){
   footprint(x,-.409,1.572,.716);
   d.block(x,(y+.082)/2,-.409,1.572,y-.082,.716,'#665958','slats');
   d.block(x,y-.02,-.363,1.641,.084,.865,ash,'board');
-  hommachiStock(d,x,y+.035,-.25,1.51,'spice',8,0);
-  boxedStock(d,x,y+.151,-.566,1.435,7,['#b54522','#d7c653','#e8cbad','#9b6b45'],'teaWrap');
+  hommachiStock(d,x,y+.022,-.25,1.51,'spice',8,0);
+  d.block(x,y+.061,-.566,1.405,.082,.244,'#845330','board','post');
+  boxedStock(d,x,y+.151,-.566,1.435,7,['#dc7858','#ffdc86','#ffe9bf','#cc9054'],'gift');
  }
  d.block(1.939,1.741,-.926,1.03,.755,.24,oak,'board');
  d.panel(1.91,1.757,-.798,.909,.635,'shelf');

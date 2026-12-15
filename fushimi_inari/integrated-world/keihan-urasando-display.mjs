@@ -1,3 +1,4 @@
+import {daifuku,grilledBite,strawberry} from './counter-food.mjs';
 import {boxedStock,lacquerTray} from './keihan-merchant-display.mjs';
 
 const wood='#99603f',dark='#41271e',red='#c73930',cream='#ffeac2',jade='#48635a';
@@ -18,28 +19,52 @@ function textileStall(d,w,index){
  }
 }
 
+function foxCookie(d,x,y,z){
+ // A folded pair of ears above the cheeks. Tilt the biscuit into a
+ // short rest so the toasted relief reads from the walking side.
+ const p=(u,v,t=0)=>[x+.115*u,y+v*.175,z+.055-v*.086+t];
+ const ear=[[-.99,1],[-.41,.82],[.41,.82],[.99,1],[.77,.38],[.25,0],[-.25,0],[-.77,.38]];
+ for(let j=0;j<8;j++){
+  const a=ear[j],b=ear[(j+1)%8];
+  d.triangle(p(...b),p(...a),p(0,.42,.028),'#ffbf68','flour');
+  if(j<4||j>6)d.quad(p(...b,-.019),p(...a,-.019),p(...a),p(...b),'#bd652e','soyGlaze');
+ }
+ for(const side of [-1,1]){
+  const mark=(a,b,c,tint)=>d.triangle(side>0?a:b,side>0?b:a,c,tint);
+  mark(p(side*.83,.88,.012),p(side*.62,.78,.013),p(side*.76,.65,.011),'#a94319');
+  mark(p(side*.59,.53,.016),p(side*.16,.43,.029),p(side*.45,.41,.019),'#783317');
+ }
+ d.triangle(p(.15,.19,.016),p(-.15,.19,.016),p(0,.10,.01),'#752613');
+ d.triangle(p(0,0,-.019),p(0,.61,-.019),p(0,0,-.132),wood);
+}
+
 function riceTrays(d,w,kind){
- const front=.86;
  for(let j=0;j<2;j++){
-  const z=-.22-j*.259,y=front+j*.198;
-  d.block(0,y-.03-j*.09,z,w-.15,.06+j*.18,.22,j?wood:dark,'board');
+  const z=-.22-j*.259,y=.863+j*.198,step=(w-.18)/6;
+  d.block(0,y-.03-j*.099,z,w-.15,.06+j*.198,.22,j?wood:dark,'board','rail');
   for(let i=0;i<6;i++){
-   const x=(i-2.5)*(w-.18)/6,c=kind==='mochi'?i%3===1?'#f3b7b5':i%3?'#c3ca8e':'#f1e4c8':i%3?'#dc9856':'#af6e3e';
+   const x=(i-2.5)*step;
    if(kind==='sweets'){
-    const a=[x-.13,y,z+.08],b=[x+.13,y,z+.08],c=[x,y+.14,z+.012],back=[x,y,z-.094];
-    d.triangle(a,b,c,i%2?cream:'#86a357');
-    d.triangle(b,back,c,i%2?'#c07e3d':'#769346');
-    d.triangle(back,a,c,i%2?'#de9652':'#677a3f');
-   }else{
-    if(kind==='senbei'&&j){
-     d.block(x,y+.101,z,(w-.31)/6,.20,.16,cream,'foxPack');
-    }else{
-     d.block(x,y+.055,z,(w-.25)/6,.11,.19,c,'paper');
-     d.panel(x,y+.055,z+.097,.052,.11,'linen',i%2?'#ffe7b3':'#b77749');
-    }
+    const p=(u,v,t)=>[x+u*step*.43,y+v,z+t];
+    const a=p(-1,0,.08),b=p(1,0,.08),c=p(0,.099,-.049),back=p(0,.024,-.094);
+    const tone=(i+j)%2?cream:'#aac970';
+    d.triangle(a,b,c,tone,'flour');
+    d.triangle(b,back,c,'#c68645','flour');
+    d.triangle(back,a,c,'#dca95b','flour');
+    d.triangle(p(-.84,.005,.085),p(.81,.005,.085),p(0,.035,.046),'#6d2f24');
+    d.triangle(p(-.97,.01,.072),p(.95,.01,.072),p(0,.049,.02),tone,'flour');
+   }else if(j){
+    d.block(x,y+.093,z,step*.86,.186,.16,i%2?cream:'#fff6e2',kind==='mochi'?'gift':'foxPack');
+   }else if(kind==='senbei')foxCookie(d,x,y,z);
+   else{
+    const tone=['#ffefd8','#eb9b99','#b8d078','#fff7ed','#d28a9c','#aaac65'][i];
+    d.block(x,y+.004,z,step*.89,.008,.191,'#fff4da','linen','rail');
+    for(const side of [-1,1])daifuku(d,x+side*step*.207,y+.008,z-.011*side,Math.min(.067,step*.2),tone);
    }
   }
-  for(const x of [-.28,.28])d.panel(x*w,y+.012,z+.115,.21,.097,'screen','#f4dec0',.024);
+  for(const x of [-.28,.28]){
+   d.panel(x*w,y-.022,z+.119,.18,.061,kind==='senbei'?'foxPack':'cake','#fff0cb',.008);
+  }
  }
 }
 
@@ -53,10 +78,25 @@ function shrineGoods(d,w,kind){
    for(const sign of [-1,1])d.block(x+sign*h*.38,y+h*.5,-.32,h*.11,h,.06,'#e3481d','paper','post');
    d.block(x,y+h*.73,-.32,h*1.04,h*.09,.073,'#bc381f');
    d.block(x,y+h,-.32,h*1.33,h*.14,.084,'#cc4723');
-   d.block(x,y+h*1.08,-.32,h*1.4,h*.06,.092,dark);
+   d.block(x,y+h*1.095,-.32,h*1.4,h*.06,.092,dark);
+   d.block(x,y+h*.867,-.312,h*.13,h*.176,.074,'#f8c457');
+   for(const s of [-1,1]){
+    d.block(x+s*h*.38,y+h*.124,-.32,h*.128,h*.148,.068,'#2f2724');
+    d.panel(x+s*h*.38,y+h*.193,-.285,h*.129,h*.026,'paper','#eac16b');
+   }
   }else{
    d.block(x,y+.167,-.32,.36,.32,.205,'#d5a369','lattice');
-   d.triangle([x-.24,y+.32,-.2],[x+.24,y+.32,-.2],[x,y+.47,-.2],wood);
+   d.triangle([x-.24,y+.32,-.2],[x+.24,y+.32,-.2],[x,y+.47,-.2],wood,'flour');
+   for(const sign of [-1,1]){
+    const u=x+sign*.242;
+    const front=sign>0?-.19:-.435,back=sign>0?-.435:-.19;
+    d.quad([u,y+.32,front],[u,y+.32,back],[x,y+.47,back],[x,y+.47,front],dark,'board');
+    d.block(x+sign*.138,y+.181,-.212,.029,.295,.023,'#d89848','board','post');
+    d.panel(x+sign*.093,y+.171,-.199,.091,.19,'board','#e4ab58');
+    d.panel(x+sign*.093,y+.17,-.188,.058,.134,'floral',cream);
+   }
+   d.block(x,y+.052,-.219,.424,.049,.058,'#b44d29');
+   d.block(x,y+.319,-.211,.486,.023,.047,'#f9c668');
   }
  }
 }
@@ -65,36 +105,38 @@ function strawberryCase(d,w){
  d.panel(0,.443,-.031,w-.05,.695,'berries');
  d.panel(0,2.05,-.106,w-.15,.53,'berries');
  for(let j=0;j<2;j++){
-  const y=.845+j*.23,z=-.19-j*.237;
-  d.block(0,y-.024-j*.116,z,w-.091,.05+j*.232,.22,j?'#548764':'#f9e5b4','board');
-  for(let i=-3;i<=3;i++){
-   const x=i*(w-.1)/7;
-   for(let k=0;k<5;k++){
-    const a=k*Math.PI*.4,b=a+Math.PI*.4,p=t=>[x+Math.sin(t)*.051,y+.03,z+Math.cos(t)*.05];
-    d.triangle(p(a),p(b),[x,y+.117,z],i%2?'#ec3743':'#cb2926');
-   }
-   d.block(x,y+.015,z,.09,.031,.075,'#6d8f49','paper','rail');
+  const y=.852+j*.23,z=-.19-j*.237;
+  d.block(0,y-.024-j*.116,z,w-.091,.05+j*.232,.22,j?'#548764':'#f9e5b4','board','rail');
+  for(let i=-3;i<3;i++){
+   const x=(i+.5)*(w-.1)/6;
+   const r=.052+.002*Math.cos(i*5+j);
+   const tone=i%3===1?'#ffdbd8':i%3?'#fff6e8':'#d0de93';
+   daifuku(d,x,y+.001,z,r,tone);
+   strawberry(d,x,y+.001+r*1.25,z,r*.56,i%2?'#fff3d4':'#f7c2b6');
   }
  }
 }
 
 function edibleCase(d,w,kind){
  if(kind==='griddle'){
-  d.block(0,.847,-.318,w-.15,.085,.405,'#40403a','board');
+  d.block(0,.845,-.318,w-.15,.084,.405,'#423832','board');
+  d.block(0,.901,-.525,w-.13,.089,.021,'#857970','shutter','rail');
+  for(const s of [-1,1])d.block(s*(w/2-.09),.906,-.337,.033,.067,.423,'#b4a596');
+  for(let j=0;j<5;j++)d.block(0,.891,-.169-j*.071,w-.198,.008,.018,'#887768','paper','rail');
   for(let i=0;i<6;i++){
    const x=(i-2.5)*(w-.32)/6;
-   d.block(x,.905,-.32,.024,.021,.48,cream);
-   for(let j=0;j<3;j++)d.block(x,.94,-.24-j*.108,.122,.082,.085,j===1?'#d58b38':'#964128');
+   d.block(x,.913,-.287,.015,.013,.44,cream,'paper','rail');
+   for(let j=0;j<3;j++)grilledBite(d,x,.895,-.199-j*.118,.067,.056,j===1?'#ffc86e':'#de8153',i%2?'seared':'soyGlaze');
   }
  }else if(kind==='bowls'){
   for(let i=0;i<3;i++){
    const z=-.23-i*.149,y=.803+i*.196;
    if(i)d.block(0,y-.10*i,z,w-.24,.20*i,.17,'#c59357','board');
-   lacquerTray(d,0,y,z,w-.25,5,[red,cream,dark][i],['#ecd89c','#84a354','#eba946'][i]);
+   lacquerTray(d,0,y,z,w-.25,5,[red,cream,dark][i],['#ecd89c','#84a354','#eba946'][i],['broth','teaFoam','riceBowl'][i]);
   }
  }else{
   d.noren(0,2.37,-.13,w-.16,.41,3,jade);
-  lacquerTray(d,.04,.802,-.33,w*.77,4,dark,'#de9855');
+  lacquerTray(d,.04,.802,-.33,w*.77,4,dark,'#de9855','riceBowl');
   d.panel(w*.37,1.68,-.137,.245,.82,'rice');
  }
 }
@@ -111,7 +153,11 @@ export function merchandiseBay(d,w,kind,i){
  const souvenirs=['souvenirs','entry','parcels'].includes(kind),ice=kind==='ice';
  const screen=eating?kind==='eatery'?'lattice':'kitchen':textiles?'wall':ice?'screen':kind==='mochi'?'reed':souvenirs?'shelf':i%2?'wall':'slats';
  d.panel(0,1.33,-.776,w,2.58,screen,eating?'#d9b588':screen==='wall'?'#9d6744':'#e5cfab');
- for(const s of [-1,1])d.block(s*(w/2-.037),1.235,-.415,.068,2.47,.71,wood,'board','post');
+ for(const s of [-1,1]){
+  const x=s*(w/2-.071),a=-.415-.355*s,b=-.415+.355*s;
+  d.panel(s*(w/2-.037),1.235,-.06,.068,2.47,'board',wood);
+  d.quad([x,0,a],[x,0,b],[x,2.47,b],[x,2.47,a],wood,'paper',.43,.75);
+ }
  d.block(0,2.456,-.42,w,.116,.71,dark,'wall','rail');
  d.block(0,2.563,-.28,w,.135,.744,dark,'board','rail');
  if(ice){d.panel(0,2.216,-.14,1.15,.388,'ice');return;}
@@ -128,9 +174,11 @@ export function merchandiseBay(d,w,kind,i){
  if(fabric)d.noren(0,2.389,-.127,w-.18,.278,4,fabric);
  const table=kind==='entry'?w-.17:w-.21,cloth=eating?kind==='eatery'?wood:'#e4e7de':textiles?'#e49795':kind==='senbei'||kind==='souvenirs'?red:kind==='mochi'?cream:wood;
  const face=kind==='entry'?-.43:-.352;
- d.block(0,.386,face,table,.772,.54,cloth,cloth===wood?'wall':'linen');
- d.block(0,.771,face,table+.035,.064,.59,eating?cream:wood,'board');
- d.block(0,.054,face+.005,table+.004,.108,.55,cloth===wood?dark:'#67362f','board','post');
+ // The counter skin returns into the side partitions. Both the rear and
+ // the apron top are buried in the solid plinth or the work surface.
+ d.panel(0,.386,face+.27,w-.142,.772,cloth===wood?'wall':'linen',cloth);
+ d.block(0,.771,face,w-.142,.064,.59,eating?cream:wood,'board','rail');
+ d.panel(0,.054,face+.28,w-.142,.108,'board',cloth===wood?dark:'#67362f');
  if(textiles)textileStall(d,table,i);
  else if(['mochi','sweets','senbei'].includes(kind))riceTrays(d,table,kind);
  else if(eating)edibleCase(d,table,kind);
@@ -138,8 +186,8 @@ export function merchandiseBay(d,w,kind,i){
  else if(souvenirs){
   for(let j=0;j<2;j++){
    const z=face+.134-j*.251;
-   if(j)d.block(0,.90,z,table-.22,.201,.231,wood,'board');
-   boxedStock(d,0,.854+j*.198,z,table-.22,6,wraps.slice((j+i)%3),j&&kind==='entry'?'floral':null);
+   if(j)d.block(0,.90,z,table-.22,.201,.231,wood,'board','rail');
+   boxedStock(d,0,.854+j*.198,z,table-.22,6,wraps.slice((j+i)%3),j&&kind==='entry'?'floral':null,true);
   }
   if(kind==='entry'&&i%2===0)d.panel(0,.437,face+.274,table*.82,.55,'floral');
   if(kind==='souvenirs')d.panel(w*.34,1.67,-.12,.28,.90,'giftBox');
@@ -172,7 +220,7 @@ export function chayaRecess(d,w){
  for(const u of [-.128,.168])d.block(u,2.236,-.86,.014,.354,.015,cream,'paper','post');
  for(const sign of [-1,1])d.block(x+sign*.626,.922,-.213,.033,.394,.037,'#caa076','board','post');
  d.block(x,1.12,-.466,1.30,.042,.535,'#cd9e68','board');
- lacquerTray(d,x,.74,-.48,1.12,4,'#a9472c','#b8c178');
+ lacquerTray(d,x,.74,-.48,1.12,4,'#a9472c','#b8c178','teaFoam');
  // The tea-room plant fits on the return of the case, leaving the bench
  // and the original public recess clear. Each folded leaf has a shaded half.
  const stem=x+.481;

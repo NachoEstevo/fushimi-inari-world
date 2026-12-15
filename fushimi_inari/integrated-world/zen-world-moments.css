@@ -8,78 +8,83 @@
 .zen-moment button:disabled,.zen-tea button:disabled{opacity:.55;cursor:default}
 .zen-moment .zen-close{position:absolute;right:13px;top:10px;background:transparent;border:0;padding:4px 9px;font-size:24px}
 .zen-small{font:11px/1.6 system-ui,sans-serif;color:#6e7565}
-.zen-paper-object{position:relative;display:grid;place-items:center;min-height:185px;margin:18px 0;padding:25px;background:linear-gradient(100deg,#dfd3b6,#f4ead1 46%,#ddd1b5 49%,#f1e5c9 52%,#ede1c4);border:1px solid #c2b598;box-shadow:3px 9px 15px #493c2a22;transform:rotate(-2deg);font:15px/1.8 Georgia,serif;letter-spacing:1px;text-align:center;color:#586047;transition:transform .55s ease,box-shadow .55s ease}
-.zen-paper-object.is-map{transform:perspective(700px) rotateY(-55deg) scaleX(.62);transform-origin:left center}
-.zen-paper-object.is-map.is-unfolding,.zen-paper-object.is-map.is-unfolded{transform:perspective(700px) rotateY(0) scaleX(1);box-shadow:2px 9px 20px #493c2a25}
-.zen-paper-route{display:none;width:100%;height:auto;margin-bottom:15px;overflow:visible}.is-map .zen-paper-route{display:block}.zen-route-hills{fill:none;stroke:#98a184;stroke-width:2;opacity:.5}.zen-route-line{fill:none;stroke:#a95a45;stroke-width:2.5;stroke-dasharray:4 3}.zen-route-stops{fill:#aa5945}.zen-route-names{font:10px Georgia,serif;letter-spacing:0;fill:#5f6751}.zen-paper-torii{width:160px;height:125px;margin-bottom:14px;fill:none;stroke:#a65a45;stroke-width:8}.is-map .zen-paper-torii{display:none}.is-map [data-paper-label]{font-size:9px;line-height:1.8;letter-spacing:.8px}
-.zen-paper-seal{position:absolute;right:17px;bottom:16px;display:grid;place-content:center;border:3px double #a84e3e;width:74px;height:74px;color:#a84e3e;font:12px/1.5 Georgia,serif;letter-spacing:.5px;opacity:0;transform:rotate(-12deg) scale(1.08);transition:opacity .15s,transform .2s}
-.is-stamped .zen-paper-seal{opacity:.85;transform:rotate(-12deg) scale(1)}
-.is-pressing:after{content:"";position:absolute;right:27px;bottom:26px;width:55px;height:55px;border-radius:3px;background:#674b38;box-shadow:0 5px 8px #3e2e2444;transform:translateY(calc(-12px + var(--stamp-pressure,0)*10px));opacity:calc(.35 + var(--stamp-pressure,0)*.65)}
-/* Keep the face visible during a conversation. The native modal keeps
-   keyboard focus inside the sheet, independently of which side it uses. */
-#zen-aki{width:min(408px,39vw);margin:auto max(18px,4vw) auto auto;background:#f6f1e4;color:#283d36;border:1px solid #eee2c9;border-radius:12px;padding:26px;box-shadow:0 14px 50px #0f221f38}
-#zen-aki[data-side=left]{margin-inline:auto;margin-left:max(18px,4vw)}
-#zen-aki::backdrop{background:#17253124;backdrop-filter:none}
-#zen-aki h2{font-size:25px;line-height:1.15;color:#863f31;margin:0 44px 12px 0}
-#zen-aki .zen-close{width:44px;height:44px;right:10px;top:11px;line-height:1;padding:0;border-radius:50%}
-#zen-aki .zen-aki-words{font-size:18px;line-height:1.45;margin:0}
-#zen-aki .zen-aki-choices{display:grid;gap:8px;margin:20px 0 0}
-#zen-aki .zen-aki-choices button{min-height:44px;text-align:left;background:#fffaf1;border:1px solid #a59e88;border-radius:6px;font-size:14px;color:#283d36;padding:10px 14px}
-#zen-aki .zen-aki-choices button:is(:hover,:focus-visible){color:#fffaf1;background:#31594d;border-color:#31594d}
-#zen-aki button:focus-visible{outline:2px solid #8f3c27;outline-offset:2px}
-body:has(#zen-aki[open]) :is(body>header,#hud-actions,#navigation,#crosshair,#interaction-hint,#interaction-feedback,#journal-notice){visibility:hidden!important}
-@media(max-width:1024px) and (orientation:portrait){
- #zen-aki[data-side]{width:min(448px,calc(100vw - 24px));margin:auto auto max(60px,env(safe-area-inset-bottom));max-height:max(184px,calc(50dvh - 64px));padding:20px}
- #zen-aki[data-edge=top]{margin:max(14px,env(safe-area-inset-top)) auto auto}
+/* Keep folded artwork inside the sheet and off both control hit boxes. */
+#zen-paper{
+ --paper:#f8edd4;
+ background:#192e2af7;color:var(--paper);border-color:#f4e9d84a;
+ width:min(560px,calc(100vw - 24px),calc((100dvh - 166px)*1.76));
+ min-width:min(295px,calc(100vw - 22px));max-height:calc(100dvh - 20px);
+ padding:40px 22px 18px;border-radius:16px;overflow:auto
 }
-@media(max-height:540px) and (orientation:landscape){
- #zen-aki[data-side]{max-height:calc(100dvh - 106px)}
+#zen-paper::backdrop{background:#0b1c1999;backdrop-filter:none}
+#zen-paper button{min-height:44px;border:0;border-radius:9px}
+#zen-paper .zen-close{top:0;right:3px;padding:0;width:44px;line-height:1;color:inherit}
+#zen-paper [data-paper-action]{
+ z-index:1;position:relative;padding:10px 24px;
+ font:600 15px/1.4 system-ui,sans-serif;background:var(--paper);color:#243730
 }
-@media(max-height:540px),(max-width:500px){
- #zen-aki[data-side]{padding:16px 18px}
- #zen-aki h2{font-size:22px;margin-bottom:8px}
- #zen-aki .zen-close{top:5px;right:6px}
- #zen-aki .zen-aki-words{font-size:16px;line-height:1.4}
- #zen-aki .zen-aki-choices{margin-top:14px}
+#zen-paper [data-paper-action]:disabled{opacity:1;color:#eace9e;background:transparent}
+#zen-paper button:focus-visible{outline-color:#ffcc8c}
+.zen-paper-object{
+ position:relative;margin:6px 0 24px;box-sizing:border-box;pointer-events:none;
+ padding:10px;background:var(--paper);box-shadow:0 6px 18px #0209085e;
+ transform:rotate(-1.6deg);transition:transform .5s ease,clip-path .5s ease
 }
-@media(max-height:740px) and (orientation:portrait){
- body:has(#zen-aki[data-edge=bottom][open]) footer{top:8px;bottom:auto}
- #zen-aki[data-side]{max-height:calc(41dvh - 8px)}
- #zen-aki[data-edge=bottom]{margin-bottom:max(10px,env(safe-area-inset-bottom))}
+.zen-paper-object svg{display:block;width:100%;height:auto;background:linear-gradient(#e8d5a8,#fae9c5 33%)}
+.zen-paper-object.is-map{
+ transform:perspective(900px) rotateY(-16deg) rotateZ(-2deg);
+ clip-path:inset(0 25%);transform-origin:center
 }
-@media(max-height:365px) and (orientation:landscape){
- #zen-aki[data-side]{width:39vw;max-height:calc(100dvh - 66px);margin-block:10px auto}
- #zen-aki[data-side=left]{margin-left:max(10px,env(safe-area-inset-left))}
- #zen-aki[data-side=right]{margin-right:max(10px,env(safe-area-inset-right))}
+.zen-paper-object.is-map:before{
+ content:"";position:absolute;inset:0;
+ background:linear-gradient(90deg,transparent 24%,#57301123 24.9%,#fffbdd55 25%,transparent 27%,
+ transparent 47%,#53320d23 49.9%,#ffefcb5e 50%,transparent 52%,transparent 73%,#ffefcb55 74.9%,#57301125 75%,transparent 77%)
 }
-@media(max-height:740px) and (orientation:portrait),(max-height:365px) and (orientation:landscape){
- #zen-aki[data-side]{padding:12px}
- #zen-aki .zen-aki-choices{margin-top:8px;gap:6px}
- #zen-aki .zen-aki-choices button{padding:5px 8px;font-size:13px}
- #zen-aki .zen-aki-choices:has(button:nth-child(3):last-child){grid-template-columns:1fr 1fr}
- #zen-aki .zen-aki-choices button:first-child{grid-column:1/-1}
+.zen-paper-object.is-map:is(.is-unfolding,.is-unfolded){transform:none;clip-path:inset(0)}
+.zen-paper-object:not(.is-map) .zen-paper-route,.zen-paper-object.is-map .zen-paper-torii{display:none}
+.zen-paper-object .zen-map-cover{
+ display:none;position:absolute;left:25%;width:50%;top:0;height:100%;
+ box-sizing:border-box;border:5px solid var(--paper);transition:opacity .18s
 }
-@media(max-width:1024px) and (orientation:portrait){
- /* Keep the speaker on the first line to leave room for Aki’s hands. */
- #zen-aki[data-site=view]{padding:11px 12px}
- #zen-aki[data-site=view] h2{float:left;font-size:18px;margin:0 8px 0 0}
- #zen-aki[data-site=view] .zen-aki-choices{margin-top:8px}
- #zen-aki[data-site=view] .zen-close{top:5px;right:6px}
- #zen-aki[data-site=view] .zen-aki-words{font-size:16px;line-height:1.3;min-height:34px;margin-right:38px}
+.zen-paper-object.is-map .zen-map-cover{display:block}
+.zen-paper-object:is(.is-unfolding,.is-unfolded) .zen-map-cover{opacity:0}
+.zen-route-names{font:600 13px Georgia,serif}
+.zen-paper-seal{
+ position:absolute;right:7%;bottom:13%;display:grid;place-content:center;width:20%;aspect-ratio:1;
+ box-sizing:border-box;border:4px double #ac412a;background:#feebcdeb;color:#a43826;
+ font:600 clamp(7px,1.8vw,12px)/1.6 Georgia,serif;letter-spacing:.25px;
+ opacity:0;transform:rotate(-10deg) scale(1.08);transition:opacity .15s,transform .2s
 }
-@media(max-width:1024px) and (orientation:portrait),(max-height:540px) and (orientation:landscape){
- #zen-aki[data-site=view] .zen-aki-choices:has(button:nth-child(4)){grid-template-columns:1fr 1fr}
- #zen-aki[data-site=view] .zen-aki-choices:has(button:nth-child(4)) button:first-child{grid-column:auto}
+.zen-paper-seal b{font:700 clamp(16px,4.2vw,30px)/1.22 serif}
+.is-stamped .zen-paper-seal{opacity:.97;transform:rotate(-10deg) scale(1)}
+.is-pressing:after{
+ content:"";position:absolute;right:7%;bottom:13%;width:20%;aspect-ratio:1;
+ border-radius:5px;background:linear-gradient(102deg,#59301d,#bd8253 22%,#73371f 91%);
+ box-shadow:0 6px 0 #4e3021,0 12px 18px #3e2e2455;
+ transform:translateY(calc(-14px + var(--stamp-pressure,0)*11px)) rotate(-10deg);
+ opacity:calc(.35 + var(--stamp-pressure,0)*.65)
+}
+@media(max-width:540px),(max-height:440px){
+ #zen-paper{padding:36px 12px 10px}
+ .zen-paper-object{padding:6px;margin-bottom:17px}
+ .zen-paper-seal{border-width:3px;font-size:7px}
+ .zen-paper-seal b{font-size:17px}
 }
 .zen-tea{position:fixed;z-index:32;left:50%;bottom:26px;transform:translateX(-50%);width:min(440px,calc(100vw - 30px));box-sizing:border-box;padding:17px 23px 20px;color:#ebe8d8;background:#27382eea;border:1px solid #a8ad8e44;border-radius:5px;text-align:center;box-shadow:0 8px 30px #17201a33;font:16px/1.5 Georgia,serif}
+.zen-tea{border-radius:14px;background:#172a27f5;color:#fffaf0;font:500 17px/1.42 system-ui,sans-serif}
 .zen-tea .zen-kicker{color:#bec3a6;margin:0 0 6px}
 .zen-tea p{margin:0 0 14px}
 .zen-tea div{display:flex;gap:9px;justify-content:center}
-.zen-tea button{background:#e7dfca;border-color:#d0c8b1}
+.zen-tea button{
+ min-height:44px;padding:9px 14px;font:600 14px/1.35 system-ui,sans-serif;
+ color:#fffaf0;background:#fff7e80b;border:1px solid #f8edd354;border-radius:9px
+}
+.zen-tea [data-tea-action]{background:#fff4dd;color:#22372d}
+.zen-tea button:focus-visible{outline-color:#ffcc8c}
 .zen-tea[hidden]{display:none}
 body.photo-mode .zen-tea,body:has(#exploration-menu[open]) .zen-tea,body:has(#journey-journal[open]) .zen-tea{display:none}
-@media(max-width:540px){.zen-moment{padding:28px 23px}.zen-moment h2{font-size:21px}.zen-paper-object{min-height:185px;margin:22px 0;padding:25px;font-size:13px}.zen-tea{bottom:15px;padding:15px 17px}.zen-tea div{flex-wrap:wrap}}
-@media(prefers-reduced-motion:reduce){.zen-paper-object,.zen-paper-seal{transition:none}.zen-paper-object.is-map{transform:none}}
+@media(max-width:540px){.zen-moment{padding:28px 23px}.zen-moment h2{font-size:21px}.zen-tea{bottom:15px;padding:15px 17px}.zen-tea div{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.zen-paper-object,.zen-paper-seal{transition:none}.zen-paper-object.is-map{transform:none;clip-path:none}.zen-paper-object.is-map .zen-map-cover{display:none}}
 
 .zen-moment .zen-sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 #zen-paper{text-align:center}

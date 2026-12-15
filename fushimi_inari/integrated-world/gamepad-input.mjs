@@ -34,7 +34,7 @@ export function createGamepadInput({getGamepads=()=>globalThis.navigator?.getGam
     // The next poll records held buttons without reporting presses, so a Start
     // press that opened the menu cannot immediately close it or retrigger.
     reset(){primed=false;clear();},
-    poll(){
+    poll(choices=false){
       clear();state.connected=connected>0;
       if(!state.connected)return state;
       const pad=firstPad();
@@ -43,6 +43,10 @@ export function createGamepadInput({getGamepads=()=>globalThis.navigator?.getGam
       stickResponse(axes[0],axes[1],GAMEPAD_DEAD_ZONE,1,move);stickResponse(axes[2],axes[3],GAMEPAD_DEAD_ZONE,GAMEPAD_LOOK_EXPONENT,look);
       state.moveX=move.x;state.moveY=move.y;state.lookX=look.x;state.lookY=look.y;
       for(let i=0;i<GAMEPAD_BUTTONS.sprint.length;i++)if(pressed(pad,GAMEPAD_BUTTONS.sprint[i])){state.sprint=true;break;}
+      if(choices){
+        if(pressed(pad,12))state.moveY=-1;else if(pressed(pad,13))state.moveY=1;
+        if(pressed(pad,14))state.moveX=-1;else if(pressed(pad,15))state.moveX=1;
+      }
       const interact=pressed(pad,GAMEPAD_BUTTONS.interact),menu=pressed(pad,GAMEPAD_BUTTONS.menu),back=pressed(pad,GAMEPAD_BUTTONS.back);
       if(primed){state.interact=interact&&!previousInteract;state.menu=menu&&!previousMenu;state.back=back&&!previousBack;}
       previousInteract=interact;previousMenu=menu;previousBack=back;primed=true;

@@ -3,10 +3,10 @@ import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {teaCup,appendTeaPot} from './tea-ware.mjs';
 import {withinZenInteractionReach} from './zen-interaction-reach.mjs';
 
-export function createZenTeaTable({assembly,shop,camera,onAction=()=>{},onSeat=()=>{},document:doc=globalThis.document}){
+export function createZenTeaTable({assembly,shop,camera,audio,onAction=()=>{},onSeat=()=>{},document:doc=globalThis.document}){
  const group=new THREE.Group();group.name='Suehiro-ya · quiet tea setting';
  const interactionRoots=[],borrowed=[],geometries=[],materials=[];
- let disposed=false,seated=false,pending=false,blocked=false,phase='empty',elapsed=0,recorded=false,currentSite='suehiro';
+ let disposed=false,seated=false,pending=false,blocked=false,phase='empty',elapsed=0,recorded=false,cancelPour=null,currentSite='suehiro';
  const stats={teaTables:0,benchSeats:0,batches:0,triangles:0,lights:0,textures:0};
  const mat=color=>{const m=new THREE.MeshStandardMaterial({color,roughness:.88});materials.push(m);return m;};
  const wood=mat('#65503a'),ceramic=mat('#ffffff'),tea=mat('#9a9147'),metal=mat('#4d5147');
@@ -67,7 +67,7 @@ export function createZenTeaTable({assembly,shop,camera,onAction=()=>{},onSeat=(
   stream=new THREE.Mesh(new THREE.CylinderGeometry(.0021,.0013,1,7,1,true),tea);
   stream.name='Pour from the spout';stream.visible=false;group.add(stream);
   tableSite={position:[group.position.x+n[0]*.75,floor+1.22,group.position.z+n[1]*.75],target:[group.position.x,floor+.80,group.position.z]};
-  group.userData.zenMoment='tea';group.userData.interactable={language:'en',title:'Suehiro-ya · a cup of tea',proximity:true,reach:2.5,cooldownMs:900,prompt:'Sit for a cup of tea',directAction:()=>requestSeat(group,tableSite.position,tableSite.target,'suehiro')};
+  group.userData.zenMoment='tea';group.userData.interactable={language:'en',title:'Suehiro-ya · a cup of tea',cue:'ladle',proximity:true,reach:2.5,cooldownMs:900,prompt:'Sit for a cup of tea',directAction:()=>requestSeat(group,tableSite.position,tableSite.target,'suehiro')};
   assembly.root.add(group);assembly.legacy.interactables.push(group);interactionRoots.push(group);stats.teaTables=1;
   group.traverse(o=>{if(o.isMesh){geometries.push(o.geometry);stats.batches++;stats.triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});
   group.userData.teaSurface=surface;
@@ -82,18 +82,39 @@ export function createZenTeaTable({assembly,shop,camera,onAction=()=>{},onSeat=(
   owner.userData.zenMoment='seat';interactionRoots.push(owner);stats.benchSeats++;
  }
  const overlay=doc?.createElement?.('section');
- if(overlay){overlay.id='zen-tea';overlay.className='zen-tea';overlay.hidden=true;overlay.setAttribute('aria-label','A quiet rest');overlay.innerHTML='<p class="zen-kicker">A SMALL PAUSE</p><p data-tea-note>A warm cup, the mountain around you.</p><div><button type="button" data-tea-action>Pour tea · E</button><button type="button" data-tea-leave>Stand up</button></div>';doc.body.append(overlay);overlay.querySelector('[data-tea-action]').onclick=performTeaAction;overlay.querySelector('[data-tea-leave]').onclick=()=>onSeat({leave:true});}
+ if(overlay){overlay.id='zen-tea';overlay.className='zen-tea';overlay.hidden=true;overlay.setAttribute('aria-label','A quiet rest');overlay.innerHTML='<p class="zen-kicker">A SMALL PAUSE</p><p data-tea-note role="status">A warm cup, the mountain around you.</p><div><button type="button" data-tea-action>Pour tea · E</button><button type="button" data-tea-leave>Stand up</button></div>';doc.body.append(overlay);overlay.querySelector('[data-tea-action]').onclick=performTeaAction;overlay.querySelector('[data-tea-leave]').onclick=()=>onSeat({leave:true});}
  const note=overlay?.querySelector('[data-tea-note]'),actionButton=overlay?.querySelector('[data-tea-action]');
- function render(){if(!overlay)return;overlay.hidden=!seated;if(actionButton){actionButton.hidden=currentSite!=='suehiro';actionButton.disabled=phase==='pouring'||phase==='lifting';actionButton.textContent=phase==='ready'?'Lift your cup · E':phase==='done'?'Enjoy the view':'Pour tea · E';}if(note)note.textContent=currentSite!=='suehiro'?'Let your eyes follow the roofs of Kyoto. Stay as long as you like.':phase==='empty'?'Take your time. Pour a little tea.':phase==='pouring'?'The tea settles into the cup.':phase==='ready'?'A small warm cup, ready to lift.':phase==='lifting'?'A slow sip. The mountain can wait.':'The cup returns to the table. Nothing else is needed.';}
- function setSeated(value){seated=!!value;pending=false;if(!seated){if(phase==='lifting')phase='ready';if(phase==='pouring')phase='empty';if(cup){cup.position.y=.735;cup.rotation.z=0;}pourPose(0);fillTea(phase==='ready'?1:0);elapsed=0;if(overlay?.contains(doc.activeElement))doc.activeElement.blur();}render();}
+ const leaveButton=overlay?.querySelector('[data-tea-leave]');
+ const labels={empty:'Pour tea · E',pouring:'Pouring…',ready:'Lift your cup · E',lifting:'Taking a sip…',done:'Enjoy the view'};
+ const notes={
+  empty:'Take your time. Pour a little tea.',pouring:'The tea settles into the cup.',
+  ready:'A small warm cup, ready to lift.',lifting:'A slow sip. The mountain can wait.',
+  done:'The cup returns to the table. Stay as long as you like.'
+ };
+ const resting=()=>currentSite!=='suehiro'||phase==='done';
+ function render(){
+  if(!overlay)return;
+  overlay.hidden=!seated;
+  actionButton.hidden=resting();
+  actionButton.disabled=phase==='pouring'||phase==='lifting';
+  actionButton.textContent=labels[phase];
+  leaveButton.textContent=resting()?'Stand up · E':'Stand up';
+  note.textContent=currentSite!=='suehiro'?'Let your eyes follow the roofs of Kyoto. Stay as long as you like.':notes[phase];
+ }
+ function setSeated(value){seated=!!value;pending=false;if(!seated){cancelPour?.();cancelPour=null;if(phase==='lifting')phase='ready';if(phase==='pouring')phase='empty';if(cup){cup.position.y=.735;cup.rotation.z=0;}pourPose(0);fillTea(phase==='ready'?1:0);elapsed=0;if(overlay?.contains(doc.activeElement))doc.activeElement.blur();}render();}
  function performTeaAction(){
   if(disposed||!seated||blocked||currentSite!=='suehiro')return 'Take a seat beside the tea first.';
   if(phase==='pouring'||phase==='lifting')return phase==='pouring'?'Let the tea settle into the cup.':'A slow sip, then return the cup.';
-  if(phase==='empty'){phase='pouring';elapsed=0;render();return 'Pouring a little tea into the cup.';}
-  if(phase==='ready'){phase='lifting';elapsed=0;render();return 'Lift the cup for a quiet sip.';}
+  if(phase==='empty'){phase='pouring';elapsed=0;cancelPour=audio?.effect?.('pour');render();return 'Pouring a little tea into the cup.';}
+  if(phase==='ready'){phase='lifting';elapsed=0;audio?.prepareEncounter?.({cue:'porcelain'});render();return 'Lift the cup for a quiet sip.';}
   return 'Stay a little longer, if you like.';
  }
- const key=event=>{if(!seated||event.code!=='KeyE'||event.repeat||event.target?.closest?.('input,textarea,select'))return;event.preventDefault();performTeaAction();};doc?.addEventListener?.('keydown',key);
+ const key=event=>{
+  if(!seated||blocked||event.code!=='KeyE'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||
+     event.target?.closest?.('input,textarea,select'))return;
+  event.preventDefault();
+  if(resting())onSeat({leave:true});else performTeaAction();
+ };doc?.addEventListener?.('keydown',key);
  render();
  return {group,interactionRoots,stats,setSeated,performTeaAction,update(dt,now,{blocked:hold=false}={}){
   if(disposed)return;blocked=hold;if(hold||!seated)return;
@@ -108,5 +129,5 @@ export function createZenTeaTable({assembly,shop,camera,onAction=()=>{},onSeat=(
    fillTea(1-THREE.MathUtils.smoothstep(progress,.42,.70));
    if(progress===1){phase='done';if(!recorded){recorded=true;onAction({type:'tea',site:'suehiro',completed:true});}render();}
   }
- },dispose(){if(disposed)return;disposed=true;for(const {owner,previous}of borrowed){owner.userData.interactable=previous;delete owner.userData.zenMoment;}const i=assembly.legacy.interactables.indexOf(group);if(i>=0)assembly.legacy.interactables.splice(i,1);group.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();doc?.removeEventListener?.('keydown',key);overlay?.remove();}};
+ },dispose(){if(disposed)return;disposed=true;cancelPour?.();for(const {owner,previous}of borrowed){owner.userData.interactable=previous;delete owner.userData.zenMoment;}const i=assembly.legacy.interactables.indexOf(group);if(i>=0)assembly.legacy.interactables.splice(i,1);group.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();doc?.removeEventListener?.('keydown',key);overlay?.remove();}};
 }

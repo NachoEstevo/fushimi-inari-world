@@ -51,21 +51,24 @@ export function stationCanopy(parts,p,floor,collider){
 // Broad, fixed sky bounce from the open rail side and the pale inner wall.
 // Narrow reflections and direct illumination still follow the moving eye
 // and sun. Shared vertex colours cost no extra material or per-frame work.
+export function columnFinish(color,i,nx,nz,h,tint){
+ const window=Math.max(0,-nx*.86+nz*.51);
+ const wall=Math.max(0,nx*.73-nz*.68);
+ const bounce=.79-.16*nx+.68*window**3+.38*wall**3;
+ const sheen=.71*window**20+.42*wall**15;
+ const k=bounce*(h<.25?.71:h>2.93?.91:1);
+ color[i]=(tint?.r??1)*(k+sheen);
+ color[i+1]=(tint?.g??1)*(k+sheen*3.25);
+ color[i+2]=(tint?.b??1)*(k+sheen*5.72);
+}
 export function shadeLacquer(group,red,floor){
  const mesh=group.children.find(o=>o.material===red);
  if(!mesh)return;
  const {position:p,normal:n}=mesh.geometry.attributes;
  const color=new Float32Array(3*p.count);
  for(let i=0;i<p.count;i++){
-  const nx=n.getX(i),nz=n.getZ(i);
-  const window=Math.max(0,-nx*.86+nz*.51);
-  const wall=Math.max(0,nx*.73-nz*.68);
-  const bounce=.68-.19*nx+.51*window**3+.33*wall**3;
-  const light=.64*window**20+.28*wall**15;
-  const v=p.getY(i)-floor;
-  const lift=v<.25?.83:v>2.93?.97:1;
-  const k=(Math.abs(n.getY(i))>.05?1:bounce)*lift;
-  color.set([k+light,k+light*1.84,k+light*3.08],3*i);
+  if(Math.abs(n.getY(i))>.05)color.fill(1,3*i,3*i+3);
+  else columnFinish(color,3*i,n.getX(i),n.getZ(i),p.getY(i)-floor);
  }
  mesh.geometry.setAttribute('color',new THREE.BufferAttribute(color,3));
  red.vertexColors=true;

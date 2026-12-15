@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {paperArt} from './zen-paper-art.mjs';
 import {withinZenInteractionReach} from './zen-interaction-reach.mjs';
 
 export function createPaperMomentState(onAction=()=>{}){
@@ -35,30 +36,54 @@ function paperTexture(kind,doc){
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=2;return texture;
 }
 
-export function createZenPaperMoments({assembly,camera,journey,onAction=()=>{},document:doc=globalThis.document}){
+export function createZenPaperMoments({assembly,camera,journey,audio,onAction=()=>{},document:doc=globalThis.document}){
  const group=new THREE.Group();group.name='Trail paper keepsakes';assembly.root.add(group);
  const interactionRoots=[],geometries=[],materials=[],textures=[];let time=0,blocked=false,disposed=false,lastStampPressure=null;
- const state=createPaperMomentState(onAction),stats={paperProps:0,batches:0,triangles:0,textures:0,lights:0};
+ const state=createPaperMomentState(event=>{
+  if(event.type==='postcard')audio?.effect?.('seal');
+  onAction(event);
+ }),stats={paperProps:0,batches:0,triangles:0,textures:0,lights:0};
  state.seedJourney(journey?.snapshot?.());const unsubscribe=journey?.subscribe?.(value=>{state.seedJourney(value);if(state.active)render();});
  const dialog=doc?.createElement?.('dialog');
- if(dialog){dialog.id='zen-paper';dialog.className='zen-moment';dialog.setAttribute('aria-labelledby','zen-paper-title');dialog.innerHTML='<button class="zen-close" type="button" aria-label="Put away keepsake">×</button><h2 id="zen-paper-title" class="zen-sr-only"></h2><div class="zen-paper-object" data-paper-object><svg class="zen-paper-route" viewBox="0 0 360 185" aria-label="Schematic walking route from Keihan through the shrine to Ichinomine"><path class="zen-route-hills" d="m110 150 52-75 30 34 49-69 55 110M25 150l44-56 44 56"/><path class="zen-route-line" d="M24 150C170 169 93 117 177 105S217 71 315 38"/><g class="zen-route-stops"><circle cx="24" cy="150" r="4"/><circle cx="116" cy="141" r="4"/><circle cx="177" cy="105" r="4"/><circle cx="237" cy="75" r="4"/><circle cx="315" cy="38" r="4"/></g><g class="zen-route-names"><text x="24" y="175">Keihan</text><text x="111" y="162">Rōmon</text><text x="164" y="128">Okusha</text><text x="226" y="98">Yotsutsuji</text><text x="280" y="23">Ichinomine</text></g></svg><svg class="zen-paper-torii" viewBox="0 0 180 140" aria-hidden="true"><path d="M10 20q80 12 160 0M20 40h140M29 66h122M50 42l-9 91m89-91 9 91M90 42v24"/></svg><span class="zen-paper-seal" data-paper-seal>INARIYAMA<br>一歩</span></div><button type="button" data-paper-action></button><p class="zen-sr-only" data-paper-status role="status" aria-live="polite"></p>';doc.body.append(dialog);}
+ if(dialog){
+  dialog.id='zen-paper';dialog.className='zen-moment';dialog.setAttribute('aria-labelledby','zen-paper-title');
+  dialog.innerHTML=`<button class="zen-close" type="button" aria-label="Put away keepsake">×</button>
+   <h2 id="zen-paper-title" class="zen-sr-only"></h2>
+   <div class="zen-paper-object" data-paper-object>${paperArt}</div>
+   <button type="button" data-paper-action aria-keyshortcuts="E"></button>
+   <p class="zen-sr-only" data-paper-status role="status" aria-live="polite"></p>`;
+  doc.body.append(dialog);
+ }
  const $=selector=>dialog?.querySelector(selector),button=$('[data-paper-action]'),paper=$('[data-paper-object]');
  function clearPressing(){lastStampPressure=null;paper?.classList.remove('is-pressing');paper?.classList.remove('is-unfolding');paper?.style.removeProperty('--stamp-pressure');}
  function close(){state.close();clearPressing();if(dialog?.open)dialog.close();}
+ // A disabled control loses keyboard focus to the document. Keep it
+ // inside the dialog so the same shortcut can put the paper away.
+ function disableAction(value){
+  if(value&&dialog.open&&doc.activeElement===button)$('.zen-close').focus();
+  button.disabled=value;
+ }
  function render(){
   if(!dialog)return;const map=state.kind==='map';
   $('#zen-paper-title').textContent=map?'Trail map':'Postcard';
   paper.classList.toggle('is-map',map);paper.classList.toggle('is-unfolded',map&&state.unfolded);paper.classList.toggle('is-stamped',!map&&state.stamped);
-  button.textContent=map?(state.unfolded?'Map unfolded':'Unfold the map'):(state.stamped?'Postcard stamped':state.stamping?'Pressing the stamp…':'Stamp postcard');button.disabled=map?state.unfolded:state.stamped||state.automaticStamp;
+  button.textContent=map?(state.unfolded?'Map unfolded':'Unfold the map'):(state.stamped?'Postcard stamped':state.stamping?'Pressing the stamp…':'Stamp postcard');
+  disableAction(map?state.unfolded:state.stamped||state.automaticStamp);
   $('[data-paper-status]').textContent=map?(state.unfolded?'Map unfolded.':''):(state.stamped?'Postcard stamped.':'');
  }
  function open(kind,owner){
   if(disposed||blocked||state.active||!dialog||!withinZenInteractionReach(camera,owner))return 'Come closer to the keepsake.';
-  state.open(kind,time);render();dialog.showModal();button.focus();return kind==='map'?'Trail map.':'Postcard.';
+  state.open(kind,time);audio?.effect?.('paper');render();dialog.showModal();(button.disabled?$('.zen-close'):button).focus();return kind==='map'?'Trail map.':'Postcard.';
  }
  if(dialog){
-  $('.zen-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('close',()=>{state.close();clearPressing();});
-  button.onclick=event=>{if(state.kind==='map'&&state.unfold(time)){paper.classList.add('is-unfolding');button.disabled=true;}else if(state.kind==='postcard'&&(event?.detail??0)===0&&state.activateStamp(time)){paper.classList.add('is-pressing');render();}};
+  dialog.addEventListener('keydown',event=>{
+   if(!dialog.open||event.repeat||event.code!=='KeyE'||event.metaKey||event.altKey||event.ctrlKey)return;
+   event.preventDefault();event.stopPropagation();
+   if(!button.disabled)button.click();
+   else if(state.kind==='map'?state.unfolded:state.stamped)close();
+  });
+  $('.zen-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('close',()=>{if(!dialog.open){state.close();clearPressing();}});
+  button.onclick=event=>{if(state.kind==='map'&&state.unfold(time)){audio?.effect?.('unfold');paper.classList.add('is-unfolding');disableAction(true);}else if(state.kind==='postcard'&&(event?.detail??0)===0&&state.activateStamp(time)){paper.classList.add('is-pressing');render();}};
   const begin=event=>{if(state.kind!=='postcard')return;event.preventDefault();if(state.beginStamp(time))paper.classList.add('is-pressing');};
   const finish=event=>{if(state.kind!=='postcard')return;event.preventDefault();const stamped=state.finishStamp(time);clearPressing();if(!stamped&&state.activateStamp(time))paper.classList.add('is-pressing');render();};
   button.addEventListener('pointerdown',event=>{button.setPointerCapture?.(event.pointerId);begin(event);});button.addEventListener('pointerup',finish);button.addEventListener('pointercancel',()=>{state.cancelStamp();clearPressing();render();});
@@ -68,7 +93,7 @@ export function createZenPaperMoments({assembly,camera,journey,onAction=()=>{},d
   const texture=paperTexture(kind,doc),material=new THREE.MeshStandardMaterial({map:texture,roughness:.98,side:THREE.DoubleSide}),geometry=new THREE.PlaneGeometry(kind==='map'?.24:.22,.17,2,1);
   const p=geometry.attributes.position;for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<.001)p.setZ(i,.012);geometry.computeVertexNormals();geometry.rotateX(-Math.PI/2);
   const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;owner.add(mesh);textures.push(texture);materials.push(material);geometries.push(geometry);
-  owner.userData.interactable={language:'en',title:kind==='map'?'Folded trail map':'A postcard from Inariyama',proximity:true,reach:2.5,cooldownMs:900,
+  owner.userData.interactable={language:'en',cue:'paper',title:kind==='map'?'Folded trail map':'A postcard from Inariyama',proximity:true,reach:2.5,cooldownMs:900,
    // The papers sit on the last row, whose open edge faces +Z.
    focus:{x:position[0],y:position[1],z:position[2]+.34,halfWidth:.13,halfHeight:.15},
    prompt:kind==='map'?'Unfold the trail map':'Pick up a postcard',directAction:()=>open(kind,owner)};

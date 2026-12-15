@@ -4,12 +4,15 @@ import {createAmbience} from './ambient-audio.mjs';
 import {createWalkingMusic} from './walking-music.mjs';
 import {createPondSoundscape} from './pond-soundscape.mjs';
 import {createCommerceSoundscape} from './commerce-soundscape.mjs';
+import {createEncounterAudio} from './encounter-audio.mjs';
+
 export function createAudio(){let audioCtx=null,audioEnabled=false,ambience=null,recorded=null,footsteps=null,music=null,pond=null,commerce=null,disposed=false;
-    let musicControl=null;
+    let musicControl=null,voiceControl=null,encounters=null;
+    const voicePreference=()=>encounters?.setVoices(voiceControl?.checked!==false);
     const musicPreference=()=>music?.setMusicEnabled(musicControl?.checked!==false);
     const position=[0,0,0],recordedState={position},musicState={paused:false,voice:false},commerceState={paused:false,worldPaused:false};
     function visibility(){
-      recorded?.pause(document.hidden);music?.pause(document.hidden);
+      encounters?.pause(document.hidden);recorded?.pause(document.hidden);music?.pause(document.hidden);
       commerce?.pause(document.hidden||commerceState.worldPaused);
       if(document.hidden)footsteps?.stop();
       if(audioCtx&&audioEnabled){if(document.hidden)audioCtx.suspend()?.catch?.(()=>{});else audioCtx.resume()?.catch?.(()=>{});}
@@ -28,44 +31,13 @@ export function createAudio(){let audioCtx=null,audioEnabled=false,ambience=null
       music=createWalkingMusic(audioCtx,{onStats:stats=>document.body.dataset.walkingMusic=JSON.stringify(stats)});
       pond=createPondSoundscape(audioCtx,{onStats:stats=>document.body.dataset.pondSoundscape=JSON.stringify(stats)});
       commerce=createCommerceSoundscape(audioCtx,{onStats:stats=>document.body.dataset.commerceAudio=JSON.stringify(stats)});
-      musicPreference();
-      const volume=Number(document.getElementById('ambient-volume')?.value??55)/100;music.setVolume(volume);pond.setVolume(volume);commerce.setVolume(volume);
+      encounters=createEncounterAudio(audioCtx);
+      voiceControl=document.getElementById('ambient-voices');voiceControl?.addEventListener('change',voicePreference);
+      musicPreference();voicePreference();
+      const volume=Number(document.getElementById('ambient-volume')?.value??55)/100;encounters.setVolume(volume);music.setVolume(volume);pond.setVolume(volume);commerce.setVolume(volume);
     }
 
-    function playBellChime() {
-      if (!audioCtx) initAmbientAudio();
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      for (const freq of [1046.5, 1318.5, 1567.98, 2093.0]) {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        g.gain.setValueAtTime(0.06, now);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
-        osc.connect(g);
-        g.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 2.25);
-      }
-    }
-
-    function playWaterSplashSound() {
-      if (!audioCtx) initAmbientAudio();
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(420, now);
-      osc.frequency.exponentialRampToValueAtTime(180, now + 0.45);
-      g.gain.setValueAtTime(0.08, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
-      osc.connect(g);
-      g.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.5);
-    }
+    const effect=key=>encounters?.effect(key);
 
     function playFootstepTick(isStone) {
       if (!audioEnabled || !audioCtx) return;
@@ -73,7 +45,12 @@ export function createAudio(){let audioCtx=null,audioEnabled=false,ambience=null
     }
 
 
-return {arrivalSpeechActive:()=>recorded?.announcementActive??false,bell:()=>{if(audioEnabled)playBellChime();},water:()=>{if(audioEnabled)playWaterSplashSound();},commerce:event=>commerce?.play(event)??false,
+return {arrivalSpeechActive:()=>recorded?.announcementActive??false,bell:()=>effect('bell'),water:()=>effect('ladle'),effect,
+speak:(line,actor,onStart)=>encounters?.speak(line,actor,onStart),
+prepareEncounter:data=>encounters?.prepare(data),
+get speaking(){return !!encounters?.speaking;},
+get voicesEnabled(){return audioEnabled&&voiceControl?.checked!==false;},
+commerce:event=>commerce?.play(event)??false,
 step:playFootstepTick,update:(camera,night,world)=>{
  if(disposed)return;ambience?.update(camera,night);
  if(world){
@@ -82,15 +59,17 @@ step:playFootstepTick,update:(camera,night,world)=>{
   recorded?.update(recordedState);
  }
  const phase=world?.arrival?.phase;musicState.paused=!!document.hidden||!!(world?.musicPaused??world?.paused)||!!phase&&phase!=='idle'&&phase!=='complete'&&phase!=='cancelled';
- musicState.voice=!musicState.paused&&!!recorded?.announcementActive;
+ encounters?.pause(musicState.paused);
+ musicState.voice=!musicState.paused&&(!!recorded?.announcementActive||!!encounters?.speaking);
  music?.update(camera.position,musicState);pond?.update(camera.position,night,musicState);
  commerceState.worldPaused=!!(world?.commercePaused??world?.paused);commerceState.paused=!!document.hidden||commerceState.worldPaused;commerce?.update(camera.position,world?.commerce,commerceState);
-},setRecordedVolume:value=>{recorded?.setVolume(value);footsteps?.setVolume(value);music?.setVolume(value);pond?.setVolume(value);commerce?.setVolume(value);},
+},setRecordedVolume:value=>{encounters?.setVolume(value);recorded?.setVolume(value);footsteps?.setVolume(value);music?.setVolume(value);pond?.setVolume(value);commerce?.setVolume(value);},
 get enabled(){return audioEnabled;},setEnabled(value){
- if(disposed)return false;audioEnabled=!!value;if(!audioEnabled&&!audioCtx)return false;initAmbientAudio();ambience.setEnabled(audioEnabled);recorded.setEnabled(audioEnabled);music.setEnabled(audioEnabled);music.pause(document.hidden);pond.setEnabled(audioEnabled);commerce.setEnabled(audioEnabled);commerce.pause(document.hidden||commerceState.worldPaused);
+ if(disposed)return false;audioEnabled=!!value;if(!audioEnabled&&!audioCtx)return false;initAmbientAudio();encounters.setEnabled(audioEnabled);encounters.pause(document.hidden);ambience.setEnabled(audioEnabled);recorded.setEnabled(audioEnabled);music.setEnabled(audioEnabled);music.pause(document.hidden);pond.setEnabled(audioEnabled);commerce.setEnabled(audioEnabled);commerce.pause(document.hidden||commerceState.worldPaused);
  if(audioEnabled&&!document.hidden)audioCtx.resume()?.catch?.(()=>{});else {footsteps?.stop();audioCtx.suspend()?.catch?.(()=>{});}return audioEnabled;
 },toggle(){return this.setEnabled(!audioEnabled);},dispose(){
  if(disposed)return;disposed=true;audioEnabled=false;document.removeEventListener('visibilitychange',visibility);musicControl?.removeEventListener('change',musicPreference);
+ voiceControl?.removeEventListener('change',voicePreference);encounters?.dispose();
  music?.dispose();pond?.dispose();commerce?.dispose();recorded?.dispose();ambience?.dispose();footsteps?.stop();audioCtx?.close?.()?.catch?.(()=>{});
 }};
 }

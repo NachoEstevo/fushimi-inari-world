@@ -17,15 +17,18 @@ function addSketchbook(pack,hand){
   const c=new Color(ink);
   colors.push(Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255),255);
  }
- function block(w,h,d,x,y,z,ink){
+ function block(w,h,d,x,y,z,ink,pages=false){
   const box=new BoxGeometry(w,h,d),start=attributes.position.count+points.length/3;
   const {position:p,normal:n}=box.attributes;
-  for(let i=0;i<p.count;i++)point(p.getX(i)+x,p.getY(i)+y,p.getZ(i)+z,n.getX(i),n.getY(i),n.getZ(i),ink);
-  for(const i of box.index.array)indices.push(start+i);
+  // The two sides of the page block sit flush against the boards. Spend
+  // those four hidden triangles on the folds and ears of the foil mask.
+  const skip=pages?8:0;
+  for(let i=skip;i<p.count;i++)point(p.getX(i)+x,p.getY(i)+y,p.getZ(i)+z,n.getX(i),n.getY(i),n.getZ(i),ink);
+  for(const i of box.index.array.subarray(pages?12:0))indices.push(start+i-skip);
   box.dispose();
  }
  const cloth=0xa63329;
- block(.025,.299,.205,.063,.093,.119,0xffe5bc);
+ block(.025,.299,.205,.063,.093,.119,0xffe5bc,true);
  for(const x of [.047,.079])block(.007,.309,.216,x,.093,.119,cloth);
  block(.031,.309,.012,.063,.093,.014,0x68262a);
  block(.041,.312,.011,.063,.093,.202,0x462c47);
@@ -36,12 +39,16 @@ function addSketchbook(pack,hand){
   const normal=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
   if(normal>0)indices.push(i,i+1,i+2);else indices.push(i,i+2,i+1);
  }
- const gold=0xffdb96,left=[.069,.073],right=[.17,.073];
- triangle(left,right,[.119,.145],gold);
- triangle(left,[.070,.028],[.105,.074],gold);
- triangle(right,[.169,.028],[.134,.074],gold);
- triangle([.09,.089],[.11,.098],[.103,.104],cloth,.041);
- triangle([.148,.089],[.128,.098],[.135,.104],cloth,.041);
+ const gold=0xffdc83,left=[.055,.066],right=[.183,.066],fold=[.119,.098],tip=[.119,.145];
+ triangle(left,right,fold,gold);
+ triangle(left,fold,tip,0xffefb7);
+ triangle(right,tip,fold,0xf8c56b);
+ triangle(left,[.059,.008],[.108,.066],gold);
+ triangle(right,[.179,.008],[.13,.066],gold);
+ triangle([.066,.058],[.066,.03],[.088,.058],cloth,.041);
+ triangle([.172,.058],[.172,.03],[.15,.058],cloth,.041);
+ triangle([.076,.078],[.112,.096],[.098,.098],0x481929,.041);
+ triangle([.162,.078],[.126,.096],[.14,.098],0x481929,.041);
  const extra=points.length/3;
  for(const [name,a]of Object.entries(attributes)){
   const values=new a.array.constructor(a.array.length+extra*a.itemSize);
@@ -63,10 +70,21 @@ export function bindNotebook(person,model,owned){
  const rig=person.bones,hand=rig['Fist.L']?.bone;
  if(!hand||!pack.skeleton.bones.includes(hand))return;
  owned.add(addSketchbook(pack,hand));
- const hold=bindContactHand(rig,'L',new Vector3(.21,.32,-.94),new Vector3(-.97,.19,-.14),.4);
+ // Fit the carrying pose once. Keep the cover facing out at waist height
+ // and let the arm follow the normal small swing of the walker's jacket.
+ const arm=['UpperArm.L','LowerArm.L','Fist.L'].map(name=>rig[name]);
+ const carry=bindContactHand(rig,'L',new Vector3(-.49,.12,-.86),new Vector3(-.87,.06,.49),1.28);
+ carry(person.root,1,.249,.976,.201);
+ const offsets=arm.map(({bone,rest})=>{
+  const offset=rest.clone().invert().multiply(bone.quaternion);
+  bone.quaternion.copy(rest);
+  return offset;
+ });
+ const hold=bindContactHand(rig,'L',new Vector3(-.17,.23,-.96),new Vector3(-.93,.24,.23),1.34);
  const smooth=MathUtils.smoothstep;
  let lift=0,attention=0,velocity=0;
  return (dt,greeting,distance)=>{
+  for(let i=0;i<arm.length;i++)arm[i].bone.quaternion.multiply(offsets[i]);
   if(reducePersonMotion()||distance>20){lift=attention=velocity=0;return;}
   const quiet=distance<16&&person.rest!==undefined&&Math.abs(person.state.turnRate)<.2;
   const pondering=quiet&&greeting===null&&(person.animationTime%13)<3.4;
@@ -81,12 +99,11 @@ export function bindNotebook(person,model,owned){
   const up=smooth(lift,0,1);
   const look=smooth(lift,.13,.94)*attention;
   const breath=.008*Math.sin(person.animationTime*1.42);
-  hold(person.root,up,.247+.039*(1-up),1.171+breath-.012*look,.384-.02*look);
-  hand.rotateY(.125*look);
+  hold(person.root,up,.19+.09*(1-up),1.178+breath-.012*look,.306-.02*look,.125*look);
   if(attention>.005){
    if(look>.4)directGlance(rig,.021*look,.014*look);
-   rig.Head.bone.rotateX((.695-person.pitch)*look);
-   rig.Head.bone.rotateY((.396-person.gaze-person.torsoTurn)*look);
+   rig.Head.bone.rotateX((.777-person.pitch)*look);
+   rig.Head.bone.rotateY((.18-person.gaze-person.torsoTurn)*look);
   }
  };
 }

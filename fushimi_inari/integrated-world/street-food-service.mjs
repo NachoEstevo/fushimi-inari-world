@@ -1,28 +1,80 @@
 import * as THREE from 'three';
+import {addChoice,dialogVoice,installChoiceKeys} from './encounter-choices.mjs';
+import {illustrateChoice} from './counter-art.mjs';
 import {createStreetFoodOrder} from './street-food-state.mjs';
 import {createStreetHeldFood} from './street-held-food.mjs';
 
-export function installStreetFoodService({scene,camera,assembly,commerce,walker,getBlocked=()=>false,onCollected=()=>{},onSound=()=>{},announce=()=>{},document:doc=globalThis.document}){
+export const COUNTER_LINES={
+ ina:['Welcome! How about a Uji matcha soft serve?','What does it taste like?','The first taste is sweet. The slight bitterness of the tea comes through at the end.'],
+ 'soft-serve':['Tofu or matcha? I’ll swirl it for you.','Which would you pick?','For something light, I’d go with tofu. For a stronger flavor, try the matcha.'],
+ grill:['The dango are just off the grill. Would you like a skewer?','How do you make them?','I brush on the sauce twice. The second coat caramelizes along the edges.'],
+ yatai:['Welcome! Would you like a grilled beef skewer?','How do you grill it?','I turn the skewer a little at a time so the edges brown evenly.'],
+ senbei:['A fox cracker for your walk?','Why a fox?','Foxes are Inari’s messengers. I like to start with the crunchy ears.']
+};
+const shopName=site=>site.kind==='grill'?'Dango stall':site.name;
+
+export function installStreetFoodService({scene,camera,assembly,commerce,walker,audio,getBlocked=()=>false,onCollected=()=>{},onSound=()=>{},announce=()=>{},document:doc=globalThis.document}){
  const held=createStreetHeldFood({scene,camera,commerce,document:doc,onConsume:event=>onSound({type:'food.bite',position:camera.position.toArray(),...event})}),entries=new Map(),replaced=[],detailGroups=[],preparationRoots=[...held.preparationRoots];
- const dialog=doc?.createElement('dialog');let title,list,closeButton,menuSite=null,disposed=false;
+ const dialog=doc?.createElement('dialog');let title,list,voice,closeButton,menuSite=null,disposed=false;
  if(dialog){
-  dialog.id='street-food-menu';dialog.setAttribute('aria-labelledby','street-food-title');
+  dialog.id='street-food-menu';dialog.className='encounter';dialog.setAttribute('aria-labelledby','street-food-title');
   title=doc.createElement('h2');title.id='street-food-title';closeButton=doc.createElement('button');closeButton.type='button';closeButton.textContent='×';closeButton.setAttribute('aria-label','Close food menu');
-  list=doc.createElement('div');list.className='street-food-choices';dialog.append(title,closeButton,list);doc.body.append(dialog);
+  const words=doc.createElement('p'),replay=doc.createElement('button');
+  words.className='dialogue';words.setAttribute('aria-live','polite');
+  replay.className='replay';replay.type='button';closeButton.className='zen-close';
+  voice=dialogVoice(audio,words,replay);
+  list=doc.createElement('div');list.className='street-food-choices';
+  dialog.append(title,replay,closeButton,words,list);doc.body.append(dialog);installChoiceKeys(dialog,list,doc);
   closeButton.onclick=()=>closeMenu();dialog.addEventListener('cancel',event=>{event.preventDefault();closeMenu();});
-  dialog.addEventListener('close',()=>{if(!dialog.open){menuSite=null;walker.pause(getBlocked());}});
+  dialog.addEventListener('close',()=>{if(!dialog.open){voice.stop();menuSite=null;walker.pause(getBlocked());}});
  }
  // Walking already announces the live prompt with role=status. Keep
  // alternate hosts without that region accessible via their own announcer.
  const progress=text=>{if(!doc?.getElementById?.('interaction-hint'))announce(text);};
- function closeMenu(){menuSite=null;if(dialog?.open)dialog.close();walker.pause(getBlocked());}
+ function closeMenu(){voice?.stop();menuSite=null;if(dialog?.open)dialog.close();walker.pause(getBlocked());}
  function inReach(entry){entry.owner.getWorldPosition(point);return Math.hypot(camera.position.x-point.x,camera.position.z-point.z)<3.4&&Math.abs(camera.position.y-point.y-1.7)<1.2;}
  const point=new THREE.Vector3();
+ // From the end of a counter a narrow phone can show only the display
+ // case. Turn just enough to include the seller before the handoff.
+ const gaze=new THREE.Euler(0,0,0,'YXZ'),goal=new THREE.Quaternion();
+ let lastAspect=0,turning=false;
+ function frameSeller(dt){
+  if(lastAspect!==camera.aspect){
+   lastAspect=camera.aspect;turning=false;
+   const seller=entries.get(menuSite)?.vendor;
+   if(!seller?.visible||!camera.isPerspectiveCamera)return;
+   seller.getWorldPosition(point);point.y+=1.43;
+   const dx=point.x-camera.position.x,dy=point.y-camera.position.y,dz=point.z-camera.position.z;
+   point.project(camera);
+   dialog.setAttribute('data-side',point.x>.03?'left':'right');
+   if(Math.abs(point.x)<.56&&point.y>-.12&&point.y<.68)return;
+   if(doc?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+   const pitch=Math.atan2(dy,Math.hypot(dx,dz))-Math.atan(.26/camera.projectionMatrix.elements[5]);
+   goal.setFromEuler(gaze.set(pitch,Math.atan2(-dx,-dz),0));
+   turning=true;
+  }
+  if(!turning)return;
+  const angle=camera.quaternion.angleTo(goal);
+  if(angle<.002){camera.quaternion.copy(goal);turning=false;}
+  else camera.quaternion.rotateTowards(goal,Math.min(2.4,angle*14)*Math.min(.05,dt));
+ }
  function open(id){
   const entry=entries.get(id);if(disposed||!dialog||!entry||entry.state.phase!=='ready'||getBlocked()||walker.mode!=='walk'||!inReach(entry))return false;
-  menuSite=id;title.textContent=entry.site.kind==='grill'?'Food counter':entry.site.name;list.replaceChildren();
-  for(const item of entry.state.menu){const button=doc.createElement('button');button.type='button';button.textContent=item.name;button.onclick=()=>{if(order(id,item.id)){closeMenu();progress('Preparing your snack.');}};list.append(button);}
-  walker.pause(true);dialog.showModal();list.querySelector('button')?.focus();return true;
+  const [welcome,question,reply]=COUNTER_LINES[entry.site.kind];
+  menuSite=id;lastAspect=0;title.textContent=shopName(entry.site);list.replaceChildren();
+  for(const item of entry.state.menu){
+   const button=addChoice(doc,list,item.name,()=>{
+    if(order(id,item.id)){closeMenu();progress('Preparing your snack.');}
+   });
+   illustrateChoice(doc,button,item);
+  }
+  const ask=addChoice(doc,list,question,()=>{
+   voice.say(reply,entry.vendor);
+   ask.hidden=true;list.querySelector('button')?.focus();
+  });
+  ask.className='ask';
+  walker.pause(true);dialog.showModal();list.querySelector('button')?.focus();
+  voice.say(welcome,entry.vendor);return true;
  }
  function order(id,itemId){
   const entry=entries.get(id);if(disposed||!entry||getBlocked()||!inReach(entry)||!entry.models.has(itemId))return false;
@@ -50,7 +102,8 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
   const state=createStreetFoodOrder(site.kind),owner=new THREE.Group(),models=new Map();owner.name='Street food service · '+site.id;owner.position.fromArray(site.position);
   for(const item of state.menu){const model=commerce.createServing(site.kind,item.id);if(!model)continue;place(model,site);model.rotation.y=Math.atan2(site.position[0]-site.counterPosition[0],site.position[2]-site.counterPosition[2]);model.visible=false;owner.add(model);models.set(item.id,model);preparationRoots.push(...(model.userData.preparationRoots??[model]));}
   if(!models.size)continue;
-  const data={language:'en',title:site.name,proximity:true,focus:site.focus,reach:site.reach??3.1,cooldownMs:450,directAction:()=>interact(site.id)};
+  const data={language:'en',title:shopName(site),proximity:true,
+   get preparing(){return state.phase==='preparing';},openingLine:()=>COUNTER_LINES[site.kind][0],focus:site.focus,reach:site.reach??3.1,cooldownMs:450,directAction:()=>interact(site.id)};
   Object.defineProperty(data,'prompt',{enumerable:true,get:()=>{
    if(state.phase==='preparing')return 'Preparing your snack';
    const carrying=held.group.visible;
@@ -61,6 +114,7 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
   const vendor=assembly.root.getObjectByName('Food attendant · '+site.id);
   if(vendor){
    const original=vendor.userData.interactable,entry=entries.get(site.id);
+   entry.vendor=vendor;data.speaker=()=>vendor;
    entry.greet=original?.directAction;entry.present=vendor.userData.presentServing;
    replaced.push([vendor,original]);vendor.userData.interactable=data;
   }
@@ -69,7 +123,9 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
  return {detailGroups,preparationRoots,held,get active(){return !!dialog?.open;},open,order,interact,
   collect(event){if(held.collect(event)){onCollected(event);onSound({...event,type:'food.collect',position:camera.position.toArray()});return true;}return false;},stow:()=>held.stow(),
   update(dt,{blocked=false}={}){
-   if(disposed)return;for(const entry of entries.values()){
+   if(disposed)return;
+   if(menuSite&&dialog.open&&!blocked)frameSeller(dt);
+   for(const entry of entries.values()){
     const before=entry.state.phase;entry.state.update(dt,{paused:blocked||!!dialog?.open});
     if(before==='preparing'&&entry.state.phase==='served'){
      // The counter owns the final placement, even when an attendant is
@@ -81,7 +137,7 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
    }
   },afterCamera(dt,{blocked=false}={}){held.update(dt,{blocked:blocked||!!dialog?.open});},
   get stats(){return {sites:entries.size,boundVendors:replaced.length,menuOpen:!!dialog?.open,menuSite,held:held.stats,orders:[...entries].map(([id,e])=>({id,phase:e.state.phase,item:e.state.item?.id??null,collected:e.state.collected}))};},
-  dispose(){if(disposed)return;disposed=true;if(dialog?.open)dialog.close();dialog?.remove();held.dispose();
+  dispose(){if(disposed)return;disposed=true;voice?.stop();if(dialog?.open)dialog.close();dialog?.remove();held.dispose();
    for(const [vendor,data]of replaced)vendor.userData.interactable=data;
    for(const {owner}of entries.values()){owner.removeFromParent();const index=assembly.legacy.interactables.indexOf(owner);if(index!==-1)assembly.legacy.interactables.splice(index,1);owner.clear();}entries.clear();preparationRoots.length=0;
   }};

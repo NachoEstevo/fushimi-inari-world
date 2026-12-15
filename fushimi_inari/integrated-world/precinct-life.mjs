@@ -22,6 +22,24 @@ export function sculptEntranceFoxes(g){
 export function installPrecinctLife(root,legacy,callbacks,offeringGrille,shrineBells=[]){
   const updates=[],world=new THREE.Vector3();
   const register=(object,data)=>{object.userData.interactable={...data,language:'en',note:'Interpretive activity in a reconstructed shrine.'};legacy.interactables.push(object);};
+  // Give the mapped wishing stones a short lift, a hold and a weighted
+  // landing. The old trigger jumped to a fixed height and rang a bell.
+  const stones=new Set();
+  for(const stone of legacy.interactables){
+    const data=stone.userData.interactable;
+    if(!data?.title?.startsWith('Omokaru-ishi'))continue;
+    const base=stone.position.y,activity=createActivity(850);
+    const move=now=>{
+      const t=activity.progress(now),u=Math.min(1,t/.325,(1-t)/.34);
+      stone.position.y=base+.21*u*u*(3-2*u);
+      if(t===1)stones.delete(move);
+    };
+    data.cue='stone';
+    data.onTrigger=()=>{
+      if(!activity.start(performance.now()))return;
+      stones.add(move);callbacks.effect?.('stone');
+    };
+  }
   const foxes=[];root.traverse(o=>{if(o.userData.foxStatue)foxes.push(o);});
   for(const fox of foxes)register(fox,{title:'Kitsune · fox messenger',description:'These fox figures represent messengers associated with Inari. The seated silhouette and orange bib follow the walking-video reference; this placement retains the earlier scene layout.'});
   const reception=root.getObjectByName('Mapped shrine reception');
@@ -31,12 +49,12 @@ export function installPrecinctLife(root,legacy,callbacks,offeringGrille,shrineB
     const paper=box(reception,.36,.012,.25,mat('#eee5d2'),2.2,1.275,12.03);
     const stamp=mesh(reception,createStampHandleGeometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72}),2.25,1.30,12.04);
     const seal=mesh(reception,createCommemorativeInkGeometry(),mat('#b53c32'),2.25,1.282,12.04);seal.visible=false;
-    const activity=createActivity(1800);let stamped=false;
+    const activity=createActivity(1800);let stamped=false,contact=false;
     const action={label:'Request a commemorative stamp',run(){
-      if(!activity.start(performance.now()))return 'The attendant is preparing your page.';
-      stamped=true;seal.visible=false;return 'The attendant stamps a commemorative page on the counter.';
+      if(!activity.start(performance.now()))return 'The ink is still wet. Please wait a moment.';
+      stamped=true;contact=false;seal.visible=false;return 'Here’s your commemorative stamp. Give the ink a moment to dry.';
     }};
-    const data={title:'Shrine reception',description:'A commemorative stamp demonstration. This is a virtual souvenir, not an official goshuin.',actions:[action]};
+    const data={title:'Shrine reception',speaker:()=>person,cue:'seal',description:'A commemorative stamp demonstration. This is a virtual souvenir, not an official goshuin.',actions:[action]};
     register(person,data);register(paper,data);register(stamp,data);register(seal,data);
     updates.push({object:person,run:()=>{
       const now=performance.now(),t=activity.progress(now),press=Math.sin(Math.PI*t),rig=person.userData.attendantRig;
@@ -45,6 +63,9 @@ export function installPrecinctLife(root,legacy,callbacks,offeringGrille,shrineB
         stamp.position.y=1.30-.018*press;
         rig.head.rotation.y=.055*Math.sin(now*.00045);rig.head.rotation.x=.07*press;
         rig.arms[0].rotation.x=.012*Math.sin(now*.0017);rig.arms[1].rotation.x=-.12*press+.009*Math.sin(now*.0017+1);
+      }
+      if(stamped&&!contact&&t>=.46){
+        contact=true;if(t<.8)callbacks.effect?.('seal');
       }
       if(stamped&&t>.6)seal.visible=true;
     }});
@@ -65,7 +86,7 @@ export function installPrecinctLife(root,legacy,callbacks,offeringGrille,shrineB
   const bells=[];root.traverse(o=>{if(o.geometry?.type==='SphereGeometry'&&o.geometry.parameters.radius===.22&&o.parent.children.some(c=>c.geometry?.parameters?.radiusTop===.055))bells.push(o);});
   for(const bell of bells){
     const activity=createActivity(1800);
-    const data={title:'Suzu · shrine bell',description:'A gentle ring at the prayer front.',actions:[{label:'Ring the bell',run(){if(!activity.start(performance.now()))return 'The bell is still ringing.';callbacks.bell?.();return 'The bell rings gently.';}}]};
+    const data={title:'Suzu · shrine bell',cue:'bell',description:'A gentle ring at the prayer front.',actions:[{label:'Ring the bell',run(){if(!activity.start(performance.now()))return 'The bell is still ringing.';callbacks.bell?.();return 'The bell rings gently.';}}]};
     register(bell,data);
     const rope=bell.parent.children.find(c=>c.geometry?.parameters?.radiusTop===.055),x=rope.position.x;
     register(rope,data);
@@ -76,6 +97,7 @@ export function installPrecinctLife(root,legacy,callbacks,offeringGrille,shrineB
   const extra=[...shrineBells,installOkumiyaBells(okumiya?.parent)].filter(Boolean);
   updates.push(...extra);
   return {update(camera){
+    if(stones.size){const now=performance.now();for(const move of stones)move(now);}
     // Finish an active pour even after a jump to another part of the shrine.
     if(pouring.size){
       const now=performance.now();

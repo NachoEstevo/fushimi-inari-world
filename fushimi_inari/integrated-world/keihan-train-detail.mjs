@@ -51,7 +51,13 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
    carriageBay(parts,p,side,bay,center);dividers+=2;
   }
   for(const v of spec.train.doorOffsets){
-   parts.box(.32,.012,1.28,side*(W/2-.13),.012,center+v,p.yellow);
+   const x=side*(W/2-.13);
+   if(selected)parts.box(.32,.012,1.28,x,.012,center+v,p.yellow);
+   else{
+    // Beyond the boarding car only the top of this 12 mm strip is visible.
+    const tread=new THREE.PlaneGeometry(.32,1.28).rotateX(-Math.PI/2);
+    parts.put(tread.translate(x,.018,center+v),p.yellow);
+   }
    if(selected){parts.box(.05,.13,1.30,side*(W/2-.08),2.52,center+v,p.dark);parts.box(.054,.09,.72,side*(W/2-.08),2.52,center+v,p.cream);}
   }
   // Recessed panel joints and a stainless kick rail catch light differently
@@ -99,12 +105,39 @@ function doorPocket(parts,p,side,W,z,edge){
  const lower=new THREE.PlaneGeometry(.69,1.08).rotateY(side*Math.PI/2);
  parts.put(lower.translate(side*(W/2+.064),.54,at),p.cream);
  const lining=new THREE.PlaneGeometry(.69,2.395).rotateY(-side*Math.PI/2);
- parts.put(lining.translate(side*(W/2-.096),1.198,at),p.cream);
+ carriageFinish(parts,p.seat,'lining',lining.translate(side*(W/2-.096),1.198,at));
  parts.box(.172,1.092,.042,side*(W/2-.015),1.85,z+edge*1.348,p.dark);
  if(edge<0){
   const art=new THREE.PlaneGeometry(.487,.221).rotateY(-side*Math.PI/2);
   carriageFinish(parts,p.seat,'water',art.translate(side*(W/2-.105),1.74,at));
  }
+}
+
+// The selected pair is seen at arm's length from both sides. Fit rounded
+// bezels over the rectangular reveals without changing the moving glass.
+export function boardingWindowTrim(parts,material,dx=0,dz=0,faces=[-1,1]){
+ const vertices=[],uv=[],indices=[];
+ const steps=6;
+ for(const face of faces){
+  const first=vertices.length/3;
+  for(let corner=0;corner<4;corner++)for(let k=0;k<=steps;k++){
+   const a=(corner+k/steps)*Math.PI/2;
+   const z=(corner===0||corner===3) ? .189 : -.189,y=corner<2 ? .394 : -.394;
+   for(const edge of [0,1]){
+    const r=edge ? .073 : .046;
+    vertices.push(face*(edge?.045:.042),1.66+y+r*Math.sin(a),z+r*Math.cos(a));
+    uv.push(.5,1-edge);
+   }
+   const i=vertices.length/3-2,j=corner===3&&k===steps?first:i+2;
+   if(face<0)indices.push(i,i+1,j+1,i,j+1,j);
+   else indices.push(i,j+1,i+1,i,j,j+1);
+  }
+ }
+ const bezel=new THREE.BufferGeometry();
+ bezel.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ bezel.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ bezel.setIndex(indices);
+ carriageFinish(parts,material,'bead',bezel.translate(dx,0,dz));
 }
 
 // Uses the leaf-local box callback, so seals and interior panels follow motion.
@@ -128,9 +161,18 @@ export function carriageWindow(parts,side,x,y,z,width,height,glass){
 
 // Flush side panels share their top and bottom edges with the adjoining
 // floor, roof and waist band. Keep the end reveals at the opening doors.
-export function carriageSide(parts,depth,height,length,x,y,z,material,ends=false){
+export function carriageSide(parts,depth,height,length,x,y,z,material,ends=false,lining=null){
  const panel=new THREE.BoxGeometry(depth,height,length);
  const indices=panel.index.array;
- panel.setIndex(new THREE.BufferAttribute(ends?new Uint16Array([...indices.slice(0,12),...indices.slice(24)]):indices.slice(0,12),1));
+ let faces=indices.slice(0,12);
+ if(lining){
+  // Give the inside face its own finish without adding a second skin.
+  // Only the positive-X boarding leaves use an origin local to the door.
+  const side=x<0?-1:1;
+  faces=side<0?faces.slice(6):faces.slice(0,6);
+  const inner=new THREE.PlaneGeometry(length,height).rotateY(-side*Math.PI/2);
+  parts.put(inner.translate(x-side*depth/2,y,z),lining);
+ }
+ panel.setIndex(new THREE.BufferAttribute(ends?new Uint16Array([...faces,...indices.slice(24)]):faces,1));
  panel.translate(x,y,z);parts.put(panel,material);
 }

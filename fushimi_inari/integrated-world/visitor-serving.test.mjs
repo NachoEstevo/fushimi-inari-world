@@ -51,6 +51,27 @@ async function shop(kind='senbei',item=0){
  return {camera,site,street,vendor,food,serving,frontages,commerce,market,assembly,advance,dispose(){food.dispose();street.dispose();commerce.dispose();}};
 }
 
+// A fingertip can touch the holder even with the hand folded back through
+// the sleeve. Check both hands through pickup and withdrawal.
+function watchHands({bones,root,state}){
+ const neutral=new THREE.Quaternion(),before={},kind=state.kind;
+ return holding=>{
+  for(const side of ['L','R']){
+   const hand=bones['Fist.'+side].bone;
+   const world=hand.getWorldQuaternion(new THREE.Quaternion()).normalize();
+   assert.ok(hand.quaternion.angleTo(neutral)<1.33,kind+' wrist bends under 76 degrees');
+   assert.ok(Math.abs(hand.quaternion.y)<.05,kind+' palm roll comes from the forearm');
+   if(before[side])assert.ok(world.angleTo(before[side])<.8,kind+' hand turns without a flip');
+   if(side==='L'&&holding){
+    const forward=root.getWorldDirection(new THREE.Vector3());
+    assert.ok(new THREE.Vector3(0,1,0).applyQuaternion(world).dot(forward)>.7,kind+' fingers point out over the counter');
+    assert.ok(new THREE.Vector3(0,0,1).applyQuaternion(world).y>.17,kind+' thumb stays above the fingers');
+   }
+   before[side]=world;
+  }
+ };
+}
+
 // Read the posed hand surfaces from the production GLB, including the cuff.
 // A reachable joint alone would miss fingers disappearing into the case.
 function handVertices(model){
@@ -85,9 +106,11 @@ test('senbei leaves its holder in one hand, meets the other, clears the case and
  const end=new THREE.Vector3().fromArray(site.counterPosition);
  for(const dt of [.05,.037]){
   assert.ok(food.order(site.id,'fox-senbei'));
+  const checkHands=watchHands(vendor);
   let support=Infinity,heldFrames=0;
   for(let t=dt;t<2.35;t+=dt){
    advance(dt);local.copy(serving.matrixWorld).invert();
+   checkHands(serving.visible&&t<1.08);
    let grasp=Infinity;
    for(const [mesh,vertices]of hands){
     mesh.skeleton.update();
@@ -175,9 +198,11 @@ for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-
   const replies=new Set();
   for(const dt of [.05,.037,1/60]){
    assert.ok(food.order(site.id,item));
-   let held=0,rest=0;
+   const checkHands=watchHands(vendor);
+   let held=0,rest=0,guide=Infinity;
    for(let t=dt;t<2.38;t+=dt){
     advance(dt);
+    checkHands(serving.visible&&t<1.075);
     serving.getWorldPosition(snack).applyMatrix4(staff);
     let gap=Infinity;
     for(const [mesh,vertices]of hands){
@@ -188,16 +213,18 @@ for(const [kind,item]of [['soft-serve','tofu'],['grill','dango'],['yatai','beef-
       assert.ok(!base.containsPoint(point)&&!lip.containsPoint(point),'hand clears the packet holder');
       if(tea&&bone==='FistR'&&point.y<height+.001&&Math.hypot(point.x-.075,point.z-.52)<.131)rest++;
       if(tea&&Math.hypot(point.x-.075,point.z-.52)<.043)assert.ok(point.y>height+.013,'fingers clear the cone stand');
-      if(bone!=='FistL'||!serving.visible)continue;
+      if(!serving.visible||!(bone==='FistL'||cold&&bone==='FistR'))continue;
       point.sub(snack);
       const r=Math.hypot(point.x,point.z),holder=cold?.03:tea?.022:dango?.014:.017;
-      gap=Math.min(gap,Math.hypot(Math.max(0,r-holder),Math.max(0,-point.y,point.y-gripHeight)));
+      const distance=Math.hypot(Math.max(0,r-holder),Math.max(0,-point.y,point.y-gripHeight));
+      if(bone==='FistL')gap=Math.min(gap,distance);else guide=Math.min(guide,distance);
       if(point.y>(cold?.10:tea?.117:dango?.049:.069))assert.ok(r>(cold||tea?.042:dango?.022:.024),'fingers clear the edible portion');
      }
     }
     if(serving.visible&&t<1.075){assert.ok(gap<.008,'hand stays against the holder');held++;}
    }
    assert.ok(held>13);
+   if(cold)assert.ok(guide<.008,'free fingers steady the cup during pickup');
    if(tea)assert.ok(rest>0,'the free fingers rest on the lacquer tray');
    assert.equal(vendor.serving,null);
    assert.ok(serving.getWorldPosition(point).distanceTo(origin)<.0001);

@@ -1,0 +1,1467 @@
+{
+ "language": "ja",
+ "packs": [
+  {
+   "file": "aki-station-1-b5324c1d1f.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "Still here! I’m choosing a setting for the light under those gates.",
+     "まだここです。鳥居の下の光に合わせて、カメラの設定を迷ってて。",
+     60,
+     5568
+    ],
+    [
+     "That first patch of sun after the shade. It makes the next gate glow.",
+     "日陰を抜けて、最初に日が差すところ。次の鳥居が、ふっと光るんです。",
+     5828,
+     5898
+    ]
+   ]
+  },
+  {
+   "file": "aki-station-2-094bfd6f5d.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I’m heading to Yotsutsuji. I want a photo of Kyoto for this postcard.",
+     "これから四つ辻まで行くんです。絵はがきに、京都の街を撮りたくて。",
+     60,
+     5308
+    ],
+    [
+     "Through the torii, then uphill to Yotsutsuji. Look west for the rooftops.",
+     "鳥居をくぐって、四つ辻まで登ります。西に家の屋根が見えますよ。",
+     5568,
+     5608
+    ]
+   ]
+  },
+  {
+   "file": "aki-station-3-907f22de76.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "Try one gate inside another on the way up. At Yotsutsuji, leave room for the hills.",
+     "鳥居の中に、次の鳥居を入れてみて。四つ辻では山も入るようにね。",
+     60,
+     5598
+    ],
+    [
+     "We missed each other at the lookout. I’m still choosing a picture.",
+     "展望台では会えませんでしたね。まだ写真を選んでるんです。",
+     5858,
+     4588
+    ]
+   ]
+  },
+  {
+   "file": "aki-station-4-651ee4526d.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I’d like one more look at the rooftops. My sister would love that view.",
+     "もう一度、あの家並みを見たいな。妹もきっと、あの景色が好きです。",
+     60,
+     5928
+    ],
+    [
+     "I want to get the lights of Kyoto on a postcard. I’m going up to Yotsutsuji.",
+     "京都の夜景を絵はがきにしたくて、四つ辻まで行ってきます。",
+     6188,
+     4038
+    ],
+    [
+     "A lantern between two gates. I want to catch its reflection on the wood.",
+     "鳥居と鳥居の間のちょうちんです。木に映る明かりを撮りたくて。",
+     10426,
+     4828
+    ]
+   ]
+  },
+  {
+   "file": "aki-station-5-50160268d7.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "The last streak of sun on a gate. It slips down the posts as I watch.",
+     "鳥居に残った、最後のひとすじの光。見てるうちに、柱を下りていくんです。",
+     60,
+     6018
+    ]
+   ]
+  },
+  {
+   "file": "aki-view-1-3e1d375ac2.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I’ve taken three photos from here. Help me pick one for the postcard?",
+     "ここで三枚撮ったんです。はがきにする写真、一緒に選んでくれませんか？",
+     60,
+     5308
+    ],
+    [
+     "Help me pick a photo before I go for tea at Suehiro-ya?",
+     "末廣屋でお茶にする前に、写真を選ぶの、手伝ってもらえますか？",
+     5568,
+     4568
+    ],
+    [
+     "The rooftops fading into the hills. That one.",
+     "家の屋根が山に溶け込んでいく、この一枚です。",
+     10336,
+     3908
+    ]
+   ]
+  },
+  {
+   "file": "aki-view-2-4231db66a2.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "Face west. Keep the roofs low and leave some sky.",
+     "西を向いて、屋根は下の方に。空も少し入れてみて。",
+     60,
+     4818
+    ],
+    [
+     "All those roofs! Let’s fill the card with them.",
+     "すごい数の屋根ですね。はがきいっぱいに入れましょう。",
+     5078,
+     4128
+    ],
+    [
+     "That light on the ridge! Let’s keep the sky.",
+     "尾根の光、きれいですね。空も残しましょう。",
+     9406,
+     4118
+    ]
+   ]
+  },
+  {
+   "file": "aki-view-3-c176ce231a.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "Kyoto looks so different after dark. Help me pick a photo for my postcard?",
+     "日が暮れると、京都も違って見えますね。はがきの写真、一緒に選びませんか？",
+     60,
+     6258
+    ],
+    [
+     "See the hills just above the lights? Let’s keep the sky.",
+     "明かりのすぐ上に、山が見えますか？空も残しましょう。",
+     6518,
+     4738
+    ],
+    [
+     "Look at that last bit of gold over the hills. Let’s keep the sky.",
+     "ほら、山の上にまだ少し金色が残ってます。空も入れましょう。",
+     11456,
+     4888
+    ]
+   ]
+  },
+  {
+   "file": "aki-return-1-378a9f6b2c.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I’ve left just enough room on the postcard for a few words.",
+     "はがきに、ひと言書けるだけの余白を残しておきました。",
+     60,
+     3888
+    ],
+    [
+     "Next time, come with me. I know a place where you can see across Kyoto.",
+     "次は一緒に来よう。京都が一望できる場所、知ってるんだ。",
+     4148,
+     4608
+    ],
+    [
+     "I’m taking the next train. The photo from Yotsutsuji is on my postcard.",
+     "次の電車で帰ります。四つ辻で撮った写真、はがきにしましたよ。",
+     8956,
+     4998
+    ]
+   ]
+  },
+  {
+   "file": "aki-return-2-169776ec8a.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "My sister. She asked what Kyoto looks like from up there.",
+     "妹に。上から見る京都ってどんな感じ、って聞かれたんです。",
+     60,
+     5148
+    ],
+    [
+     "At Suehiro-ya, near the summit. I needed the rest.",
+     "山頂近くの末廣屋で。ちょうどひと休みしたかったんです。",
+     5408,
+     4448
+    ],
+    [
+     "By Suehiro-ya, near the summit. I sat there until my legs felt like mine again.",
+     "山頂近くの末廣屋のそばで。足の疲れが取れるまで座ってました。",
+     10056,
+     5758
+    ]
+   ]
+  },
+  {
+   "file": "aki-return-3-3dec754135.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I picked the rooftops for the postcard. I tried to count them and lost my place at fifty.",
+     "はがきは屋根の写真にしました。数えてたら、五十でわからなくなっちゃって。",
+     60,
+     5558
+    ],
+    [
+     "I kept the hills on the postcard, just like you said. Look how much sky we got.",
+     "言ってくれた通り、山を残しました。ほら、空がこんなに広い。",
+     5818,
+     5278
+    ],
+    [
+     "I lingered by those ripples too.",
+     "僕もしばらく、あの波紋を眺めてました。",
+     11296,
+     3338
+    ]
+   ]
+  },
+  {
+   "file": "aki-return-4-ff0c90075e.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "From that landing the steps almost vanish into the trees.",
+     "あの踊り場からだと、階段が木々に隠れて、ほとんど見えませんね。",
+     60,
+     5018
+    ]
+   ]
+  },
+  {
+   "file": "hommachi-neighbor-1-367c6ee748.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "See the blue awning? Ask the tea seller what she drinks at home.",
+     "青いひさし、見えます？お茶屋さんに、家では何を飲むか聞いてみて。",
+     60,
+     5398
+    ],
+    [
+     "She keeps three tins on the table.",
+     "台の上に、お茶の缶が三つ並んでますよ。",
+     5658,
+     3308
+    ],
+    [
+     "I bet she picks the one on the end.",
+     "きっと、端っこの缶を選ぶと思いますよ。",
+     9166,
+     2818
+    ],
+    [
+     "The one on the end? I knew it!",
+     "端っこでした？やっぱり！",
+     12184,
+     1988
+    ]
+   ]
+  },
+  {
+   "file": "hommachi-neighbor-2-2efa53a6ed.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "I’ve still got my first tin.",
+     "最初に買った缶、まだ持ってるんです。",
+     60,
+     2828
+    ],
+    [
+     "It holds my loose change now.",
+     "今は小銭を入れてます。",
+     3088,
+     1798
+    ],
+    [
+     "Did she show you her favorite? I buy the same tea.",
+     "お気に入り、見せてくれました？僕も同じお茶を買ってます。",
+     5086,
+     4138
+    ]
+   ]
+  },
+  {
+   "file": "reception-1-93d53d5fb0.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I leave room for a sketch beside each stamp.",
+     "ご朱印の隣に、スケッチの場所を空けておくんです。",
+     60,
+     3590
+    ],
+    [
+     "Did you see the little charms by the counter?",
+     "窓口のそばの、小さなお守り、見ました？",
+     3850,
+     3338
+    ],
+    [
+     "I’m waiting for the ink to dry before I close my notebook.",
+     "墨が乾くまで、手帳を閉じずに待ってるんです。",
+     7388,
+     3318
+    ],
+    [
+     "I filled the last page on the mountain. Time to start a new book.",
+     "山で最後のページまで描きました。次は新しい手帳ですね。",
+     10906,
+     4618
+    ]
+   ]
+  },
+  {
+   "file": "reception-2-136c827008.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I’ll keep that last sketch as it is. My hand was shaking from the climb.",
+     "最後の絵はそのままにします。山を登って、手が震えてたんです。",
+     60,
+     5463
+    ],
+    [
+     "Next time I’ll bring a few more pencils.",
+     "今度は鉛筆をもう何本か持ってこよう。",
+     5723,
+     3178
+    ],
+    [
+     "I put my favorite little fox right here beside the stamp.",
+     "気に入った小さなキツネを、ほら、ご朱印の横に描きました。",
+     9101,
+     4188
+    ]
+   ]
+  },
+  {
+   "file": "reception-3-44d66ea347.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "Remember that blank space? I think a little fox will fit.",
+     "あの空けておいたところ、覚えてます？小さなキツネが入りそうです。",
+     60,
+     4917
+    ],
+    [
+     "I start with the ears. Each fox here has a different face.",
+     "耳から描くんです。ここのキツネ、みんな顔が違うんですよ。",
+     5177,
+     4888
+    ],
+    [
+     "I drew this one with his eyes closed.",
+     "この子は、目を閉じたところを描きました。",
+     10265,
+     2788
+    ],
+    [
+     "Maybe he’s dreaming of something to eat.",
+     "何かおいしいものの夢でも見てるのかな。",
+     13253,
+     3098
+    ]
+   ]
+  },
+  {
+   "file": "reception-4-499101dc48.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "A whole page of foxes! I counted them while I caught my breath.",
+     "一面、キツネだらけです。息を整えながら数えました。",
+     60,
+     4968
+    ],
+    [
+     "One for each time I stopped on the way up.",
+     "登る途中で立ち止まった回数だけ、描きました。",
+     5228,
+     3328
+    ],
+    [
+     "Even the foxes look tired.",
+     "キツネまで、くたびれた顔してますね。",
+     8756,
+     3198
+    ],
+    [
+     "I might draw one more for the walk down.",
+     "帰り道に、もう一匹描こうかな。",
+     12154,
+     2658
+    ]
+   ]
+  },
+  {
+   "file": "reception-5-cb7285826f.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I put a dot on this page for every time I stopped to rest.",
+     "休むたびに、このページに点を打ってみたんです。",
+     60,
+     3228
+    ],
+    [
+     "See that cluster of dots? Those were the steep steps.",
+     "この点が集まってるところ、見えます？急な階段のところです。",
+     3488,
+     4588
+    ],
+    [
+     "I’m saving the other side for the walk down.",
+     "裏は、下りのために取ってあるんです。",
+     8276,
+     2654
+    ]
+   ]
+  },
+  {
+   "file": "entrance-1-72115f3db4.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "From here you can frame the gate inside the torii.",
+     "ここからだと、鳥居の中に楼門がちょうど収まりますよ。",
+     60,
+     4168
+    ],
+    [
+     "I wait until there’s a gap between the trees.",
+     "木と木の間が空くのを待つんです。",
+     4428,
+     2628
+    ],
+    [
+     "On the way out, I like seeing the street through the gate.",
+     "帰りに、門越しに通りを見るのが好きなんです。",
+     7256,
+     3428
+    ],
+    [
+     "I can pick out the gate by its lights.",
+     "明かりで、どこに門があるか分かりますね。",
+     10884,
+     2958
+    ]
+   ]
+  },
+  {
+   "file": "entrance-2-0d78ec3c9a.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "The trees go dark long before the gate does.",
+     "木はもう真っ暗なのに、門にはまだ光が残ってます。",
+     60,
+     4178
+    ],
+    [
+     "Look back at the lights along the approach.",
+     "振り返って、参道の明かりを見てみてください。",
+     4438,
+     3168
+    ]
+   ]
+  },
+  {
+   "file": "temizuya-1-de5f0927d3.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "Can you hear the water over the footsteps?",
+     "足音の向こうに、水の音が聞こえますか？",
+     60,
+     3368
+    ],
+    [
+     "I’ll stay here by the basin for a minute.",
+     "もう少しだけ、ここで水を眺めていきます。",
+     3628,
+     3358
+    ],
+    [
+     "The ripples break up the reflection. There it goes again.",
+     "波紋で、映った景色が揺れるんです。ほら、また。",
+     7186,
+     4278
+    ],
+    [
+     "It’s quiet enough to hear every drop.",
+     "静かですね。一滴ずつ、音が聞こえます。",
+     11664,
+     4306
+    ]
+   ]
+  },
+  {
+   "file": "temizuya-2-1ce4c9dcbe.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "The water catches a little of the light.",
+     "水に、ほんの少し明かりが映ってますね。",
+     60,
+     3198
+    ],
+    [
+     "I’ll listen here for a moment.",
+     "少し、ここで耳を澄ませてみます。",
+     3458,
+     3058
+    ]
+   ]
+  },
+  {
+   "file": "romon-1-ad30a1a89e.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "One fox here holds a key. See what the pair by the prayer steps have?",
+     "ここのキツネは鍵をくわえてますね。拝殿の階段の二匹は、何を持ってました？",
+     60,
+     6758
+    ],
+    [
+     "I always stop here to look up at the beams.",
+     "いつもここで足を止めて、梁を見上げるんです。",
+     7018,
+     3428
+    ],
+    [
+     "I find a new detail in this gate every time.",
+     "この門は、来るたびに新しい発見がありますね。",
+     10646,
+     4038
+    ]
+   ]
+  },
+  {
+   "file": "romon-2-a7c7a70c5a.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "Did you spot the rice? And both foxes up there carry jewels on their tails.",
+     "稲穂に気づきました？あそこの二匹は、しっぽに宝珠も載せてるんです。",
+     60,
+     5278
+    ]
+   ]
+  },
+  {
+   "file": "gehaiden-1-7ba5ceee54.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "See how the lanterns line up under the roof?",
+     "軒下のちょうちん、きれいに並んでますね。",
+     60,
+     3218
+    ],
+    [
+     "I walked around twice to get a better look.",
+     "よく見たくて、二周しちゃいました。",
+     3478,
+     2528
+    ],
+    [
+     "I can just make out the writing from here.",
+     "ここからだと、ぎりぎり文字が読めます。",
+     6206,
+     2928
+    ],
+    [
+     "I like the pools of light under this roof.",
+     "この屋根の下の、明かりのたまり方が好きなんです。",
+     9334,
+     3688
+    ],
+    [
+     "From the side the lanterns almost touch.",
+     "横から見ると、ちょうちんがくっつきそうですね。",
+     13222,
+     3248
+    ]
+   ]
+  },
+  {
+   "file": "gehaiden-2-827d459c57.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "One step back and I can see each of them again.",
+     "一歩下がると、また一つずつ見えますよ。",
+     60,
+     3138
+    ]
+   ]
+  },
+  {
+   "file": "naihaiden-1-0629172ecb.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "I’ll take a moment here before the climb.",
+     "登る前に、ここでひと息ついていきます。",
+     60,
+     3158
+    ],
+    [
+     "My friend is waiting by the gates up ahead.",
+     "この先の鳥居で、友達が待ってるんです。",
+     3418,
+     2978
+    ],
+    [
+     "Are you heading all the way to the summit?",
+     "山頂まで行かれるんですか？",
+     6596,
+     1908
+    ]
+   ]
+  },
+  {
+   "file": "west-food-street-arrival-1-97cf77b6b2.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "I think I can hear the train leaving.",
+     "電車が出る音、聞こえた気がします。",
+     60,
+     2828
+    ],
+    [
+     "First stop, a snack for the walk.",
+     "まずは、歩きながら食べるものを買わなきゃ。",
+     3088,
+     3168
+    ],
+    [
+     "I always turn around to remember my way back.",
+     "帰り道を覚えるために、いつも一度振り返るんです。",
+     6456,
+     3808
+    ]
+   ]
+  },
+  {
+   "file": "west-food-street-1-1-e5186cc70f.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I’m following the smell of toasted rice.",
+     "お米が焼ける、いい匂いにつられて来ました。",
+     60,
+     3578
+    ],
+    [
+     "The fox crackers are for my nephew.",
+     "キツネのおせんべいは、おいっこのお土産です。",
+     3838,
+     2960
+    ],
+    [
+     "If I eat one, he’ll count the rest.",
+     "一枚食べたら、あの子、残りを数えますからね。",
+     6998,
+     3718
+    ]
+   ]
+  },
+  {
+   "file": "west-food-street-2-1-34e164f8ae.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "Did you come over from Keihan too?",
+     "そちらも京阪で来たんですか？",
+     60,
+     2148
+    ],
+    [
+     "My friend said to meet by the ice cream.",
+     "アイスのお店で待ち合わせなんです。",
+     2408,
+     2388
+    ],
+    [
+     "I’ll wait till she gets here. Mine always melts first.",
+     "友達が来るまで待ちます。いつも私のが先に溶けちゃうので。",
+     4996,
+     4778
+    ]
+   ]
+  },
+  {
+   "file": "west-food-street-3-1-becc5e3564.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "The grill smells good from here.",
+     "ここまで、焼けるいい匂いがしますね。",
+     60,
+     3058
+    ],
+    [
+     "I came this way for a snack on my last visit.",
+     "前に来たときも、ここでおやつを買ったんです。",
+     3318,
+     2858
+    ],
+    [
+     "I took a wrong turn that time. Now I come this way on purpose.",
+     "あの時は道を間違えて。今はわざわざ、こっちを通ってます。",
+     6376,
+     4888
+    ]
+   ]
+  },
+  {
+   "file": "east-food-street-1-071bbc0738.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "I packed some crackers for the climb.",
+     "登るときのために、おせんべいを持ってきたんです。",
+     60,
+     3078
+    ],
+    [
+     "I can still hear the crossing from here.",
+     "ここからでも、踏切の音が聞こえますね。",
+     3338,
+     3048
+    ],
+    [
+     "Last time I finished my snack before I reached the gate.",
+     "前は、鳥居に着く前におやつを食べきっちゃいました。",
+     6586,
+     3878
+    ]
+   ]
+  },
+  {
+   "file": "hommachi-north-1-9d802e62b3.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "Did you hear the train at the corner?",
+     "角のところで、電車の音、聞こえました？",
+     60,
+     3208
+    ],
+    [
+     "My little boy would have stayed there for hours.",
+     "うちの子なら、何時間でもあそこにいますよ。",
+     3468,
+     3048
+    ],
+    [
+     "He knows the trains by the sound of the doors.",
+     "ドアの音だけで、どの電車か分かるんです。",
+     6716,
+     2808
+    ]
+   ]
+  },
+  {
+   "file": "hommachi-between-1-685cf4dc9b.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "I used to walk a bit faster through here.",
+     "昔は、ここをもう少し早く歩けたんですがね。",
+     60,
+     3948
+    ],
+    [
+     "Have you got time to take the long way?",
+     "今日は、遠回りする時間はありますか？",
+     4208,
+     3228
+    ],
+    [
+     "A quiet corner is a good place to catch your breath.",
+     "こういう静かな角は、ひと息つくのにいいですね。",
+     7636,
+     3938
+    ]
+   ]
+  },
+  {
+   "file": "hommachi-middle-1-dad70add51.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "I like the little gaps between the houses.",
+     "家と家の、ちょっとした隙間が好きなんです。",
+     60,
+     2988
+    ],
+    [
+     "My grandmother used to keep flowerpots by her door.",
+     "うちの祖母も、戸口に植木鉢を並べてました。",
+     3248,
+     3368
+    ],
+    [
+     "Even when I was taller than her, I had to carry the watering can.",
+     "祖母の背を追い越しても、じょうろを運ぶのは私の役目でした。",
+     6816,
+     4318
+    ]
+   ]
+  },
+  {
+   "file": "hommachi-south-rest-1-f4dc521109.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "I’m looking for a good angle on the street.",
+     "通りをきれいに撮れる角度を探してるんです。",
+     60,
+     3008
+    ],
+    [
+     "I want a photo before the light changes.",
+     "光が変わる前に、一枚撮りたくて。",
+     3268,
+     2858
+    ],
+    [
+     "I get as many pictures on the way back as on the way up.",
+     "帰りも、行きと同じくらい写真を撮るんです。",
+     6326,
+     3158
+    ]
+   ]
+  },
+  {
+   "file": "hommachi-south-1-31c752e497.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "I’m looking for a cold drink.",
+     "何か冷たい飲み物、ないかな。",
+     60,
+     2918
+    ],
+    [
+     "I brought two maps and forgot my water.",
+     "地図は二枚も持ってきたのに、水を忘れちゃって。",
+     3178,
+     3778
+    ],
+    [
+     "This time I’ll fill my bottle before I leave.",
+     "今度は出る前に、水筒をいっぱいにしておこう。",
+     7156,
+     3418
+    ]
+   ]
+  },
+  {
+   "file": "omotesando-west-1-56b1d95182.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "You can see the gate from here already.",
+     "ここからもう、門が見えますね。",
+     60,
+     2538
+    ],
+    [
+     "My knees remember every step up there.",
+     "あの階段は、膝が一段ずつ覚えてますよ。",
+     2798,
+     3688
+    ],
+    [
+     "The hardest part for me is coming back down.",
+     "私には、帰りの下りが一番こたえるんです。",
+     6686,
+     3878
+    ]
+   ]
+  },
+  {
+   "file": "omotesando-middle-1-ac29655e61.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "See that tall stone pillar?",
+     "あの背の高い石柱、見えますか？",
+     60,
+     2798
+    ],
+    [
+     "That’s where we used to meet before a climb.",
+     "登る前は、あそこが待ち合わせ場所でした。",
+     3058,
+     3118
+    ],
+    [
+     "I still look for my friends when I pass it.",
+     "今でも通るたび、友達の姿を探しちゃいます。",
+     6376,
+     3368
+    ]
+   ]
+  },
+  {
+   "file": "omotesando-torii-1-e95d21d538.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "Have you seen the foxes on either side?",
+     "両側のキツネ、もう見ました？",
+     60,
+     2418
+    ],
+    [
+     "I keep trying to get both in the same photo.",
+     "二匹一緒に、写真に収めたいんです。",
+     2678,
+     2668
+    ],
+    [
+     "Maybe I need to stand a bit farther back.",
+     "もう少し下がってみようかな。",
+     5546,
+     2058
+    ]
+   ]
+  },
+  {
+   "file": "urasando-street-1-1c6ef2f897.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "I like finding a quieter way in.",
+     "静かな道から入るのが好きなんです。",
+     60,
+     2548
+    ],
+    [
+     "I’m meeting someone on the other side.",
+     "向こうで、人と待ち合わせてるんです。",
+     2808,
+     2628
+    ],
+    [
+     "I nearly missed this turn.",
+     "もう少しで、この曲がり角を通り過ぎるところでした。",
+     5636,
+     3424
+    ]
+   ]
+  },
+  {
+   "file": "visitor-other-1-9487e27ab8.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "Hello. Enjoy your walk.",
+     "こんにちは。ごゆっくりどうぞ。",
+     60,
+     2038
+    ],
+    [
+     "Have you been up the mountain before?",
+     "この山には、前にも登られましたか？",
+     2298,
+     2678
+    ],
+    [
+     "I think I’ll walk a little farther today.",
+     "今日は、もうちょっと歩いてみようかな。",
+     5176,
+     2528
+    ]
+   ]
+  },
+  {
+   "file": "otani-1-fcbb8eaf0f.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "My favorite? This tin of Uji tea, right here.",
+     "私のお気に入り？この缶の宇治茶です。",
+     60,
+     3508
+    ],
+    [
+     "When it’s empty, I keep the tin for buttons.",
+     "空いた缶は、ボタン入れにするんです。",
+     3768,
+     2568
+    ],
+    [
+     "My mother kept her sewing thread in hers.",
+     "母は、縫い糸をしまってましたよ。",
+     6536,
+     2608
+    ],
+    [
+     "Evening tea? I take this tin home with me.",
+     "晩のお茶ですか？私なら、この缶を持って帰ります。",
+     9344,
+     4258
+    ]
+   ]
+  },
+  {
+   "file": "otani-2-5ddfe7f581.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "After the last cup, I keep the tin for buttons.",
+     "最後の一杯を飲んだら、缶はボタン入れになるんです。",
+     60,
+     3718
+    ],
+    [
+     "At home? This Uji tea, right here on the end.",
+     "家でですか？一番端の、こちらの宇治茶です。",
+     3978,
+     4168
+    ]
+   ]
+  },
+  {
+   "file": "ina-1-85d3766044.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "Here you go. Uji matcha, cool and a little bitter.",
+     "はい、どうぞ。ひんやり、ほろ苦い宇治抹茶です。",
+     60,
+     3998
+    ],
+    [
+     "See that little peak? A quick twist does it.",
+     "この小さな角、最後にきゅっとひねるんです。",
+     4258,
+     3278
+    ],
+    [
+     "You’re back! Try a bite of the cone with it.",
+     "また来てくれたんですね！コーンも一緒にかじってみてください。",
+     7736,
+     3648
+    ],
+    [
+     "Matcha for a quiet evening.",
+     "静かな夕暮れに、抹茶をどうぞ。",
+     11584,
+     2703
+    ]
+   ]
+  },
+  {
+   "file": "ina-2-5d72decb0b.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "I can hear trains between orders.",
+     "注文の合間に、電車の音が聞こえるんです。",
+     60,
+     3088
+    ],
+    [
+     "Here you are. Watch that little drip.",
+     "はい、どうぞ。あっ、ちょっと垂れてきましたね。",
+     3348,
+     3320
+    ]
+   ]
+  },
+  {
+   "file": "senbei-1-e19f8e1e74.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "Mind the ears. They’re the crispiest part.",
+     "耳のところ、気をつけて。一番ぱりっとしてますから。",
+     60,
+     4008
+    ],
+    [
+     "Another fox! My daughter always saves the nose for last.",
+     "もう一匹ですね！うちの娘は、鼻を最後まで残すんですよ。",
+     4268,
+     5148
+    ],
+    [
+     "I always start with the ears.",
+     "私はいつも、耳から食べます。",
+     9616,
+     2558
+    ],
+    [
+     "A fox cracker for the train ride?",
+     "帰りの電車に、キツネのおせんべい、いかがですか？",
+     12374,
+     3618
+    ]
+   ]
+  },
+  {
+   "file": "senbei-2-e99f9afb07.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "I wrap the ears first so they don’t break.",
+     "割れないように、耳から先に包むんです。",
+     60,
+     3128
+    ],
+    [
+     "I save the little pieces for my tea.",
+     "かけらは、お茶の時間に取ってあるんですよ。",
+     3388,
+     2888
+    ]
+   ]
+  },
+  {
+   "file": "soft-serve-1-8baa11cd9f.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "There you go. Catch that little drip!",
+     "はい、どうぞ。あっ、そこ、垂れそうですよ！",
+     60,
+     3248
+    ],
+    [
+     "I hold my breath for the last little curl.",
+     "最後にくるっと巻くとき、つい息を止めちゃうんです。",
+     3508,
+     3718
+    ],
+    [
+     "The last bit in the cone is my favorite.",
+     "コーンの底に残る、最後のひと口が好きなんです。",
+     7426,
+     3554
+    ],
+    [
+     "It’s cooler now. I can take my time with the swirl.",
+     "涼しくなりましたね。ゆっくり巻けます。",
+     11180,
+     3028
+    ]
+   ]
+  },
+  {
+   "file": "soft-serve-2-aab31296d5.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "The last turn makes that little peak.",
+     "最後のひと巻きで、小さな角が立つんです。",
+     60,
+     3268
+    ],
+    [
+     "My first cone leaned so far it fell over.",
+     "初めて巻いたときは、傾きすぎて倒れちゃいましたよ。",
+     3528,
+     3688
+    ],
+    [
+     "Matcha. Look how green it is under the lights.",
+     "抹茶です。明かりの下だと、緑がきれいでしょう。",
+     7416,
+     4008
+    ],
+    [
+     "Matcha! That little hint of bitterness is my favorite.",
+     "抹茶ですね！このほろ苦さが好きなんです。",
+     11624,
+     3348
+    ]
+   ]
+  },
+  {
+   "file": "soft-serve-3-b2b72b5725.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "Tofu. It holds that little curl on cool evenings.",
+     "お豆腐です。涼しい夜は、先の形がきれいに残ります。",
+     60,
+     5008
+    ],
+    [
+     "One tofu swirl. Try a little with the wafer.",
+     "お豆腐のソフト、おひとつ。ウエハースと一緒にどうぞ。",
+     5268,
+     3618
+    ]
+   ]
+  },
+  {
+   "file": "grill-1-deec919d2c.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "Still warm from the grill. The glaze is sticky.",
+     "焼きたてですよ。たれが手につくので、気をつけて。",
+     60,
+     3528
+    ],
+    [
+     "Hear that sizzle? That’s the second coat.",
+     "じゅっと聞こえました？たれを二度塗りしたところです。",
+     3788,
+     3872
+    ],
+    [
+     "I save the toasty ones for myself.",
+     "こんがり焼けたのは、私のおやつに取っておきます。",
+     7860,
+     3378
+    ],
+    [
+     "The grill glows brightest from this side.",
+     "こっちから見ると、炭火が一番明るく見えるんです。",
+     11438,
+     3790
+    ]
+   ]
+  },
+  {
+   "file": "grill-2-364ce2c0ae.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "I like the sound when the sauce hits the heat.",
+     "たれが焼けるときの、あの音が好きなんです。",
+     60,
+     3131
+    ],
+    [
+     "That smell follows me home.",
+     "家に帰っても、この匂い、ついてくるんですよ。",
+     3391,
+     3768
+    ]
+   ]
+  },
+  {
+   "file": "yatai-1-f9af7fcde9.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "Give it a moment. It’s hot off the grill.",
+     "焼きたてですから、少し冷ましてくださいね。",
+     60,
+     3048
+    ],
+    [
+     "You’re back! Let me check the next batch.",
+     "また来てくれたんですね。次の串、見てみましょう。",
+     3308,
+     3908
+    ],
+    [
+     "I like the crisp edges best.",
+     "端のカリッとしたところが、一番好きなんです。",
+     7416,
+     3378
+    ],
+    [
+     "A warm bite under the lanterns.",
+     "ちょうちんの下で、温かいうちにどうぞ。",
+     10994,
+     2788
+    ]
+   ]
+  },
+  {
+   "file": "yatai-2-10fce37126.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "I can hear the train between batches.",
+     "焼いてる合間に、電車の音が聞こえますよ。",
+     60,
+     2858
+    ],
+    [
+     "The edges get crisp first. Try one.",
+     "端から先に、カリッと焼けるんです。ひと口どうぞ。",
+     3118,
+     4128
+    ]
+   ]
+  },
+  {
+   "file": "vendor-other-1-cf369dd2d5.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "Welcome. Take your time.",
+     "いらっしゃいませ。どうぞ、ごゆっくり。",
+     60,
+     2558
+    ],
+    [
+     "A little snack for the walk?",
+     "お散歩のお供に、何かいかがですか？",
+     2818,
+     2678
+    ],
+    [
+     "I’ll have that ready in a moment.",
+     "すぐにお支度しますね。",
+     5696,
+     1668
+    ]
+   ]
+  },
+  {
+   "file": "order-ina-1-c5d7d26723.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "Welcome! How about a Uji matcha soft serve?",
+     "いらっしゃいませ。宇治の抹茶ソフト、いかがですか？",
+     60,
+     3320
+    ],
+    [
+     "The first taste is sweet. The slight bitterness of the tea comes through at the end.",
+     "最初は甘くて、あとからお茶のほろ苦さがふわっと広がるんです。",
+     3580,
+     4828
+    ]
+   ]
+  },
+  {
+   "file": "order-soft-serve-1-9fa962a607.mp3",
+   "cast": "Amatera",
+   "lines": [
+    [
+     "Tofu or matcha? I’ll swirl it for you.",
+     "お豆腐と抹茶、どちらにしましょう？今お作りしますよ。",
+     60,
+     4288
+    ],
+    [
+     "For something light, I’d go with tofu. For a stronger flavor, try the matcha.",
+     "あっさりならお豆腐。しっかりした味なら、抹茶がおすすめです。",
+     4548,
+     4768
+    ]
+   ]
+  },
+  {
+   "file": "order-grill-1-a904ff4d35.mp3",
+   "cast": "Akari",
+   "lines": [
+    [
+     "The dango are just off the grill. Would you like a skewer?",
+     "お団子、焼けましたよ。一本いかがですか？",
+     60,
+     3508
+    ],
+    [
+     "I brush on the sauce twice. The second coat caramelizes along the edges.",
+     "たれは二度塗りです。二度目で、端がこんがり香ばしくなるんですよ。",
+     3768,
+     5148
+    ]
+   ]
+  },
+  {
+   "file": "order-yatai-1-e9455b159f.mp3",
+   "cast": "Kenzo",
+   "lines": [
+    [
+     "Welcome! Would you like a grilled beef skewer?",
+     "いらっしゃい。焼きたての牛串、いかがですか？",
+     60,
+     3388
+    ],
+    [
+     "I turn the skewer a little at a time so the edges brown evenly.",
+     "少しずつ串を回して、角までまんべんなく焼き色をつけるんです。",
+     3648,
+     4878
+    ]
+   ]
+  },
+  {
+   "file": "order-senbei-1-b0b340b39c.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "A fox cracker for your walk?",
+     "お散歩に、キツネのおせんべい、いかがですか？",
+     60,
+     3108
+    ],
+    [
+     "Foxes are Inari’s messengers. I like to start with the crunchy ears.",
+     "キツネはお稲荷さんのお使いです。私は、ぱりっとした耳からいただきます。",
+     3368,
+     5468
+    ]
+   ]
+  },
+  {
+   "file": "stamp-1-411b5e6d2f.mp3",
+   "cast": "Nagisa",
+   "lines": [
+    [
+     "Here’s your commemorative stamp. Give the ink a moment to dry.",
+     "記念のスタンプです。インクが乾くまで、少しお待ちください。",
+     60,
+     4108
+    ],
+    [
+     "The ink is still wet. Please wait a moment.",
+     "まだインクが乾いていませんので、少しお待ちください。",
+     4368,
+     3438
+    ]
+   ]
+  }
+ ],
+ "effects": {
+  "suzu": "suzu-889104a335.mp3",
+  "suzu-small": "suzu-small-915a834d09.mp3",
+  "seal": "seal-ee64eda8ca.mp3",
+  "ladle": "ladle-911c58ec0c.mp3",
+  "stone": "stone-a184ecc83c.mp3",
+  "paper": "paper-c54ccb57fe.mp3",
+  "unfold": "unfold-a03c0413a0.mp3",
+  "porcelain": "porcelain-05297984e9.mp3"
+ }
+}

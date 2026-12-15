@@ -211,20 +211,12 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
    for(const y of [1.58,2.05]){
     fb(bw-.12,.045,.32,u,y,-1.12,palette.timber);
     for(const du of [-bw*.35,bw*.35])fb(.035,.18,.25,u+du,y-.10,-1.15,palette.stone);
-    for(let i=0;i<3;i++){
-     const x=u+(i-1)*bw*.24;
-     if(kind==='senbei'){
-      // Flat wrapping stock and presentation boxes in the dark workshop.
-      const h=i===1?.115:.085;
-      fb(.24,h,.16,x,y+.023+h/2,-1.11,palette.food,i===1?'#ae513d':'#c99d67');
-      fb(.25,.018,.166,x,y+.024+h,-1.11,palette.food,'#d4ae83');
-      fb(.049,h+.023,.169,x+.052,y+.027+h/2,-1.11,palette.food,'#ece2d1');
-     }else{
-      // Nested takeaway cups and a rim on the top cup, not plaster stock.
-      const h=.12+i*.021,stack=new THREE.CylinderGeometry(.059,.041,h,10);
-      shaped(stack,x,y+.023+h/2,-1.11,palette.food,'#ebdfcd');
-      for(let j=0;j<3;j++)shaped(new THREE.CylinderGeometry(.060-j*.002,.060-j*.002,.005,10,1,true),x,y+.023+h-j*.016,-1.11,palette.food,'#d6bea2');
-     }
+    // Kyozuan uses the printed stock in dessertCounter on these same shelves.
+    if(kind==='senbei')for(let i=0;i<3;i++){
+     const x=u+(i-1)*bw*.24,h=i===1?.115:.085;
+     fb(.24,h,.16,x,y+.023+h/2,-1.11,palette.food,i===1?'#ae513d':'#c99d67');
+     fb(.25,.018,.166,x,y+.024+h,-1.11,palette.food,'#d4ae83');
+     fb(.049,h+.023,.169,x+.052,y+.027+h/2,-1.11,palette.food,'#ece2d1');
     }
    }
   }
@@ -322,10 +314,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
     fb(.025,.124,.025,u,2.722,.39,palette.dark);
     shaped(new THREE.SphereGeometry(.049,8,4),u,2.64,.39,palette.lamp);
    }
-   for(const u of [w*.32,w*.67]){
-    fb(.74,.06,.42,u,1.06,-.42,palette.dark);
-    for(let i=0;i<6;i++)fb(.025,.018,.37,u-.30+i*.12,1.102,-.42,palette.stone);
-   }
+   for(const u of [w*.32,w*.67])fb(.74,.07,.42,u,1.055,-.42,palette.dark);
    // One upper window is visible above the awning; the rest remains plain.
    fb(1.50,1.18,.04,w/2,4.43,-.04,palette.dark);
    for(const du of [-.72,0,.72])fb(.045,1.22,.07,w/2+du,4.43,.005,palette.stone);

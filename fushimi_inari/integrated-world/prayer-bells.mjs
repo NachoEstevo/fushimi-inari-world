@@ -125,6 +125,7 @@ function attach(box,bank,now){
   const position=g.attributes.position,count=position.count/(2*half+1),activity=createActivity(1800);
   box.add(cords);
   const contact=new THREE.Vector3(),data=box.userData.interactable;
+  data.cue='bell';
   let current=half,playing=false,camera;
   const observer=()=>box.worldToLocal(contact.copy(camera.position));
   if(bank===okumiya)data.isAvailable=()=>!camera||observer().z>2.26;

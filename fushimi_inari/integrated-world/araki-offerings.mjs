@@ -14,14 +14,17 @@ export function foxTrio(d,x,y,z){
   const a=[u-w,y,z+.012],b=[u+w,y,z+.012],c=[u+.032,y+h,z],e=[u-.032,y+h,z];
   d.quad(a,b,c,e,tint,'paper',.61,1);
   d.triangle(a,e,[u,y,z-.066],tint);
-  d.triangle(b,c,[u,y,z-.066],tint);
-  d.triangle(c,e,[u,y,z-.066],tint);
-  d.quad([u-.035,y+h+.046,z+.011],[u+.035,y+h+.046,z+.011],[u+.017,y+h-.004,z+.029],[u-.017,y+h-.004,z+.029],white);
-  d.triangle([u-.035,y+h+.046,z+.011],[u+.035,y+h+.046,z+.011],[u,y+h+.02,z-.029],white);
+  d.triangle(c,b,[u,y,z-.066],tint);
+  d.triangle(e,c,[u,y,z-.066],tint);
+  const brow=s=>[u+s*.035,y+h+.046,z+.011],jaw=s=>[u+s*.017,y+h-.004,z+.029];
+  const back=[u,y+h+.02,z-.029];
+  d.quad(jaw(-1),jaw(1),brow(1),brow(-1),white,'foxFigure');
+  d.triangle(brow(-1),brow(1),back,white);
   for(const s of [-1,1]){
    const k=u+.023*s;
    d.triangle([k-.011,y+h+.043,z+.013],[k+.011,y+h+.043,z+.013],[k+s*.008,y+h+.065,z+.009],white);
-   d.triangle([k-.005,y+h+.022,z+.021],[k+.005,y+h+.022,z+.021],[k,y+h+.018,z+.022],dark);
+   const base=s<0?e:c;
+   d.quad(s<0?base:jaw(s),s<0?jaw(s):base,s<0?brow(s):back,s<0?back:brow(s),white);
   }
   d.panel(u,y+h*.46,z+.019,.053,.017,'paper',i?'#e9d9b6':'#473353');
  }

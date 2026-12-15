@@ -1,7 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {detailKeihanCar,detailKeihanDoor,keihanServiceMaterial,keihanDisplayPlane} from './keihan-train-detail.mjs';
+import {boardingWindowTrim,carriageSide,detailKeihanCar,detailKeihanDoor,keihanServiceMaterial,keihanDisplayPlane} from './keihan-train-detail.mjs';
+
+test('cream lining replaces the inner face on both sides without changing triangle counts',()=>{
+ for(const x of [-1.396,0,1.396]){
+  const faces=[];
+  const parts={put:(g,m)=>{
+   const {index,attributes:{position,normal}}=g;
+   for(let i=0;i<index.count;i+=3){
+    const j=index.getX(i);
+    faces.push({x:position.getX(j),nx:normal.getX(j),m});
+   }
+   g.dispose();
+  }};
+  carriageSide(parts,.06,.22,1.6,x,1.19,0,'enamel',true,'lining');
+  assert.equal(faces.length,8);
+  const side=x<0?-1:1;
+  for(const {x:at,nx,m}of faces){
+   assert.equal(m,nx===-side?'lining':'enamel');
+   if(nx)assert.ok(Math.abs(at-x-nx*.03)<1e-6);
+  }
+ }
+});
+
+test('rounded window trim faces both passengers and platform without closing the glass',()=>{
+ const atlas=new THREE.MeshBasicMaterial(),panels=[];
+ boardingWindowTrim({put:(g,m,metric)=>{assert.equal(metric,false);panels.push(new THREE.Mesh(g,m));}},atlas);
+ assert.equal(panels.length,1);
+ const mesh=panels[0],g=mesh.geometry;
+ assert.equal(mesh.material,atlas);
+ assert.ok(g.attributes.uv.array.every(v=>v>=0&&v<=1));
+ assert.ok(g.index.count/3<=112);
+ for(const side of [-1,1]){
+  const hits=(z,y)=>new THREE.Raycaster(new THREE.Vector3(side,y,z),new THREE.Vector3(-side,0,0),0,1).intersectObject(mesh);
+  for(const z of [-.23,0,.23])assert.equal(hits(z,1.66).length,0);
+  for(const z of [-.231,.231])for(const y of [1.23,2.09]){
+   const edge=hits(z,y);
+   assert.equal(edge.length,1);
+   assert.ok(edge[0].face.normal.x*side>.9);
+  }
+ }
+ g.dispose();atlas.dispose();
+});
 
 test('shared service atlas preserves explicit inferred provenance and panel UVs',()=>{
  const m=keihanServiceMaterial(),panels=[];

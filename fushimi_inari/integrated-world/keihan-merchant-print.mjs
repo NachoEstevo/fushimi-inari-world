@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {counterCells,paintCounter,paintShelves} from './counter-print.mjs';
 import {approachCells,bridgeCells,paintApproach} from './keihan-merchant-approach-print.mjs';
 import {inariStreetCells,paintInariStreet} from './inari-street-print.mjs';
 import {hommachiCells,paintHommachi} from './hommachi-print.mjs';
@@ -34,12 +35,13 @@ const surfaces=['slats','screen','glass','brick','floral','shelf','lattice','tea
 // still use one texture each, shared by both quality settings.
 export const printSize=[1536,1536];
 const [W,H]=printSize;
-const cells=new Map([...approachCells,...bridgeCells,...inariStreetCells,...signCells,...hommachiCells]);
+const cells=new Map([...approachCells,...bridgeCells,...inariStreetCells,...signCells,...hommachiCells,...counterCells]);
 const names=new Map([...signs,...hangings].map(([id,...style])=>[id,style]));
 for(const [i,id]of surfaces.entries()){
  const slot=i<17?i:i+1;
  const pitch=slot<14?166:256;
- cells.set(id,[slot%6*pitch,592+Math.floor(slot/6)*108,id==='wrappers'?128:id==='foxPack'?112:pitch,108]);
+ const width={wrappers:128,foxPack:112,kitchen:200,board:96,wall:96}[id]??pitch;
+ cells.set(id,[slot%6*pitch,592+Math.floor(slot/6)*108,width,108]);
 }
 // The crosswise patterns and white swatch need less horizontal resolution.
 // Pack the narrow sign and the bridge shop boards next to these five cells.
@@ -155,34 +157,7 @@ function pattern(c,id,w,h){
    }
   }
  }else if(['shelf','kitchen','bottles'].includes(id)){
-  rect(0,0,w,h,'#251913');
-  const n=id==='bottles'?11:id==='kitchen'?5:7;
-  for(let j=0;j<2;j++){
-   const y=46+j*53;
-   for(let i=0;i<n;i++){
-    const x=6+i*244/n,tint=['#95572e','#ad592d','#829568','#c89851','#638998','#daaf74'][(i+3*j)%6];
-    if(id==='shelf'){
-     for(let k=0;k<1+(i+j)%3;k++){
-      const l=x+k*1.5,t=y-13-k*13;
-      rect(l,t,29,12,tint);rect(l,t,29,3,'#edc397');rect(l+17,t,4,12,'#fff3da');
-      rect(l+6,t+5,5,4,'#9a4b34');
-     }
-    }else if(id==='bottles'){
-     const t=y-23-((i+j)%5)*2;
-     rect(x+3,t,15,y-t,tint);rect(x+6,t-7,9,7,tint);rect(x+7,t-14,7,7,tint);
-     rect(x+6,t-15,9,4,'#deba78');rect(x+4,t+6,13,11,'#f1ddc2');rect(x+9,t+7,3,8,ink);
-     rect(x+5,t+1,2,y-t-3,'#fff4cb60');
-    }else{
-     const count=2+(i+j)%3;
-     for(let k=0;k<count;k++){
-      const t=y-10-k*5;
-      c.fillStyle=i%2?'#9a4933':'#dbd0b4';c.beginPath();c.moveTo(x,t);c.lineTo(x+43,t);c.lineTo(x+34,t+10);c.lineTo(x+9,t+10);c.fill();
-      rect(x,t,43,2,i%2?'#efb792':'#788ba3');rect(x+6,t+2,2,4,'#fff6ec86');
-     }
-    }
-   }
-   rect(0,y,w,2,'#b28561');rect(0,y+2,w,4,'#603b2d');
-  }
+  paintShelves(c,id,w,h);
  }else if(id==='wall'||id==='board'){
   for(let x=2;x<w;x+=id==='wall'?23:56){rect(x,0,2,h,'#6a392e7d');rect(x+2,0,1,h,'#c49a74');}
   for(let x=0;x<w;x+=2)rect(x,0,1,h,'rgba(67,26,15,'+(.05+.04*Math.sin(x*16))+')');
@@ -200,11 +175,12 @@ function paint(c){
  c.textAlign='center';c.textBaseline='middle';
  for(const [id,bounds]of cells){
   const [x,y,w,h]=bounds;c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();
-  if(approachCells.has(id)||bridgeCells.has(id))paintApproach(c,id,w,h);
+  if(counterCells.has(id))paintCounter(c,id,w,h);
+  else if(approachCells.has(id)||bridgeCells.has(id))paintApproach(c,id,w,h);
   else if(hommachiCells.has(id))paintHommachi(c,id,w,h);
   else if(inariStreetCells.has(id))paintInariStreet(c,id,w,h);
   else if(marketCells.has(id)||id==='pharmacy'||id==='drug'||id==='daruma')paintMarket(c,id,w,h);
-  else if((w===166||id==='wrappers'||id==='reed'||id==='foxPack')&&surfaces.includes(id)){
+  else if((w===166||id==='board'||id==='wall'||id==='wrappers'||id==='reed'||id==='foxPack')&&surfaces.includes(id)){
    // Preserve the original pattern pitch on the compressed swatches.
    const full=id==='reed'?128:256;
    c.transform(w/full,0,0,1,0,0);pattern(c,id,full,h);

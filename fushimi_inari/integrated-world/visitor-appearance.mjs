@@ -43,23 +43,30 @@ function shadePortrait(geometry,bones,material){
   let r=color.getX(i),g=color.getY(i),b=color.getZ(i);
   if(material==='Skin'){
    if(bone!=='Face'||z<.05||r<.32)continue;
-   const cheek=Math.exp(-(((x-.13)/.071)**2+((y-2.247)/.05)**2));
+   const cheek=Math.exp(-(((x-.119)/.064)**2+((y-2.254)/.045)**2));
    const hairline=ramp(y,2.34,2.43)*(.13+.12*ramp(x,.09,.2));
    const side=ramp(x,.145,.235);
-   r*=1.04+cheek*.12-hairline;
-   g*=1.02-cheek*.124-side*.079-hairline;
-   b*=1.01-cheek*.073-side*.047-hairline*.78;
+   // The bridge projects just beyond the cheek surface. Keep a narrow
+   // highlight above its tip and a warm shadow on the underside.
+   const nose=ramp(z,.221,.235)*(1-ramp(x,.013,.026));
+   const ridge=nose*(.38*ramp(y,2.23,2.254)-.18);
+   const light=1.05+ridge-hairline-.12*side;
+   r*=light+cheek*.16;
+   g*=light-.026-cheek*.19-side*.09-.064*nose;
+   b*=light-.036-cheek*.079-side*.053+hairline*.22;
   }else if(material==='Hair'){
    // Soft lighter band across the curved locks, broken at the parting.
-   const fall=y+Math.sin(x*23+z*7)*.018;
+   const fall=y+Math.sin(position.getX(i)*23+z*7)*.022;
    const sheen=Math.exp(-(((fall-2.54)/.05)**2));
-   const value=.79+.19*ramp(y,2.1,2.46)+.16*sheen;
-   r*=value;g*=value;b*=value+.049*sheen;
+   const value=.76+.23*ramp(y,2.1,2.46)+.24*sheen;
+   r*=value+.09*sheen;g*=value+.057*sheen;b*=value+.11*sheen;
   }else{
    if(bone!=='Torso'&&bone!=='Abdomen'&&bone!=='Hips')continue;
    const underChin=(1-ramp(x,.044,.247))*ramp(y,1.79,2.03);
    const seam=ramp(x,.18,.31)*ramp(y,1.33,1.6)*(1-ramp(y,1.78,1.91));
-   const occlusion=.21*underChin+.18*seam;
+   // A lit shoulder rounds into the darker fold below the sleeve.
+   const shoulder=ramp(x,.12,.26)*ramp(y,1.74,1.92);
+   const occlusion=.27*underChin+.24*seam-.12*shoulder;
    r*=1-occlusion;g*=1-.94*occlusion;b*=1-.79*occlusion;
   }
   color.setXYZ(i,Math.min(1,r),Math.min(1,g),Math.min(1,b));
@@ -118,9 +125,17 @@ export function prepareVisitorTemplate(asset,{clothTexture,armFactor=.85}={}){
    }
    if(apparel){
     const normal=geometry.attributes.normal,uv=new Float32Array(position.count*2);
+    // The bib follows the chest while the shirt's waist follows the hips.
+    // Tuck in the counter uniform where the two folds meet on a deep lean.
+    const uniform=armFactor===1&&mesh.material.name==='Tee';
     for(let i=0;i<position.count;i++){
+     const y=position.getY(i);
+     if(uniform&&y>1.03&&y<1.64&&position.getZ(i)>0){
+      const tuck=THREE.MathUtils.smoothstep(y,1.03,1.28)*(1-THREE.MathUtils.smoothstep(y,1.33,1.64));
+      position.setZ(i,position.getZ(i)*(1-.36*tuck));
+     }
      uv[i*2]=(Math.abs(normal.getX(i))>Math.abs(normal.getZ(i))?position.getZ(i):position.getX(i))/.128;
-     uv[i*2+1]=position.getY(i)/.128;
+     uv[i*2+1]=y/.128;
     }
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
    }

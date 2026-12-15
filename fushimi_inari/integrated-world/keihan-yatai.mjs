@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
 import {merchantLitPrint,merchantPrintTexture} from './keihan-merchant-print.mjs';
 import {laneEdge,sakeKiosk} from './keihan-yatai-lane.mjs';
+import {grilledBite} from './counter-food.mjs';
 import {aisleCounter,barrelTable,iceCase,yubaDisplay} from './keihan-yatai-stock.mjs';
 
 // The station-facing counters and the sweets case are visible together in
@@ -94,8 +95,8 @@ function grillReturn(d,lit){
   d.block(j*.729,.962,-.27,.619,.067,.415,ink);
   for(let k=-2;k<=2;k++){
    const u=j*.729+k*.107;
-   d.block(u,1.012,-.223,.014,.017,.374,paper);
-   for(let i=0;i<2;i++)d.block(u,1.041,-.193-i*.124,.072,.071,.109,j?'#af5741':'#793425');
+   d.block(u,1.015,-.223,.014,.017,.374,paper,'paper','rail');
+   for(let i=0;i<2;i++)grilledBite(d,u,.9955,-.193-i*.124,.04,.057,j?'#e98f62':'#b55733','seared');
   }
  }
  for(const u of [-1.214,1.214])d.block(u,1.28,-.50,.099,3.008,1.021,plaster,'wall','post');

@@ -13,11 +13,13 @@ export function presentServing(person,order,model,stock){
  const start=root.worldToLocal(new Vector3().fromArray(stock));
  const localToCase=model.parent.matrixWorld.clone().invert().multiply(root.matrixWorld);
  if(person.state.kind==='grill'||person.state.kind==='yatai'||person.state.kind==='ina'){
-  const deliver=bindContactHand(rig,'L',new Vector3(-.135,.453,.882),new Vector3(.893,-.33,.306),1.8);
-  return serveOverCounter(person,order,model,start,end,localToCase,deliver);
+  return serveOverCounter(person,order,model,start,end,localToCase);
  }
- const deliver=bindContactHand(rig,'L',new Vector3(-.36,0,.933).normalize(),new Vector3(.933,0,.36).normalize(),.36);
  if(end.x<.53||end.x>.70||end.z<.39||end.z>.53)return null;
+ // A round cup sits deeper in the palm than the paper band of a thin wafer.
+ const deliver=cold
+  ? bindContactHand(rig,'L',new Vector3(-.716,.659,-.232),new Vector3(-.15,.18,.972),1.69)
+  : bindContactHand(rig,'L',new Vector3(-.816,.203,.541),new Vector3(.577,.333,.746),1.12);
  const wafer=new Vector3(),centre=new Vector3(.339,cold?1.177:1.154,.314);
  const support=bindContactHand(rig,'R',new Vector3(0,-1,0),new Vector3(.83,0,.56).normalize(),-.57);
  let release=0;
@@ -27,27 +29,30 @@ export function presentServing(person,order,model,stock){
   if(!preparing)release=Math.min(1,release+dt/.79);
   if(release===1)return false;
   const smooth=MathUtils.smoothstep,slide=smooth(t,.47,.96);
-  const lift=Math.sin(Math.PI*slide),reachOut=smooth(t,0,.20)*(1-smooth(release,.4,1));
+  const lift=Math.sin(Math.PI*slide),reachOut=smooth(t,0,.254)*(1-smooth(release,.4,1));
   const attention=smooth(t,0,.35)*(1-smooth(release,0,1));
-  const guide=smooth(t,.14,cold?.43:.5)*(1-smooth(t,cold?.46:.56,.98));
+  const guide=smooth(t,.14,cold?.46:.5)*(1-smooth(t,.56,.98));
   wafer.copy(start).lerp(centre,smooth(t,.39,.57));
-  wafer.y=MathUtils.lerp(start.y,centre.y,smooth(t,.19,.5));
+  wafer.y=MathUtils.lerp(start.y,centre.y,smooth(t,.246,.51));
   wafer.lerp(end,slide);wafer.y+=lift*.118;
-  if(preparing&&t>=.2){
+  if(preparing&&t>=.254){
    model.visible=true;
    model.position.copy(wafer).applyMatrix4(localToCase);
   }
-  rig.Torso.bone.rotateZ(-.207*attention*slide);
-  rig.Torso.bone.rotateX(.22*attention);
-  rig.Head.bone.rotateY(attention*(.47+.23*slide-person.gaze));
-  rig.Head.bone.rotateX(attention*(.28-person.pitch));
-  rig.Head.bone.rotateZ(.108*attention*slide);
+  rig.Torso.bone.rotateZ(-.355*attention*slide);
+  rig.Torso.bone.rotateX(.33*attention);
+  // Bring the serving shoulder forward as the wrist clears the case.
+  rig.Torso.bone.rotateY(-.185*attention*slide);
+  rig.Head.bone.rotateY(attention*(.47+.415*slide-person.gaze));
+  rig.Head.bone.rotateX(attention*(.19-person.pitch));
+  rig.Head.bone.rotateZ(.214*attention*slide);
   smileAtVisitor(rig,.43*attention);
   directGlance(rig,.043*attention,.018*attention);
   // Pull the wrist back over the inner edge before letting it drop.
-  const withdraw=smooth(release,0,.55),approach=1-smooth(t,.12,.20);
-  deliver(root,reachOut,wafer.x-.10-(cold?.39:.33)*withdraw,wafer.y+.05-.118*smooth(withdraw,.36,1)+.035*approach,wafer.z-.085-(cold?.27:.21)*withdraw-(cold?.089:.189)*approach);
-  if(cold)support(root,guide,.143-.113*slide,1.096+.043*slide,.227+.056*slide);
+  const withdraw=smooth(release,0,.55),approach=1-smooth(t,.156,.254);
+  const x=wafer.x-(cold?.032:.015),y=wafer.y+(cold?.032:.012),z=wafer.z-(cold?.109:.143);
+  deliver(root,reachOut,MathUtils.lerp(x,.29,withdraw),y-.115*smooth(withdraw,.36,1)+.035*approach,MathUtils.lerp(z,.175,withdraw)-(cold?.06:.137)*approach);
+  if(cold)support(root,guide,.19-.113*slide,1.154+.044*lift,.245+.056*slide);
   else support(root,guide,.24+.022*slide,1.134+.133*slide,.252+.04*slide);
   return true;
  };
@@ -55,12 +60,17 @@ export function presentServing(person,order,model,stock){
 
 // The griddles and tea kiosk have continuous worktops. Fold the elbow on the staff
 // side, lift the paper holder, arc around the lip, and set it down.
-function serveOverCounter(person,order,model,start,end,toOwner,deliver){
+function serveOverCounter(person,order,model,start,end,toOwner){
  const {root,bones:rig}=person;
  if(Math.abs(end.x)>.10||end.z<.42||end.z>.56)return null;
  const smooth=MathUtils.smoothstep;
- // Lift the grip on the paper sleeve just enough to clear the cone stand.
- const snack=new Vector3(),grip=person.state.kind==='ina' ? .089 : .077;
+ // Approach from the outer side of the sleeve. Keep the dango fingertips
+ // farther forward to leave room for the low shoulder of the skewer.
+ const snack=new Vector3(),tea=person.state.kind==='ina',grill=person.state.kind==='grill';
+ const grip=grill?.073:tea?.09:.07,side=grill?.075:tea?.097:.088;
+ const deliver=grill
+  ? bindContactHand(rig,'L',new Vector3(-.165,-.935,-.315),new Vector3(-.181,-.286,.941),5.29)
+  : bindContactHand(rig,'L',new Vector3(-.246,-.87,-.428),new Vector3(-.508,-.26,.821),2.105);
  let release=0;
  return dt=>{
   if(!model.parent)return false;
@@ -84,10 +94,10 @@ function serveOverCounter(person,order,model,start,end,toOwner,deliver){
   smileAtVisitor(rig,.35*attention);
   directGlance(rig,.035*attention*(1-transfer),.012*attention);
   const reach=smooth(t,0,.17)*(1-smooth(release,.52,1));
-  const retract=1-smooth(t,.14,.27)+smooth(release,0,.54);
-  const wristX=MathUtils.lerp(snack.x-.097,.366,retract);
-  const wristY=.09*Math.sin(Math.PI*retract)+MathUtils.lerp(snack.y+grip,1.135,retract);
-  const wristZ=MathUtils.lerp(snack.z-.080,.008,retract);
+  const retract=1-smooth(t,.04,.27)+smooth(release,0,.54);
+  const wristX=MathUtils.lerp(snack.x+side,.30,retract*retract);
+  const wristY=MathUtils.lerp(snack.y+grip,1.135,smooth(retract,.07,.76));
+  const wristZ=MathUtils.lerp(snack.z-.062,.145,retract);
   deliver(root,reach,wristX,wristY,wristZ);
   return true;
  };
@@ -99,7 +109,7 @@ export function bindYataiCook(person,tool){
  const {root,bones:rig}=person;
  if(!tool?.parent||!rig['Fist.R'])return null;
  const origin=tool.parent.worldToLocal(root.getWorldPosition(new Vector3()));
- const hand=bindContactHand(rig,'R',new Vector3(-.667,.631,.396),new Vector3(-.745,-.565,-.354),-2.1);
+ const hand=bindContactHand(rig,'R',new Vector3(-.32,.91,.24),new Vector3(.46,-.05,.89),-1.6);
  let focus=0,phase=0;
  return {tool,pose(dt,d,greeting){
   tool.visible=d<26;
@@ -114,7 +124,7 @@ export function bindYataiCook(person,tool){
   const y=.067+.046*lift*lift+.008*(1-focus);
   const z=.565+.070*Math.sin(sweep);
   tool.position.set(origin.x-x,y,origin.z-z);
-  hand(root,1,x+.0514,y-origin.y+.1789,z-.1691);
+  hand(root,1,x-.05,y-origin.y+.158,z-.29);
   if(focus>.01){
    rig.Head.bone.rotateY((-.46-person.gaze)*focus);
    rig.Head.bone.rotateX((.37-person.pitch)*focus);

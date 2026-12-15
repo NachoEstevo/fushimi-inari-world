@@ -86,10 +86,20 @@ function offeringFurniture({face,box},{summit,w,d}){
    box(x+k*.45,.384,-.15,.11,.768,.488,wood);
    box(x+k*.45,.683,-.15,.17,.096,.533,light);
   }
-  for(let i=-1;i<=1;i++){
-   turnedBands(face,x+i*.309,-.14,[[.878,.078,0xe4dace],[1.028,.077,0xf7f2e4],
-    [1.085,.038,0xd9ccba],[1.145,.035,0x975431],[1.148,0]],8);
+  // A matched pair of white-glazed flasks, with tied vermilion cords.
+  // A shallow, footed dish in between holds a small mound of rice.
+  for(const i of [-1,1]){
+   const u=x+i*.309;
+   turnedBands(face,u,-.14,[[.878,.058,0xbfae89],[.893,.061,0xe5dbc0],[.931,.078,0xfbf3da],
+    [1.02,.077,0xfff9e8],[1.074,.033,0xcf3921],[1.094,.033,0xecdfc8],
+    [1.128,.031,0xe0b673],[1.143,.042,0xfff9df],[1.147,.032,0x624632],[1.135,0]],8);
+   for(const sign of [-1,1]){
+    const t=u+sign*.044;
+    face([[u,1.09,-.105],[u,1.071,-.096],[t,1.02,-.07],[t+sign*.021,1.029,-.072]],0xc0261d);
+   }
   }
+  turnedBands(face,x,-.107,[[.878,.076,0xb66836],[.901,.063,0xe6c08c],[.949,.132,0x923628],
+   [.964,.132,0xffd984],[.968,.117,0xffeed5],[.979,.098,0xffffef],[1.045,.038,0xfff6df],[1.058,0]],10);
  }
 }
 

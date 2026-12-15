@@ -93,10 +93,16 @@ test('the pocket book rides the same backpack mesh and rests inside the fingers 
   posePersonGreeting(bones,greeting,'sketch');show(dt,greeting,1.8);
   root.updateMatrixWorld(true);pack.skeleton.update();
   const local=hand.matrixWorld.clone().invert();
-  for(const mesh of [Skin,Tee]){
+  // The fox faces out along -X and its ears point up along +Z in the
+  // hand frame. Keep it readable on the way up and at the hip as well.
+  assert.ok(at.set(-1,0,0).transformDirection(hand.matrixWorld).z>.72,'front cover faces the guest');
+  assert.ok(at.set(0,0,1).transformDirection(hand.matrixWorld).y>.85,'fox stays upright');
+  assert.ok(at.set(0,1,0).applyQuaternion(hand.quaternion).y>.65,'fingers follow the forearm');
+  for(const mesh of [Skin,Tee,pack]){
    const transform=local.clone().multiply(mesh.matrixWorld);
    const a=mesh.geometry.attributes;
-   for(let j=0;j<a.position.count;j++){
+   const limit=mesh===pack?count:a.position.count;
+   for(let j=0;j<limit;j++){
     mesh.getVertexPosition(j,at).applyMatrix4(transform);
     const gap=Math.max(Math.abs(at.x-.064)-.0205,Math.abs(at.y-.218)-.108,Math.abs(at.z-.125)-.156)*scale;
     const bone=mesh.skeleton.bones[a.skinIndex.getX(j)];

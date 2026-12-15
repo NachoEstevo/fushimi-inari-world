@@ -32,8 +32,36 @@ export function directGlance(rig,yaw,pitch){
  focusEyes(workspaces.get(rig)?.face,yaw,pitch);
 }
 
+// Measure only the current line, before Web Audio takes ownership of its
+// samples. Match the jaw to vowels and pauses using the playback clock.
+const voices=new WeakMap();
+export function followSpeech(actor,ctx,buffer,at,duration){
+ const jaw=actor.getObjectByName?.('Speech');
+ if(!jaw||reducePersonMotion())return;
+ const rate=buffer.sampleRate,samples=buffer.getChannelData(0);
+ const frames=new Float32Array(Math.ceil(duration*40)+1);
+ const end=Math.min(samples.length,Math.floor((at+duration)*rate));
+ for(let f=0;f<frames.length-1;f++){
+  const offset=Math.floor((at+f/40)*rate),limit=Math.min(end,offset+Math.ceil(rate/40));
+  let power=0,count=0;
+  for(let i=offset;i<limit;i+=8){power+=samples[i]*samples[i];count++;}
+  const level=Math.min(1,Math.max(0,(Math.sqrt(power/Math.max(1,count))-.012)*5.7));
+  frames[f]=Math.max(level,(frames[f-1]??0)*.58);
+ }
+ const start=ctx.currentTime;
+ const read=()=>{
+  const t=Math.max(0,ctx.currentTime-start)*40,i=Math.floor(t);
+  if(i>=frames.length-1||reducePersonMotion())return 0;
+  return frames[i]+(frames[i+1]-frames[i])*(t-i);
+ };
+ voices.set(jaw,read);
+ return ()=>{if(voices.get(jaw)===read)voices.delete(jaw);};
+}
+
 export function animateFace(face,time,seed,smile=0,reply=0){
  if(!face)return;
+ const spoken=face.jaw&&voices.get(face.jaw);
+ if(spoken)reply=spoken();
  // A slightly irregular interval keeps bystanders from blinking in unison.
  const phase=time*(1+.045*Math.sin(seed))+1.37*seed+.29*Math.sin(time*.91+seed);
  const cycle=phase%8.8;

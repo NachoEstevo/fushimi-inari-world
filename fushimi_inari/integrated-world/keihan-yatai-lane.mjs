@@ -95,13 +95,22 @@ export function sakeKiosk(fixed,light,height,pending){
  d.panel(0,1.486,-.358,1.487,.66,'bottles');
  d.panel(0,.446,.371,1.425,.469,'sake');
  for(const u of [-.743,.743])d.block(u,1.347,-.233,.068,1.217,.077,red,'board','post');
- for(let i=-4;i<=4;i++){
-  const u=i*.155,tint=i%3===1?'#49512b':i%2?'#543125':'#2e241e';
-  d.block(u,.98,.158,.101,.314,.106,tint,'paper','post');
-  d.block(u,1.188,.158,.043,.133,.046,tint,'paper','post');
-  d.block(u,1.256,.158,.046,.037,.048,i%3===1?'#bf923a':black);
-  d.panel(u,.982,.213,.091,.124,'paper',paper);
-  d.panel(u,.986,.216,.029,.099,'paper',i%2?red:ink);
+ // Bottle shoulders and glass streaks share the same lit cabinet. The
+ // front three facets form one continuous paper label around the glass.
+ for(let i=0;i<9;i++){
+  const x=(i-4)*.155,base=.825,h=.267+.018*(i%3),label=i%3?'brew':'reserve';
+  const glass=['#465930','#854622','#464039','#1c4a38'][i%4],cap=i%2?'#ddad53':black;
+  const p=(j,r,a)=>[x+r*Math.sin((j-1.5)*Math.PI/4),base+a,.158+r*Math.cos((j-1.5)*Math.PI/4)];
+  for(let j=0;j<8;j++){
+   const tone=j===0?'#948870':j===2?'#74624f':glass;
+   const band=(r,b,s,t,color,shade)=>d.quad(p(j,r,b),p(j+1,r,b),p(j+1,s,t),p(j,s,t),color,'paper',shade,1.15);
+   band(.058,0,.058,h,tone,.19);
+   band(.058,h,.022,h+.055,tone,1.17);
+   band(.022,h+.055,.021,h+.119,glass,.55);
+   band(.024,h+.119,.024,h+.162,cap,.4);
+   if(j<3)d.quad(p(j,.059,.072),p(j+1,.059,.072),p(j+1,.059,h-.036),p(j,.059,h-.036),paper,label,.94,1.05,paper,j/3,(j+1)/3);
+  }
+  for(let k=1;k<7;k++)d.triangle(p(0,.024,h+.162),p(k,.024,h+.162),p(k+1,.024,h+.162),cap);
  }
  for(let i=-1.5;i<2;i++){
   const u=i*.342;
