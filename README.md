@@ -1,105 +1,84 @@
-# Fushimi Inari · Inariyama Explorer
+<p align="center"><strong>Made with Astra</strong></p>
 
-**Arrive by train. Walk Kyoto's streets. Follow the torii into the mountain.**
+<h1 align="center">Fushimi Inari</h1>
 
-An interactive, reference-driven reconstruction by [Ignacio Estevo](https://nachoestevo.com), built with Three.js.
+<p align="center">
+  A walk through Kyoto, from the train platform to the summit of Inariyama.<br>
+  Built in Three.js by <a href="https://nachoestevo.com">Ignacio Estevo</a>.
+</p>
 
-![Rōmon at sunset, framed by the entrance torii](docs/images/romon-sunset-ultra.webp)
+<p align="center"><strong><a href="https://kyoto.nachoestevo.com/">Explore in your browser →</a></strong></p>
 
-Start aboard a Keihan train: Japanese and English arrival announcements finish before the doors open. Leave the platform, pass the automatic IC-card gates, and follow the streets past shops, food counters, vending machines and the JR crossing. The default route turns toward **Omotesando's first torii**, reaches the shrine and continues around the **summit loop**—approximately **4.38 km** in the model.
+[![Sunlight falls between the inscribed vermilion gates of Senbon Torii](docs/images/senbon-torii.webp)](https://kyoto.nachoestevo.com/)
 
-## Three ways to see Inariyama
+## From the train to the mountain
 
-![Daylight along the mountain shrine approach](docs/images/inariyama-day-ultra.webp)
+The doors open at **Keihan Fushimi-Inari**. Tap through the fare gates, cross the canal and wait for the JR train to pass. At Hommachi, turn toward the first great torii or take the shop-lined lane through Urasandō.
 
-**Day** reveals the timber, stone paving, inscriptions and woodland. Walk the public paths and courtyards. Checkpoints, free flight and orbit remain available through explicit debug URLs.
+<p align="center">
+  <img src="docs/images/keihan.webp" width="49%" alt="Green and white Keihan train beside the platform at Fushimi-Inari">
+  <img src="docs/images/urasando.webp" width="49%" alt="The first red torii between the shops on Urasandō">
+</p>
 
-![Night lighting in the shrine grounds](docs/images/inariyama-night-ultra.webp)
+Order a matcha soft serve, browse the fox masks or stop to talk. **Japanese voices and English subtitles** carry the conversations. Aki, the traveler with a camera, wants to send a postcard to her sister. Meet her again at the lookout and help her pick the photograph.
 
-**Sunset and night** change the sun, sky and local lighting. Warm trail markers make the route legible from above; stars, field recordings and nearby chimes add atmosphere. The light placements and some sounds are interpretive, rather than a record of every real fixture or railway.
+<p align="center">
+  <img src="docs/images/matcha.webp" width="49%" alt="A vendor behind the soft-serve counter with matcha cones on display">
+  <img src="docs/images/masks.webp" width="49%" alt="Six painted fox masks above a shelf of souvenirs">
+</p>
 
-These photographs were exported from the actual viewer on **24 October 2026** with **Ultra** enabled. The README uses compressed WebP copies; the scene was not retouched or generated for the screenshots.
+Beyond **Rōmon**, the path splits into two tunnels of gates at Senbon Torii. Follow either side to Okusha, then climb past Shin-ike pond. The **Keihan → Summit loop** covers **4.38 km** in the model, including the descent back to Rōmon.
 
-## Run locally
+<p align="center">
+  <img src="docs/images/stone-foxes.webp" width="49%" alt="A pair of stone foxes guarding the forest entrance to Senbon Torii">
+  <img src="docs/images/shin-ike.webp" width="49%" alt="Trees reflected in Shin-ike pond below the mountain trail">
+</p>
 
-Use Python 3 and a modern desktop browser. WebGPU is preferred, with a WebGL 2 backend fallback. The pinned Three.js CDN requires internet on first load.
+Face west at **Yotsutsuji** to see the sun drop behind Kyoto. Press **T** to stay for nightfall, then follow the lanterns back down.
 
-```powershell
-python -m http.server 8420 --bind 127.0.0.1 --directory fushimi_inari
-```
+<p align="center">
+  <img src="docs/images/yotsutsuji.webp" width="49%" alt="Kyoto and the distant hills in the orange light of sunset from Yotsutsuji">
+  <img src="docs/images/romon-night.webp" width="49%" alt="The illuminated Rōmon gate at the foot of the mountain after dark">
+</p>
 
-Open [Inariyama Explorer](http://127.0.0.1:8420/integrated-world/index.html). Wait for **Enter** to start the arrival with sound. `?intro=0` skips the welcome screen; sound then requires a gesture.
+*Captured in the viewer on 18 December 2026. To get this look, open **Menu → Scene**, set **Visual style** to **Anime** and choose **High quality**.*
+
+## How to explore
+
+Select **Enter** to start the arrival with sound. Open **Routes** to choose a walk or plan your own. **Normal** is the default graphics setting. You can switch quality, visual style, season and time of day mid-walk.
 
 | Control | Action |
 | --- | --- |
-| **W A S D**, drag | Move and look |
-| **Slow / Fast**, **Shift** | Choose pace; hold Shift to sprint |
-| **Esc** | Pause and open Explore, Routes or Settings; keep the current movement mode |
-| **R / Space**, **F / Ctrl** | Ascend / descend in Fly mode |
-| **E** | Use supported objects |
-| **M**, **L** | Toggle sound / flashlight |
-| **Explore → Go to a place** | Jump to station, shrine or mountain checkpoints |
-| **Photo mode** | Pan, tilt, field of view, exposure and clean PNG export up to 3840 px |
+| **W A S D** · mouse · **Shift** | Walk, look around and run |
+| **E** · **↑ ↓** · **1–9** | Interact, browse choices and pick a reply or item |
+| **J** | Open your travel journal |
+| **T** | Cycle through day, sunset and night |
+| **M** · **L** | Mute sound or switch the flashlight on and off |
+| **Esc** | Release the mouse or open the menu |
+| **Camera icon** | Frame a photo, adjust exposure and save a PNG up to 3840 pixels wide |
 
-## Quality and performance
+On a touch screen, drag the left circle to walk and swipe the view to look around.
 
-**Balanced is the default.** Choose a preset in **Settings → Rendering quality**.
+## Run locally
 
-| Preset | Rendering |
-| --- | --- |
-| Balanced | Up to 2 million pixels, 1024 px shadows, nearby 512 px WebP textures |
-| High resolution | Up to 3 million pixels, 2048 px shadows, nearby 1024 px WebP textures where the source is larger, otherwise the balanced ones |
-| Ultra | Up to 4 million pixels, 4096 px shadows, the High texture tier and increased filtering/detail range |
+Use Node.js, npm, Python 3 and a browser with WebGPU or WebGL 2. From the repository root, run
 
-Natural, Sakura and Dreamcore atmospheres share WebGPU materials, bloom and environment lighting. Station reflections and nearby lights are locally tuned. Cloud shade is a lightweight terrain approximation. Architectural dimensions remain partly inferred.
-
-## Loading and hosting
-
-The station loads first; four detailed shrine models (24.3 MB compressed) load one at a time near the precinct. Permanent floors and collision data remain available independently. Nearby textures stream progressively; loaded assets remain cached rather than being evicted.
-
-Run `node scripts/build-static.mjs` to build the selected static site in `dist/` (approximately 85 MB total, not the initial download). Vercel uses `vercel.json`. Internal reports, source models, tests and captures are excluded from the published site. Current cold-load time and performance depend on browser, device and network; historical screenshots are not performance measurements for this version.
-
-## What is reconstructed
-
-- **Station and streets:** Keihan arrival, automatic fare gates, street commerce, pedestrians, interactive vending machines and a passing JR train. The separate JR Inari approach remains available.
-- **Shrine precinct:** Rōmon, purification basin, reception, upper courts, bifurcated Senbon Torii and Okusha, including lateral boundaries and offerings.
-- **Mountain:** tea houses, stone stairs, varied torii inscriptions, Yotsutsuji's city view, summit shrines and return paths. The short Ōsugi access now reaches its mapped shrine.
-- **Interaction:** walk, fly, orbit, routes, minimap, seasons, recorded footsteps, sound controls, flashlight and photography.
-
-![Overview of Inariyama and the surrounding Kyoto streets, showing the full map extent](docs/images/inariyama-overview.png)
-
-The geographic study area spans approximately **2.55 × 2.45 km**; it is not the legal shrine boundary. Trail topology comes from OSM and broad terrain from GSI elevation data. Local grading, roof profiles, small furnishings, donor inscriptions, trees, shop inventories and the simplified city skyline contain visual estimates. There is no measured overall accuracy percentage. This remains a work in progress, not a surveyed digital twin.
-
-## Develop and verify
-
-The current entry point is `fushimi_inari/integrated-world/`. The original viewer and Blender sources are preserved. Do not run the historical `build_integrated_viewer.py` bootstrap over the current implementation.
-
-For local tests, install the pinned dev dependencies:
-
-```powershell
+```sh
 npm ci
-npm test
+npm run build
+python3 -m http.server 8420 --bind 127.0.0.1 --directory dist
 ```
 
-Browser review is required for materials, shaders, camera clearance and UI changes; tests alone do not prove visual fidelity. Current validation and known limits are in [the release notes](docs/ultra-quality-and-release.md). The [sector review](docs/sector-review.md) retains reference and reconstruction history.
+Open [the local viewer](http://127.0.0.1:8420/integrated-world/index.html). The static build bundles Three.js and the runtime assets. Stop the server with **Ctrl+C**.
 
-| Path | Purpose |
-| --- | --- |
-| `fushimi_inari/integrated-world/` | Runtime and interaction modules |
-| `fushimi_inari/geography/` | Map, elevation and routing data |
-| `fushimi_inari/assets/` | Runtime textures, models and credited audio |
-| `fushimi_inari/scripts/` | Build and audit tools |
-| `docs/` | Selected documentation, photos and reference notes |
-| `outputs/`, `.tmp/`, `fushimi_inari/outputs/` | Local captures, experiments and recovery archives; new files excluded from Git |
+Run `npm test` for the viewer and packaging tests. Check visual changes in a browser with both quality settings. The active viewer lives in [integrated-world](fushimi_inari/integrated-world/). See [architecture](docs/architecture.md), [build and hosting](docs/run-and-host.md) and [reconstruction notes](docs/sector-review.md).
 
-For hosting, serve `fushimi_inari/` as the static root and route `/` to `integrated-world/index.html`. Exclude local outputs and references. Social metadata currently names the planned `kyoto.nachoestevo.com` domain; verify it before publishing. No hosting deployment is implied by a Git push.
+## Map and credits
 
-## Sources and credits
+The [geographic study area](fushimi_inari/geography/manifest.json) spans about **2.55 × 2.45 km** around the shrine. Mapped trails and elevation data anchor the walk. Building details, shop displays, inscriptions, lighting and the distant skyline include artistic estimates.
 
-- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL: mapped trails and footprints.
-- [GSI Japan](https://maps.gsi.go.jp/development/demtile.html): elevation data.
-- [Official Fushimi Inari map](https://inari.jp/trip/map01/): site reference.
-- [Rail recording sources](fushimi_inari/assets/audio/recorded-rail/manifest.json), [station voices and gate](fushimi_inari/assets/audio/recorded-station/CREDITS.md), [footsteps](fushimi_inari/assets/audio/footsteps/CREDITS.md), [bird audio](fushimi_inari/assets/audio/CREDITS.md).
-- [Character credits](fushimi_inari/assets/models/visitors/CREDITS.md): stylized CC0 rigged visitors.
+- **Map** · © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), [GSI elevation tiles](https://maps.gsi.go.jp/development/demtile.html) and the [official shrine map](https://inari.jp/trip/map01/).
+- **Voices and sound** · [Conversations and effects](fushimi_inari/assets/audio/encounters/CREDITS.md), [station](fushimi_inari/assets/audio/recorded-station/CREDITS.md), [rail](fushimi_inari/assets/audio/recorded-rail/manifest.json), [footsteps](fushimi_inari/assets/audio/footsteps/CREDITS.md), [birds](fushimi_inari/assets/audio/CREDITS.md), [music and pond recordings](fushimi_inari/assets/audio/walking-score/CREDITS.md).
+- **Models and materials** · [Visitors](fushimi_inari/assets/models/visitors/CREDITS.md), [station cat](fushimi_inari/assets/models/cat/CREDITS.md) and [street textures](fushimi_inari/assets/textures/streets/CREDITS.md).
 
-Private working repository. Third-party assets retain their individual rights; no blanket redistribution license is granted. Reference photographs are not bundled as scene textures. Documentation images show this project's viewer.
+Third-party assets retain their individual licenses. No blanket redistribution license is granted.
