@@ -12,11 +12,16 @@
   padding:max(var(--edge-y),env(safe-area-inset-top)) max(var(--edge-x),env(safe-area-inset-right))
     max(var(--edge-y),env(safe-area-inset-bottom)) max(var(--edge-x),env(safe-area-inset-left));
   background:#172526;color:#fffaf0;
-  transition:opacity .58s ease-out}
+  transition:opacity .78s ease-out}
 #welcome::backdrop {background:transparent}
+/* close() alone would drop the cover in a single frame. Hold it on screen,
+   outside the top layer, while the platform appears underneath. */
+#welcome.leaving:not([open]) {display:grid}
 #welcome.leaving {opacity:0;pointer-events:none}
+#welcome.leaving .welcome-landscape {transform:scale(1.025)}
 .welcome-landscape {
   z-index:-1;position:fixed;inset:0;
+  transition:transform .9s ease-out;
   background-color:#172526;
   background-size:cover;background-repeat:no-repeat;background-position:50% 40%}
 #welcome:not(.skipping) .welcome-landscape {
@@ -44,15 +49,15 @@
 .welcome-copy {width:max-content;max-width:100%;padding-bottom:1vw;text-shadow:0 2px 20px #080d144a}
 .welcome-kanji {
   display:flex;gap:18px;align-items:center;margin:0;
-  font:500 clamp(17px,1.6vw,25px)/1.3 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.21em}
+  font:500 clamp(17px,1.6vw,25px)/1.3 var(--font-ja);letter-spacing:.21em}
 @media (min-aspect-ratio:2/1) {
   .welcome-landscape {background-position:50% 27%}
 }
 .welcome-kanji::before {content:"";height:2px;width:44px;background:#ff7856}
 #welcome-title:focus {outline:none}
 #welcome-title {
-  margin:16px 0 22px;font:400 clamp(57px,6.32vw,138px)/1 Georgia,"Times New Roman",serif;
-  letter-spacing:-.054em;margin-left:-.03em;text-wrap:balance}
+  margin:16px 0 22px;font:400 clamp(57px,6.32vw,138px)/1 var(--font-display);
+  letter-spacing:-.028em;margin-left:-.03em;text-wrap:balance}
 #welcome-lede {margin:0;max-width:21em;font-size:clamp(17px,1.35vw,22px);line-height:1.55;text-wrap:balance}
 .welcome-action {display:flex;align-items:center;margin-top:clamp(25px,4.8vh,52px);min-height:58px}
 .welcome-journey {width:100%;max-width:380px}
@@ -60,12 +65,12 @@
 .welcome-bar {height:3px;border-radius:2px;background:#fff8e74d;overflow:hidden}
 .welcome-bar span {
   display:block;height:100%;background:#ff7856;
-  transform-origin:left center;transform:scaleX(var(--stage,.025));transition:transform .5s ease-out}
+  transform-origin:left center;transform:scaleX(var(--stage,.025));transition:transform 1.1s var(--settle)}
 #welcome.ready .welcome-journey,#welcome.error .welcome-bar {display:none}
 #welcome.error .welcome-journey {overflow-wrap:anywhere}
 #welcome-enter {
   display:inline-flex;align-items:center;justify-content:space-between;gap:34px;
-  font-size:18px;font-weight:600;letter-spacing:-.02em;min-height:56px;padding:12px 27px 12px 30px;
+  font-size:18px;font-weight:600;letter-spacing:-.01em;min-height:56px;padding:12px 27px 12px 30px;
   border:0;border-radius:30px;background:#fff8e9;color:#182725;box-shadow:0 3px 15px #02141929}
 #welcome-enter svg {width:29px;height:20px;transition:transform .18s ease}
 #welcome-enter:hover {background:#fff}
@@ -74,7 +79,7 @@
 .welcome-keys {list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:12px 24px}
 .welcome-keys li {display:flex;align-items:center;gap:8px;font-size:13px}
 .welcome-keys kbd {
-  padding:4px 7px;line-height:1.2;color:inherit;font:600 12px system-ui;
+  padding:4px 7px;line-height:1.2;color:inherit;font:600 12px var(--font-ui);
   border:1px solid #fff8eb52;border-radius:5px;background:#11201f47}
 .welcome-touch {display:none;font-size:13px;margin:0}
 .welcome-credit {margin:0;font-size:13px}
@@ -138,6 +143,10 @@
   #loading {margin-bottom:6px}
 }
 @media(prefers-reduced-motion:reduce) {
-  #welcome,.welcome-bar span,#welcome-enter,#welcome-enter svg {transition:none}
+  #welcome,.welcome-landscape,.welcome-bar span,#welcome-enter,#welcome-enter svg {transition:none}
   #welcome-enter:hover svg {transform:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #welcome-enter:not([hidden]) {animation:welcome-ready .55s var(--settle)}
+  @keyframes welcome-ready {from{opacity:0;transform:translateY(6px)}}
 }

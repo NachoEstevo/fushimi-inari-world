@@ -50,7 +50,7 @@ const paths={
   scene:'<circle cx="16.5" cy="7.5" r="2.5"/><path d="m2 19 7-12 5 9 3-4 5 7Z"/>',
   routes:'<path d="M7 4h9a4 4 0 0 1 0 8H8a4 4 0 0 0 0 8h9"/><circle cx="4" cy="4" r="2.4"/><circle cx="20" cy="20" r="2.4"/>',
   controls:'<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
-  back:'<path d="M4 12h16m-7-7 7 7-7 7"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  back:'<path d="M4 12h16m-7-7 7 7-7 7"/>',previous:'<path d="m15 6-6 6 6 6"/>',next:'<path d="m9 6 6 6-6 6"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',
   torii:'<path d="M2 4q10 3 20 0M4 7h16M4 12h16M7 7 6 21M17 7l1 14M12 7v5"/>'
 };
-export const sceneGlyph=id=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[id]}</svg>`;
+export const sceneGlyph=id=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[id]}</svg>`;

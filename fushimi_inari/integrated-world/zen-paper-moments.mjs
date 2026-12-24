@@ -1,3 +1,4 @@
+import {sceneGlyph} from './scene-illustrations.mjs';
 import * as THREE from 'three';
 import {paperArt} from './zen-paper-art.mjs';
 import {withinZenInteractionReach} from './zen-interaction-reach.mjs';
@@ -47,7 +48,7 @@ export function createZenPaperMoments({assembly,camera,journey,audio,onAction=()
  const dialog=doc?.createElement?.('dialog');
  if(dialog){
   dialog.id='zen-paper';dialog.className='zen-moment';dialog.setAttribute('aria-labelledby','zen-paper-title');
-  dialog.innerHTML=`<button class="zen-close" type="button" aria-label="Put away keepsake">×</button>
+  dialog.innerHTML=`<button class="zen-close" type="button" aria-label="Put away keepsake">${sceneGlyph('close')}</button>
    <h2 id="zen-paper-title" class="zen-sr-only"></h2>
    <div class="zen-paper-object" data-paper-object>${paperArt}</div>
    <button type="button" data-paper-action aria-keyshortcuts="E"></button>

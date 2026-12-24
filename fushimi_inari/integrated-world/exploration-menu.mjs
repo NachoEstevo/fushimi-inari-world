@@ -1,5 +1,6 @@
 import {sceneGlyph} from './scene-illustrations.mjs';
 import {installSceneControls} from './scene-controls.mjs';
+import {placeNameJa,SHRINE_JA,MOUNTAIN_JA} from './place-names-ja.mjs';
 import {SENSITIVITY_MIN,SENSITIVITY_MAX,prefersReducedMotion} from './walk-settings.mjs';
 const ICONS={
   menu:'<path d="M4 7h16M4 12h16M4 17h10"/>',
@@ -16,8 +17,7 @@ const localRadii=new Map([
   ['keihan_drinks',4],['keihan_food',7],['reception',9],['temizuya',7],
   ['chaya_n',12],['chaya_s',12],['azumamaro_entry',9],
 ]);
-export function walkingPlace({x,y,z},anchors){
-  if(y>400)return 'Inariyama';
+function nearestAnchor({x,z},anchors){
   let place,distance=Infinity;
   for(const anchor of anchors){
     if(anchor.id?.startsWith('audit_'))continue;
@@ -25,6 +25,17 @@ export function walkingPlace({x,y,z},anchors){
     if(d>=distance||d>(localRadii.get(anchor.id)??Infinity))continue;
     place=anchor;distance=d;
   }
+  return {place,distance};
+}
+// The Japanese name of the same place, as mapped. See place-names-ja.mjs.
+export function walkingPlaceJa(position,anchors){
+  if(position.y>400)return MOUNTAIN_JA;
+  const {place}=nearestAnchor(position,anchors);
+  return place?placeNameJa(place.id):SHRINE_JA;
+}
+export function walkingPlace(position,anchors){
+  if(position.y>400)return 'Inariyama';
+  const {place,distance}=nearestAnchor(position,anchors);
   if(!place)return 'Fushimi Inari Taisha';
   if(place.id==='keihan_gate'&&distance>12)return 'Keihan Fushimi-Inari';
   if(place.id==='keihan_platform'&&distance>25)return 'Keihan Fushimi-Inari';
@@ -197,8 +208,9 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
   for(const id of ['checkpoint-go','visit','freewalk','walk','overview'])$(id).addEventListener('click',close);
   $('checkpoint-buttons').addEventListener('click',e=>{if(e.target.closest('button'))close();});
   const compact=globalThis.matchMedia?.('(max-width:680px),(max-height:480px)');
-  const title=document.querySelector('header h1');document.querySelector('header .eyebrow').textContent='Fushimi Inari Taisha';
-  title.parentElement.insertAdjacentHTML('afterbegin','<svg class="place-mark" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M2 5q14 4 28 0M4 10h24M5 17h22M9 11 7 33M23 11l2 22M16 11v6"/></svg>');
+  const title=document.querySelector('header h1'),nameJa=document.querySelector('header .eyebrow');
+  nameJa.lang='ja';nameJa.textContent=SHRINE_JA;
+  title.parentElement.insertAdjacentHTML('afterbegin','<svg class="place-mark" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 5q14 4 28 0M4 10h24M5 17h22M9 11 7 33M23 11l2 22M16 11v6"/></svg>');
   let last=0;
   return {get active(){return menu.open;},syncSound,
     // Called after the season, light, look and flashlight owners register.
@@ -207,7 +219,12 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
     const place=walkingPlace(camera.position,assembly.spatial.anchors);
     const name=compact?.matches?place.replace('Keihan Fushimi-Inari · Platform 2','Keihan · Platform 2')
       .replace('Inari-shinmichi · Canal bridge','Inari Bridge').replace('Urasando · Shrine approach','Urasandō'):place;
-    if(title.textContent!==name){title.textContent=name;title.setAttribute('aria-label',place);}
+    if(title.textContent!==name){
+      title.textContent=name;title.setAttribute('aria-label',place);
+      nameJa.textContent=walkingPlaceJa(camera.position,assembly.spatial.anchors);
+      // Let the sign turn over quietly on reaching a new place.
+      if(!prefersReducedMotion())title.parentElement.animate?.([{opacity:.35},{opacity:1}],{duration:620,easing:'ease-out'});
+    }
     const context=`${name} · ${Math.round(camera.position.y-1.7)} m ASL`;
     if($('menu-context').textContent!==context)$('menu-context').textContent=context;
     if(document.body.dataset.movementMode!==walker.mode){

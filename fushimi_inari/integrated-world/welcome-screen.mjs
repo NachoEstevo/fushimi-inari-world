@@ -9,11 +9,13 @@ export function installWelcomeScreen({skip=new URLSearchParams(location.search).
     if(!ready||closed)return;
     closed=true;enter.disabled=true;
     document.body.classList.remove('welcome-open');
+    // The closed dialog stays painted while it dissolves (see #welcome.leaving),
+    // but no longer takes focus, input or a screen reader's attention.
     root.classList.add('leaving');
-    root.close();
+    root.close();root.inert=true;
     finish({gesture});
     if(skip||matchMedia('(prefers-reduced-motion: reduce)').matches){root.remove();return;}
-    const timer=setTimeout(()=>root.remove(),900);
+    const timer=setTimeout(()=>root.remove(),1200);
     root.addEventListener('transitionend',e=>{
       if(e.target===root&&e.propertyName==='opacity'){clearTimeout(timer);root.remove();}
     });

@@ -1,3 +1,4 @@
+import {sceneGlyph} from './scene-illustrations.mjs';
 import * as THREE from 'three';
 import {addChoice,dialogVoice,installChoiceKeys} from './encounter-choices.mjs';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -121,7 +122,7 @@ export function createZenStoryPeople({assembly,camera,visitors,journey,audio,onA
  const dialog=doc?.createElement?.('dialog');
  if(dialog){
   dialog.id='zen-aki';dialog.className='encounter';dialog.setAttribute('aria-labelledby','zen-aki-title');
-  dialog.innerHTML='<h2 id="zen-aki-title"></h2><button class="replay" type="button"></button><button class="zen-close" type="button" aria-label="Continue your walk">×</button><p data-aki-words class="dialogue" aria-live="polite"></p><div class="zen-aki-choices" data-aki-choices></div>';
+  dialog.innerHTML='<h2 id="zen-aki-title"></h2><button class="replay" type="button"></button><button class="zen-close" type="button" aria-label="Continue your walk">'+sceneGlyph('close')+'</button><p data-aki-words class="dialogue" aria-live="polite"></p><div class="zen-aki-choices" data-aki-choices></div>';
   doc.body.append(dialog);
  }
  const $=selector=>dialog?.querySelector(selector);

@@ -1,3 +1,4 @@
+import {sceneGlyph} from './scene-illustrations.mjs';
 import * as THREE from 'three';
 import {addChoice,dialogVoice,installChoiceKeys} from './encounter-choices.mjs';
 import {illustrateChoice} from './counter-art.mjs';
@@ -18,7 +19,7 @@ export function installStreetFoodService({scene,camera,assembly,commerce,walker,
  const dialog=doc?.createElement('dialog');let title,list,voice,closeButton,menuSite=null,disposed=false;
  if(dialog){
   dialog.id='street-food-menu';dialog.className='encounter';dialog.setAttribute('aria-labelledby','street-food-title');
-  title=doc.createElement('h2');title.id='street-food-title';closeButton=doc.createElement('button');closeButton.type='button';closeButton.textContent='×';closeButton.setAttribute('aria-label','Close food menu');
+  title=doc.createElement('h2');title.id='street-food-title';closeButton=doc.createElement('button');closeButton.type='button';closeButton.innerHTML=sceneGlyph('close');closeButton.setAttribute('aria-label','Close food menu');
   const words=doc.createElement('p'),replay=doc.createElement('button');
   words.className='dialogue';words.setAttribute('aria-live','polite');
   replay.className='replay';replay.type='button';closeButton.className='zen-close';

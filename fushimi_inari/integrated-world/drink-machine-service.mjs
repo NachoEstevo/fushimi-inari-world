@@ -1,3 +1,4 @@
+import {sceneGlyph} from './scene-illustrations.mjs';
 import {DRINK_PRODUCTS} from './drink-vessels.mjs';
 import {addChoice,installChoiceKeys} from './encounter-choices.mjs';
 import {illustrateChoice} from './counter-art.mjs';
@@ -9,7 +10,7 @@ export function installDrinkMachineService({commerce,camera,walker,getBlocked=()
  // Keep a fallback for hosts without that region, not a second timed toast.
  const hasPrompt=()=>!!doc?.getElementById?.('interaction-hint');
  const machines=commerce?.machines??[],entries=new Map(),dialog=doc?.createElement('dialog');let menu=null,disposed=false;
- if(dialog){dialog.id='drink-machine-menu';dialog.className='encounter';dialog.setAttribute('aria-label','Choose a drink');const heading=doc.createElement('h2');heading.textContent='Choose a drink';const close=doc.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Close drinks');close.onclick=closeMenu;
+ if(dialog){dialog.id='drink-machine-menu';dialog.className='encounter';dialog.setAttribute('aria-label','Choose a drink');const heading=doc.createElement('h2');heading.textContent='Choose a drink';const close=doc.createElement('button');close.type='button';close.innerHTML=sceneGlyph('close');close.setAttribute('aria-label','Close drinks');close.onclick=closeMenu;
   close.className='zen-close';
   const choices=doc.createElement('div');choices.className='street-food-choices';
   for(const product of DRINK_PRODUCTS){
