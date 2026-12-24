@@ -1,3 +1,4 @@
+import {sceneGlyph} from './scene-illustrations.mjs';
 // Positions in the original 900 × 1350 drawing, not coordinates for
 // navigation. The map is a mountain portrait viewed from the approach.
 const stops=[
@@ -8,13 +9,12 @@ const stops=[
  [570,182,'Ichinomine','The highest of the three peaks stands 233 metres above sea level. The far side of the loop passes Mitsurugi and Gozendani.']
 ];
 const chart=new URL('../assets/textures/inari-guide-v1.webp',import.meta.url).href;
-const closeIcon='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m5 5 14 14m0-14L5 19"/></svg>';
 
 export function showInariGuide(dialog,close){
   const guide=document.createElement('div');
   guide.className='inari-guide';
   guide.innerHTML=`
-    <div class="guide-frame" tabindex="0" aria-label="Illustrated map. Use left and right arrows to explore the route.">
+    <div class="guide-frame" tabindex="0" role="group" aria-label="Illustrated map. Use left and right arrows to explore the route.">
       <div class="guide-image">
         <img width="1008" height="1512" alt="The mountain trail runs from Rōmon and the main hall through Senbon Torii and Okusha to the pond. A loop above Yotsutsuji links the three peaks." />
         <span class="guide-pin"></span>
@@ -24,16 +24,16 @@ export function showInariGuide(dialog,close){
       <div class="guide-actions">
         <span lang="ja">稲荷山</span>
         <button type="button" class="guide-zoom" aria-pressed="false">Zoom in</button>
-        <button type="button" class="guide-close" aria-label="Close map">${closeIcon}</button>
+        <button type="button" class="guide-close" aria-label="Close map">${sceneGlyph('close')}</button>
       </div>
       <h2 id="guide-title">Mount Inari</h2>
       <div class="guide-stop" aria-live="polite" aria-atomic="true">
         <h3></h3><p></p>
       </div>
       <nav aria-label="Places on the route">
-        <button type="button" class="guide-prev" aria-label="Previous stop">←</button>
+        <button type="button" class="guide-prev" aria-label="Previous stop">${sceneGlyph('previous')}</button>
         <span class="guide-page"></span>
-        <button type="button" class="guide-next" aria-label="Next stop">→</button>
+        <button type="button" class="guide-next" aria-label="Next stop">${sceneGlyph('next')}</button>
       </nav>
     </section>`;
   dialog.append(guide);

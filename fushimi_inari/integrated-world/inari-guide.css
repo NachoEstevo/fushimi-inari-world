@@ -1,8 +1,6 @@
 #journey-journal.reading-guide {
   width: min(820px, 100vw - 28px, clamp(265px, 39vw, 330px) + 66dvh - 16px);
   max-width: 820px;
-  background: #f6efdf;
-  border-color: #b2a07c;
 }
 .reading-guide .journal-binding { display: none }
 .inari-guide {
@@ -63,8 +61,8 @@
 .guide-actions span {
   letter-spacing: .13em;
   margin-right: auto;
-  font: 600 19px Georgia, serif;
-  color: #b53924;
+  font: 600 19px var(--font-ja);
+  color: #a5311e;
 }
 #journey-journal button.guide-close {
   border-color: transparent;
@@ -78,7 +76,7 @@
 }
 .guide-notes h2 {
   margin: 20px 0;
-  font: 500 clamp(30px, 3vw, 42px)/1.05 Georgia, serif;
+  font: 500 clamp(30px, 3vw, 42px)/1.05 var(--font-display);
   color: #193d3c;
   letter-spacing: -.026em;
 }
@@ -90,12 +88,12 @@
 }
 .guide-stop h3 {
   margin: 0 0 10px;
-  font: normal 23px/1.22 Georgia, serif;
+  font: normal 23px/1.22 var(--font-display);
   color: #833923;
 }
-.guide-stop p { margin: 0; font: 17px/1.52 Georgia, serif }
-.guide-notes nav { font: 15px system-ui,sans-serif; letter-spacing: .14em }
-#journey-journal .guide-notes nav button { font-size: 21px; min-width: 50px }
+.guide-stop p { margin: 0; font: 17px/1.52 var(--font-display) }
+.guide-notes nav { font: 15px var(--font-ui); letter-spacing: .14em }
+#journey-journal .guide-notes nav button { min-width: 50px }
 @media (max-height: 530px) and (min-width: 480px) {
   .guide-notes { padding: 10px 14px 8px 5px }
   .guide-notes h2 { font-size: 23px; margin: 8px 0 }

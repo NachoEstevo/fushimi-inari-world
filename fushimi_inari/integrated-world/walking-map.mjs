@@ -17,7 +17,19 @@ const titles={
   summit:'Summit',okusha:'Okusha',keihan_drinks:'Drinks'
 };
 
-export function createWalkingMap({canvas,features,assembly}){
+// Paper belongs to the route planner. Ink is the same survey on the walking
+// HUD, dark enough not to glow in the corner of a night scene.
+const THEMES={
+  paper:{ground:'#f3f1e5',water:'#78a9ac',building:'#c6c9b9',restricted:'#b69c85',steps:'#947553',path:'#998c79',
+    routeEdge:'#fff7e2',route:'#c24428',stop:'#a43d24',minor:'#647768',halo:'#fffdf2',label:'#25463c',minorLabel:'#526653',
+    plate:'#fffdf2',scale:'#fffdf2ed',sight:'#0e4c5c27',viewer:'#0d4757'},
+  ink:{ground:'#22312c',water:'#4d7f88',building:'#3b4b44',restricted:'#8d7762',steps:'#c2a27a',path:'#8b9486',
+    routeEdge:'#16211d',route:'#f27a55',stop:'#f0805c',minor:'#a9b8a6',halo:'#16211d',label:'#fff6e4',minorLabel:'#cbd3c3',
+    plate:'#16211d',scale:'#16211de0',sight:'#ffe9c238',viewer:'#fff4dc'}
+};
+
+export function createWalkingMap({canvas,features,assembly,theme='paper'}){
+  const tone=THEMES[theme];
   const ctx=canvas.getContext('2d'),w=400,h=240;
   const anchors=assembly.spatial.anchors.filter(a=>!a.id.startsWith('audit_'));
   const secondary=features.pois.filter(p=>p.tags.name&&(p.tags.religion==='shinto'||p.tags.natural==='peak'||p.tags.tourism==='viewpoint')
@@ -44,9 +56,9 @@ export function createWalkingMap({canvas,features,assembly}){
       for(const p of points)ctx.lineTo(px(p[0]),pz(p[k]));
     };
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
-    ctx.fillStyle='#f3f1e5';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle=tone.ground;ctx.fillRect(0,0,w,h);
     ctx.lineJoin='round';ctx.lineCap='round';ctx.setLineDash([]);
-    ctx.fillStyle='#78a9ac';ctx.strokeStyle='#78a9ac';ctx.lineWidth=2;
+    ctx.fillStyle=tone.water;ctx.strokeStyle=tone.water;ctx.lineWidth=2;
     for(const b of water){
       if(outside(b))continue;
       path(b.points);
@@ -54,20 +66,20 @@ export function createWalkingMap({canvas,features,assembly}){
     }
     const canal=assembly.keihanApproach?.canal;
     if(canal){path(canal.ring,1);ctx.fill();}
-    ctx.fillStyle='#c6c9b9';
+    ctx.fillStyle=tone.building;
     for(const b of buildings){if(!outside(b)){path(b.points);ctx.fill();}}
     for(const b of paths){
       if(outside(b))continue;
       const restricted=isRestricted(b.tags),steps=b.tags.highway==='steps';
-      ctx.strokeStyle=restricted?'#b69c85':steps?'#947553':'#998c79';
+      ctx.strokeStyle=restricted?tone.restricted:steps?tone.steps:tone.path;
       ctx.setLineDash(restricted||b.tags.tunnel==='yes'||b.tags.bridge==='yes'?[3,3]:[]);
       ctx.lineWidth=steps?1.8:1.05;
       path(b.points);ctx.stroke();
     }
     ctx.setLineDash([]);
     if(route.length){
-      path(route);ctx.strokeStyle='#fff7e2';ctx.lineWidth=6;ctx.stroke();
-      ctx.strokeStyle='#c24428';ctx.lineWidth=3.4;ctx.stroke();
+      path(route);ctx.strokeStyle=tone.routeEdge;ctx.lineWidth=6;ctx.stroke();
+      ctx.strokeStyle=tone.route;ctx.lineWidth=3.4;ctx.stroke();
     }
     const occupied=[[0,0,48,49],[0,h-36,103,h]];
     const visible=plan?anchors.filter(({id})=>{
@@ -88,10 +100,12 @@ export function createWalkingMap({canvas,features,assembly}){
       }
     }else occupied.push([prX-19,prY-22,prX+19,prY+22]);
     const canPlace=(x,y,w,h)=>!occupied.some(r=>r[0]<x+w&&r[2]>x&&r[1]<y+h&&r[3]>y);
-    const dark='#25463c',paper='#fffdf2';
+    const dark=tone.label,paper=tone.halo;
+    // Names go down after every dot, so a neighbouring stop never lands on one.
+    const names=[];
     function marker(x,y,name,major){
       if(x<0||x>w||y<0||y>h)return;
-      ctx.fillStyle=major?'#a43d24':'#647768';
+      ctx.fillStyle=major?tone.stop:tone.minor;
       ctx.lineWidth=1.6;ctx.strokeStyle=paper;
       ctx.beginPath();ctx.arc(x,y,major?4.4:3,0,Math.PI*2);ctx.fill();ctx.stroke();
       if(all||!plan&&Math.abs(y-prY)<18&&Math.abs(x-prX)<18)return;
@@ -103,14 +117,17 @@ export function createWalkingMap({canvas,features,assembly}){
       for(const left of [x+gap,x-width-gap]){
         if(left<6||left+width>w-6||y<15||y>h-15||!canPlace(left-4,y-12,width+8,24))continue;
         occupied.push([left-4,y-12,left+width+4,y+12]);
-        ctx.strokeStyle=paper;ctx.lineWidth=4;ctx.fillStyle=major?dark:'#526653';
-        ctx.strokeText(name,left,y+6);ctx.fillText(name,left,y+6);break;
+        names.push([name,left,y+6,ctx.font,major?dark:tone.minorLabel]);break;
       }
     }
     for(const a of visible){
       marker(px(a.target[0]),pz(a.target[2]),titles[a.id]??a.label,true);
     }
     if(!plan||scale>.85)for(const p of secondary)marker(px(p.point[0]),pz(p.point[2]),p.tags['name:en']??p.tags.name,false);
+    ctx.strokeStyle=paper;ctx.lineWidth=4;
+    for(const [name,left,base,font,fill] of names){
+      ctx.font=font;ctx.fillStyle=fill;ctx.strokeText(name,left,base);ctx.fillText(name,left,base);
+    }
     if(plan){
       for(const i of [0,route.length-1]){
         ctx.beginPath();ctx.arc(px(route[i][0]),pz(route[i][2]),i?5.7:8.4,0,Math.PI*2);
@@ -119,17 +136,17 @@ export function createWalkingMap({canvas,features,assembly}){
       }
     }else{
       ctx.save();ctx.translate(prX,prY);ctx.rotate(heading);
-      ctx.fillStyle='#0e4c5c27';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,42,-2.13,-1.01);ctx.fill();
-      ctx.fillStyle='#0d4757';ctx.strokeStyle=paper;ctx.lineWidth=3.4;
+      ctx.fillStyle=tone.sight;ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,42,-2.13,-1.01);ctx.fill();
+      ctx.fillStyle=tone.viewer;ctx.strokeStyle=paper;ctx.lineWidth=3.4;
     ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(11,11);ctx.lineTo(0,6);ctx.lineTo(-11,11);
       ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
     }
     const meters=plan?.meters??(all?500:range===1000?100:50);
-    ctx.fillStyle=paper;ctx.beginPath();ctx.arc(26,26,19,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=tone.plate;ctx.beginPath();ctx.arc(26,26,19,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=dark;ctx.font='700 17px system-ui';ctx.fillText('N',19,37);
     ctx.beginPath();ctx.moveTo(26,10);ctx.lineTo(32,20);ctx.lineTo(20,20);ctx.fill();
     const span=meters*scale;
-    ctx.fillStyle='#fffdf2ed';ctx.fillRect(7,h-36,Math.max(70,span+16),30);
+    ctx.fillStyle=tone.scale;ctx.fillRect(7,h-36,Math.max(70,span+16),30);
     ctx.fillStyle=dark;ctx.font='600 15px system-ui';ctx.fillText(meters+' m',15,h-17);
     ctx.fillRect(15,h-13,span,2);
     ctx.fillRect(15,h-16,2,5);ctx.fillRect(15+span-2,h-16,2,5);

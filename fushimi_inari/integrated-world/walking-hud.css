@@ -1,7 +1,6 @@
-/* Walking controls share the menu's paper, cedar and vermilion. */
+/* Walking controls are ink on the scene (see the materials in world.css).
+   They carry no backdrop filter: blurring a live canvas costs every frame. */
 :root {
-  --hud-bg:rgba(253,251,244,.96);
-  --hud-text:#24342f;
   --hud-edge:20px;
   --hud-top:max(var(--hud-edge),env(safe-area-inset-top,0px));
   --hud-left:max(var(--hud-edge),env(safe-area-inset-left,0px));
@@ -15,15 +14,16 @@
 #world canvas:focus-visible {outline:1px solid #fffcee63;outline-offset:-1px}
 body>header,#hud-actions,#navigation,#walk-pad,footer {
   position:fixed;
-  color:var(--hud-text);
+  color:var(--ivory);
+  --focus:var(--lamp);
   -webkit-user-select:none;
   user-select:none;
 }
 body>header>div,#hud-actions,#navigation {
-  background:var(--hud-bg);
-  border-radius:12px;
-  border:1px solid #fff9eeab;
-  box-shadow:0 2px 8px #0a201b24,0 6px 26px #0c190c1a;
+  background:var(--sumi);
+  border-radius:var(--radius-m);
+  border:1px solid var(--sumi-line);
+  box-shadow:var(--lift);
 }
 body>header {
   top:var(--hud-top);left:var(--hud-left);right:auto;
@@ -36,15 +36,14 @@ body>header>div {
 }
 .place-mark {
   grid-column:1;grid-row:1/3;
-  width:33px;height:35px;color:#ad371f;padding:2px;
+  width:33px;height:35px;color:#f2825c;padding:3px;
 }
 body>header .eyebrow {
-  color:#666959;font-size:10px;line-height:1.3;font-weight:570;
-  text-transform:uppercase;letter-spacing:1px;
+  color:var(--ivory-soft);font:500 11.5px/1.3 var(--font-ja);letter-spacing:.14em;
 }
 body>header h1 {
   grid-column:2;
-  margin:2px 0 0;font:400 21px/1.1 Georgia,serif;letter-spacing:-.52px;
+  margin:1px 0 0;font:400 20px/1.2 var(--font-display);letter-spacing:-.005em;font-variant-numeric:lining-nums;
   max-width:416px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 #hud-actions {
@@ -54,28 +53,29 @@ body>header h1 {
 #hud-actions button,#nav-collapse {
   display:flex;justify-content:center;align-items:center;
   background:none;color:inherit;border:none;min-height:40px;padding:0;
-  border-radius:8px;touch-action:manipulation;
+  border-radius:var(--radius-s);touch-action:manipulation;
 }
-#hud-actions button:hover,#nav-collapse:hover,#nav-collapse:active {background:#20361e12}
+#hud-actions button:hover,#nav-collapse:hover,#nav-collapse:active {background:var(--sumi-hover)}
+:is(#hud-actions,#navigation) button:focus-visible {outline-offset:-2px}
 #hud-actions svg,#nav-collapse svg {width:20px;height:20px;flex:none}
 #hud-actions .icon-button {width:41px}
-#hud-actions #sound-toggle[aria-pressed=true] {color:#a63625}
-#hud-actions #time-toggle[value=gold] {color:#b24219}
-#hud-actions #time-toggle[value=night] {color:#37497c}
+#hud-actions #sound-toggle[aria-pressed=true] {color:var(--ember)}
+#hud-actions #time-toggle[value=gold] {color:var(--lamp)}
+#hud-actions #time-toggle[value=night] {color:#c3d0f5}
 #hud-actions .pace {
   display:flex;margin-right:2px;padding-right:6px;position:relative;
 }
 #hud-actions .pace::after {
-  content:"";width:1px;position:absolute;inset:7px 0 7px auto;background:#d5d4c7;
+  content:"";width:1px;position:absolute;inset:9px 0 9px auto;background:var(--sumi-line);
 }
-#hud-actions .pace button {font-size:13px;font-weight:550;padding:0 11px;color:#535d52}
-#hud-actions .pace button[aria-pressed=true] {color:#8e301e;background:#f3e2d2;font-weight:660}
+#hud-actions .pace button {font-size:13px;font-weight:550;padding:0 11px;color:var(--ivory-soft)}
+#hud-actions .pace button[aria-pressed=true] {color:var(--ivory);background:#fff4dc24}
 #hud-actions #menu-open {
-  gap:8px;padding:0 10px;background:#243a34;color:#fffdf5;
-  margin-left:3px;font-size:14px;
+  gap:8px;padding:0 10px;background:#fff4dc1a;
+  margin-left:3px;font-size:14px;font-weight:550;
 }
-#hud-actions #menu-open:hover {background:#375047}
-#menu-open kbd {background:#ffffff1c;color:#faf9ed;font-size:11px}
+#hud-actions #menu-open:hover {background:#fff4dc2e}
+#menu-open kbd {background:#fff4dc1f;color:var(--ivory-soft);font-size:11px;font-weight:500}
 #menu-open svg {width:19px}
 #navigation {
   right:var(--hud-right);bottom:calc(var(--hud-bottom) + 6px);
@@ -85,20 +85,21 @@ body>header h1 {
   /* Native tap highlights extend beyond the panel while it opens. */
   -webkit-tap-highlight-color:transparent;
   width:100%;font-size:14px;gap:8px;justify-content:flex-start;
-  font-weight:620;padding:0 4px;
+  font-weight:550;padding:0 4px;
 }
-#nav-collapse svg:first-child {color:#9f3b28}
+#nav-collapse svg:first-child {color:var(--ember)}
 #nav-collapse svg:last-child {margin-left:auto;width:16px}
 #nav-collapse[aria-expanded=false] svg:last-child {display:none}
 #navigation:has([aria-expanded=false]) {width:auto;padding:0 8px}
 #walk-map {
-  width:100%;height:auto;display:block;border-radius:7px;
-  margin:2px 0 9px;border:1px solid #dedcce;
+  width:100%;height:auto;display:block;border-radius:var(--radius-s);
+  margin:2px 0 9px;border:1px solid var(--sumi-line);
 }
 #navigation .row {gap:5px}
 #map-range {
-  width:147px;padding:4px 7px;min-height:34px;background:#efeee5;
-  font-size:13px;border-color:#e0ded2;
+  --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23d3d5c8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 8 4.5 4.5L14.5 8'/%3E%3C/svg%3E");
+  width:147px;padding:4px 9px;min-height:34px;background-color:#fff4dc12;
+  color:var(--ivory);font-size:13px;border-color:var(--sumi-line);
 }
 #nav-location {font-size:12px;padding-left:2px;font-variant-numeric:tabular-nums}
 #crosshair {
@@ -118,18 +119,18 @@ body #interaction-stack {
   max-width:100%;text-wrap:pretty;overflow-wrap:anywhere;
 }
 #interaction-stack #journal-notice {
-  position:static;transform:none;margin:0;padding:9px 13px;
-  background:#fcf7e9f5;border:0;border-radius:9px;color:#263c36;
-  font:500 12px/1.45 system-ui,sans-serif;text-align:center;
+  position:static;transform:none;margin:0;padding:9px 15px;
+  background:var(--sumi);border:1px solid var(--sumi-line);border-radius:var(--radius-m);color:var(--ivory);
+  font:500 13px/1.45 var(--font-ui);text-align:center;
 }
-#interaction-stack #zen-interact {border-radius:10px;font-size:14px;padding:9px 16px}
 #interaction-hint kbd {flex:none;color:#fffaf1;background:#ffffff15}
 footer,#render-stats {
   left:var(--hud-left);bottom:var(--hud-bottom);width:auto;max-width:calc(100vw - 315px);
-  border-radius:5px;background:#13201bcb;color:#fffefa;font-size:11px;
+  border-radius:var(--radius-s);background:#131f1bb8;color:#f1efe2;font-size:11px;
   line-height:1.4;pointer-events:none;padding:5px 9px;
 }
-footer a {pointer-events:auto;color:inherit;text-underline-offset:2px}
+footer a {pointer-events:auto;color:inherit;text-underline-offset:3px;text-decoration-color:#fff4dc66}
+footer a:hover {text-decoration-color:currentColor}
 #render-stats {
   position:fixed;z-index:28;bottom:calc(31px + var(--hud-bottom));
   font:11px/1.4 ui-monospace,monospace;font-variant-numeric:tabular-nums;
@@ -175,12 +176,12 @@ body:has(dialog[open]) #walk-pad,.photo-mode #walk-pad,.welcome-open #walk-pad,.
 }
 @media(max-width:650px),(max-height:480px) {
   :root {--hud-edge:10px;--pad-size:94px}
-  body>header>div {border-radius:9px;padding:7px 10px 7px 6px}
+  body>header>div {padding:7px 10px 7px 6px}
   body>header .eyebrow {display:none}
   body>header h1 {align-self:center;grid-row:1/3}
   body>header h1 {font-size:16px;margin:0;letter-spacing:-.2px}
   .place-mark {width:23px;height:25px}
-  #interaction-stack #journal-notice {font-size:11px;padding:7px 9px}
+  #interaction-stack #journal-notice {font-size:12px;padding:7px 11px}
   footer,#render-stats {padding:4px 6px;font-size:10.5px;max-width:calc(100vw - 20px)}
   #render-stats {bottom:auto;top:calc(107px + var(--hud-top))}
   body:has(#walk-pad:not([hidden])) {--pad-reserve:calc(var(--pad-size) + 14px)}
@@ -193,12 +194,15 @@ body:has(dialog[open]) #walk-pad,.photo-mode #walk-pad,.welcome-open #walk-pad,.
 @media(max-width:559px) {
   body>header {top:calc(var(--hud-top) + 57px);max-width:calc(100vw - var(--hud-left) - var(--hud-right) - 94px)}
   #navigation {top:calc(var(--hud-top) + 57px);bottom:auto}
-  #navigation:has([aria-expanded=true]) {box-shadow:0 8px 34px #0a201b66}
+  #navigation:has([aria-expanded=true]) {background:var(--sumi-solid)}
   #navigation:has([aria-expanded=false]) {padding:0 6px}
   #nav-collapse {font-size:13px;gap:6px}
   #hud-actions {justify-content:space-between;width:min(378px,calc(100vw - var(--hud-left) - var(--hud-right)))}
   #hud-actions .pace button {padding-inline:10px}
   body:has(#nav-collapse[aria-expanded=true])>header {visibility:hidden}
+  /* One quiet row while the train pulls in. */
+  body.train-arriving #hud-actions {width:auto}
+  body.train-arriving>header {top:calc(var(--hud-top) + 3px)}
 }
 @media(max-width:361px) {
   #hud-actions {gap:0;padding:3px}
@@ -225,11 +229,12 @@ body:has(dialog[open]) #walk-pad,.photo-mode #walk-pad,.welcome-open #walk-pad,.
    Preserve a touch target between the pad and the map on short screens. */
 @media(min-width:560px) and (max-height:480px), (min-width:560px) and (max-width:650px) {
   :root {--map-width:min(250px,calc(100vw - var(--hud-left) - var(--hud-right) - 272px))}
-  #map-range {width:min(147px,calc(100% - 58px));font-size:12px;padding-inline:3px}
+  #map-range {width:min(147px,calc(100% - 58px));font-size:12px;padding-left:8px}
   body:has(#navigation #nav-content:not([hidden])) #interaction-stack {
     right:calc(var(--hud-right) + var(--map-width) + 10px);
   }
 }
 @media(prefers-reduced-motion:no-preference) {
   #walk-pad:not(.engaged)>span {transition:transform .12s ease-out}
+  body>header {transition:top .5s var(--settle)}
 }

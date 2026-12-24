@@ -1,27 +1,28 @@
-.zen-moment{box-sizing:border-box;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 56px);overflow:auto;border:1px solid #b9af96;border-radius:7px;background:#eee6d3;color:#3e433a;padding:26px;box-shadow:0 24px 90px #17201a66;font:15px/1.6 Georgia,serif}
-.zen-moment::backdrop{background:#15211dd1;backdrop-filter:blur(5px)}
+.zen-moment{box-sizing:border-box;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 56px);overflow:auto;border:1px solid #b9af96;border-radius:7px;background:#eee6d3;color:#3e433a;padding:26px;box-shadow:0 24px 90px #17201a66;font:15px/1.6 var(--font-display)}
+.zen-moment::backdrop{background:#15211dd1}
 .zen-moment h2{font-size:21px;font-weight:400;line-height:1.3;margin:0 0 14px}
 .zen-moment p{margin:12px 0}
 .zen-kicker{display:none}
-.zen-moment button,.zen-tea button{font:12px/1.4 system-ui,sans-serif;letter-spacing:.2px;border:1px solid #8f957d;border-radius:3px;padding:11px 16px;background:#e3ddc8;color:#364637;cursor:pointer;touch-action:manipulation}
+.zen-moment button,.zen-tea button{font:12px/1.4 var(--font-ui);letter-spacing:.2px;border:1px solid #8f957d;border-radius:3px;padding:11px 16px;background:#e3ddc8;color:#364637;cursor:pointer;touch-action:manipulation}
 .zen-moment button:focus-visible,.zen-tea button:focus-visible{outline:2px solid #a14c37;outline-offset:3px}
 .zen-moment button:disabled,.zen-tea button:disabled{opacity:.55;cursor:default}
-.zen-moment .zen-close{position:absolute;right:13px;top:10px;background:transparent;border:0;padding:4px 9px;font-size:24px}
-.zen-small{font:11px/1.6 system-ui,sans-serif;color:#6e7565}
+.zen-moment .zen-close{position:absolute;right:13px;top:10px;background:transparent;border:0;padding:4px 9px}
+.zen-moment .zen-close svg{display:block;margin:auto;width:20px;height:20px}
+.zen-small{font:11px/1.6 var(--font-ui);color:#6e7565}
 /* Keep folded artwork inside the sheet and off both control hit boxes. */
 #zen-paper{
  --paper:#f8edd4;
  background:#192e2af7;color:var(--paper);border-color:#f4e9d84a;
  width:min(560px,calc(100vw - 24px),calc((100dvh - 166px)*1.76));
  min-width:min(295px,calc(100vw - 22px));max-height:calc(100dvh - 20px);
- padding:40px 22px 18px;border-radius:16px;overflow:auto
+ padding:40px 22px 18px;border-radius:var(--radius-l);overflow:auto
 }
-#zen-paper::backdrop{background:#0b1c1999;backdrop-filter:none}
-#zen-paper button{min-height:44px;border:0;border-radius:9px}
+#zen-paper::backdrop{background:#0b1c1999}
+#zen-paper button{min-height:44px;border:0;border-radius:var(--radius-s)}
 #zen-paper .zen-close{top:0;right:3px;padding:0;width:44px;line-height:1;color:inherit}
 #zen-paper [data-paper-action]{
  z-index:1;position:relative;padding:10px 24px;
- font:600 15px/1.4 system-ui,sans-serif;background:var(--paper);color:#243730
+ font:600 15px/1.4 var(--font-ui);background:var(--paper);color:#243730
 }
 #zen-paper [data-paper-action]:disabled{opacity:1;color:#eace9e;background:transparent}
 #zen-paper button:focus-visible{outline-color:#ffcc8c}
@@ -48,11 +49,11 @@
 }
 .zen-paper-object.is-map .zen-map-cover{display:block}
 .zen-paper-object:is(.is-unfolding,.is-unfolded) .zen-map-cover{opacity:0}
-.zen-route-names{font:600 13px Georgia,serif}
+.zen-route-names{font:600 13px var(--font-display)}
 .zen-paper-seal{
  position:absolute;right:7%;bottom:13%;display:grid;place-content:center;width:20%;aspect-ratio:1;
  box-sizing:border-box;border:4px double #ac412a;background:#feebcdeb;color:#a43826;
- font:600 clamp(7px,1.8vw,12px)/1.6 Georgia,serif;letter-spacing:.25px;
+ font:600 clamp(7px,1.8vw,12px)/1.6 var(--font-display);letter-spacing:.25px;
  opacity:0;transform:rotate(-10deg) scale(1.08);transition:opacity .15s,transform .2s
 }
 .zen-paper-seal b{font:700 clamp(16px,4.2vw,30px)/1.22 serif}
@@ -70,14 +71,14 @@
  .zen-paper-seal{border-width:3px;font-size:7px}
  .zen-paper-seal b{font-size:17px}
 }
-.zen-tea{position:fixed;z-index:32;left:50%;bottom:26px;transform:translateX(-50%);width:min(440px,calc(100vw - 30px));box-sizing:border-box;padding:17px 23px 20px;color:#ebe8d8;background:#27382eea;border:1px solid #a8ad8e44;border-radius:5px;text-align:center;box-shadow:0 8px 30px #17201a33;font:16px/1.5 Georgia,serif}
-.zen-tea{border-radius:14px;background:#172a27f5;color:#fffaf0;font:500 17px/1.42 system-ui,sans-serif}
+.zen-tea{position:fixed;z-index:32;left:50%;bottom:26px;transform:translateX(-50%);width:min(440px,calc(100vw - 30px));box-sizing:border-box;padding:17px 23px 20px;color:#ebe8d8;background:#27382eea;text-align:center;box-shadow:0 8px 30px #17201a33;font:16px/1.5 var(--font-display)}
+.zen-tea{border:1px solid var(--sumi-line);border-radius:var(--radius-l);background:var(--sumi-solid);color:var(--ivory);box-shadow:var(--lift);font:500 17px/1.42 var(--font-ui)}
 .zen-tea .zen-kicker{color:#bec3a6;margin:0 0 6px}
 .zen-tea p{margin:0 0 14px}
 .zen-tea div{display:flex;gap:9px;justify-content:center}
 .zen-tea button{
- min-height:44px;padding:9px 14px;font:600 14px/1.35 system-ui,sans-serif;
- color:#fffaf0;background:#fff7e80b;border:1px solid #f8edd354;border-radius:9px
+ min-height:44px;padding:9px 14px;font:600 14px/1.35 var(--font-ui);
+ color:#fffaf0;background:#fff7e80b;border:1px solid #f8edd354;border-radius:var(--radius-s)
 }
 .zen-tea [data-tea-action]{background:#fff4dd;color:#22372d}
 .zen-tea button:focus-visible{outline-color:#ffcc8c}

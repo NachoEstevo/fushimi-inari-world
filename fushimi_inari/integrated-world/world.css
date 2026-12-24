@@ -1,16 +1,45 @@
-/* Shared type, paper and control palette. */
+/* Two materials, shared by every surface in the walk.
+   Sumi (dark ink) floats over the live scene: place label, controls, map,
+   prompts, subtitles, photo tools. Washi (paper) is for sheets the visitor
+   stops to read: menu, route planner, journal.
+   Type comes from the fonts already on the device, Latin first so that a
+   Japanese face never sets the romanised names. */
 :root {
   color-scheme:light;
-  --ink:#252724;
-  --muted:#60645f;
-  --paper:#fff;
-  --frame:#f0f2ee;
-  --line:#dce0d9;
-  --red:#b52c27;
-  --radius:6px;
+  --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic UI","Noto Sans JP","Noto Sans CJK JP",sans-serif;
+  --font-display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Hiragino Mincho ProN","Yu Mincho",YuMincho,"Noto Serif JP","Noto Serif CJK JP",serif;
+  --font-ja:"Hiragino Mincho ProN","Yu Mincho",YuMincho,"Noto Serif JP","Noto Serif CJK JP",serif;
+
+  --sumi:#131f1bd9;
+  --sumi-solid:#16231fF5;
+  --sumi-line:#fff4dc2e;
+  --sumi-hover:#fff4dc1c;
+  --ivory:#fff8ea;
+  --ivory-soft:#d3d5c8;
+  --ember:#ffb48f;
+  --lamp:#ffcf97;
+
+  --ink:#202e2a;
+  --muted:#5d6159;
+  --paper:#fcfaf4;
+  --frame:#eeece3;
+  --line:#ddd9cd;
+  --red:#a5311e;
+  --cedar:#263c36;
+
+  --radius-s:8px;
+  --radius-m:12px;
+  --radius-l:16px;
+  --radius:var(--radius-s);
+  --lift:0 1px 2px #0a14102e,0 8px 28px #0a141029;
+  --settle:cubic-bezier(.2,.7,.25,1);
+  --focus:var(--red);
+
   color:var(--ink);
-  font-family:"Segoe UI",system-ui,sans-serif;
+  font-family:var(--font-ui);
   font-size:14px}
+:lang(ja) {
+  font-family:var(--font-ja)}
 
 .sky-dissolve {
   position:fixed;
@@ -45,14 +74,24 @@ button:disabled {
   background:#edf0eb;
   cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible {
-  outline:2px solid var(--red);
-  outline-offset:3px}
+  outline:2px solid var(--focus);
+  outline-offset:2px}
+/* One chevron for every picker and disclosure. */
 select {
+  --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235d6159' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 8 4.5 4.5L14.5 8'/%3E%3C/svg%3E");
+  appearance:none;
+  background-image:var(--chevron);
+  background-repeat:no-repeat;
+  background-position:right 9px center;
+  background-size:18px;
+  padding-right:32px!important;
   width:100%;
   cursor:pointer}
+select:hover {
+  border-color:#aeb5ab}
 option {
-  background:#fff;
-  color:var(--ink)}
+  background:#fffdf7;
+  color:#202e2a}
 label {
   display:block;
   color:var(--ink);
@@ -205,7 +244,24 @@ kbd {
   color:var(--ink);
   font-size:13px}
 summary {
-  cursor:pointer}
+  cursor:pointer;
+  list-style:none;
+  display:flex;
+  align-items:center;
+  gap:10px}
+summary::-webkit-details-marker {
+  display:none}
+summary::before {
+  content:"";
+  flex:none;
+  width:6px;
+  height:6px;
+  margin:0 1px 0 2px;
+  border:solid currentColor;
+  border-width:0 1.6px 1.6px 0;
+  transform:rotate(-45deg)}
+details[open]>summary::before {
+  transform:translateY(-2px) rotate(45deg)}
 details {
   border-color:var(--line);
   font-size:13px}
@@ -232,12 +288,12 @@ details {
   max-height:calc(100dvh - 190px);
   overflow:auto;
   padding:24px;
-  background:#fff;
+  background:var(--paper);
   border:0;
-  border-radius:8px;
+  border-radius:var(--radius-l);
   color:var(--ink);
   line-height:1.65;
-  box-shadow:0 12px 36px #0002}
+  box-shadow:var(--lift)}
 #interaction-stack {
   position:fixed;z-index:29;bottom:calc(94px + env(safe-area-inset-bottom,0px));
   left:50%;transform:translateX(-50%);pointer-events:none;
@@ -247,9 +303,8 @@ details {
 body.journal-open #interaction-stack,body.photo-mode #interaction-stack {display:none}
 #interaction-hint,#interaction-feedback {
   max-width:calc(100vw - 40px);width:max-content;pointer-events:none;
-  color:#fffdf4;background:#17201bd9;border:1px solid #ffffff28;
-  border-radius:24px;font-size:12px;line-height:1.5;text-align:center;
-  text-shadow:0 1px 3px #0005;backdrop-filter:blur(8px)
+  color:var(--ivory);background:var(--sumi);border:1px solid var(--sumi-line);
+  border-radius:var(--radius-m);font-size:13px;line-height:1.5;text-align:center
 }
 #interaction-hint {padding:7px 13px;display:flex;align-items:center;gap:9px}
 #interaction-hint kbd {display:grid;place-items:center;width:22px;height:22px;border:1px solid #ffffff70;border-radius:5px;font-family:inherit;font-size:12px}
@@ -257,7 +312,7 @@ body.journal-open #interaction-stack,body.photo-mode #interaction-stack {display
 #interaction-hint[hidden],#interaction-feedback[hidden],.photo-mode #interaction-hint,.photo-mode #interaction-feedback {display:none}
 #interaction strong {
   display:block;
-  font-family:Georgia,serif;
+  font-family:var(--font-display);
   font-size:23px;
   font-weight:400;
   line-height:1.2}
@@ -278,36 +333,43 @@ body.journal-open #interaction-stack,body.photo-mode #interaction-stack {display
   right:var(--hud-right);top:var(--hud-top);
   width:min(352px,calc(100vw - var(--hud-left) - var(--hud-right)));
   max-height:calc(100dvh - var(--hud-top) - var(--hud-bottom));overflow:auto;
-  background:#fcfaf4;color:var(--hud-text);padding:9px 18px 18px;
-  border-radius:15px;box-shadow:0 10px 48px #081c1861;
+  --focus:var(--lamp);--muted:var(--ivory-soft);--ink:var(--ivory);--red:#f2825c;
+  color-scheme:dark;
+  background:var(--sumi-solid);color:var(--ivory);padding:9px 18px 18px;
+  border:1px solid var(--sumi-line);border-radius:var(--radius-l);box-shadow:var(--lift);
   font-variant-numeric:tabular-nums;overscroll-behavior:contain}
 .photo-mode #world canvas {cursor:grab}
 .photo-mode #world canvas:active {cursor:grabbing}
 .photo-head {display:flex;align-items:center;gap:4px;margin-right:-8px}
-.photo-head h2 {font:400 23px/1.1 Georgia,serif;letter-spacing:-.65px;flex:1;margin:0}
+.photo-head h2 {font:400 21px/1.2 var(--font-display);letter-spacing:-.01em;flex:1;margin:0}
 .photo-head button {
-  display:grid;place-items:center;border:none;border-radius:50%;
+  display:grid;place-items:center;border:none;border-radius:var(--radius-s);color:inherit;
   min-height:40px;width:40px;background:none;padding:0}
-.photo-head button:hover {background:#edeadf}
+.photo-head button:hover {background:var(--sumi-hover)}
 .photo-head svg {width:20px;height:20px}
 #photo-fold[aria-expanded=false] svg {transform:rotate(180deg)}
 #photo-panel label {margin:0;font-size:13px}
 .photo-aim,.photo-tools {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 19px;
-  padding:14px 0 7px;border-block:1px solid #dfdace;margin-top:6px}
+  padding:14px 0 7px;border-block:1px solid var(--sumi-line);margin-top:6px}
 .photo-tools {border-top:0;margin:0;align-items:center;padding-block:10px}
-.photo-tools select {width:100%;padding:6px 8px;font-size:13px;min-height:38px}
+#photo-panel :is(.photo-tools select,#photo-reset,#photo-keep) {
+  background-color:#fff4dc12;color:var(--ivory);border:1px solid var(--sumi-line)}
+#photo-panel :is(.photo-tools select,#photo-reset,#photo-keep):hover:enabled {background-color:#fff4dc24}
+#photo-panel select {--chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23d3d5c8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 8 4.5 4.5L14.5 8'/%3E%3C/svg%3E")}
+.photo-tools select {width:100%;padding:6px 10px;font-size:13px;min-height:38px}
 .photo-tools .check {min-height:38px;cursor:pointer;gap:7px}
 .photo-tools input {margin:0}
 #photo-reset {justify-self:end;min-height:36px;padding:5px 11px;font-size:13px}
 .photo-aim input {display:block;width:100%;height:32px;margin:0;cursor:pointer}
-.photo-aim output {float:right;color:#62645c;font-size:12px;font-weight:450}
+.photo-aim output {float:right;color:var(--ivory-soft);font-size:12px;font-weight:450}
 .photo-actions {display:flex;gap:8px;margin-top:14px}
-.photo-actions button {flex:1;min-height:44px;padding:7px 5px;border-radius:8px;font-size:13px}
-#photo-save {background:#263e36;color:#fffdf4;border:0}
-#photo-save:hover {background:#3a564b}
-#photo-save:disabled {background:#727971}
-#photo-result,#photo-status {font-size:12px;line-height:1.42;color:#555e54}
+.photo-actions button {flex:1;min-height:44px;padding:7px 5px;border-radius:var(--radius-s);font-size:13px}
+#photo-save {background:var(--ivory);color:#1d2c27;border:0}
+#photo-save:hover {background:#fff}
+.photo-actions button:disabled {opacity:.6}
+#photo-save:disabled {background:var(--ivory);color:#1d2c27}
+#photo-result,#photo-status {font-size:12px;line-height:1.42;color:var(--ivory-soft)}
 #photo-status {margin:9px 0 3px}
 #photo-status:empty {display:none}
 #photo-panel:has(#photo-options[hidden]) {padding-block:4px 10px}
@@ -364,15 +426,21 @@ body.journal-open #interaction-stack,body.photo-mode #interaction-stack {display
   .photo-actions {margin-top:7px}
 }
 
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce) {
+  :root {--sumi:#131f1b;--sumi-solid:#131f1b;--sumi-line:#fff4dc80;--ivory-soft:#eeeee3}
+}
 @media(prefers-reduced-motion:reduce) {
-  button,select {
+  button,select,.switch input,.switch input::after {
   transition:none}
 button:active {
   transform:none}
 }
 
 #train-arrival {position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:15}
-#arrival-skip {min-width:120px;border:0;border-radius:999px;background:#fffffff0;box-shadow:0 8px 28px #14291a33}
+#arrival-skip {
+  --focus:var(--lamp);min-width:104px;min-height:44px;font-weight:550;
+  color:var(--ivory);background:var(--sumi);border:1px solid var(--sumi-line);border-radius:999px;box-shadow:var(--lift)}
+#arrival-skip:hover {background:var(--sumi-solid);border-color:#fff4dc66}
 .visually-hidden {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #train-arrival[hidden],.photo-mode #train-arrival {display:none}
 
@@ -381,18 +449,23 @@ button:active {
 .arrival-settings {margin-top:24px;padding-top:20px;border-top:1px solid #bcc7b6}
 .arrival-settings h3 {font-size:18px;margin:0 0 6px}
 .arrival-settings p {font-size:13px;margin:0 0 12px}
-.train-arriving #crosshair {display:none}
+/* The ride in belongs to the window. Walking tools wait for the platform,
+   then ease in; the scene controls and the way out stay within reach. */
+.train-arriving :is(#crosshair,#navigation,#hud-actions .pace,#journal-open,#photo-open) {display:none}
+@media(prefers-reduced-motion:no-preference) {
+  :is(#navigation,#hud-actions .pace,#journal-open,#photo-open) {animation:hud-in .7s var(--settle)}
+  @keyframes hud-in {from{opacity:0}}
+}
 @media(max-width:700px){
   #train-arrival{bottom:76px}
-  .train-arriving #navigation{display:none}
 }
 
 #checkpoint-status {
   position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
   z-index:45;max-width:min(440px,calc(100vw - 32px));box-sizing:border-box;
-  padding:11px 16px;border:1px solid #ffffff24;border-radius:12px;
-  background:rgba(25,35,30,.94);color:#f1f4ec;box-shadow:0 6px 24px #0003;
-  font:500 13px/1.45 system-ui,sans-serif;text-align:center;pointer-events:none;
+  padding:11px 16px;border:1px solid var(--sumi-line);border-radius:var(--radius-m);
+  background:var(--sumi-solid);color:var(--ivory);box-shadow:var(--lift);
+  font:500 13px/1.45 var(--font-ui);text-align:center;pointer-events:none;
 }
 #checkpoint-status[hidden] {display:none}
 #checkpoint-status.is-error {background:rgba(67,35,27,.96);color:#ffede5}

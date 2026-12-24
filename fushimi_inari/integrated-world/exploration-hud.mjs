@@ -1,30 +1,33 @@
 import {createWalkingMap} from './walking-map.mjs';
+import {releaseFocus} from './release-focus.mjs';
 
 export function installExplorationHUD({camera,features,assembly,teleport,getRoute=()=>[]}){
   const panel=document.createElement('section');panel.id='navigation';panel.setAttribute('aria-label','Navigation');
-  panel.innerHTML=`<button id="nav-collapse" aria-label="Collapse minimap" aria-controls="nav-content" aria-expanded="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  panel.innerHTML=`<button id="nav-collapse" title="Collapse map" aria-controls="nav-content" aria-expanded="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/>
       </svg>
-      Map <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+      Map <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
     </button>
-    <div id="nav-content"><canvas id="walk-map" width="600" height="360" aria-label="Minimap with position and trails"></canvas>
-    <div class="row"><span id="nav-location"></span><select id="map-range" aria-label="Minimap scale"><option value="320">Nearby · 320 m</option><option value="1000">Area · 1 km</option><option value="2700">Entire area</option></select></div></div>`;
+    <div id="nav-content"><canvas id="walk-map" width="600" height="360" role="img" aria-label="Map around you, north up, with trails and your position"></canvas>
+    <div class="row"><span id="nav-location"></span><select id="map-range" aria-label="Map scale"><option value="320">Nearby · 320 m</option><option value="1000">Area · 1 km</option><option value="2700">Entire area</option></select></div></div>`;
   document.body.append(panel);
+  document.getElementById?.('crosshair')?.setAttribute('aria-hidden','true');
   const canvas=panel.querySelector('canvas'),location=panel.querySelector('#nav-location');
   const collapse=panel.querySelector('#nav-collapse'),content=panel.querySelector('#nav-content');
-  const range=panel.querySelector('#map-range'),draw=createWalkingMap({canvas,features,assembly});
+  const range=panel.querySelector('#map-range'),draw=createWalkingMap({canvas,features,assembly,theme:'ink'});
   const narrow=matchMedia('(max-width:830px), (max-height:550px)');
   let preference,last=0;
   function sync(){
     content.hidden=preference??narrow.matches;
-    collapse.setAttribute('aria-label',content.hidden?'Expand minimap':'Collapse minimap');
+    // The visible word is the name; aria-expanded carries the state.
+    collapse.title=content.hidden?'Open map':'Collapse map';
     collapse.setAttribute('aria-expanded',String(!content.hidden));
     last=-Infinity;
   }
   narrow.addEventListener('change',sync);
   collapse.onclick=()=>{preference=!content.hidden;sync();collapse.blur();};
-  range.onchange=()=>{range.blur();last=-Infinity;};
+  range.onchange=()=>{releaseFocus(range);last=-Infinity;};
   sync();
   // Places are teleport targets shown by the menu; the HUD owns the access logic.
   const places=document.createElement('div');places.id='places';

@@ -2,15 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installWelcomeScreen} from './welcome-screen.mjs';
 
-function setup(t,skip=false){
+function setup(t,skip=false,reducedMotion=true){
   const classes=()=>{const set=new Set();return {add:v=>set.add(v),remove:v=>set.delete(v),contains:v=>set.has(v)};};
   const body={classList:classes()};body.classList.add('welcome-open');
   const modal={classList:classes(),style:{setProperty(k,v){this[k]=v;}},
-    close(){this.closed=true;},remove(){this.removed=true;}};
+    close(){this.closed=true;},remove(){this.removed=true;},
+    addEventListener(type,fn){this[`on${type}`]=fn;}};
   const enter={hidden:true,focus(){this.focused=true;}},audio={checked:true},loading={};
   const nodes={welcome:modal,'welcome-enter':enter,'welcome-audio':audio,loading};
   const previous={document:globalThis.document,matchMedia:globalThis.matchMedia};
-  globalThis.document={body,getElementById:id=>nodes[id]};globalThis.matchMedia=()=>({matches:true});
+  globalThis.document={body,getElementById:id=>nodes[id]};globalThis.matchMedia=()=>({matches:reducedMotion});
   t.after(()=>Object.assign(globalThis,previous));
   const cover=installWelcomeScreen({skip});
   return {cover,body,modal,enter,loading,audio};
@@ -49,4 +50,14 @@ test('a startup failure stays visible, with no entry or hidden renderer',async t
   cover.fail('Missing terrain');
   assert.equal(loading.textContent,'Missing terrain');assert.ok(modal.classList.contains('error'));
   assert.ok(enter.hidden&&!modal.closed);
+});
+
+test('the cover dissolves over the platform, inert, and leaves when the fade ends',async t=>{
+  const {cover,body,modal,enter}=setup(t,false,false);
+  cover.ready();enter.onclick();
+  assert.ok(modal.closed&&modal.inert&&!modal.removed);
+  assert.ok(modal.classList.contains('leaving')&&!body.classList.contains('welcome-open'));
+  modal.ontransitionend({target:{},propertyName:'opacity'});assert.ok(!modal.removed);
+  modal.ontransitionend({target:modal,propertyName:'transform'});assert.ok(!modal.removed);
+  modal.ontransitionend({target:modal,propertyName:'opacity'});assert.ok(modal.removed);
 });

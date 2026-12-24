@@ -70,6 +70,24 @@ test('idle map skips tiny movements and reuses metrics until the camera, scale o
  draw(camera,2700,route);assert.equal(r.labels.at(-1),'500 m');
 });
 
+test('names are painted after every stop so that no dot covers a letter',()=>{
+ const {canvas,features,assembly,camera}=fixture(),order=[],ctx=canvas.getContext();
+ ctx.arc=(x,y,r)=>{if(r<5)order.push('dot');};
+ ctx.fillText=name=>{if(name!=='N'&&!/ m$/.test(name))order.push('name');};
+ createWalkingMap({canvas,features,assembly})(camera,320,[]);
+ assert.deepEqual(order,['dot','dot','name','name']);
+});
+
+test('the ink map draws the same survey in its own tones',()=>{
+ const {canvas,features,assembly,camera,records}=fixture(),fills=new Set(),ctx=canvas.getContext();
+ let fill;Object.defineProperty(ctx,'fillStyle',{set(v){fill=v;fills.add(v);},get:()=>fill});
+ createWalkingMap({canvas,features,assembly})(camera,320,[]);
+ const paper=new Set(fills),labels=records.labels.slice();fills.clear();
+ createWalkingMap({canvas,features,assembly,theme:'ink'})(camera,320,[]);
+ assert.deepEqual(records.labels.slice(labels.length),labels);
+ for(const tone of fills)assert.ok(!paper.has(tone),tone);
+});
+
 const trail=[[-400,8,0],[-100,8,0],[-100,8,0],[-100,68,80]];
 test('the route preview fits its bounds and samples uneven distances along the profile',()=>{
  const {stations,length}=profileData(trail);

@@ -1,13 +1,14 @@
-.zen-experience-notice{max-width:min(540px,calc(100vw - 48px));margin:0;padding:12px 19px;background:#eae3d0f5;color:#374238;border:1px solid #b4ae97;border-radius:4px;font:14px/1.6 Georgia,serif;box-shadow:0 8px 30px #18281d22;pointer-events:none}
+.zen-experience-notice{max-width:min(540px,calc(100vw - 48px));margin:0;padding:10px 17px;background:var(--sumi);color:var(--ivory);border:1px solid var(--sumi-line);border-radius:var(--radius-m);font:500 14px/1.5 var(--font-ui);pointer-events:none}
 .zen-experience-notice[hidden],#zen-departure[hidden],.zen-pocket-actions[hidden],#zen-interact[hidden]{display:none}
 .zen-pocket-actions{position:fixed;right:24px;bottom:310px;display:flex;gap:7px;z-index:30}
-.zen-pocket-actions button,#zen-interact,#zen-departure button,.zen-visit-extras button{font:12px/1.5 system-ui,sans-serif;padding:11px 15px;background:#e9e1cd;color:#374337;border:1px solid #a5a98c;border-radius:4px;cursor:pointer;touch-action:manipulation}
-.zen-pocket-actions button:focus-visible,#zen-interact:focus-visible,#zen-departure button:focus-visible,.zen-visit-extras button:focus-visible{outline:2px solid #a65440;outline-offset:3px}
+.zen-pocket-actions button,#zen-departure button{font:550 13px/1.4 var(--font-ui);min-height:44px;padding:9px 15px;background:var(--sumi);color:var(--ivory);border:1px solid var(--sumi-line);border-radius:var(--radius-s);cursor:pointer;touch-action:manipulation}
+.zen-pocket-actions button:hover,#zen-departure button:hover{background:var(--sumi-solid);border-color:#fff4dc66}
+#interaction-stack,.zen-pocket-actions,#zen-departure{--focus:var(--lamp)}
 .zen-pocket-actions button:disabled{opacity:.6;cursor:default}
-.zen-visit-extras{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:10px 0 22px}.zen-visit-extras label{max-width:330px;font:11px/1.6 system-ui,sans-serif;color:#626b58}.zen-visit-extras input{accent-color:#8c4939;vertical-align:middle}
-#zen-departure{position:fixed;z-index:40;left:50%;bottom:30px;transform:translateX(-50%);width:min(480px,calc(100vw - 32px));box-sizing:border-box;padding:20px;text-align:center;background:#26382eea;color:#e9e6d7;border:1px solid #b8c39a44;border-radius:5px;box-shadow:0 8px 30px #15261c33}
-#zen-departure p{font:20px/1.45 Georgia,serif;margin:0 0 18px}#zen-departure button{margin:0 4px}
-#zen-interact{pointer-events:auto;min-height:44px;max-width:calc(100vw - 40px);background:#26372bea;color:#efecd9;border-color:#aab18a66}
+.zen-visit-extras{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:10px 0 22px}.zen-visit-extras label{max-width:330px;font:13px/1.6 var(--font-ui);color:var(--muted)}.zen-visit-extras input{accent-color:var(--red);vertical-align:middle}
+#zen-departure{position:fixed;z-index:40;left:50%;bottom:30px;transform:translateX(-50%);width:min(480px,calc(100vw - 32px));box-sizing:border-box;padding:20px;text-align:center;background:var(--sumi-solid);color:var(--ivory);border:1px solid var(--sumi-line);border-radius:var(--radius-l);box-shadow:var(--lift)}
+#zen-departure p{font:20px/1.45 var(--font-display);margin:0 0 18px}#zen-departure button{margin:0 4px}
+#zen-interact{pointer-events:auto;cursor:pointer;touch-action:manipulation;max-width:calc(100vw - 40px)}
 body:has(dialog[open]) .zen-pocket-actions,body.photo-mode .zen-pocket-actions,body:has(dialog[open]) #zen-interact,body.photo-mode #zen-interact{display:none}
 @media(max-height:480px){#interaction-stack{bottom:calc(44px + env(safe-area-inset-bottom,0px));gap:5px}}
 @media(max-width:540px){#zen-departure{bottom:15px;padding:17px}#zen-departure p{font-size:18px}}
@@ -50,15 +51,14 @@ body:has(dialog[open]) .zen-pocket-actions,body.photo-mode .zen-pocket-actions,b
 #interaction-stack #zen-interact {
  display:flex;align-items:center;justify-content:center;gap:10px;
  padding:8px 16px 8px 9px;min-height:46px;min-width:0;
- border:1px solid #fff5db66;border-radius:12px;background:#132420ef;color:#fffaf0;
- box-shadow:0 3px 12px #10171236;font:600 15px/1.32 system-ui,sans-serif;
+ border:1px solid #fff4dc4d;border-radius:var(--radius-m);background:var(--sumi-solid);color:var(--ivory);
+ box-shadow:var(--lift);font:600 15px/1.32 var(--font-ui);
 }
 #interaction-stack #zen-interact kbd {
- color:#29382f;background:#fbf4e1;border-radius:6px;box-shadow:0 2px 0 #d5bfa6;
- height:25px;width:26px;display:grid;place-items:center;font:700 14px/1 system-ui,sans-serif
+ color:#1d2c27;background:var(--ivory);border-radius:6px;
+ height:25px;width:26px;display:grid;place-items:center;font:700 14px/1 var(--font-ui)
 }
 #interaction-stack #zen-interact:is(:hover,:focus-visible){background:#2b4b40}
-#interaction-stack #zen-interact:focus-visible{outline:3px solid #ffc777;outline-offset:3px}
 #interaction-stack #zen-interact:disabled {cursor:wait;color:#ffe0b0;padding-inline:16px}
 #interaction-stack #zen-interact:disabled kbd{display:none}
 #interaction-stack #zen-interact:disabled:before{
@@ -69,15 +69,14 @@ body:has(dialog[open]) .zen-pocket-actions,body.photo-mode .zen-pocket-actions,b
  #interaction-stack #zen-interact{padding:12px 16px}
 }
 #interaction-stack #interaction-feedback {
- white-space:normal;box-sizing:border-box;background:#11211fe6;color:#fffaf0;backdrop-filter:none;
- border-radius:10px;font:500 15px/1.45 system-ui,sans-serif;padding:10px 17px
+ white-space:normal;box-sizing:border-box;background:var(--sumi-solid);color:var(--ivory);
+ border-radius:var(--radius-m);font:500 15px/1.45 var(--font-ui);padding:10px 17px
 }
 #interaction-stack #interaction-feedback.spoken{
- width:max-content;padding:10px 22px 13px;background:#101e1df0;
- border-color:#fff8d82b;font:500 clamp(17px,1.5vw,21px)/1.35 system-ui,sans-serif;text-wrap:balance
+ width:max-content;padding:10px 22px 13px;font:500 clamp(17px,1.5vw,21px)/1.35 var(--font-ui);text-wrap:balance
 }
 #interaction-feedback.spoken b{
- display:block;color:#ffce94;font:650 14px/1.4 system-ui,sans-serif;
+ display:block;color:var(--lamp);font:650 14px/1.4 var(--font-ui);
  margin-bottom:3px;letter-spacing:.025em
 }
 @media(min-width:850px) and (min-height:481px){
@@ -104,41 +103,40 @@ body:has(dialog.encounter[open]) :is(body>header,#hud-actions,#navigation,#cross
  visibility:hidden
 }
 dialog.encounter{
- --gold:#ffd19c;--ivory:#fff8e9;
+ --gold:var(--lamp);--focus:var(--lamp);
  position:fixed;inset:0;margin:auto auto max(5.6dvh,env(safe-area-inset-bottom),18px);
  box-sizing:border-box;width:min(732px,calc(100vw - 40px));max-width:none;
  max-height:calc(100dvh - 50px);overscroll-behavior:contain;
  padding:20px 24px 22px;color:var(--ivory);
- border-radius:16px;border:1px solid #eadbc14a;
- background:linear-gradient(112deg,#172c29fa,#15221ff7);
- box-shadow:0 10px 42px #0a17173b,0 1px 1px #fff1dc12 inset;
- font:500 16px/1.45 system-ui,sans-serif
+ border-radius:var(--radius-l);border:1px solid var(--sumi-line);
+ background:var(--sumi-solid);
+ box-shadow:var(--lift);
+ font:500 16px/1.45 var(--font-ui)
 }
 dialog.encounter::backdrop{
  background:linear-gradient(to top,#07151382 0%,#10191b0a 60%,#0f161c12)
 }
 dialog.encounter h2{
  display:flex;align-items:center;gap:10px;margin:0 122px 0 0;color:var(--gold);
- font:650 17px/1.3 system-ui,sans-serif;letter-spacing:.012em
+ font:650 17px/1.3 var(--font-ui);letter-spacing:.012em
 }
 dialog.encounter h2:before{
  content:"";width:5px;height:18px;flex:none;background:#ed865e;border-radius:2px
 }
 dialog.encounter .dialogue{
- font:500 clamp(18px,1.55vw,22px)/1.42 system-ui,sans-serif;
+ font:500 clamp(18px,1.55vw,22px)/1.42 var(--font-ui);
  margin:9px 0 0;color:#fffaf0;text-wrap:pretty
 }
 dialog.encounter button{
- font:600 15px/1.35 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;
- color:inherit;border-radius:9px;padding:0;box-sizing:border-box
+ font:600 15px/1.35 var(--font-ui);cursor:pointer;touch-action:manipulation;
+ color:inherit;border-radius:var(--radius-s);padding:0;box-sizing:border-box
 }
-dialog.encounter button:focus-visible{outline:2px solid #ffc87e;outline-offset:3px}
 dialog.encounter>button{
  position:absolute;top:9px;right:10px;align-items:center;justify-content:center;
  height:44px;min-width:44px;background:transparent;border:0;color:#efe8d7
 }
 dialog.encounter>button:hover{background:#fcf5dc1a}
-dialog.encounter .zen-close{font:300 27px/1 system-ui,sans-serif}
+dialog.encounter .zen-close svg{display:block;margin:auto;width:20px;height:20px}
 dialog.encounter .replay:not([hidden]){
  display:flex;right:55px;gap:6px;font-weight:550;font-size:13px;padding:0 8px
 }
@@ -156,7 +154,7 @@ dialog.encounter>div>button:not([hidden]){
 }
 dialog.encounter button[data-number]:before{
  content:attr(data-number);flex:none;text-align:center;
- font:650 13px/24px system-ui,sans-serif;
+ font:650 13px/24px var(--font-ui);
  width:23px;border-radius:6px;border:1px solid #f2ddb84d;
  color:#ffe2b5;background:#070a0a26
 }
@@ -177,8 +175,8 @@ dialog.encounter .counter-art svg{width:100%;height:100%;filter:drop-shadow(0 1p
 dialog.encounter .product small{display:block;color:inherit;margin-top:2px;line-height:1.32;font-weight:450;font-size:13px;opacity:.83}
 #drink-machine-menu h2{margin-right:44px}
 @media(prefers-reduced-motion:no-preference){
- dialog.encounter[open]{animation:encounter-in .16s ease-out}
- #interaction-feedback.spoken:not([hidden]){animation:encounter-in .14s ease-out}
+ dialog.encounter[open]{animation:encounter-in .26s var(--settle)}
+ #interaction-stack>:is(#interaction-hint,#interaction-feedback,#journal-notice,.zen-experience-notice):not([hidden]){animation:encounter-in .24s var(--settle)}
  #interaction-stack #zen-interact:disabled:before{animation:preparing .8s linear infinite}
  dialog.encounter>div>button{transition:background .11s ease-out,color .11s ease-out}
 }
@@ -187,7 +185,7 @@ dialog.encounter .product small{display:block;color:inherit;margin-top:2px;line-
 @media(max-width:750px),(max-height:540px){
  dialog.encounter{
   width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 32px);
-  margin-bottom:max(12px,env(safe-area-inset-bottom));padding:16px;border-radius:13px
+  margin-bottom:max(12px,env(safe-area-inset-bottom));padding:16px;border-radius:var(--radius-l)
  }
  dialog.encounter h2{font-size:16px;margin-right:108px}
  dialog.encounter .dialogue{margin-top:8px;font-size:17px}
