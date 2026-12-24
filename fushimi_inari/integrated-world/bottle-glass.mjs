@@ -1,4 +1,4 @@
-import {Fn,cameraPosition,float,materialColor,mix,normalView,normalWorld,positionWorld,smoothstep,uniform,uv,vec3,vertexColor} from 'three/tsl';
+import {Fn,attribute,cameraPosition,float,materialColor,mix,normalView,normalWorld,positionWorld,smoothstep,uniform,uv,vec3,vertexColor} from 'three/tsl';
 
 // Glass and PET drawn as opaque surfaces. A real transparent pass would need
 // sorting and one blend per bottle; here the liquid's colour follows the path
@@ -9,7 +9,7 @@ import {Fn,cameraPosition,float,materialColor,mix,normalView,normalWorld,positio
 // `share` is 1 on a filled bottle and 0 on solid objects; a mixed shelf keeps
 // it in the vertex alpha.
 export function applyBottleGlass(material,{mixed=false,glow=.5,diffuse=.42}={}){
- const level=uniform(glow),share=mixed?vertexColor().a:float(1);
+ const level=uniform(glow),lamps=uniform(1),day=uniform(0),share=mixed?vertexColor().a:float(1);
  const view=cameraPosition.sub(positionWorld).normalize();
  const facing=normalWorld.dot(view).abs().clamp(0,1),side=normalView.x;
  const lit=Fn(()=>{
@@ -28,10 +28,19 @@ export function applyBottleGlass(material,{mixed=false,glow=.5,diffuse=.42}={}){
  })();
  const solid=vertexColor().rgb;
  material.colorNode=mix(solid,lit.mul(diffuse),share).mul(materialColor.rgb);
- material.emissiveNode=mix(solid.mul(mixed?.55:0),lit,share).mul(level);
+ if(mixed){
+  // Shelf stock carries the traced light of the shop (shop-light.mjs), stored
+  // as square roots: lamp RGB and daylight. The scene's own light still falls
+  // on it, but only as far as daylight reaches that corner.
+  const baked=attribute('shopLight','vec4'),light=baked.mul(baked);
+  const inside=light.rgb.mul(lamps).add(vec3(.93,.98,1).mul(light.a).mul(day));
+  material.colorNode=material.colorNode.mul(light.a.mul(1.7).add(.22).min(1));
+  material.emissiveNode=mix(solid,lit.mul(1.6),share).mul(inside).mul(level);
+ }else material.emissiveNode=mix(vec3(0),lit,share).mul(level);
  // The nodes read the vertex colour themselves; the flag would apply it twice.
  material.vertexColors=false;
  material.userData.setBottleGlow=value=>{level.value=value;};
+ material.userData.setShopLight=(lamp,sky)=>{lamps.value=lamp;day.value=sky;};
  material.customProgramCacheKey=()=>'bottle-glass:'+(mixed?'mixed':'plain')+diffuse;
  return material;
 }

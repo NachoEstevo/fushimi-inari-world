@@ -2,6 +2,7 @@ import {createActivity} from './activity-state.mjs';
 import {prefersReducedMotion} from './walk-settings.mjs';
 import {precinctPanels} from './precinct-timber-panels.mjs';
 import {turnedBands} from './peak-worship.mjs';
+import {friedTofu,fruitStand,sakakiVase,sakeBottle,saltDish,waterJar} from './shrine-offering-set.mjs';
 import {valleyTextiles,valleyCurtain} from './valley-textiles.mjs';
 
 const oak=0x90674d,dark=0x4a3226,cedar=0xb48561,edge=0xdfbd89;
@@ -72,10 +73,20 @@ function offerings({box,face}){
  for(const s of [-1,1])box(s*.267,.497,.209,.024,.15,.014,edge);
  box(0,.817,-.119,1.122,.068,.545,dark);
  box(0,.862,-.119,1.18,.031,.563,cedar);
- for(const s of [-1,1])for(let i=0;i<2;i++){
-  const x=s*(.332+i*.139);
-  turnedBands(face,x,.102,[[.877,.047,paper],[1.008,.05,0xfdf5e4],[1.05,.023,paper],[1.094,.021,dark],[1.099,0]],8);
+ // Paired flasks with a flared lip and a tied cord keep their photographed
+ // places. The smaller dishes around them are the usual set, not a record.
+ for(const s of [-1,1]){
+  for(let i=0;i<2;i++){
+   const x=s*(.332+i*.139);
+   turnedBands(face,x,.075,[[.8775,.030,0xd9d2c0],[.884,.034,paper],[.915,.048,0xfffaec],[.962,.050,0xfffaec],[1.005,.034,paper],[1.026,.0165,0xc23428],
+    [1.040,.0175,0xc23428],[1.052,.0145,paper],[1.080,.0155,0xfffaec],[1.094,.024,0xfffaec],[1.097,.019,0x5a4a3a],[1.090,0]],12);
+   for(const k of [-1,1])face([[x,1.036,.094],[x+k*.006,1.030,.094],[x+k*.026,.985,.121],[x+k*.017,.980,.122]],0xc23428,k>0?1:.8);
+  }
+  sakakiVase(face,s*.525,.8775,-.315,s,.95);
  }
+ fruitStand(face,-.375,.8775,-.265,true);
+ sakeBottle(face,.31,.8775,-.30,true);sakeBottle(face,.42,.8775,-.285,false);
+ friedTofu(face,-.18,.8775,-.02);waterJar(face,.135,.8775,.03);saltDish(face,.225,.8775,-.05);
  for(const x of [-.626,.626])turnedBands(face,x,-.239,[[.02,.118,sill],[.093,.061,gray],[.762,.035,dark],
   [.897,.099,edge],[.932,.101,red],[.945,0]],8);
 }

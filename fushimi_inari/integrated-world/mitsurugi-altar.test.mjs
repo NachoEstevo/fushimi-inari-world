@@ -26,3 +26,14 @@ test('an unfamiliar compound is left alone',()=>{
  const root=new THREE.Group();root.add(new THREE.Mesh(new THREE.BoxGeometry()));
  assert.equal(dressMitsurugiAltar(root,{}),null);assert.equal(root.children.length,1);
 });
+
+test('candle cupboards lose the flat brown plane and gain lit boards, shelves and a lamp each',()=>{
+ const {root,inner}=compound(),house=new THREE.Group();house.position.set(-2.6,1,.3);inner.add(house);
+ const back=new THREE.Mesh(new THREE.PlaneGeometry(1.25*.88,(1.6-.86)*.82),new THREE.MeshBasicMaterial());back.position.set(0,1.16,.62*.505);house.add(back);
+ const {candleLamps}=dressMitsurugiAltar(root,{});
+ assert.equal(candleLamps.length,1);assert.equal(back.parent,null);
+ const lining=house.children.find(m=>m.material?.name==='Candlelit cupboard lining'),p=lining.geometry.attributes.position,c=lining.geometry.attributes.color;
+ const at=(x,y)=>{let best=0,d=9;for(let i=0;i<p.count;i++){const e=Math.hypot(p.getX(i)-x,p.getY(i)-y);if(e<d){d=e;best=i;}}return c.getX(best);};
+ assert.ok(at(0,1.04)>2*at(0,.84)&&at(0,1.32)>at(.53,1.46),'boards glow beside the flames');
+ for(const v of c.array)assert.ok(v>=0&&v<=1);
+});

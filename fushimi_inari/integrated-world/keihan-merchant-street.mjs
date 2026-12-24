@@ -230,7 +230,7 @@ export function streetShop(d,shop,w,h){
 // Sheltered display alcove with low sill, side reveals, a central structural
 // post on the existing collision edge and a dark, continuous soffit.
 export function shopRecess(d,w,trim,back,tint='#f4ddbe'){
- const bays=Math.max(2,Math.ceil(w/2.4)),bw=w/bays;
+ const bays=Math.max(2,Math.ceil(w/2.4)),bw=w/bays;d.recess?.(w);
  for(let i=0;i<bays;i++){
   const x=(i-(bays-1)/2)*bw;
   d.panel(x,1.29,-.95,bw,2.47,'board','#403328');

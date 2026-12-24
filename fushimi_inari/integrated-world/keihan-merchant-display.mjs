@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {printBounds} from './keihan-merchant-print.mjs';
 import {queuePoster,posterFallback} from './shop-posters.mjs';
-import {queueCup,queueStock} from './shop-stock.mjs';
+import {queueCup,queueGift,queueShopLamp,queueStock} from './shop-stock.mjs';
 import {panelPrint} from './keihan-sign-layout.mjs';
 
 // Painted shelves that become modelled stock in the assembled world.
@@ -42,7 +42,7 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
   for(let i=1;i<ring.length-1;i++){emit(0);emit(i);emit(i+1);}
  }
  function panel(x,y,z,w,h,id,tint='#ffffff',tilt=0){
-  if(stockPrints.has(id)&&bounds===printBounds&&queueStock(id==='bottles'?display.shelfStock:id,{c:[cx,cz],n:[nx,nz],floor},x,y,z,w,h))return true;
+  if(stockPrints.has(id)&&bounds===printBounds&&queueStock(id==='bottles'?display.shelfStock:id,frame,x,y,z,w,h))return true;
   const a=x-w/2,b=x+w/2,u=y-h/2,v=y+h/2;
   if(bounds===printBounds&&queuePoster(id,[[a,u,z+tilt],[b,u,z+tilt],[b,v,z-tilt],[a,v,z-tilt]].map(([x,y,z])=>[cx+nz*x+nx*z,floor+y,cz-nx*x+nz*z])))return;
   quad([a,u,z+tilt],[b,u,z+tilt],[b,v,z-tilt],[a,v,z-tilt],tint,posterFallback[id]??id);
@@ -105,9 +105,13 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
   g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));
   g.computeVertexNormals();return g;
  }
+ const frame={c:[cx,cz],n:[nx,nz],floor};
  // Shops name what stands on their shelves; the default is a mixed bar.
  const display={quad,triangle,dishTop,panel,block,noren,blade,lantern,finish,shelfStock:'mixed',
-  cup:(x,y,z,tint)=>queueCup({c:[cx,cz],n:[nx,nz],floor},x,y,z,tint)};
+  cup:(x,y,z,tint)=>queueCup(frame,x,y,z,tint),gift:item=>queueGift(frame,item),
+  // An open front of width w: its goods read the traced light of a shop, and
+  // one lamp hangs in every 3 m or so behind the lintel.
+  recess(w){frame.recess=w/2;const n=Math.max(1,Math.round(w/3.2));for(let i=0;i<n;i++)queueShopLamp(frame,((i+.5)/n-.5)*w,2.2,-.42);}};
  return display;
 }
 
@@ -118,6 +122,13 @@ export function boxedStock(d,x,base,z,w,n,colors,print,packed=false){
  d.block(x,base-.025,z,w+.04,.05,.28,'#af7652','board','rail');
  for(let j=0;j<n;j++){
   const u=x+(j-(n-1)/2)*step,tone=colors[j%colors.length];
+  const lettered=print==='foxPack'||print==='wrappers'||print==='teaWrap';
+  const kind=lettered?'plain':['floral','brocade','kamiWrap'].includes(print)?'paper':(j+Math.round(base*5))%4===2?'cloth':'box';
+  const item={x:u,y:base,z,w:packed?step*.965:a,h:h*(packed?1-.02*(j%2):1-.085*((j+Math.round(base*7))%3)),d:.19,tint:tone,style:kind};
+  if(d.gift?.(item)){
+   if(lettered)d.panel(u,base+item.h*.5,z+.0975,item.w*.86,item.h*.74,print);
+   continue;
+  }
   // In a packed row the cartons share closed ends and a continuous top.
   // Only the two outside cheeks are exposed to a pedestrian at the jamb.
   if(packed){

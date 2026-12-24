@@ -46,5 +46,48 @@ export function dressMitsurugiAltar(compound,materials={}){
   for(let i=-3;i<=3;i++)put(x,top-.028,z+i*d*.125,w-.07,.036,.026,i%2?light:wood);
  }
  panels.finish(group,materials,'Mitsurugi altar and offerings');
- return {tables:2,offerings:9};
+ return {tables:2,offerings:9,candleLamps:dressCandleHouses(compound,materials)};
+}
+
+// The authored house was a closed iron block with its candles hanging in front
+// of a flat brown plane. Build the open cupboard around them: jambs, a sooted
+// lining, a shelf with a drip tray under each row and a small eave. Dimensions
+// are those of createRosokuCandleHouse(1.25,1.60,.62), in its own space.
+function dressCandleHouses(compound,materials){
+ const backs=[];
+ compound.traverse(o=>{const p=o.geometry?.parameters;if(o.geometry?.type==='PlaneGeometry'&&Math.abs(p.width-1.1)<.01&&Math.abs(p.height-.607)<.01&&Math.abs(o.position.z-.313)<.01)backs.push(o);});
+ const lamps=[],lining=backs.length?candlelitLining():null;
+ for(const back of backs){
+  const house=back.parent,panels=precinctPanels(),{face,box}=panels,iron=0x3b3836,edge=0x5a5550,brass=0x9c7a42;
+  back.removeFromParent();house.add(new THREE.Mesh(lining.geometry,lining.material));
+  house.updateWorldMatrix(true,false);lamps.push(new THREE.Vector3(0,1.12,.6).applyMatrix4(house.matrixWorld).toArray());
+  for(const s of [-1,1]){box(s*.585,1.12,.365,.07,.70,.115,iron);box(s*.548,1.12,.412,.012,.66,.012,edge);}
+  box(0,1.475,.365,1.24,.055,.115,iron);box(0,.783,.372,1.24,.045,.13,iron);
+  for(const y of [.84,1.12]){
+   box(0,y-.012,.352,1.10,.014,.085,edge);box(0,y-.001,.391,1.10,.022,.006,brass);
+   // Shallow pans catch the wax under every candle.
+   for(let c=-3;c<=3;c++)box(c*.1375,y-.001,.3224,.078,.007,.052,brass);
+  }
+  face([[-.70,1.585,.31],[.70,1.585,.31],[.70,1.515,.47],[-.70,1.515,.47]],edge);
+  face([[-.70,1.515,.47],[.70,1.515,.47],[.70,1.49,.47],[-.70,1.49,.47]],iron);
+  panels.finish(house,materials,'Mitsurugi candle cupboard');
+ }
+ return lamps;
+}
+
+// Light that the 14 flames throw on the sooted boards behind them, summed as
+// small sources 6 cm in front of the lining. Below a row the shelf shades it.
+function candlelitLining(){
+ const geometry=new THREE.PlaneGeometry(1.1,.68,42,26).translate(0,1.135,.3145),p=geometry.attributes.position,color=new Float32Array(p.count*3),depth=.06;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i);let light=.012;
+  for(const [base,shelf]of [[1.04,1.12],[1.32,1.47]])for(let c=-3;c<=3;c++){
+   const dx=x-c*.1375,dy=y-base,r2=dx*dx+dy*dy+depth*depth;
+   light+=depth**3/(r2*Math.sqrt(r2))*(y>shelf?.12:y<base-.19?.2:1);
+  }
+  const soot=1-.45*Math.max(0,Math.min(1,(y-1)/.45)),v=Math.min(1,light*.62)*soot;
+  color.set([v*.98,v*.47,v*.17],i*3);
+ }
+ geometry.setAttribute('color',new THREE.BufferAttribute(color,3));
+ return {geometry,material:new THREE.MeshBasicMaterial({name:'Candlelit cupboard lining',vertexColors:true})};
 }

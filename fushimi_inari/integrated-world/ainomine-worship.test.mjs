@@ -37,7 +37,7 @@ test('the existing Ainomine approach retains its colliders while both lanterns a
  const {group,plan,stats,bell}=buildAinomine(root,features,surfaces,{},colliders,targets,()=>{});
  assert.deepEqual(targets,[bell.object]);assert.equal(stats.bell,true);
  assert.deepEqual(JSON.parse(JSON.stringify(stats)),stats);
- assert.ok(stats.triangles<4700&&stats.batches<=12);
+ assert.ok(stats.triangles<6600&&stats.batches<=12);
  assert.deepEqual(colliders,plan.solids);
  assert.equal(buildAinomine(root,features,surfaces,{},colliders,targets,()=>{}),null);
  assert.equal(targets.length,1);

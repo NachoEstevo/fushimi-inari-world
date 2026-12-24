@@ -37,3 +37,20 @@ test('each kind of stock fits its shelf and counter cups are drawn once collecte
  collectShopStock();assert.equal(shop().cup(0,.95,-.2,'#ffffff'),true);
  assert.ok(buildShopStock(new THREE.Group()).triangles>300);
 });
+
+test('counter gifts are modelled boxes that stay inside their own footprint',()=>{
+ const gift=style=>({x:0,y:.95,z:-.2,w:.3,h:.2,d:.19,tint:'#d9a441',style});
+ assert.equal(shop().gift(gift('box')),false,'a shop built alone keeps the simple box');
+ for(const style of ['box','paper','cloth','plain']){
+  collectShopStock();assert.equal(shop().gift(gift(style)),true);
+  const built=buildShopStock(new THREE.Group()),b=new THREE.Box3().setFromObject(built.group);
+  assert.ok(b.min.x>9.84&&b.max.x<10.16&&b.min.y>3.94&&b.max.y<4.22&&b.min.z>19.70&&b.max.z<19.92,style+JSON.stringify(b));
+  assert.ok(built.triangles<500,style+' '+built.triangles);
+ }
+});
+
+test('a front hangs one lamp per bay, and shops drawn at the origin hang none',()=>{
+ collectShopStock();shop().recess(6.4);merchantDisplay([0,0],[0,1],0).recess(6.4);
+ const {lamps}=buildShopStock(new THREE.Group());
+ assert.equal(lamps.length,2);for(const p of lamps)assert.ok(Math.abs(p[1]-5.2)<1e-6&&Math.abs(p[2]-19.58)<1e-6);
+});

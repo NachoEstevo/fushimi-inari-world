@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sampleShopLight} from './shop-light.mjs';
+import {shopLightVolume} from './shop-light-volume.mjs';
+
+const at=(...a)=>sampleShopLight(...a,[0,0,0,0]);
+
+test('the traced volume is small, complete and finite over the whole shop',()=>{
+ const [x,y,z]=shopLightVolume.size;
+ assert.equal(atob(shopLightVolume.data).length,x*y*z*12);assert.ok(shopLightVolume.data.length<40000);
+ for(let w=-1;w<4;w+=.5)for(let h=-1;h<4;h+=.25)for(let d=-2;d<1;d+=.25)for(const n of [[0,0,1],[0,1,0],[-1,0,0]])
+  for(const v of at(w,h,d,...n))assert.ok(Number.isFinite(v)&&v>=0&&v<2);
+});
+
+test('light falls off the way it does in a real shop',()=>{
+ // Daylight fades toward the back; lamps are warm and strongest on the shelves.
+ assert.ok(at(1.5,1.2,0,0,0,1)[3]>1.4*at(1.5,1.2,-.9,0,0,1)[3]);
+ const back=at(1.5,2,-.9,0,0,1);assert.ok(back[0]>back[1]&&back[1]>back[2]);
+ assert.ok(back[0]>at(.08,2,-.9,0,0,1)[0],'corners are darker');
+ // Just over a board sits in its own shade; the top of the bay is brighter.
+ assert.ok(at(1.5,2,-.9,0,0,1)[0]>at(1.5,1.83,-.9,0,0,1)[0]);
+ assert.ok(at(1.5,1,-.5,0,1,0)[0]>at(1.5,1,-.5,0,-1,0)[0],'the lamps hang overhead');
+});

@@ -650,6 +650,11 @@ try {
   // Staffed counters keep their lights on all day; every other lamp waits for dusk.
   const staffedLamps=(assembly.inventory.reception?.merchantEmitters??[]).map(position=>({position,gain:.85}));
   const eveningLamps=[...routeLighting.lamps,...(assembly.keihanUrasando.counterLights??[]).map(position=>({position,gain:.6}))];
+  // Open shops do too: their lamps hang behind the lintel, out of the daylight.
+  const shopLamps=(assembly.shopStock?.lamps??[]).map(position=>({position,gain:.7}));
+  // Votive candles burn at any hour.
+  shopLamps.push(...assembly.candleLamps.map(position=>({position,gain:.3})));
+  staffedLamps.push(...shopLamps);eveningLamps.push(...shopLamps);
   const lightLamps=()=>skyCover.setLamps($('light').value==='day'?staffedLamps:eveningLamps);
   telemetry.report('routeLighting',{...routeLighting.stats,field:skyCover.stats});
   const sunOffset=new THREE.Vector3();
