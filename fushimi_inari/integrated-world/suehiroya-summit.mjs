@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {appendOmamoriPouch,appendEmaTablet} from './heritage-goods.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 const CAFE='way/626313732',SHRINE='way/626313728';
 // Google Maps photo Jim Kim, April 2024, CIHM0ogKEICAgIDjgsv8Eg:
@@ -60,8 +61,8 @@ export function createSuehiroyaSummit({buildings,ground,walkHeight,materials={}}
  applySurface(plaster,'plaster');applySurface(timber,'timber');applySurface(dark,'timber');
  if(surfaces?.getMaps){plaster.color.set('#e1e0d8');timber.color.set('#f3eee4');}
  const roof=standard('Suehiro-ya weathered gray metal','#8b9390',null,.84);roof.roughnessMap=materials.copperRoofMat?.roughnessMap??materials.roofMat?.roughnessMap??null;roof.metalness=.16;roof.normalMap=materials.copperRoofMat?.normalMap??materials.roofMat?.normalMap??null;roof.normalScale.set(.12,.12);
- const glass=standard('Suehiro-ya inset opaque glass','#566962',null,.19);glass.envMapIntensity=.65;
- const skylight=standard('Suehiro-ya photographed roof skylights','#91b5ba',null,.20);skylight.envMapIntensity=.8;
+ const glass=standard('Suehiro-ya inset opaque glass','#566962',null,.19);glass.envMapIntensity=.65;markGlazing(glass);
+ const skylight=standard('Suehiro-ya photographed roof skylights','#91b5ba',null,.20);skylight.envMapIntensity=.8;markGlazing(skylight);
  const stone=standard('Suehiro-ya retained stone support','#a8a69b',materials.flagstoneMat??materials.stoneMat,.97);stone.map=materials.flagstoneMat?.map??null;stone.normalScale.set(.22,.22);
  const display=standard('Suehiro-ya neutral display goods','#d9cbb0',null,.98);
  const parts=staticParts(group);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {northCourtLowFrontEdges,northCourtTimberTexture} from './north-court-low-front.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 export const northCourtBuildingIds=['way/305214375','way/305214356','way/305214355'];
 // June 2012 north-close/north-buildings: timber row, pale upper glazing,
@@ -14,7 +15,7 @@ export function buildNorthCourtBuildings(root,features,surfaces,materials,collid
   const pale=new THREE.MeshStandardMaterial({color:'#c8cec1',roughness:.42,metalness:.06});
   const cream=new THREE.MeshStandardMaterial({color:'#d5cfb9',roughness:.95,side:THREE.DoubleSide});
   const awningGreen=new THREE.MeshStandardMaterial({color:'#28634c',roughness:.95});
-  const glazing=new THREE.MeshStandardMaterial({color:'#93a39d',roughness:.38,metalness:.10});
+  const glazing=markGlazing(new THREE.MeshStandardMaterial({color:'#93a39d',roughness:.38,metalness:.10}),'facade','North court upper glazing');
   // The observed roof is grey ceramic tile. Do not inherit the shrine's
   // brown bark/shingle map. A shared small tile map supplies round courses.
   const roof=new THREE.MeshStandardMaterial({color:'#c5cdcf',roughness:.80,side:THREE.DoubleSide});

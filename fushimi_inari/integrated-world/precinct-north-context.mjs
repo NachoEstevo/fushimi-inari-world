@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {clipConvex,polygonArea} from './entrance-area-surfaces-layout.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 export const precinctNorthContextIds=Object.freeze(['way/305214358']);
 const sourceUrls=['https://www.obayashi.co.jp/works/detail/work_1443.html','https://www.mokuei.co.jp/down/public017.pdf','https://www.kyoto-ga.jp/greenery/kyononiwa/2015/09/post_12.html'];
@@ -38,7 +39,7 @@ export function buildPrecinctNorthContext(root,features,surfaces,materials,colli
  const roofY=(x,z)=>eave(x,z)+distance(x,z)*.38;
  const group=new THREE.Group();group.name=name;group.userData.sourceFeature=office.id;
  const plaster=new THREE.MeshStandardMaterial({color:'#d2cbb7',roughness:.96}),timber=new THREE.MeshStandardMaterial({color:'#514431',roughness:.95}),roofMaterial=new THREE.MeshStandardMaterial({color:'#64675e',roughness:.94,side:THREE.DoubleSide}),stone=materials.stoneMat??new THREE.MeshStandardMaterial({color:'#827e74',roughness:1});
- const glazing=new THREE.MeshStandardMaterial({color:'#536561',roughness:.40,metalness:.08}),eaveRoof=new THREE.MeshStandardMaterial({color:'#5c584a',roughness:.94});
+ const glazing=markGlazing(new THREE.MeshStandardMaterial({color:'#536561',roughness:.40,metalness:.08}),'facade','Office garden glazing'),eaveRoof=new THREE.MeshStandardMaterial({color:'#5c584a',roughness:.94});
  const batches=new Map(),part=(geo,mat)=>{if(geo.index){const old=geo;geo=geo.toNonIndexed();old.dispose();}if(!batches.has(mat))batches.set(mat,[]);batches.get(mat).push(geo);};
  const box=(w,h,d,x,y,z,mat,yaw)=>part(new THREE.BoxGeometry(w,h,d).rotateY(yaw).translate(x,y,z),mat);
  const records=[],pendingColliders=[],openingSections=[],facadeRecords=[];

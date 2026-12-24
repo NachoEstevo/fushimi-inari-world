@@ -8,6 +8,8 @@ import {createSoftLightMotes} from './soft-light-motes.mjs';
 import {normalizeVisualLook} from './visual-look.mjs';
 import {compileSelectedVisuals} from './scoped-compilation.mjs';
 import {createAozoraFoliage} from './aozora-foliage.mjs';
+import {createArchitecturalGlass} from './architectural-glass.mjs';
+import {merchantPrintTexture,printBounds} from './keihan-merchant-print.mjs';
 
 // The caller owns renderer initialization, the render loop and time-of-day.
 export async function installWorldAppearance({scene,renderer,assembly,camera,hemi,sun,quality}) {
@@ -44,11 +46,18 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
   const shrineFinishes=new Map();
   if(shrineMaterials.vermilionMat)shrineFinishes.set(shrineMaterials.vermilionMat,'paint');
   if(shrineMaterials.blackNemakiMat)shrineFinishes.set(shrineMaterials.blackNemakiMat,'lacquer');
+  // Verdigris is a matte mineral crust. At .42 metalness it shone like foil.
+  if(shrineMaterials.copperRoofMat)shrineFinishes.set(shrineMaterials.copperRoofMat,'patina');
   const sourceFinishes=new Map([['MAT_Vermilion_ShuIro','paint'],['MAT_Black_Lacquer_Nemaki','lacquer'],['MAT_Blue_Hengaku_Plaque','plaque']]);
   // Only named, already-metallic plain finishes otherwise qualify outside the station.
   // Shared replacements retain sharing; unrelated mapped art keeps its finish.
   const replacements=new Map(),bindings=[];
   const foliage=createAozoraFoliage(assembly.legacy);
+  // Windows share one analytic sky mirror. The merchant sheet prints its panes
+  // beside signs and boards, so only those cells respond as glass.
+  const glass=createArchitecturalGlass(),glassSheets=new Map();
+  if(assembly.root)glassSheets.set(merchantPrintTexture(assembly.root),[['glass','glass'],['window','curtain'],['blinds','blinds']]
+    .map(([id,kind])=>({kind,box:printBounds(id)})));
   let foliageReady=false,removeSeasonListener=()=>{};
   function finish(original) {
     if(original?.userData?.worldShrineFinish||original?.userData?.worldMineralFinish)return original;
@@ -62,8 +71,10 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
       if(!replacements.has(original)){
         const material=original.clone();
         material.userData={...material.userData,worldShrineFinish:shrineKind};
-        material.metalness=0;
-        material.roughness=Math.max(original.roughness,shrineKind==='paint'?.68:shrineKind==='lacquer'?.42:.5);
+        // Losing metalness brightens the diffuse lobe; hold the roof's value.
+        if(shrineKind==='patina')material.color.multiplyScalar((1-original.metalness)/.92);
+        material.metalness=shrineKind==='patina'?.08:0;
+        material.roughness=Math.max(original.roughness,shrineKind==='paint'?.68:shrineKind==='patina'?.78:shrineKind==='lacquer'?.42:.5);
         if(material.isMeshPhysicalMaterial){
           // Painted timber uses one dielectric lobe, without a second coating graph.
         material.clearcoat=0;
@@ -95,6 +106,7 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
       bindings.push({object,original,next});object.material=next;
     }
     });
+    glass.applyTo(root,glassSheets);
     if(foliageReady)foliage.applyTo(root);
   }
   const motion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -105,12 +117,13 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
   const center=new THREE.Vector3(-302.4,31,-176);
   let look='natural',disposed=false,near=false;
   applyTo(scene);
-  const stats={look,nearStation:false,motes:motes.stats,petals:petals.count,reflectionError:null,prepared:false,localReflections:false,stationMaterials:materials?.stats??null,get foliage(){return foliage.stats;},get environment(){return sky.stats;}};
+  const stats={look,nearStation:false,motes:motes.stats,petals:petals.count,reflectionError:null,prepared:false,localReflections:false,stationMaterials:materials?.stats??null,glass:glass.stats,get foliage(){return foliage.stats;},get environment(){return sky.stats;}};
   const lighting=createWorldLookLighting({scene,hemi,sun});
   // Never per frame: the sky source changes only with time of day, look or the
   // look-tinted ground bounce. A failed refresh keeps the previous environment.
   function refreshEnvironment(){
     if(disposed)return;
+    glass.setAppearance({mode:timeOfDay,look});
     try{sky.update({mode:timeOfDay,look,ground:hemi.groundColor});}
     catch(error){sky.stats.error=String(error?.message??error);return;}
     const next=sky.texture;
@@ -172,6 +185,7 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
     assembly.temizuyaWetStone?.dispose();
     removeSeasonListener();
     foliage.dispose();
+    glass.dispose();
     for(const {object,original,next} of bindings)if(object.material===next)object.material=original;
     for(const material of replacements.values())material.dispose();
     scene.remove(practicals,petals);petalField.dispose();motes.dispose();

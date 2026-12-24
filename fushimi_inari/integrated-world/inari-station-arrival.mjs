@@ -7,6 +7,7 @@ import {createInariStationArrivalSpec,inariStationSurfaceHeight} from './inari-s
 import {subtractConvex} from './entrance-area-surfaces-layout.mjs';
 import {buildNaraConcourse,ticketCases} from './nara-concourse.mjs';
 import {buildInariPlatforms} from './inari-platform-decks.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 const NAME='JR Inari east arrival';
 const clamp=n=>Math.max(0,Math.min(1,Number.isFinite(n)?n:0));
@@ -34,7 +35,7 @@ export function buildInariStationArrival(root,materials,features,surfaces,option
   tactile:new THREE.MeshStandardMaterial({color:'#d7b544',roughness:.8}),
   seat:new THREE.MeshStandardMaterial({color:'#3e657b',roughness:.92}),
   interior:new THREE.MeshStandardMaterial({color:'#dfded0',roughness:.88,emissive:'#b8b6a2',emissiveIntensity:.13}),
-  glass:new THREE.MeshStandardMaterial({color:'#95b2b6',metalness:.05,roughness:.12,transparent:true,opacity:.15,side:THREE.DoubleSide,depthWrite:false}),
+  glass:markGlazing(new THREE.MeshStandardMaterial({color:'#95b2b6',metalness:.05,roughness:.12,transparent:true,opacity:.15,side:THREE.DoubleSide,depthWrite:false}),'clear','JR Inari clear glazing'),
   light:new THREE.MeshStandardMaterial({color:'#f8f4dd',emissive:'#fff2c7',emissiveIntensity:.75}),
   fascia:new THREE.MeshStandardMaterial({color:'#e9e7dd',roughness:.87}),
  };

@@ -190,8 +190,10 @@ function platformMap(){
 }
 
 export function platformMaterial(){
- return new THREE.MeshStandardMaterial({
+ const material=new THREE.MeshStandardMaterial({
   name:'JR Inari · twin platforms and overbridges',map:platformMap(),
   vertexColors:true,roughness:.8,side:THREE.DoubleSide
  });
+ material.userData.glassCells=[{kind:'glass',box:platformUV.glass}];
+ return material;
 }

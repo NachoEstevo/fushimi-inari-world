@@ -4,6 +4,7 @@ import {stoppedAtlas,stoppedUV} from './inari-stopped-art.mjs';
 import {addCarSides} from './inari-stopped-carbody.mjs';
 import {addEquipment} from './inari-stopped-equipment.mjs';
 import {addSaloon} from './inari-stopped-saloon.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 // One atlas for both animated leaves and all four cars. The single sheet of
 // clear glass transmits sunlight. A warm fill on the upholstery and
@@ -13,7 +14,7 @@ function materials(){
  const face={map,vertexColors:true,side:THREE.DoubleSide};
  const metal=new THREE.MeshStandardMaterial({...face,roughness:.39,metalness:.17});
  const upholstery=new THREE.MeshStandardMaterial({...face,roughness:.76,emissiveMap:map,emissive:'#675137'});
- const glazing=new THREE.MeshStandardMaterial({...face,roughness:.145,transparent:true,opacity:.18,depthWrite:false});
+ const glazing=markGlazing(new THREE.MeshStandardMaterial({...face,roughness:.145,transparent:true,opacity:.18,depthWrite:false}),'clear','JR 205 clear glazing');
  glazing.forceSinglePass=true;
  const destination=new THREE.MeshStandardMaterial({...face,emissiveMap:map,emissive:'#ffefda',emissiveIntensity:.2});
  destination.userData.label='普通  Local   奈良 Nara';

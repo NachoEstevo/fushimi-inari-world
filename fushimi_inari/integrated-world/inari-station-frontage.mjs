@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {merchantPrintTexture,merchantLitPrint} from './keihan-merchant-print.mjs';
 import {mioDisplays,mioReturn} from './inari-mio.mjs';
 import {inariStationRouteLayout} from './inari-station-route.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 export const inariStationFrontageId='way/795552041';
 // Observed businesses share the road-facing ground floor of mio表参道.
@@ -19,7 +20,7 @@ export function buildInariStationFrontage(root,features,surfaces,materials={},co
  const at=(u,v)=>[a[0]+t[0]*u+n[0]*v,a[2]+t[1]*u+n[1]*v],floor=layout.roadHeight(...at(length/2,.7));
  if(length<11.9||length>12.1)return {built:false,builtIds:[],reason:'registered frontage envelope changed'};
  const group=new THREE.Group();group.name=name;
- const tile=new THREE.MeshStandardMaterial({color:'#938278',roughness:.96}),whiteTile=new THREE.MeshStandardMaterial({color:'#c6c6bc',roughness:.95}),charcoal=new THREE.MeshStandardMaterial({color:'#373947',roughness:.85}),white=new THREE.MeshStandardMaterial({color:'#e0e3d9',roughness:.73}),glass=new THREE.MeshStandardMaterial({color:'#526868',roughness:.37,metalness:.18}),dark=new THREE.MeshStandardMaterial({color:'#363e3b',roughness:.97}),printed=new THREE.MeshStandardMaterial({map:merchantPrintTexture(root),vertexColors:true,roughness:.8,side:THREE.DoubleSide});
+ const tile=new THREE.MeshStandardMaterial({color:'#938278',roughness:.96}),whiteTile=new THREE.MeshStandardMaterial({color:'#c6c6bc',roughness:.95}),charcoal=new THREE.MeshStandardMaterial({color:'#373947',roughness:.85}),white=new THREE.MeshStandardMaterial({color:'#e0e3d9',roughness:.73}),glass=markGlazing(new THREE.MeshStandardMaterial({color:'#526868',roughness:.37,metalness:.18}),'facade','MIO and Daily storefront glazing'),dark=new THREE.MeshStandardMaterial({color:'#363e3b',roughness:.97}),printed=new THREE.MeshStandardMaterial({map:merchantPrintTexture(root),vertexColors:true,roughness:.8,side:THREE.DoubleSide});
  const luminous=merchantLitPrint(root);
  const setMode=mode=>{luminous.emissiveIntensity=mode==='night'?.46:.12;};
  setMode('day');

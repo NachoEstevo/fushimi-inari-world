@@ -7,6 +7,7 @@ import {oicyAlley} from './keihan-merchant-oicy.mjs';
 import {terraceRear} from './keihan-merchant-returns.mjs';
 import {foodFront,serviceCounter} from './keihan-merchant-food.mjs';
 import {stockFoodCase,stockGiftBoxes,paintKyozuanMenu,menuPrintU} from './keihan-case-stock.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 export const keihanFrontageIds=['way/305213552','way/305213538','way/305213554','way/305213533','way/305213560'];
 const definitions=[
@@ -78,7 +79,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
   timber:new THREE.MeshStandardMaterial({color:'#70503a',roughness:.85}),
   dark:new THREE.MeshStandardMaterial({color:'#272e2b',roughness:.87}),
   stone:new THREE.MeshStandardMaterial({color:'#8b8e86',roughness:.95}),
-  glass:new THREE.MeshStandardMaterial({color:'#b1cec7',roughness:.35,metalness:.08,transparent:true,opacity:.44,depthWrite:false}),
+  glass:markGlazing(new THREE.MeshStandardMaterial({color:'#b1cec7',roughness:.35,metalness:.08,transparent:true,opacity:.44,depthWrite:false}),'clear','Food counter case glass'),
   red:new THREE.MeshStandardMaterial({color:'#bd4834',roughness:.86}),
   food:new THREE.MeshStandardMaterial({color:'#fffefe',roughness:.89,vertexColors:true}),
   cloth:new THREE.MeshStandardMaterial({color:'#ffffff',map:merchantPrintTexture(root),roughness:1,vertexColors:true}),
