@@ -23,6 +23,8 @@ import {loadSenbonLight,illuminateSenbon} from './senbon-light-nodes.mjs';
 import {prepareTrainArrival} from './arrival-render-preparation.mjs';
 import {omitUnverifiedPrecinctProxy,omitUnmodeledShrineProxy} from './precinct-proxy-policy.mjs';
 import {attachCloudShade} from './cloud-shade.mjs';
+import {createSkyCover} from './sky-cover.mjs';
+import {SkyFillLight} from './sky-fill-light.mjs';
 import {compileAddedGroup,compileSelectedVisuals,createCompilationLightIndex} from './scoped-compilation.mjs';
 import {createSectorPreparation,createRenderPreparationQueue} from './sector-preparation.mjs';
 import {collectCheckpointVisuals} from './checkpoint-visuals.mjs';
@@ -179,7 +181,8 @@ try {
   const sky=installSky(scene,camera,terrain);
   const controls=new OrbitControls(camera,renderer.domElement);
   controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=3;controls.maxDistance=6000;
-  const hemi=new THREE.HemisphereLight(0xe9f1e3,0x61765f,1.6);scene.add(hemi);
+  const skyCover=createSkyCover();if(query.get('skyCover')!=='0')void skyCover.load();
+  const hemi=new SkyFillLight(0xe9f1e3,0x61765f,1.6,skyCover);scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xffebcd,2.3);sun.position.set(-800,1400,-600);scene.add(sun);
   await startupCheckpoint('createAudio');
   const audio=createAudio();
@@ -644,13 +647,14 @@ try {
     hangingEmitters:[...assembly.senbonEmitters,...assembly.teaHouses.emitters,...assembly.romonLamps.hanging,...assembly.gehaidenLamps,...assembly.naihaidenLamps,...assembly.hondenLamps],
     lanternMaterial:assembly.legacy.materials.lanternGlowMat,existingLights:assembly.legacy.lanternPointLights
   });
-  telemetry.report('routeLighting',routeLighting.stats);
+  skyCover.setLamps([...routeLighting.lamps,...(assembly.keihanUrasando.counterLights??[]).map(position=>({position,gain:.6}))]);
+  telemetry.report('routeLighting',{...routeLighting.stats,field:skyCover.stats});
   const sunOffset=new THREE.Vector3();
   $('light').onchange=()=>{
     const mode=$('light').value;
     const preset=LIGHT_PRESETS[mode]??LIGHT_PRESETS.day;
     sun.intensity=preset.sun;sun.color.set(preset.color);sunOffset.fromArray(preset.offset);
-    hemi.intensity=preset.fill;hemi.color.set(preset.sky);hemi.groundColor.set(preset.ground);
+    hemi.intensity=preset.fill;hemi.color.set(preset.sky);hemi.groundColor.set(preset.ground);hemi.setHorizon(preset.horizon,preset.offset);hemi.setShelter(preset.shelter,preset.lamps);sun.shadow.radius=preset.penumbra;
     sunShadows.invalidate();renderer.toneMappingExposure=preset.exposure;sky.setMode(mode);routeLighting.setMode(mode);viewingDistance.setTimeOfDay(mode);panorama.setMode(mode);
     eveningStreet.setMode(mode);
     assembly.omotesandoBollards?.setMode(mode);
@@ -1136,6 +1140,7 @@ try {
     addEventListener('pagehide',()=>showcase.dispose(),{once:true});
   }
 
+  if(allowFastTravel&&query.get('skyCoverBake')==='1')window.__skyCoverBake=(await import('./sky-cover-bake.mjs')).createSkyCoverBake({scene,ground:assembly.ground,segments:assembly.surfaces.segments});
   if(query.get('shadowAudit')==='1'){
     const {installShadowRouteAudit}=await import('./shadow-route-audit.mjs');
     shadowRouteAudit=installShadowRouteAudit({camera,assembly,settleDurationMs:liveFlowAudit?0:2000,

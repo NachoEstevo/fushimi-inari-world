@@ -48,7 +48,7 @@ export function lightPlatform(group,spec,maps,ramp){
       uv.set(platformUV(chart,p.getX(i),p.getY(i)-spec.platformFloor,p.getZ(i),spec),2*i);
     }
     g.setAttribute('uv1',new THREE.BufferAttribute(uv,2));
-    m.aoMap=maps.ao;
+    m.aoMap=maps.ao;m.userData.skyCoverBaked=true; // this field already sees the roof
     m.lightMap=maps.light;
     m.lightMapIntensity=chart==='wall'?4.3:chart==='ramp'?2.85:2.4;
   }
