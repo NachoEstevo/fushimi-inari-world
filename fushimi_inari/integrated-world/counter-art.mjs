@@ -31,7 +31,11 @@ const products={
  'beef-skewer':['Hot off the grill',skewer(false)],coffee:['Canned coffee',paths.coffee],
  'green-tea':['Bottled tea',bottle('#5d944e','M20 33Q17 26 29 24Q30 33 20 33Z')],
  water:['Still water',bottle('#58a8ca','M24 23Q15 34 24 34Q33 34 24 23Z')],
- citrus:['Sparkling citrus',bottle('#e9a334','M19 28h10a5 5 0 0 1-10 0m7-2a2 2 0 1 1 4 0a2 2 0 1 1-4 0')]
+ citrus:['Sparkling citrus',bottle('#e9a334','M19 28h10a5 5 0 0 1-10 0m7-2a2 2 0 1 1 4 0a2 2 0 1 1-4 0')],
+ hojicha:['Roasted green tea',bottle('#8a4a22','M20 33Q17 26 29 24Q30 33 20 33Z')],
+ sports:['Light and refreshing',bottle('#3f86c4','M26 22l-7 8h4l-2 6l8-9h-4Z')],
+ 'milk-tea':['Sweet black tea with milk',bottle('#b98458','M18 26h10v4q0 4-5 4t-5-4Zm10 1q4 0 3 3q-1 2-4 2')],
+ 'corn-soup':['Hot canned soup',`<path fill="#f0c23c" d="M15 9h18v31q-9 3-18 0Z"/><path fill="#fff3cf" d="M15 17h18v15H15Z"/><path fill="#e3a91f" d="M24 18q5 4 0 13q-5-9 0-13Z"/><path fill="#6d9440" d="M20 23q0 7 4 8q4-1 4-8q-3 2-4 6q-1-4-4-6Z"/><ellipse cx="24" cy="9" rx="9" ry="2.4" fill="#d9d6cc"/>`]
 };
 
 export function illustrateChoice(doc,button,item){

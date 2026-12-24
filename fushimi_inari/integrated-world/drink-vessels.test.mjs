@@ -131,3 +131,13 @@ test('lifting the tab uncovers the opening and bottle rims enclose a recessed dr
  }
  resources.dispose();
 });
+
+test('every drink has its own picture and description in the machine menu',async()=>{
+ const {illustrateChoice}=await import('./counter-art.mjs');
+ const element=()=>({children:[],setAttribute(){},append(...c){this.children.push(...c);}});
+ const details=DRINK_PRODUCTS.map(product=>{
+  const button=element();illustrateChoice({createElement:element},button,product);
+  assert.equal(button.className,'product',product.id);return button.children[0].innerHTML;
+ });
+ assert.equal(new Set(details).size,DRINK_PRODUCTS.length);
+});
