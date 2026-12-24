@@ -46,7 +46,7 @@ function fixture(){
 test('all twenty real late detail owners are admitted even when dormant, without changing their scene ownership',()=>{
  const f=fixture();assert.deepEqual(f.families.map(v=>v.detailGroups.length),[7,8,1,4]);
  let meshes=0;for(const owner of f.owners)owner.traverse(o=>{if(o.isMesh)meshes++;});
- assert.equal(meshes,173,'77 static leaves plus 96 hidden vessel leaves include the articulated caps and tabs of eight drinks');assert.equal(collectInstancePrewarmEntries(f.owners).length,0,'the former instance-only pass omitted every ordinary detail mesh');
+ assert.equal(meshes,201,'81 static leaves plus 120 hidden vessel leaves include the articulated caps and tabs of eight drinks');assert.equal(collectInstancePrewarmEntries(f.owners).length,0,'the former instance-only pass omitted every ordinary detail mesh');
  const existing=f.root.children[0],originalBounds=new THREE.Sphere(new THREE.Vector3(9000,0,0),1);
  const bounds=new Map([[existing,originalBounds]]);f.owners[0].visible=false;
  const before=f.owners.map(o=>({object:o,parent:o.parent,visible:o.visible,position:o.position.toArray(),rotation:o.quaternion.toArray(),scale:o.scale.toArray()}));
@@ -71,10 +71,10 @@ test('walking preparation compiles dormant late groups before their first activa
  for(let time=0;time<10&&compiledOwners.size<f.owners.length;time++){
   service.update(camera.position,time*100,{direction:new THREE.Vector3(1,0,0)});while(tasks.length)await tasks.shift()();
  }
- assert.equal(compiledOwners.size,20);assert.equal(compiledMeshes.size,77,'only the five added static batches join the walking pass; tray variants stay covered by zen.prepare');
+ assert.equal(compiledOwners.size,20);assert.equal(compiledMeshes.size,81,'only the nine added static batches join the walking pass; tray variants stay covered by zen.prepare');
  const trayRoots=f.families[0].machines.flatMap(machine=>machine.can.children),trayMeshes=[];
  for(const variant of trayRoots)variant.traverse(object=>{if(object.isMesh)trayMeshes.push(object);});
- assert.equal(trayMeshes.length,96,'every prebuilt tray vessel includes its existing, now articulated cap or tab');
+ assert.equal(trayMeshes.length,120,'every prebuilt tray vessel includes its existing, now articulated cap or tab');
  const hiddenTrays=new Set(trayMeshes);
  for(const owner of f.owners)owner.traverse(o=>{
   if(o.isMesh)assert.equal(compiledMeshes.has(o),!hiddenTrays.has(o),'each static detail is admitted and hidden trays stay separate');

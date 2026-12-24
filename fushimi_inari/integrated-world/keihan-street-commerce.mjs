@@ -162,6 +162,7 @@ export function installKeihanStreetCommerce(assembly){
   glaze:new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.28,map:texture}),
   print:new THREE.MeshStandardMaterial({map:texture,roughness:.65,emissive:'#b8d1c7',emissiveIntensity:.10}),
   drinkLabel:drinkResources.materials.drinkLabel,
+  drinkBacklit:drinkResources.materials.drinkBacklit,
  };
  const servingPalette={...palette,color:palette.color.clone()};
  servingPalette.color.map=texture;

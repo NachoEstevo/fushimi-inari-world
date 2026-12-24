@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import {printBounds} from './keihan-merchant-print.mjs';
 import {queuePoster,posterFallback} from './shop-posters.mjs';
+import {queueCup,queueStock} from './shop-stock.mjs';
 import {panelPrint} from './keihan-sign-layout.mjs';
+
+// Painted shelves that become modelled stock in the assembled world.
+const stockPrints=new Set(['bottles','shelf','kitchen']);
 
 // Metres, origin on the registered street edge. X is the pedestrian's right
 // facing the shop, +Z toward the street. Only project signs above head height.
@@ -38,6 +42,7 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
   for(let i=1;i<ring.length-1;i++){emit(0);emit(i);emit(i+1);}
  }
  function panel(x,y,z,w,h,id,tint='#ffffff',tilt=0){
+  if(stockPrints.has(id)&&bounds===printBounds&&queueStock(id==='bottles'?display.shelfStock:id,{c:[cx,cz],n:[nx,nz],floor},x,y,z,w,h))return true;
   const a=x-w/2,b=x+w/2,u=y-h/2,v=y+h/2;
   if(bounds===printBounds&&queuePoster(id,[[a,u,z+tilt],[b,u,z+tilt],[b,v,z-tilt],[a,v,z-tilt]].map(([x,y,z])=>[cx+nz*x+nx*z,floor+y,cz-nx*x+nz*z])))return;
   quad([a,u,z+tilt],[b,u,z+tilt],[b,v,z-tilt],[a,v,z-tilt],tint,posterFallback[id]??id);
@@ -100,7 +105,10 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
   g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));
   g.computeVertexNormals();return g;
  }
- return {quad,triangle,dishTop,panel,block,noren,blade,lantern,finish};
+ // Shops name what stands on their shelves; the default is a mixed bar.
+ const display={quad,triangle,dishTop,panel,block,noren,blade,lantern,finish,shelfStock:'mixed',
+  cup:(x,y,z,tint)=>queueCup({c:[cx,cz],n:[nx,nz],floor},x,y,z,tint)};
+ return display;
 }
 
 // A stock row uses the same shelf datum for supports, cartons and paper obi.

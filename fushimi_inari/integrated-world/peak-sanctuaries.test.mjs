@@ -85,7 +85,7 @@ for(const zone of ['summit','ninomine','sannomine']){
    assert.equal(map.image.texts.slice(0,6).join(''),zone==='sannomine'?'納神大菊白奉':'納神大木青奉');
    for(let i=0;i<flags.geometry.attributes.uv.count;i++)assert.ok(flags.geometry.attributes.uv.getX(i)>.781||flags.geometry.attributes.uv.getY(i)<.24);
   }
-  assert.ok(stats.worship+stats.approach<6000);
+  assert.ok(stats.worship+stats.approach<9600);
   const a=new THREE.Vector3(),b=a.clone(),c=a.clone();
   f.owner.traverse(o=>{
    if(!o.isMesh||!o.geometry.attributes.color||o.geometry.index)return;

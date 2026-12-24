@@ -1,3 +1,4 @@
+import {applyBottleGlass} from './bottle-glass.mjs';
 import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -154,7 +155,11 @@ function vesselParts(product,index,display=false){
    points=[...base,[radius,.141],[radius*.98,.149],[radius*.89,.157],[.022,.172],[.014,.180],[.014,.184]];
    labelBottom=product.id==='sports'?.058:water?.073:.022;labelHeight=product.id==='sports'?.081:water?.066:.121;
   }
-  put(new THREE.LatheGeometry(points.map(([r,y])=>new THREE.Vector2(r,y)),radial),'drinkBody',body);
+  const liquid=new THREE.LatheGeometry(points.map(([r,y])=>new THREE.Vector2(r,y)),radial);
+  // Height over fill level: the shading leaves an air gap below the cap.
+  const heights=liquid.attributes.position,fill=citrus?.100:.170;
+  for(let i=0;i<heights.count;i++)liquid.attributes.uv.setY(i,heights.getY(i)/fill);
+  put(liquid,'drinkLiquid',body);
   const capRadius=citrus?.013:.015,capHeight=citrus?.010:.015,capY=citrus?.117:.1915;
   put(capGeometry(capRadius,capHeight,capY,display?radial:16,!display),display?'drinkBody':'drinkCap',cap);
   if(!display)bottleMouth(put,water,citrus,radial);
@@ -195,6 +200,10 @@ function makeTemplate(product,index,materials,display=false){
 export function createDrinkVesselResources({document:doc=globalThis.document}={}){
  const atlas=createAtlas(doc),materials={
   drinkBody:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:0}),
+  // Same liquid twice: in the hand it only takes the scene's light, in a
+  // machine the panel behind the shelf also shines through it.
+  drinkLiquid:applyBottleGlass(new THREE.MeshStandardMaterial({name:'Drink in the hand',vertexColors:true,roughness:.38}),{glow:.04,diffuse:1.15}),
+  drinkBacklit:applyBottleGlass(new THREE.MeshStandardMaterial({name:'Drink on a lit shelf',vertexColors:true,roughness:.42}),{glow:.62,diffuse:.45}),
   drinkMetal:new THREE.MeshStandardMaterial({color:'#c7cbc7',vertexColors:true,roughness:.3,metalness:.72}),
   drinkLabel:new THREE.MeshStandardMaterial({map:atlas,roughness:.66}),
  };
@@ -220,7 +229,7 @@ export function createDrinkVesselResources({document:doc=globalThis.document}={}
   },
   append(batch,productId,{position=[0,0,0]}={}){
    const template=disposed?null:displayTemplates.get(productId);if(!template)return false;
-   for(const mesh of template.children){const key=mesh.name==='drinkBody'?'color':mesh.name==='drinkMetal'?'metal':'drinkLabel';batch.put(mesh.geometry.clone().translate(...position),key);}
+   for(const mesh of template.children){const key={drinkBody:'color',drinkMetal:'metal',drinkLiquid:'drinkBacklit'}[mesh.name]??'drinkLabel';batch.put(mesh.geometry.clone().translate(...position),key);}
    return true;
   },
   dispose(){if(disposed)return;disposed=true;for(const collection of [templates,displayTemplates]){for(const template of collection.values())template.traverse(o=>o.geometry?.dispose());collection.clear();}for(const material of Object.values(materials))material.dispose();atlas.dispose();}

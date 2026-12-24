@@ -60,7 +60,7 @@ test('four supported machines and three counter groups are batched without light
  assert.equal(r.built,true);assert.equal(r.machines.length,4);assert.equal(r.detailGroups.length,7);
  assert.equal(r.stats.collidersAdded,2);assert.equal(a.colliders.length,before+2);assert.equal(a.legacy.interactables.length,4);
  // Detailed bottle profiles and molded food add static triangles, not batches or lights.
- assert.ok(r.stats.triangles<56000,JSON.stringify(r.stats));assert.equal(r.stats.drawBatches,46,JSON.stringify(r.stats));
+ assert.ok(r.stats.triangles<56000,JSON.stringify(r.stats));assert.equal(r.stats.drawBatches,50,JSON.stringify(r.stats));
  let lights=0;r.group.traverse(o=>{if(o.isLight)lights++;if(o.isMesh)assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite));});assert.equal(lights,0);
  assert.equal(installKeihanStreetCommerce(a),r);assert.equal(a.legacy.interactables.length,4);assert.equal(a.colliders.length,before+2);
 });

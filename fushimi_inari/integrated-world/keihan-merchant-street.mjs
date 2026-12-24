@@ -199,6 +199,7 @@ export function streetShop(d,shop,w,h){
  }
  const back=['inari','screen'].includes(kind)?'lattice':['ramen','sushi','meal','ohana'].includes(kind)?'kitchen':
    ['mako','gou','ippachi','espresso','preserves','owl'].includes(kind)?'bottles':kind==='chopsticks'?'slats':'shelf';
+ d.shelfStock={owl:'tea',mako:'cafe',gou:'cafe',espresso:'cafe',ippachi:'sake',preserves:'jars'}[kind]??'mixed';
  shopRecess(d,w,trim,back,kind==='ramen'?'#c4a877':'#f4ddbe');
  if(kind==='owl')owlTea(d,w);
  else if(kind==='wedding')wedding(d,w,h);
@@ -233,8 +234,8 @@ export function shopRecess(d,w,trim,back,tint='#f4ddbe'){
  for(let i=0;i<bays;i++){
   const x=(i-(bays-1)/2)*bw;
   d.panel(x,1.29,-.95,bw,2.47,'board','#403328');
-  d.panel(x,1.398,-.91,bw-.23,1.60,back,tint);
-  if(back==='kitchen'||back==='bottles')d.block(x,1.467,-.823,bw-.157,.046,.188,trim,'board','rail');
+  const stocked=d.panel(x,1.398,-.91,bw-(back==='lattice'||back==='slats'?.23:.07),1.60,back,tint);
+  if(!stocked&&(back==='kitchen'||back==='bottles'))d.block(x,1.467,-.823,bw-.157,.046,.188,trim,'board','rail');
  }
  for(const s of [-1,1]){
   d.block(s*(w/2-.096),1.28,-.43,.19,2.43,1.02,trim,'wall','post');

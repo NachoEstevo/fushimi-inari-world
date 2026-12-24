@@ -36,7 +36,7 @@ test('the two dark Hommachi cabinets share only fixed hardware and their culling
  assert.equal(commerce.stats.collidersAdded,2);
  assert.equal(commerce.stats.pointLights,0);
  assert.equal(commerce.stats.textureAtlases,2);
- assert.ok(commerce.stats.drawBatches<=9);
+ assert.ok(commerce.stats.drawBatches<=10);
  assert.ok(commerce.stats.triangles<=15500,String(commerce.stats.triangles));
  let bytes=0;const offset=new Vector3();
  bank.traverseVisible(o=>{

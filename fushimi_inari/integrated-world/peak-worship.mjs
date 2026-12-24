@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {precinctPanels} from './precinct-timber-panels.mjs';
 import {prefersReducedMotion} from './walk-settings.mjs';
+import {offeringTable} from './shrine-offering-set.mjs';
 
 // A section is [height, radius, tint of the band above it]. Only exposed
 // bands are drawn, whether on a jar, the collar of a post or a tied tassel.
@@ -100,6 +101,7 @@ function offeringFurniture({face,box},{summit,w,d}){
   }
   turnedBands(face,x,-.107,[[.878,.076,0xb66836],[.901,.063,0xe6c08c],[.949,.132,0x923628],
    [.964,.132,0xffd984],[.968,.117,0xffeed5],[.979,.098,0xffffef],[1.045,.038,0xfff6df],[1.058,0]],10);
+  offeringTable(face,x,.8785,-.15,.52,.29,(s+1)/2+(summit?2:0));
  }
 }
 

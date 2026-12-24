@@ -15,6 +15,7 @@ function badge(d,x,y,z,r,tint){
 }
 
 function cup(d,x,y,z,tint){
+ if(d.cup(x,y,z,tint===green?'#8ea85a':tint)){d.panel(x,y+.106,z+.073,.058,.047,'owl');return;}
  const p=(i,k,h)=>[x+k*Math.sin(i*Math.PI/3),y+h,z+k*Math.cos(i*Math.PI/3)];
  for(let j=0;j<6;j++)d.quad(p(j,.051,0),p(j+1,.051,0),p(j+1,.078,.19),p(j,.078,.19),tint,'pearls',.72,1.12,tint,((j+2)%3)/3,((j+2)%3+1)/3);
  for(const j of [0,3])d.quad(...[0,1,2,3].map(i=>p(j+i,.079,.19)),bone);
@@ -97,7 +98,7 @@ export function wedding(d,w,h){
  d.block(w*.192,.432,-.398,w*.368,.74,.572,'#b26b4b','wall');
  d.block(w*.192,.848,-.374,w*.374,.101,.642,'#dba365','board');
  boxedStock(d,w*.192,.951,-.216,w*.336,8,[bone,pink,red,cream],'floral');
- d.panel(w*.148,1.792,-.838,.546,.699,'yomeiri');
+ d.panel(w*.148,1.792,-.728,.546,.699,'yomeiri');
  d.block(.384*w,1.471,-.105,.453,1.894,.058,'#f8e9cc','floral','post');
  for(let j=0;j<3;j++)d.panel(.384*w,1.947-j*.401,-.069,.38,.323,'foxPack');
 }

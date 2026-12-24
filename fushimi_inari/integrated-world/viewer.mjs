@@ -670,7 +670,7 @@ try {
     assembly.keihanStation?.setMode(mode);
     assembly.keihanCrossing?.setMode?.(mode);
     assembly.teaHouses.setMode(mode);
-    assembly.shopPosters?.setMode(mode);
+    assembly.shopPosters?.setMode(mode);assembly.shopStock?.setMode(mode);
     for(const water of waterControllers)water.setMode(mode);
   };$('light').onchange();
   const cityHorizon=await panorama.createHorizonPass({renderer,camera,ridge:sky.ridge});

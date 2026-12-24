@@ -71,7 +71,7 @@ test('sides fit the concrete pad, MIO has only a front panel, and no extra atlas
   }
  }
  assert.ok(bytes<470000,String(bytes));
- assert.equal(commerce.stats.drawBatches,16);
+ assert.equal(commerce.stats.drawBatches,18);
  assert.equal(commerce.stats.pointLights,0);
  assert.equal(commerce.stats.textureAtlases,2);
  assert.ok(commerce.stats.triangles<14500);

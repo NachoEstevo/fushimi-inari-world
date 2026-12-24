@@ -42,7 +42,7 @@ test('original product artwork occupies one shared bounded atlas and survives bo
 test('display copies can be batched without mutating or disposing reusable templates',()=>{
  const resources=createDrinkVesselResources({document:null}),held=resources.create('green-tea'),collected=[];
  assert.equal(resources.append({put:(geometry,key)=>collected.push({geometry,key})},'green-tea',{position:[2,3,4]}),true);
- assert.deepEqual(collected.map(p=>p.key),['color','drinkLabel']);
+ assert.deepEqual(collected.map(p=>p.key),['drinkBacklit','color','drinkLabel']);
  assert.notStrictEqual(collected[0].geometry,held.children[0].geometry);
  collected.forEach(p=>p.geometry.dispose());
  assert.equal(resources.append({put(){}},'unknown'),false);assert.ok(held.children[0].geometry.attributes.position.count>0);
@@ -100,7 +100,7 @@ test('opened bottles have a recessed mouth inside the existing body batch',()=>{
   for(let i=0;i<position.count;i++)if(color.getX(i)<.015&&color.getY(i)<.025&&color.getZ(i)<.02)mouth.push([position.getX(i),position.getY(i),position.getZ(i)]);
   assert.ok(mouth.length>=24,'opaque dark recess stops the open mouth showing scenery through the bottle');
   const top=id==='citrus'?.113:.184;assert.ok(mouth.every(([x,y,z])=>Math.abs(y-(top-.0015))<1e-7&&Math.hypot(x,z)<.013));
-  model.userData.setOpenProgress(1);assert.equal(model.getObjectByName('drinkCap').visible,false);assert.equal(model.children.length,3,'the recess does not add another draw leaf');
+  model.userData.setOpenProgress(1);assert.equal(model.getObjectByName('drinkCap').visible,false);assert.equal(model.children.length,4,'the recess does not add another draw leaf');
  }resources.dispose();
 });
 
