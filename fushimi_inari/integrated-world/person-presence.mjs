@@ -1,6 +1,9 @@
 import {MathUtils,Quaternion,Vector3} from 'three';
 
 const workspaces=new WeakMap();
+// The source clip hangs both arms with the palms facing forward. Turn each
+// hand in toward the thigh; a raised or offered hand undoes this first.
+const PALM_IN=1.15;
 const clamp=(n,r)=>Math.max(-r,Math.min(r,n));
 const preference=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 export const reducePersonMotion=()=>!!preference?.matches;
@@ -81,10 +84,10 @@ export function animateFace(face,time,seed,smile=0,reply=0){
 
 // Add only the joints animated on top of the mixer's own pose.
 export function bindPersonPresence(rig,model){
- for(const [name,source]of [['Torso','Torso'],['LowerArm.L','LowerArmL'],['LowerArm.R','LowerArmR'],['Fist.R','FistR'],['Fist.L','FistL']]){
+ for(const [name,source]of [['Torso','Torso'],['Hips','Hips'],['LowerArm.L','LowerArmL'],['LowerArm.R','LowerArmR'],['Fist.R','FistR'],['Fist.L','FistL']]){
   if(rig[name])continue;
   const bone=model.getObjectByName(source);
-  if(!bone?.isBone){if(name.startsWith('Fist'))continue;throw Error(`Person joint missing: ${source}`);}
+  if(!bone?.isBone){if(name.startsWith('Fist')||name==='Hips')continue;throw Error(`Person joint missing: ${source}`);}
   rig[name]={bone,rest:bone.quaternion.clone(),position:bone.position.clone(),scale:bone.scale.clone()};
  }
  // Cache elbow axes in the upper-arm frame so they follow each stride
@@ -94,7 +97,10 @@ export function bindPersonPresence(rig,model){
   const bone=rig['LowerArm.'+side].bone;
   const axis=new Vector3(1,0,0).applyQuaternion(model.getWorldQuaternion(new Quaternion()));
   axis.applyQuaternion(bone.parent.getWorldQuaternion(new Quaternion()).invert());
-  arms.push({bone,axis});
+  // The wrist hinges about the same line across the body.
+  const hand=rig['Fist.'+side]?.bone;
+  const hinge=hand&&new Vector3(1,0,0).applyQuaternion(model.getWorldQuaternion(new Quaternion())).applyQuaternion(bone.getWorldQuaternion(new Quaternion()).invert());
+  arms.push({bone,axis,hand,hinge});
  }
  workspaces.set(rig,{root:model.parent,face:bindFace(model),arms,axis:new Vector3(),world:new Quaternion(),parent:new Quaternion(),rotation:new Quaternion()});
  return rig;
@@ -208,7 +214,7 @@ export function posePersonPresence(rig,time,phase,movement,gaze,pitch=0,person,g
  rig.Head.bone.rotateX(pitch+.037*looking+(glance*.055+breath*.01)*free-(elder?.04:0));
  const w=workspaces.get(rig);
  if(!w)return;
- w.time=time;w.phase=phase;w.vendor=vendor;
+ w.time=time;w.phase=phase;w.vendor=vendor;w.palms=0;
  // A brief acknowledgement on approach, without stopping the walker
  // or breaking an observation or an exchange already in progress.
  const met=person?.attention??0;
@@ -219,18 +225,26 @@ export function posePersonPresence(rig,time,phase,movement,gaze,pitch=0,person,g
  animateFace(w.face,time,phase,w.hello);
  if(vendor){if(torsoTurn)rig.Torso.bone.rotateY(torsoTurn);return;}
  const tilt=stillness*(phase%2?1:-1);
+ w.palms=PALM_IN;
  rig.Torso.bone.rotateY(.042*tilt*(1-looking)*(1-attention)+torsoTurn);
  rig.Torso.bone.rotateZ(.024*tilt);
  for(let i=0;i<2;i++){
-  const {bone,axis}=w.arms[i];
+  const {bone,axis,hand,hinge}=w.arms[i];
+  let wrist=.07*stillness;
   let bend=((i===phase%2?.24:.065)+Math.sin(time*.87+phase+i*2)*.044)*stillness;
   // Relax the elbow on the backswing. The forearm trails the shoulder
   // slightly as weight changes sides.
   if(person?.steps&&movement>.01&&stillness){
-   const {stride,balance}=person.steps;
-   bend+=(.11+(elder?.071:0)+(i===0?-1:1)*(stride*.068+balance*.046))*movement;
+   const {stride,balance,trail}=person.steps,side=i===0?-1:1,late=side*(trail??stride);
+   bend+=(.17+(elder?.05:0)+late*.15+side*balance*.04)*movement;
+   // The hand drags behind the forearm, then flicks through at each end.
+   wrist+=MathUtils.clamp(late-side*stride,-.7,.7)*.32*movement;
   }
   bone.quaternion.premultiply(w.rotation.setFromAxisAngle(axis,-bend));
+  // A sketchbook keeps the hand it was fitted to.
+  if(!hand||person?.holdsBook&&i===0)continue;
+  hand.rotateY((i===0?1:-1)*PALM_IN);
+  if(wrist)hand.quaternion.premultiply(w.rotation.setFromAxisAngle(hinge,-wrist));
  }
 }
 
@@ -257,7 +271,7 @@ export function posePersonWave(rig,amount,progress){
  rotateJoint(w,upper,0,1,-.21*reach);
  rotateJoint(w,lower,1,0,-2.01*reach);
  rotateJoint(w,lower,0,1,Math.sin(progress*Math.PI*5)*.23*amount);
- rig['Fist.R']?.bone.rotateY(-1.51*reach);
+ rig['Fist.R']?.bone.rotateY((w.palms??0)*reach-1.51*reach);
 }
 
 // A conversational beat. The elbow stays beside the body and the palm
@@ -273,5 +287,5 @@ export function posePersonRemark(rig,amount,left=false){
  rotateJoint(w,upper,0,1,.046*sign*amount);
  rotateJoint(w,lower,1,0,-1.42*amount);
  rotateJoint(w,lower,0,0,-.41*sign*amount,1);
- rig[left?'Fist.L':'Fist.R']?.bone.rotateY(-sign*1.03*amount);
+ rig[left?'Fist.L':'Fist.R']?.bone.rotateY(-sign*(1.03+(w.palms??0))*amount);
 }

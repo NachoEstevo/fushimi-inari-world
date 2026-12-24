@@ -1,6 +1,6 @@
 import {MathUtils,PropertyBinding,Quaternion,Vector3} from 'three';
 import {gaitRadiansPerMeter} from './visitor-navigation.mjs';
-import {plantVisitorSteps} from './visitor-footwork.mjs';
+import {plantVisitorSteps,rollClearance,shoeRoll} from './visitor-footwork.mjs';
 const strides=new WeakMap();
 const names=['Body_1','UpperLeg.L','UpperLeg.R','LowerLeg.L','LowerLeg.R','UpperArm.L','UpperArm.R','Head','Foot.L','Foot.R'];
 
@@ -31,15 +31,15 @@ export function resetVisitorRig(rig){
 export function setVisitorStride(state,model,elder=false){
  // Set the swing once, after fitting the clothes. Keep the right wrist
  // clear of the bag at that hip and shorten both arcs under shoulder straps.
- let swing=elder?.102:.202,bag=false;
+ let swing=elder?.13:.25,bag=false;
  model.traverseVisible(o=>{
   if(!o.isMesh)return;
   if(o.material.name==='Satchel')bag=true;
-  if(o.material.name==='Camera')swing=.137;
-  if(o.material.name==='Backpack')swing=.164;
+  if(o.material.name==='Camera')swing=.17;
+  if(o.material.name==='Backpack')swing=.205;
  });
- if(model.userData.visitorRobe)swing=.107;
- model.userData.armSwing=[swing,bag?.103:swing];
+ if(model.userData.visitorRobe)swing=.13;
+ model.userData.armSwing=[swing,bag?.13:swing];
  if(elder){state.radiansPerMeter=8.3;state.speed*=.85;}
  if(!model.userData.visitorRobe)return;
  // The robe has a narrower hem. Shorten steps and reduce travel speed
@@ -74,16 +74,18 @@ export function poseVisitorGait(rig,phase,weight,cadence=gaitRadiansPerMeter,ste
  const sway=steps?.balance??Math.sin(phase),stride=steps?.stride??Math.cos(phase);
  body.position.x+=sway*.028*load;
  body.position.z+=(rig['Foot.L'].position.z-legs[0].hip.position.z+.034*weight-body.position.z)*load;
- const extension=(thigh+shin-.02)**2;
+ // A supporting knee stays soft but nearly straight. Even 2 cm of slack
+ // here folds it by twenty degrees and reads as a crouch.
+ const extension=(thigh+shin-.0075)**2;
  let height=Infinity;
  for(let i=0;i<2;i++){
   const {hip,foot}=legs[i];
   if(!steps){
    const swing=i===0?t>=1:t<1;
-   const u=(t%1)*Math.PI,lift=swing?Math.sin(u)**2:0;
+   const u=(t%1)*Math.PI,lift=swing?Math.sin(u)**2:0,roll=swing?shoeRoll(t%1)*weight:0;
    foot.position.z+=(swing?-Math.cos(u):support)*reach*weight;
-   foot.position.y+=.125*lift*weight;
-   if(swing)foot.quaternion.premultiply(rotation.setFromAxisAngle(lateralAxis,.23*lift*Math.cos(u)*weight));
+   foot.position.y+=.085*lift*weight+rollClearance(roll)/model.scale.y;
+   if(swing)foot.quaternion.premultiply(rotation.setFromAxisAngle(lateralAxis,roll));
   }
   const forward=foot.position.z-body.position.z-hip.position.z;
   const side=foot.position.x-body.position.x-hip.position.x;
@@ -91,7 +93,12 @@ export function poseVisitorGait(rig,phase,weight,cadence=gaitRadiansPerMeter,ste
  }
  body.position.y+=(height-body.position.y)*load;
  if(rig.Torso){
-  const twist=stride*.083*weight,lean=-.022*sway*load;
+  // The pelvis follows the leading leg and drops on the unsupported side.
+  // The rib cage undoes both and turns the other way with the arms.
+  const pelvis=-stride*.075*weight,drop=.038*sway*weight;
+  if(rig.Hips){rig.Hips.bone.rotateY(pelvis);rig.Hips.bone.rotateZ(drop);}
+  const twist=stride*.105*weight,lean=-.022*sway*load;
+  if(rig.Hips){rig.Torso.bone.rotateZ(-drop);rig.Torso.bone.rotateY(-pelvis);}
   rig.Torso.bone.rotateX(.068*weight);rig.Head.bone.rotateX(-.02*weight);
   rig.Torso.bone.rotateY(twist);rig.Torso.bone.rotateZ(lean);
   // Keep the eyes nearly level as weight transfers onto the other foot.
@@ -111,7 +118,8 @@ export function poseVisitorGait(rig,phase,weight,cadence=gaitRadiansPerMeter,ste
   knee.quaternion.slerp(rotation.setFromAxisAngle(lateralAxis,flex),solve);
   const arc=model.userData.armSwing?.[i]??.155;
   // The wrist reaches the end of its arc just after the leading heel.
-  const swing=stride+sway*.13;
-  arm.quaternion.premultiply(rotation.setFromAxisAngle(lateral,(i===0?1:-1)*arc*swing*weight));
+  const swing=(i===0?-1:1)*(stride+sway*.13);
+  // Arms travel farther ahead of the body than behind it.
+  arm.quaternion.premultiply(rotation.setFromAxisAngle(lateral,-arc*(swing+.2*swing*swing)*weight));
  }
 }

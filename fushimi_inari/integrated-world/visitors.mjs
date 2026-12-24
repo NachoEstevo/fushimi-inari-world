@@ -1,6 +1,7 @@
 import {installVisitorContacts} from './visitor-contacts.mjs';
 import {planNotebookJourney} from './visitor-journey.mjs';
 import {bindNotebook} from './visitor-notebook.mjs';
+import {bindIdleHands} from './visitor-idle-hands.mjs';
 import {dressVisitor,visitorFiles,visitorTemplate} from './visitor-wardrobe.mjs';
 import {bindVisitorRig,resetVisitorRig,captureVisitorPose,poseWalkingVisitor,setVisitorStride} from './visitor-rig.mjs?v=82';
 import * as THREE from 'three';
@@ -80,6 +81,7 @@ export function installVisitors(assembly){
   p.mixer.update(0);
   p.bones=bindPersonPresence(bindVisitorRig(model),model);
   if(p.notebook)p.showBook=bindNotebook(p,model,wardrobe);
+  else p.restHands=bindIdleHands(p,model,height*scale);
  }).catch(error=>console.warn('Visitor asset unavailable',error))));
  for(const p of people)p.blockers=people.filter(q=>q!==p).map(q=>q.state);
  const contacts=installVisitorContacts(assembly.root);
@@ -111,6 +113,7 @@ export function installVisitors(assembly){
    observePasserby(p,eye,animationDt,greeting);
    posePersonGreeting(p.bones,greeting,p.interaction.gesture);
    p.showBook?.(animationDt,greeting,d);
+   p.restHands?.(animationDt,greeting,d);
   }
   contacts.update(camera,time,people);
  },count:people.length,people,routes,ready,contactMesh:contacts.mesh,dispose(){

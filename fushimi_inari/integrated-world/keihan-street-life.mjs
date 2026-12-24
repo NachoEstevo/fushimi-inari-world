@@ -1,3 +1,4 @@
+import {bindIdleHands} from './visitor-idle-hands.mjs';
 import {teaSeller,visibleAtTeaCounter} from './visitor-hommachi.mjs';
 import {fitCounterPose} from './visitor-counter.mjs';
 import {visitorContacts} from './visitor-contacts.mjs';
@@ -253,6 +254,7 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
     const idle=asset.animations.find(a=>/idle/i.test(a.name))??asset.animations[0];
     if(idle){const action=p.mixer.clipAction(idle);action.play();action.time=p.index*.63%idle.duration;action.timeScale=.85+(p.index%3)*.05;}
     p.mixer.update(0);p.bones=bindStreetPersonRig(model);p.model=model;stats.loadedModels++;
+    if(!p.vendor)p.restHands=bindIdleHands(p,model,height*scale);
     if(p.vendor)fitCounterPose(p,assembly.keihanStreetContext?.inaKiosk?.height);
     if(p.state.kind==='yatai')p.cook=bindYataiCook(p,assembly.root.getObjectByName('Yatai · turner'));
    }catch(error){stats.loadErrors++;p.root.visible=false;p.mixer=null;console.warn('Street visitor unavailable',error);}
@@ -289,6 +291,7 @@ export function installKeihanStreetLife(assembly,{loadAsset,plan,onStats}={}){
     observePasserby(p,eye,animationDt,greeting);
     posePersonGreeting(p.bones,greeting,p.interaction.gesture);
     p.foldHands?.(d,animationDt,greeting);
+    p.restHands?.(animationDt,greeting,d);
     if(p.serving&&!p.serving(animationDt))p.serving=null;
     p.restHand?.(d,animationDt,greeting);
     p.cook?.pose(animationDt,d,greeting);

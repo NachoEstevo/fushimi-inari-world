@@ -34,7 +34,7 @@ function startSteps(person){
   return foot;
  });
  return {feet,scale,x:state.x,z:state.z,yaw:state.yaw,side:person.index%2,active:false,
-  rotation:new Quaternion(),from:{},to:{},balance:0,stride:0,pelvis:.48,grade:0};
+  rotation:new Quaternion(),from:{},to:{},balance:0,stride:0,trail:null,pelvis:.72,grade:0};
 }
 
 // A supporting ankle keeps its world position and heading. Release one
@@ -53,7 +53,8 @@ function chooseStep(steps,person,travel,turn,reach){
   const lead=(pose.x-state.x)*Math.sin(yaw)+(pose.z-state.z)*Math.cos(yaw)-planted.z;
   steps.length=clamp(reach+lead+travel,reach*.55,reach*2);
   advance=reach+steps.length-travel;
-  steps.height=.068*(person.elder ? .81 : 1)*Math.min(1,.38+.62*steps.length/(reach*2));
+  steps.height=.05*(person.elder ? .81 : 1)*Math.min(1,.38+.62*steps.length/(reach*2));
+  steps.roll=(person.elder ? .62 : 1)*Math.min(1,steps.length/(reach*2));
  }else{
   yaw+=clamp(turn*.22,-.56,.56);
   const direction=Math.abs(turn)>.04?Math.sign(turn):0;
@@ -76,7 +77,7 @@ function chooseStep(steps,person,travel,turn,reach){
   const planted=feet[1-steps.side].pose;
   yaw=steps.side===0?Math.max(yaw,planted.yaw-.13):Math.min(yaw,planted.yaw+.13);
   steps.length=direction ? .18 : .245;
-  steps.height=.037;
+  steps.height=.037;steps.roll=0;
  }
  const foot=feet[steps.side];
  Object.assign(steps.from,foot.pose);
@@ -84,11 +85,24 @@ function chooseStep(steps,person,travel,turn,reach){
  steps.active=true;steps.moving=moving;steps.progress=0;
 }
 
-function moveShoe(pose,a,b,t,height,tilt){
+// A walking shoe peels off from the heel, swings nearly level and reaches
+// for the ground heel first. Positive angles point the toe down.
+export const TOE=.155,HEEL=.055;
+export function shoeRoll(t){
+ const push=smoothstep(t,0,.19)*(1-smoothstep(t,.19,.58));
+ const strike=smoothstep(t,.52,.84)*(1-smoothstep(t,.88,1));
+ return .52*push-.27*strike;
+}
+// Height of the ankle that keeps whichever end is lower off the paving.
+export const rollClearance=roll=>roll>0?TOE*Math.sin(roll):-HEEL*Math.sin(roll);
+
+function moveShoe(pose,a,b,t,height,tilt,roll){
  const u=smoothstep(t,0,1),wave=Math.sin(t*Math.PI),lift=wave*wave;
  pose.x=lerp(a.x,b.x,u);pose.z=lerp(a.z,b.z,u);pose.y=lerp(a.y,b.y,u)+height*lift;
  pose.yaw=lerp(a.yaw,b.yaw,u);pose.roll=lerp(a.roll,b.roll,u);
- pose.pitch=lerp(a.pitch,b.pitch,u)+tilt*lift*Math.cos(t*Math.PI);
+ const turn=tilt*lift*Math.cos(t*Math.PI)+roll;
+ pose.pitch=lerp(a.pitch,b.pitch,u)+turn;
+ if(roll)pose.y+=rollClearance(roll);
  // A greeting can interrupt the swing. Interpolate the paving itself
  // even when the starting pose is above it.
  pose.floor=lerp(a.floor,b.floor,u);pose.grade=lerp(a.grade,b.grade,u);
@@ -104,12 +118,14 @@ export function plantVisitorSteps(person,dt,reach){
  if(steps.active){
   const pose=steps.feet[steps.side].pose,a=steps.from,b=steps.to;
   const t=steps.progress=Math.min(1,steps.progress+(steps.moving?travel:dt)/steps.length);
-  const wave=moveShoe(pose,a,b,t,steps.height,steps.moving ? .235 : .08);
+  // An older walker keeps the foot flatter.
+  const roll=steps.moving?shoeRoll(t)*steps.roll:0;
+  const wave=moveShoe(pose,a,b,t,steps.height,steps.moving ? 0 : .08,roll);
   lateral=(steps.side===0?-1:1)*wave;
   if(t>=1){steps.active=false;steps.side=1-steps.side;}
  }
  const sin=Math.sin(state.yaw),cos=Math.cos(state.yaw);
- steps.pelvis=MathUtils.damp(steps.pelvis,steps.active||travel>0||Math.abs(turn)>.01?1:.48,13,dt);
+ steps.pelvis=MathUtils.damp(steps.pelvis,steps.active||travel>0||Math.abs(turn)>.01?1:.72,13,dt);
  steps.grade=MathUtils.damp(steps.grade,steps.to.pitch??0,7,dt);
  steps.stride=0;
  for(let i=0;i<2;i++){
@@ -123,5 +139,7 @@ export function plantVisitorSteps(person,dt,reach){
  }
  steps.stride=clamp(steps.stride,-1,1);
  steps.balance=MathUtils.damp(steps.balance,lateral,14,dt);
+ // Forearms and hands are carried by the shoulder and arrive a little late.
+ steps.trail=MathUtils.damp(steps.trail??steps.stride,steps.stride,7.5,dt);
  return steps;
 }

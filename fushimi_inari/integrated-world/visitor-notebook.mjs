@@ -69,6 +69,7 @@ export function bindNotebook(person,model,owned){
  if(!pack)return;
  const rig=person.bones,hand=rig['Fist.L']?.bone;
  if(!hand||!pack.skeleton.bones.includes(hand))return;
+ person.holdsBook=true;
  owned.add(addSketchbook(pack,hand));
  // Fit the carrying pose once. Keep the cover facing out at waist height
  // and let the arm follow the normal small swing of the walker's jacket.
