@@ -58,7 +58,7 @@ import {installStaticColorCull} from './static-color-cull.mjs';
 import {collectInstancePrewarmEntries} from './instance-prewarm-entries.mjs';
 import {installWelcomeScreen} from './welcome-screen.mjs?v=welcome-hud-1';
 import {createTrainArrivalExperience,startTrainArrivalAfterWelcome} from './train-arrival-experience.mjs?v=usability-9';
-import {installTrainPassengers} from './train-passengers.mjs';
+import {JR_PASSENGERS,installTrainPassengers} from './train-passengers.mjs';
 import {installStreetFacadeDetail} from './street-facade-detail.mjs';
 import {buildStationApproachRoutes,joinKeihanSummitLoop} from './station-approach-routes.mjs?v=complete-route-1';
 import {buildStationApproachSurfaceFixes} from './station-approach-surface-fixes.mjs?v=recorded-immersion-5';
@@ -400,7 +400,7 @@ try {
     routes.add(new Option('Keihan → Hommachi shops','hommachi'),routes.querySelector('option[value="jr"]'));
   }
   let activeRoute=[],routeLine=null,routeRequest=0,walking=false,routeProgress=0,travelled=0,lastTime=performance.now();
-  let arrival=null,arrivalUI=null,zen=null,trainPassengers=null;
+  let arrival=null,arrivalUI=null,zen=null,trainPassengers=null,jrPassengers=null;
   function interruptArrival(){
     zen?.cancelActivity();
     // If the requested destination is unavailable, remain on a safe platform.
@@ -670,6 +670,7 @@ try {
     assembly.keihanStation?.setMode(mode);
     assembly.keihanCrossing?.setMode?.(mode);
     assembly.teaHouses.setMode(mode);
+    assembly.shopPosters?.setMode(mode);
     for(const water of waterControllers)water.setMode(mode);
   };$('light').onchange();
   const cityHorizon=await panorama.createHorizonPass({renderer,camera,ridge:sky.ridge});
@@ -968,7 +969,7 @@ try {
   // Bind food interactions after synchronous vendor roots exist; models load asynchronously.
   const streetLife=installKeihanStreetLife(assembly,{onStats:telemetry.enabled?stats=>telemetry.report('streetLife',stats):undefined});
   for(const {x,y,z,yaw,kind}of streetLife.plan.vendors){
-    const lamp={position:[x+.4*Math.sin(yaw),y+2.3,z+.4*Math.cos(yaw)],gain:kind==='otani'?.95:.5};
+    const lamp={position:[x+.4*Math.sin(yaw),y+2.3,z+.4*Math.cos(yaw)],gain:kind==='otani'?.95:kind==='grill'?.9:.5};
     staffedLamps.push(lamp);eveningLamps.push(lamp);
   }
   skyCover.setLamps([]);lightLamps();
@@ -995,6 +996,8 @@ try {
       const option=document.createElement('option');option.value=anchor.id;option.textContent=anchor.label;
       $('place').append(option);$('checkpoint-select').append(option.cloneNode(true));
     };
+    // Lets a review stand anywhere, and measure what it sees. Audit URLs only.
+    if(query.get('audit')==='1')window.__review={THREE,scene,camera,registerReview,ground:assembly.surfaces.height,root:assembly.root,assembly};
     const platform=zen.returning.plan?.platform;
     if(platform){
       registerReview({id:'audit_return_door',label:'Review · Return train',checkpoint:zen.returning.interactionRoot.position.toArray(),target:platform.target,lookAt:platform.target});
@@ -1049,7 +1052,7 @@ try {
     }
     return pondKeyState.key;
   }
-  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();trainPassengers?.dispose();jrGates?.dispose();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
+  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();trainPassengers?.dispose();jrPassengers?.dispose();jrGates?.dispose();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
   telemetry.report('inventory',assembly.inventory);
   loadingStage('Preparing materials for the arrival…',6);
   await textureStreaming.prepare(scene,new THREE.Vector3().fromArray(assembly.keihanStation?.spec.arrival.interiorPose.position??[-355,32,-100]));
@@ -1109,6 +1112,7 @@ try {
     // The train waits behind the welcome sheet so its sound and motion start together.
     startTrainArrivalAfterWelcome({welcome,experience:arrival,reducedMotion:()=>arrivalUI.reducedMotion,onGesture:()=>{audio.setEnabled(welcome.withSound);menu.syncSound();}});
     if(isKeihan){trainPassengers=installTrainPassengers({station:arrivalStation,root:assembly.root});trainPassengers.ready.then(stats=>{document.body.dataset.trainPassengers=JSON.stringify(stats);});}
+    if(isKeihan&&assembly.inariStation?.trainGroup)jrPassengers=installTrainPassengers({station:assembly.inariStation,root:assembly.root,riders:JR_PASSENGERS,line:'JR',range:45});
     document.body.dataset.startLocation=isKeihan?'Keihan Fushimi-Inari train arrival · Platform 2':'JR Inari fallback · Platform 2';
   }else{
     document.body.dataset.startLocation=startAtOmotesando()?'Omotesando fallback: station unavailable':'Romon fallback: crossing unavailable';
@@ -1242,7 +1246,7 @@ try {
     const gateSource=jrGates&&Math.abs(camera.position.x-jrGates.center[0])<16&&Math.abs(camera.position.z-jrGates.center[2])<16?jrGates:assembly.keihanStation?.spec.gate;
     peopleFrameState.light=$('light').value;
     peopleFrameState.blocked=document.hidden||menu.active||photo.active||journal.active||zen.vending.active||!!arrival?.active||renderPreparation.blocksRendering||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open');
-    sunShafts.setReducedMotion(reducedMotion);sunShafts.update(camera,time/1000);sky.update();flashlight.update();trainPassengers?.update(camera,dt);visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000,peopleFrameState.blocked,$('light').value);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
+    sunShafts.setReducedMotion(reducedMotion);sunShafts.update(camera,time/1000);sky.update();flashlight.update();trainPassengers?.update(camera,dt);jrPassengers?.update(camera,dt);visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000,peopleFrameState.blocked,$('light').value);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
     cloudShade.update(time/1000,$('light').value);
     if(!showcase?.active&&!arrival?.active&&!renderPreparation.busy&&!(sectorPreparation.busy||qualityPending>0)&&!document.body.classList.contains('welcome-open'))assembly.deferredBuildings.update(camera.position);
     if(!arrival?.active&&!document.body.classList.contains('welcome-open'))textureStreaming.update(camera.position,dt);

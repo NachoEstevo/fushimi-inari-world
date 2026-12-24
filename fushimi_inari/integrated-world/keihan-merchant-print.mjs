@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 import {counterCells,paintCounter,paintShelves} from './counter-print.mjs';
 import {approachCells,bridgeCells,paintApproach} from './keihan-merchant-approach-print.mjs';
@@ -227,5 +228,7 @@ export function merchantPrintTexture(root){
  if(c)paint(c);
  const map=c?new THREE.CanvasTexture(canvas):new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);
  map.name='Keihan and Urasando shop signs and woven stock';map.colorSpace=THREE.SRGBColorSpace;
- map.anisotropy=4;map.needsUpdate=true;atlases.set(root,map);return map;
+ map.anisotropy=4;map.needsUpdate=true;atlases.set(root,map);
+ // The largest sheet: 3072 px in High.
+ return c?sharpPrint(map,paint,2):map;
 }

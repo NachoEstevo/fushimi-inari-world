@@ -14,6 +14,20 @@ const regions={
 export const naraUV=Object.fromEntries(Object.entries(regions).map(([k,[x,y,w,h]])=>
  [k,[(x+2)/W,1-(y+h-2)/H,(x+w-2)/W,1-(y+2)/H]]));
 
+// Window openings per printed side, in atlas pixels from the cell's left edge.
+// The metal around them keeps the print; the panes themselves are real glass.
+export const NARA_WINDOWS={top:60,bottom:193,height:320,
+ bay:{width:396,holes:[[19,377]]},short:{width:216,holes:[[19,197]]},
+ door:{width:180,holes:[[21,79],[101,159]]},crew:{width:224,holes:[[12,75],[109,185]]}};
+for(const [key,cell]of Object.entries(NARA_WINDOWS)){
+ if(!cell.holes)continue;
+ const [x,y]=regions[key],{top,bottom,height}=NARA_WINDOWS;
+ const cut=(name,l,r,t,b)=>{naraUV[key+name]=[(x+l+1)/W,1-(y+b-1)/H,(x+r-1)/W,1-(y+t+1)/H];};
+ cut('High',1,cell.width-1,1,top);cut('Low',1,cell.width-1,bottom,height-1);
+ const posts=[1,...cell.holes.flat(),cell.width-1];
+ for(let i=0;i<posts.length;i+=2)cut('Post'+i/2,posts[i],posts[i+1],top,bottom);
+}
+
 function fill(c,t,x,y,w,h,r=0){
  c.fillStyle=t;
  if(!r)c.fillRect(x,y,w,h);

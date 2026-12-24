@@ -68,16 +68,20 @@ export function inariStationRouteLayout(features,surfaces,spec=createInariStatio
   const start=pathOffset(segment.a,segment.b,adjacent(surfaces.segments[index-1],'b')),end=pathOffset(segment.a,segment.b,adjacent(surfaces.segments[index+1],'a'),true),at=(p,n,side)=>[Math.fround(p[0]+n[0]*side*segment.width/2),Math.fround(p[2]+n[1]*side*segment.width/2)];
   return ccw([at(segment.a,start,-1),at(segment.b,end,-1),at(segment.b,end,1),at(segment.a,start,1)]);
  });
- let connectors=[ccw([[-3.2,-.9],[-2.98,-.9],[-2.98,.9],[-3.2,.9]].map(p=>streetAt(...p)))];
+ let connectors=[ccw([[-3.2,south],[-2.6,south],[-2.6,north],[-3.2,north]].map(p=>streetAt(...p)))];
  for(const road of roadTops)connectors=connectors.flatMap(p=>clipConvex(p,road).length?subtractConvex(p,road):[p]);
  for(const [i,p]of connectors.entries())portions.push({id:'crossing-mouth-'+i,polygon:p,height:roadHeight});
+ // The street sampler stops a few centimetres inside its drawn edge. Let the
+ // visitor step from the road to the pavement along the whole frontage.
+ const curb=ccw([[-3.25,south],[-2.5,south],[-2.5,north],[-3.25,north]].map(p=>streetAt(...p)));
  const surfaceHeight=(x,z)=>{for(const p of portions)if(inside(x,z,p.polygon))return p.height(x,z);return null;};
+ const curbHeight=(x,z)=>inside(x,z,curb)&&roadTops.some(p=>inside(x,z,p))?roadHeight(x,z):null;
  const sidewalkU=-3.6,sideAtExit=toStreet(...stepEnd)[1];
  const routeXZ=[local(0,0),local(.60,0),local(.61,0),local(.91,0),local(1.21,0),local(1.51,0),streetAt(sidewalkU,sideAtExit),streetAt(sidewalkU,0),arrival.center];
  const routePoints=routeXZ.map(([x,z])=>[x,surfaceHeight(x,z)??surfaces.height(x,z),z]);
  const approach=features.paths.find(p=>p.id===arrival.approachId),approachPoints=[...approach.points].reverse();
  for(const p of approachPoints.slice(1,2))routePoints.push([p[0],surfaces.height(p[0],p[2]),p[2]]);
- return {spec,arrival,portions,local,relative,roadHeight,surfaceHeight,routePoints,stair:{count,rise:stepRise,run:stepRun},ramp:{slope:rampSlope,run:9.3,width:1.2},sidewalk:{width:1.4,south,north},streetAt,rect,roadTops};
+ return {spec,arrival,portions,curbHeight,local,relative,roadHeight,surfaceHeight,routePoints,stair:{count,rise:stepRise,run:stepRun},ramp:{slope:rampSlope,run:9.3,width:1.2},sidewalk:{width:1.4,south,north},streetAt,rect,roadTops};
 }
 
 export function buildInariStationRoute(root,features,surfaces,streetFinish,colliders=[],spec=createInariStationArrivalSpec(features,surfaces)){
@@ -144,7 +148,7 @@ export function buildInariStationRoute(root,features,surfaces,streetFinish,colli
  for(const triangle of topTriangles){const xs=triangle.map(p=>p[0]),zs=triangle.map(p=>p[2]);for(let x=Math.floor(Math.min(...xs)/cellSize);x<=Math.floor(Math.max(...xs)/cellSize);x++)for(let z=Math.floor(Math.min(...zs)/cellSize);z<=Math.floor(Math.max(...zs)/cellSize);z++){const key=x+','+z;if(!cells.has(key))cells.set(key,[]);cells.get(key).push(triangle);}}
  const surfaceHeight=(x,z)=>{
   for(const [a,b,c]of cells.get(Math.floor(x/cellSize)+','+Math.floor(z/cellSize))??[]){const den=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]);if(Math.abs(den)<1e-10)continue;const u=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/den,v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/den,w=1-u-v;if(Math.min(u,v,w)>=-5e-5)return u*a[1]+v*b[1]+w*c[1];}
-  return null;
+  return layout.curbHeight(x,z);
  };
  group.userData={built:true,group,builtIds:[],surfaceHeight,routePoints:layout.routePoints.map(([x,y,z])=>[x,surfaceHeight(x,z)??y,z]),portions:layout.portions.map(p=>({id:p.id,polygon:p.polygon})),topTriangles,stair:layout.stair,ramp:layout.ramp,drawBatches:group.children.length,collidersAdded:pending.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),provenance:'OSM station way952687107, Hommachi ways79699850/944841272 and inherited crossing node749327076. Townphoto2016 k01101.jpg and inspected 2019 P3590836 photograph establish three front steps, south ramp and red/grey rails. Heights derive from canonical station floor and projected existing paved-street segments, never off-road DEM; walk height samples emitted triangles.',inferred:'Widths, exact stair rise/run, ramp extents, rail dimensions and tactile detail are photo estimates; no cadastral or surveyed accuracy claimed.',withheld:'No unregistered vending machine, food stall, new shop, temporary festival flags, street pole or sign is invented. Shops and station equipment retain separate ownership.',limits:'Historical east frontage; new west-exit works are excluded. Native walking, materials and visual acceptance remain root-owned.'};
  // Keep the live group out of serialized userData; expose it on the return.

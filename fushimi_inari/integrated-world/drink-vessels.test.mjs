@@ -5,7 +5,7 @@ import {DRINK_PRODUCTS,createDrinkVesselResources} from './drink-vessels.mjs';
 
 test('bottles and coffee can have distinct supported silhouettes and share product templates',()=>{
  const resources=createDrinkVesselResources({document:null}),heights=[];
- assert.deepEqual(DRINK_PRODUCTS.map(p=>p.id),['green-tea','water','coffee','citrus']);
+ assert.deepEqual(DRINK_PRODUCTS.map(p=>p.id),['green-tea','water','coffee','citrus','hojicha','sports','milk-tea','corn-soup']);
  for(const product of DRINK_PRODUCTS){
   const a=resources.create(product.id),b=resources.create(product.id);assert.notStrictEqual(a,b);
   assert.equal(a.userData.productId,product.id);assert.equal(a.children.length,b.children.length);
@@ -25,13 +25,13 @@ test('bottles and coffee can have distinct supported silhouettes and share produ
 test('original product artwork occupies one shared bounded atlas and survives borrowed clone removal',()=>{
  const printed=[],context=new Proxy({},{get:(_,key)=>key==='fillText'?value=>printed.push(value):()=>{},set:()=>true});
  const canvas={getContext:()=>context},resources=createDrinkVesselResources({document:{createElement:()=>canvas}});
- assert.equal(resources.atlas.image.width,1024);assert.equal(resources.atlas.image.height,512);
+ assert.equal(resources.atlas.image.width,2048);assert.equal(resources.atlas.image.height,512);
  for(const text of ['Oi Ocha','おいしい水','BOSS','Sparkling'])assert.ok(printed.includes(text),text);
  const products=DRINK_PRODUCTS.map(p=>resources.create(p.id));
  const labels=products.map(p=>p.children.find(child=>child.name==='drinkLabel'));
  assert.equal(new Set(labels.map(label=>label.material)).size,1);assert.strictEqual(labels[0].material.map,resources.atlas);
  for(const [index,label] of labels.entries()){
-  const uv=label.geometry.attributes.uv;for(let i=0;i<uv.count;i++)assert.ok(uv.getX(i)>index/4&&uv.getX(i)<(index+1)/4);
+  const uv=label.geometry.attributes.uv;for(let i=0;i<uv.count;i++)assert.ok(uv.getX(i)>index/8&&uv.getX(i)<(index+1)/8);
  }
  const geometry=labels[0].geometry,material=labels[0].material,texture=resources.atlas;let gs=0,ms=0,ts=0;
  geometry.addEventListener('dispose',()=>gs++);material.addEventListener('dispose',()=>ms++);texture.addEventListener('dispose',()=>ts++);
@@ -68,7 +68,7 @@ test('major label lettering is constrained to the front visible arc of its atlas
   fillText(value,x,y,maxWidth){texts.push({value,x:offset+scale*x,maxWidth:scale*maxWidth});}};
  const context=new Proxy(target,{get:(obj,key)=>obj[key]??(()=>{}),set:(obj,key,value)=>(obj[key]=value,true)});
  const resources=createDrinkVesselResources({document:{createElement:()=>({getContext:()=>context})}});
- for(const [value,index] of [['お',0],['おいしい水',1],['BOSS',2],['キレートレモン',3]]){
+ for(const [value,index] of [['お',0],['おいしい水',1],['BOSS',2],['キレートレモン',3],['京の番茶',4],['スポーツ',5],['ミルク',6],['コーン',7]]){
   const call=texts.find(text=>text.value===value);assert.ok(call,value);
   assert.ok(Math.abs(call.x-(index*256+128))<=24,`${value} stays near the front`);
   assert.ok(call.maxWidth<=85,`${value} fits the central visible arc`);

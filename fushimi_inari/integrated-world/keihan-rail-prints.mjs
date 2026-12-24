@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 import {curledFox,drawStationFascia} from './keihan-station-art.mjs';
 
@@ -54,13 +55,21 @@ function railMap(){
  if(!canvas?.getContext)return null;
  canvas.width=1024;canvas.height=512;
  const c=canvas.getContext('2d');if(!c)return null;
+ paintCrossing(c);
+ const map=new THREE.CanvasTexture(canvas);
+ map.name='Keihan south crossing · signs and materials';
+ map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;return sharpPrint(map,paintCrossing);
+}
+
+function paintCrossing(c){
+ const k=(c.canvas?.width||1024)/1024;
  const rect=(x,y,w,h,t)=>{c.fillStyle=t;c.fillRect(x,y,w,h);};
  const type=(text,x,y,size,width,ink='#fffdf1')=>{
   c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle';
   c.font='bold '+size+'px sans-serif';c.fillText(text,x,y,width);
  };
  function tile(name,base){
-  const [x,y,w,h]=tiles[name];c.setTransform(1,0,0,1,x,y);rect(0,0,w,h,base);
+  const [x,y,w,h]=tiles[name];c.setTransform(k,0,0,k,x*k,y*k);rect(0,0,w,h,base);
  }
  rect(0,0,1024,512,'white');
  signs(c,tile,rect,type);
@@ -106,9 +115,6 @@ function railMap(){
  }
  tile('fox','#616570');curledFox(c,9,6,.377,1);
  tile('lamp','#ffedce');
- const map=new THREE.CanvasTexture(canvas);
- map.name='Keihan south crossing · signs and materials';
- map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;return map;
 }
 
 export function railMaterial(){

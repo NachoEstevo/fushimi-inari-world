@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 
 // Original passenger information and travel prints. Routes and directions
@@ -104,13 +105,14 @@ export function visitorPosterMaterial(){
  if(!globalThis.document?.createElement)return material;
  const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=640;
  const c=canvas.getContext('2d');if(!c)return material;
- for(const [i,paint]of [lineGuide,platform,shrine].entries()){
+  const paintPanels=c=>{for(const [i,paint]of [lineGuide,platform,shrine].entries()){
   c.save();c.translate(i*512,0);c.beginPath();c.rect(0,0,512,640);c.clip();paint(c);
   const highlight=c.createLinearGradient(0,0,0,120);
   highlight.addColorStop(0,'#fffff445');highlight.addColorStop(1,'#fffff400');
   rect(c,highlight,0,0,512,120);c.restore();
- }
- material.map=new THREE.CanvasTexture(canvas);material.map.colorSpace=THREE.SRGBColorSpace;
+ }};
+ paintPanels(c);
+ material.map=sharpPrint(new THREE.CanvasTexture(canvas),paintPanels);material.map.colorSpace=THREE.SRGBColorSpace;
  material.map.anisotropy=4;material.emissiveMap=material.map;material.color.set('#ffffff');
  return material;
 }

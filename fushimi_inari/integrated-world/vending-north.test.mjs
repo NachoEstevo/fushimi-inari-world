@@ -37,7 +37,7 @@ test('the two dark Hommachi cabinets share only fixed hardware and their culling
  assert.equal(commerce.stats.pointLights,0);
  assert.equal(commerce.stats.textureAtlases,2);
  assert.ok(commerce.stats.drawBatches<=9);
- assert.ok(commerce.stats.triangles<=12000,String(commerce.stats.triangles));
+ assert.ok(commerce.stats.triangles<=15500,String(commerce.stats.triangles));
  let bytes=0;const offset=new Vector3();
  bank.traverseVisible(o=>{
   if(!o.isMesh)return;
@@ -51,7 +51,7 @@ test('the two dark Hommachi cabinets share only fixed hardware and their culling
    assert.ok(Math.abs(offset.x)<.523&&offset.y>=-1e-5&&offset.y<1.86&&Math.abs(offset.z*.8)<.415);
   }
  });
- assert.ok(bytes<400000,String(bytes));
+ assert.ok(bytes<470000,String(bytes));
 });
 
 test('either shelf can be selected from the same pavement without looking through its neighbor',()=>{

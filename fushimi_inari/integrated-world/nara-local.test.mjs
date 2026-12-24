@@ -14,15 +14,17 @@ const floor=makePathSurfaces(features,(x,z)=>heightAt(terrain,x,z));
 const spec=createKeihanJrCrossingSpec(features,floor,createInariStationArrivalSpec(features,floor));
 const {train,running:track}=spec;
 
-test('all four cars fit the measured approach and share an opaque single-pass material',()=>{
+test('all four cars fit the measured approach and share one opaque body and one glass material',()=>{
  const {cars,stats}=buildNaraLocal(new THREE.Group(),spec);
  assert.ok(spec.tracks[0].crossingDistance>=train.endFront);
  assert.equal(cars.length,4);
- assert.equal(stats.batches,cars.length);
- assert.ok(stats.triangles<6000);
+ assert.equal(stats.batches,2*cars.length);
+ assert.ok(stats.triangles<14000);
  for(const car of cars){
   assert.equal(car.material,cars[0].material);
   assert.equal(car.material.transparent,false);
+  const [glass]=car.children;
+  assert.ok(glass.material.transparent&&glass.material===cars[0].children[0].material&&!glass.castShadow);
   assert.ok(Array.from(car.geometry.attributes.uv.array).every(v=>v>=0&&v<=1));
   const bounds=new THREE.Box3().setFromObject(car);
   assert.ok(Math.abs(bounds.min.y)<.0001,'wheel tread touches the rail');
@@ -36,7 +38,7 @@ test('both cab bevels, doors and crown block sky through the vehicle from either
  const ray=new THREE.Raycaster();
  const hit=(car,origin,direction,limit)=>{
   ray.set(new THREE.Vector3(...origin),new THREE.Vector3(...direction));ray.far=limit;
-  assert.ok(ray.intersectObject(car,false).length,car.name+' open seam at '+origin);
+  assert.ok(ray.intersectObject(car,true).length,car.name+' open seam at '+origin);
  };
  for(const [i,car]of cars.entries()){
   for(const sign of [-1,1]){
@@ -51,6 +53,15 @@ test('both cab bevels, doors and crown block sky through the vehicle from either
    for(const z of [9.57,9.69,9.73])hit(car,[sign*.613,4,z*end],[0,-1,0],.41);
   }
  }
+});
+
+test('a passing window shows the saloon and the street beyond, with metal between panes',()=>{
+ const {cars}=buildNaraLocal(new THREE.Group(),spec),car=cars[1],ray=new THREE.Raycaster();
+ const through=(y,z)=>{ray.set(new THREE.Vector3(1.72,y,z),new THREE.Vector3(-1,0,0));ray.far=3.5;return ray.intersectObject(car,false).length===0;};
+ let open=0;for(let z=-9;z<=9;z+=.06)if(through(2.75,z))open++;
+ assert.ok(open>120,'daylight crosses the car: '+open);
+ for(const z of [-6.975,2.325])assert.ok(!through(2.75,z),'door leaves meet in metal');
+ for(const z of [0,4.65])assert.ok(!through(1.6,z),'solid below the sill');
 });
 
 test('bogies, axle pairs and couplings follow the curve into the station without snapping',()=>{

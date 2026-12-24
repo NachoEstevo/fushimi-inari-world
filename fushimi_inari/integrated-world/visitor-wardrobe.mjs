@@ -39,6 +39,10 @@ const outfits={
  'train-commuter':{cut:male,top:0x2c3645,bottom:0x2b2f38,hair:0x241d24,kit:'Satchel',plain:true,locks:.8},
  'train-student':{cut:female,style:'Cardigan',top:0x34445f,bottom:0x3b3f4e,hair:0x2a2026,kit:'Backpack',pin:false,locks:1.08},
  'train-visitor':{cut:kimono,top:0x7b3d52,bottom:0xd5b27c,hair:0x2b2228,lowBun:true,locks:.9},
+ 'jr-commuter':{cut:male,style:'Cardigan',top:0x4d5866,bottom:0x33363f,hair:0x8d8580,glasses:true,elder:true,kit:'Satchel',locks:.6},
+ 'jr-student':{cut:female,top:0xe4e2da,bottom:0x2f3a55,hair:0x2a2026,kit:'Backpack',pin:false,locks:.95},
+ 'jr-traveller':{cut:female,style:'Tee',top:0x5f7f78,bottom:0x4b4250,hair:0x6a4034,kit:'Camera',locks:1.1},
+ 'jr-shopper':{cut:male,style:'Tee',top:0xa8623f,bottom:0x3c4453,hair:0x33272a,kit:'Satchel',locks:.85},
  senbei:{cut:kimono,style:'Tee',top:0x3b786f,bottom:0xf2b149,hair:0x4c353f,kit:'Apron',lowBun:true,locks:.65,pin:false}
 };
 export const visitorTemplate=site=>outfits[site]?.cut??male;

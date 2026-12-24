@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import {buildCabinets,compactDisplay,streetMachines} from './vending-cabinets.mjs';
 import {coaster} from './keihan-dessert-counter.mjs';
 import {paintSauces,sauceBottles} from './keihan-grill-counter.mjs';
@@ -35,17 +36,53 @@ export function createDrinkCollectionAction(controller,machineId){
 
 function atlasTexture(){
  if(typeof document==='undefined'){const t=new THREE.DataTexture(new Uint8Array([235,230,208,255]),1,1);t.needsUpdate=true;return t;}
- const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1024;const c=canvas.getContext('2d');
- if(!c)return null;
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1024;const context=canvas.getContext('2d');
+ if(!context)return null;
+ paintCommerceSheet(context);
+ const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+ return sharpPrint(t,paintCommerceSheet);
+}
+
+// Two hand-lettered boards: the grill's menu and what is on the bars today.
+function skewer(c,x,y,scale,tone){
+ c.save();c.translate(x,y);c.scale(scale,scale);c.rotate(-.42);
+ c.fillStyle='#d9bd86';c.fillRect(-70,-2.5,150,5);
+ for(let i=0;i<3;i++){
+  const g=c.createRadialGradient(-42+i*34,-7,2,-42+i*34,0,19);
+  g.addColorStop(0,tone[0]);g.addColorStop(.62,tone[1]);g.addColorStop(1,tone[2]);
+  c.fillStyle=g;c.beginPath();c.arc(-42+i*34,0,18,0,Math.PI*2);c.fill();
+  c.fillStyle='#4a210f66';c.fillRect(-50+i*34,-4,16,3);c.fillRect(-49+i*34,5,13,3);
+ }
+ c.restore();
+}
+
+function paintGrillMenu(c){
+ const tones={sauce:['#e8a552','#a85a22','#6d3212'],soy:['#e9c589','#b98245','#875326'],bean:['#8c5a5c','#5b3037','#381a20'],green:['#c9d68b','#87a04b','#5a7030']};
+ c.fillStyle='#22372f';c.fillRect(512,0,512,512);
+ c.strokeStyle='#b99d6c';c.lineWidth=5;c.strokeRect(526,14,484,484);
+ c.fillStyle='#f4e8c4';c.font='bold 58px serif';c.fillText('お品書き',768,62);
+ c.font='21px serif';c.fillStyle='#c9b27f';c.fillText('CHARCOAL-GRILLED DANGO',768,107,430);
+ for(const [i,[ja,en,tone]]of [['みたらし団子','Sweet soy glaze','sauce'],['焼きだんご','Soy sauce','soy'],['あんだんご','Red bean paste','bean'],['よもぎ団子','Mugwort','green']].entries()){
+  const y=172+i*82;skewer(c,612,y+4,.86,tones[tone]);
+  c.textAlign='left';c.fillStyle='#f7edcf';c.font='bold 40px serif';c.fillText(ja,694,y-8,285);
+  c.fillStyle='#c9b27f';c.font='21px serif';c.fillText(en,696,y+25,280);c.textAlign='center';
+  if(i<3){c.fillStyle='#b99d6c55';c.fillRect(552,y+44,432,2);}
+ }
+ c.fillStyle='#faf0da';c.fillRect(512,512,512,512);
+ c.fillStyle='#a7301f';c.fillRect(512,512,465,76);
+ c.fillStyle='#fff3d6';c.font='bold 44px serif';c.fillText('本日のおすすめ',744,552,420);
+ skewer(c,640,690,1.35,tones.sauce);skewer(c,840,690,1.35,tones.green);
+ c.fillStyle='#4b2417';c.font='bold 33px serif';c.fillText('みたらし',636,776);c.fillText('よもぎ',842,776);
+ c.fillStyle='#a7301f';c.font='bold 31px serif';c.fillText('炭火で一本ずつ焼いています',744,828,430);
+ c.fillStyle='#6b5239';c.font='21px serif';c.fillText('Grilled over charcoal, one by one',744,865,420);
+}
+
+function paintCommerceSheet(c){
  c.fillStyle='#e9e8de';c.fillRect(0,0,1024,1024);c.textAlign='center';c.textBaseline='middle';
  drawVendingAtlas(c);
- c.fillStyle='#253d34';c.fillRect(512,0,512,512);c.fillStyle='#efe3bb';c.font='bold 50px serif';c.fillText('お品書き',768,66);c.font='29px serif';
- for(const [i,label]of ['焼きだんご','お茶  •  TEA','串焼き  •  GRILL','できたて'].entries()){c.fillText(label,768,157+i*85);c.fillStyle='#b99d6c';c.fillRect(553,197+i*85,430,2);c.fillStyle='#efe3bb';}
- c.fillStyle='#faf0da';c.fillRect(512,512,512,512);c.fillStyle='#51432e';c.font='bold 42px serif';c.fillText('本日のおすすめ',768,565);
- for(let i=0;i<3;i++){c.strokeStyle='#a97d45';c.lineWidth=4;c.beginPath();c.moveTo(565,650+i*105);c.lineTo(970,650+i*105);c.stroke();for(let j=0;j<4;j++){c.fillStyle=['#c8954f','#d9b46a','#7c9961'][i];c.beginPath();c.arc(620+j*86,640+i*105,24,0,Math.PI*2);c.fill();}}
+ paintGrillMenu(c);
  paintSauces(c);
  drawFoodFinish(c);
- const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 
 function geometryBatch(group,palette,shift){
@@ -188,8 +225,21 @@ export function installKeihanStreetCommerce(assembly){
   if(s.kind==='grill'){
    // On the two existing grills: three actual bamboo skewers each, with
    // individually rounded and lightly toasted dango resting on the bars.
-   for(const u of [s.width*.32,s.width*.67])for(let row=0;row<3;row++)
-    appendStreetFood(b,'grill','dango',{position:[u-.115,1.141,.28+row*.12],pose:'horizontal'});
+   for(const [side,u] of [s.width*.32,s.width*.67].entries()){
+    for(let row=0;row<4;row++)for(const du of [-.215,.02])
+     appendStreetFood(b,'grill','dango',{position:[u+du,1.141,.275+row*.093],pose:'horizontal'});
+    // Live charcoal between the bars. Values above one keep it glowing in
+    // the shade of the awning without another light.
+    for(let i=0;i<16;i++){
+     const coal=new THREE.IcosahedronGeometry(.026+.008*(i*7%3),0).scale(1.2,.34,1);
+     const heat=(i*5+side)%4,tint=new THREE.Color(heat?1.4+heat*.9:.10,heat?.22+heat*.22:.08,heat?.05:.07);
+     b.put(coal.rotateY(i*1.7).translate(u-.29+(i%8)*.083,1.093,.33+(i>>3)*.17+.02*(i%3)),'color',tint);
+    }
+   }
+   // Finished portions wait on a lacquered tray, already dipped in sauce.
+   const tray=s.width*.5;
+   box(.34,.018,.24,tray,onCounter+.10,-.40,'color','#3a1712');
+   for(let row=0;row<4;row++)appendStreetFood(b,'grill','dango',{position:[tray-.10,onCounter+.134,.325+row*.05],pose:'horizontal'});
   }else for(let j=0;j<2;j++){
    const isWafer=s.kind==='senbei',edgeOffset=isWafer?.90:j?.83:.94;
    const u=j?s.width-edgeOffset:edgeOffset,trayY=onCounter+.0175;
@@ -227,6 +277,8 @@ export function installKeihanStreetCommerce(assembly){
   }
   // Printed menu hangs above head clearance, facing the public street.
   const menu=new THREE.PlaneGeometry(.50,.66);const uv=menu.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)*.5,.5+uv.getY(i)*.5);menu.rotateY(Math.PI);menu.translate(.45,s.kind==='grill'?1.62:1.80,-.025);b.put(menu,'print');
+  const today=new THREE.PlaneGeometry(.50,.404),tuv=today.attributes.uv;for(let i=0;i<tuv.count;i++)tuv.setXY(i,(512+tuv.getX(i)*465)/1024,1-(512+(1-tuv.getY(i))*376)/1024);
+  b.put(today.rotateY(Math.PI).translate(s.width-.45,1.70,-.025),'print');
   for(const u of [s.width*.25,s.width*.5,s.width*.75]){box(.035,.38,.035,u,2.55,.11,'color','#714b30');const g=new THREE.SphereGeometry(.12,10,6);g.scale(1,1.32,1);g.translate(u,2.36,-.11);b.put(g,'color','#b94730');for(const y of [2.18,2.53])b.cylinder(.08,.08,.03,u,y,-.11,'dark',undefined,8);}
   }else if(s.kind==='senbei'){
    // The inner wooden lip hides the portion until the attendant lifts it.

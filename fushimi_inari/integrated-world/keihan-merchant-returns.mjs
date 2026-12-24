@@ -107,7 +107,7 @@ function oicyCourt(d,w,edge){
   for(const sign of [-1,1])d.block(x+sign*.427,.87,.156,.062,1.61,.104,'#2d251e','board','post');
   d.block(x,1.033,.139,.826,1.125,.078,'#342620');
   d.panel(x,1.374,.193,.761,.306,'meal');
-  d.panel(x,1.022,.207,.761,.348,'berries');
+  d.panel(x,1.022,.207,.761,.348,'udon');
   d.panel(x,.71,.218,.761,.246,'sushi');
  }else if(edge===4){
   d.panel(w*.25,1.557,.146,bw-.221,1.78,'bottles');

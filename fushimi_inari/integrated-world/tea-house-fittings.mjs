@@ -11,7 +11,7 @@ const centers={
 // solid bench through the cold case, unsupported lamps and a printed plane.
 // Retain the actual interactive mesh and both matching obstacles. Seat
 // height and legs follow the final terrain at the four support points.
-export function fitTeaHouseProps(root,legacy,ground,terrainPositions,colliders){
+export function fitTeaHouseProps(root,legacy,ground,terrainPositions,colliders,{withoutSeat}={}){
  const sample=forestFloor(terrainPositions,ground);
  const floor=(x,z)=>sample(x,z)??ground(x,z);
  const group=new THREE.Group();group.name='Tea-house platforms and paper-lamp fittings';
@@ -29,12 +29,19 @@ export function fitTeaHouseProps(root,legacy,ground,terrainPositions,colliders){
    const collider=colliders.find(c=>c.type==='box'&&c.args.at(-1)==='chaya_bench'&&Math.hypot(c.args[0]-x,c.args[1]-z)<1);
    if(!collider)continue;
    owner.updateWorldMatrix(true,false);
+   // Beside the drink machine this seat only faced the shop wall.
+   const seated=id!==withoutSeat;
+   if(!seated){
+     seat.removeFromParent();colliders.splice(colliders.indexOf(collider),1);
+     const at=legacy.interactables?.indexOf(seat)??-1;if(at>=0)legacy.interactables.splice(at,1);
+   }
    const corners=[];
    for(const side of [-1,1])for(const end of [-1,1]){
      const u=x+side*.24,v=z+end*(half-.16);
      corners.push([u,floor(u,v)-.048,v]);
    }
    const y=Math.max(...corners.map(p=>p[1]))+.41;
+   if(seated){
    // Keep the seats on the private side of the existing public stairs.
    seat.scale.set(.65/1.25,.042/.48,(half*2-.065)/3.8);
    seat.material=pad;
@@ -50,6 +57,7 @@ export function fitTeaHouseProps(root,legacy,ground,terrainPositions,colliders){
    for(const side of [-1,1]){
      parts.box(.043,.075,(half-.16)*2,x+side*.24,y-.172,z,wood);
      parts.box(.47,.056,.05,x,y-.218,z+side*(half-.16),wood);
+   }
    }
    let count=0;
    for(const child of [...owner.children]){
@@ -73,6 +81,6 @@ export function fitTeaHouseProps(root,legacy,ground,terrainPositions,colliders){
      emitters.push([px-.12,py-.22,pz]);
    }
  }
- if(!seats.length){pad.dispose();wood.dispose();return {seats,emitters};}
+ if(!seats.length&&!emitters.length){pad.dispose();wood.dispose();return {seats,emitters};}
  const stats=parts.flush();root.add(group);return {seats,emitters,stats};
 }

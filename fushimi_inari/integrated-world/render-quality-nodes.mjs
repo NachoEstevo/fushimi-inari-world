@@ -124,6 +124,7 @@ export function createRenderQuality({renderer,scene,camera,sun,sky,cityHorizon,s
     root.traverse(o=>{for(const material of [o.material].flat().filter(Boolean))for(const texture of Object.values(material)){
       if(!texture?.isTexture||!texture.image||texture.isRenderTargetTexture)continue;
       if(!originalTextures.has(texture))originalTextures.set(texture,texture.anisotropy);
+      texture.userData.setSharp?.(mode==='high');
       const next=mode==='high'?maxAnisotropy:originalTextures.get(texture);
       if(texture.anisotropy!==next){texture.anisotropy=next;texture.needsUpdate=true;}
     }});

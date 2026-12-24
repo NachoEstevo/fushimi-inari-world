@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {mountainDisplay,mountainStallFinish} from './mountain-stall-finishes.mjs';
 import {pottedPlant,returnJoinery,smallTorii} from './mountain-stall-fittings.mjs';
-import {teaPanelUV} from './tea-house-glazing.mjs';
 
 const wood='#a56a44',dark='#4d3021';
 const warm='#ffdeb1';
@@ -54,25 +53,15 @@ function display(d){
  }
 }
 
-// Keep the observed white cabinet and the three-tier drinks window inside
-// the surveyed frontage. The lit insert reuses the existing cold-case tile.
-function vendingCase(d,group,a,b,floor,len,glass){
- const x=len-.672;
- d.block(x,.996,-.311,.947,1.919,.878,'#f1e6d2');
+// The observed white cabinet keeps its surveyed shell inside the frontage. Its
+// front is the working drink machine shared with the street.
+function vendingCase(d,root,a,b,floor,len){
+ const x=len-.672,width=.947,height=1.919,depth=.878,z=-.311;
+ d.block(x,.996,z,width,height,depth,'#f1e6d2');
  d.quad([x-.482,.469,-.747],[x-.482,.469,.103],[x-.482,1.909,.103],[x-.482,1.909,-.747],'#fff','kirin');
- d.block(x,1.408,.13,.861,.896,.056,'#4e4742');
- const w=new THREE.Mesh(new THREE.BoxGeometry(.787,.827,.026),glass);
- teaPanelUV(w.geometry,7);
  const dx=(a[0]-b[0])/len,dz=(a[2]-b[2])/len;
- w.rotation.y=-Math.atan2(dz,dx);
- w.position.set(b[0]+dx*x-dz*.169,floor+1.41,b[2]+dz*x+dx*.169);
- w.name='Okumura-tei · cold drinks';w.receiveShadow=true;group.add(w);
- d.block(x+.251,.718,.155,.291,.325,.106,'#543f38');
- d.panel(x+.25,.804,.216,.192,.061,'paper','#769588');
- d.panel(x+.25,.66,.218,.151,.025,'paper','#f4dbbd');
- d.block(x,.319,.159,.682,.165,.062,'#332c28');
- d.panel(x,.341,.197,.614,.087,'paper','#5b5550');
- d.panel(x,.126,.133,.762,.042,'lattice');
+ (root.userData.drinkMachines??=[]).push({id:'okumura-drink-machine',position:[b[0]+dx*x-dz*z,floor+.037,b[2]+dz*x+dx*z],
+  yaw:Math.atan2(-dz,dx),existingCollider:true,color:'#e4dfd2',shell:{width,height,depth}});
 }
 
 function awning(d,w){
@@ -104,7 +93,7 @@ function awning(d,w){
  }
 }
 
-export function buildOkumuraTei(root,group,points,spec,glass){
+export function buildOkumuraTei(root,group,points,spec){
  const parts=[];
  for(let i=0;i<points.length;i++){
   const a=points[i],b=points[(i+1)%points.length];
@@ -120,7 +109,7 @@ export function buildOkumuraTei(root,group,points,spec,glass){
    for(const u of [.123,w-.123])d.quad([u,0,-1.983],[u,0,-.056],[u,2.69,-.056],[u,2.69,-1.983],'#945c35','boards');
    for(const u of [.085,w-.085])d.block(u,1.327,-.078,.155,2.685,.184,wood,'timber','post');
    for(const u of [2.021,3.045])d.block(u,1.271,-1.889,.089,2.527,.139,dark);
-   sideShelves(d);display(d);vendingCase(d,group,a,b,spec.floor,w,glass);awning(d,w);
+   sideShelves(d);display(d);vendingCase(d,root,a,b,spec.floor,w);awning(d,w);
    parts.push(d.finish());
   }else{
    const d=mountainDisplay([(b[0]+a[0])/2,(b[2]+a[2])/2],normal,spec.floor);

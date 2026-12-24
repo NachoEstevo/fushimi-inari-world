@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {DRINK_PRODUCTS} from './drink-vessels.mjs';
 import {drawTwoDown,twoDownLivery} from './vending-two-down.mjs';
 import {coffeeLivery,drawCoffeeArt} from './vending-coffee.mjs';
 import {curledFox} from './keihan-station-art.mjs';
@@ -7,6 +8,14 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The original atlas contains both food and machine graphics. These cells are
 // authored locally, with no photographed label or manufacturer asset pixels.
+// Rows run from the hot shelf at the bottom to the tall bottles at the top.
+const shelves=[
+ ['coffee','corn-soup','coffee','corn-soup','citrus','citrus'],
+ ['sports','milk-tea','water','green-tea','hojicha','sports'],
+ ['green-tea','hojicha','water','sports','milk-tea','green-tea']
+];
+const PRICES={'green-tea':0,water:1,coffee:2,citrus:3};
+
 export function drawVendingAtlas(c){
  drawCoffeeArt(c);drawTwoDown(c);
  c.fillStyle='#183349';c.fillRect(0,0,512,125);c.textAlign='center';c.textBaseline='middle';
@@ -37,12 +46,13 @@ export function drawVendingAtlas(c){
   const y=346+55*row;
   for(let i=0;i<53;i++){
    const light=87-21*Math.sin(i*.062);
-   c.fillStyle='hsl('+(row===0?35:188+row*8)+', 86%, '+light+'%)';
+   // Neutral tubes; only the hot shelf is warm.
+   c.fillStyle='hsl('+(row===0?35:196)+', '+(row===0?62:30)+'%, '+(light+6)+'%)';
    c.fillRect(232,y+i,278,1);
   }
   for(let col=0;col<6;col++){
    const x=232+46.3*col;
-   c.fillStyle=col===2?'#ffb763c4':'#ebffff5c';c.fillRect(x+1,y+4,44,44);
+   c.fillStyle=row===0&&col<4?'#ffc98a8c':'#f4fbff66';c.fillRect(x+1,y+4,44,44);
    c.fillStyle='#ffffff9a';c.fillRect(x+3,y+4,3,43);
    c.fillStyle='#1c34456c';c.fillRect(x+2,y+48,41,3);
   }
@@ -112,11 +122,11 @@ export function appendVendingFace(b,spec,drinkResources,products){
  for(let row=0;row<3;row++){
   const y=.98+row*.28;b.box(.73,.025,.10,-.075,y-.09,.42,'metal');
   for(let col=0;col<6;col++){
-   const x=buttonX(col),index=col%products.length,drink=products[index];
+   const x=buttonX(col),drink=products.find(p=>p.id===shelves[row][col])??products[col%products.length],price=drink.price??PRICES[drink.id];
    drinkResources.append(b,drink.id,{position:[x,y-.0775,.445]});
-   b.put(atlasRegion(new THREE.PlaneGeometry(.089,.039),index*128,128,128,96).translate(x,y-.085,.502),'print');
+   b.put(atlasRegion(new THREE.PlaneGeometry(.089,.039),price*128,128,128,96).translate(x,y-.085,.502),'print');
    const button=new THREE.CircleGeometry(1,12).scale(.037,.012,1).translate(x,buttonY(row),.511);
-   if(station)b.put(button,'color',index===2?'#b83924':'#264e93');
+   if(station)b.put(button,'color',price===2?'#b83924':'#264e93');
    else b.put(button,'white');
    productButtons.push({productId:drink.id,position:[x,buttonY(row),.512],width:.074,height:.024});
   }
@@ -153,20 +163,25 @@ export function appendVendingFace(b,spec,drinkResources,products){
  return {productButtons,collectionTarget:{position:[-.075,.40,.409],width:.63,height:.22}};
 }
 
-// One draw highlights every instance of the selected product. The first two
-// products recur twice per shelf; drawRange controls the second column set.
-export function createVendingSelectionLamp(){
- const parts=[];
- for(const col of [0,4])for(let row=0;row<3;row++){
-  const indexed=new THREE.CircleGeometry(1,12).scale(.033,.0085,1).translate(col*.118,row*.28,0);
-  const geometry=indexed.toNonIndexed();indexed.dispose();parts.push(geometry);
+// One draw highlights every instance of the selected product. Its buttons are
+// contiguous in the buffer, so drawRange picks them out.
+export function createVendingSelectionLamp(products=DRINK_PRODUCTS){
+ const parts=[],ranges=[];let start=0;
+ for(const {id}of products){
+  const from=start;
+  for(let row=0;row<3;row++)for(let col=0;col<6;col++)if(shelves[row][col]===id){
+   const indexed=new THREE.CircleGeometry(1,12).scale(.033,.0085,1).translate(buttonX(col),buttonY(row),0);
+   const geometry=indexed.toNonIndexed();indexed.dispose();parts.push(geometry);start+=geometry.attributes.position.count;
+  }
+  ranges.push([from,start-from]);
  }
  const geometry=mergeGeometries(parts,false);parts.forEach(part=>part.dispose());
  const lamp=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:'#d8f3d7'}));
- lamp.position.set(buttonX(0),buttonY(0),.514);lamp.name='Selected product button';
+ lamp.position.z=.514;lamp.name='Selected product button';lamp.userData.ranges=ranges;
+ setVendingSelectionLamp(lamp,0);
  return lamp;
 }
 
 export function setVendingSelectionLamp(lamp,index){
- lamp.position.x=buttonX(index);lamp.geometry.setDrawRange(0,(index<2?6:3)*12*3);
+ lamp.geometry.setDrawRange(...lamp.userData.ranges[index]);
 }

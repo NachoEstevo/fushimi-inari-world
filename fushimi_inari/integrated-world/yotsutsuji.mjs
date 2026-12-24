@@ -86,7 +86,7 @@ export function buildYotsutsuji(root,legacy,features,ground,colliders,surfaces,{
     const roofMat=legacy.materials.roofMat.clone();roofMat.side=THREE.DoubleSide;
     const roof=new THREE.Mesh(geo,roofMat);roof.castShadow=true;roof.receiveShadow=true;group.add(roof);
     const okumura=spec.id==='way/626313685'&&points.length===8&&points[4][0]===minX&&points[5][2]<points[4][2]-5;
-    if(okumura)buildOkumuraTei(root,group,points,spec,glass);
+    if(okumura)buildOkumuraTei(root,group,points,spec);
     points.forEach((a,i)=>{
       const b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
       const yaw=-Math.atan2(dz,dx),x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;

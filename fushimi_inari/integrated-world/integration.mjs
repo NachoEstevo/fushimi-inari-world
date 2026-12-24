@@ -80,6 +80,7 @@ import {buildOmotesandoContextR96} from './omotesando-context-r96.mjs?v=96-relea
 import {buildUpperAccessR96} from './upper-access-r96.mjs?v=96-release';
 import {buildSenbonRestR96} from './senbon-rest-r96.mjs?v=96-release';
 import {buildYotsutsujiContextR96} from './yotsutsuji-context-r96.mjs?v=96-release';
+import {buildShopPosters,collectShopPosters} from './shop-posters.mjs';
 import {teaHouseGlazing} from './tea-house-glazing.mjs';
 import {fitTeaHouseProps} from './tea-house-fittings.mjs';
 import {buildMappedChojaR95,clearMisplacedSanctuaryProxiesR95} from './sanctuary-proxy-repair-r95.mjs?v=95-release';
@@ -267,6 +268,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     fetch('../geography/sources/entrance-context-r55.json').then(r=>{if(!r.ok)throw new Error('Entrance context data unavailable');return r.json();})
   ]);
   const spatial=makeSpatial(terrain,features,spec);
+  collectShopPosters();
   const legacy=await buildLegacy(renderer,{...callbacks,progress:callbacks.progress&&(message=>callbacks.progress(legacyProgressEnglish[message]??message)),loadTexture:textureStreaming.load,yieldWork:checkpoint});
   const architecturalSurfaces=createArchitecturalSurfaceLibrary({loadTexture:url=>textureStreaming.load(url)});
   Object.defineProperty(legacy.materials,'architecturalSurfaceLibrary',{value:architecturalSurfaces});
@@ -289,7 +291,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const northCourtGrade=makeNorthCourtGrade(byId.romon,features);
   const azumamaroCourtGrade=makeAzumamaroCourtGrade(byId.romon,features,(x,z)=>heightAt(terrain,x,z));
   // Keep the original benches, lanterns and noren beside the mapped storefronts.
-  Object.assign(byId.chaya_s,{target:[806.8,164.35,-207.5],yaw:0,label:'Nishimura-tei'});
+  Object.assign(byId.chaya_s,{target:[806.8,164.35,-207.5],yaw:0,label:'Nishimura-tei',lookAt:[803.7,165.1,-208.6],aimHeight:true});
   Object.assign(byId.chaya_n,{target:[815,171.7,-243.5],yaw:0,label:'Okumura-tei'});
   byId.senbon.yaw=spatial.twins[0].at(.01).yaw-Math.PI;
   // Large original authoring containers are organizational, not single buildings.
@@ -842,7 +844,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('buildYotsutsuji');
   const glazing=teaHouseGlazing();
   const yotsutsuji=buildYotsutsuji(root,legacy,features,ground,colliders,surfaces,{glazing,terrainPositions:renderedTerrainPositions});
-  const teaHouseProps=fitTeaHouseProps(root,legacy,ground,renderedTerrainPositions,colliders);
+  const teaHouseProps=fitTeaHouseProps(root,legacy,ground,renderedTerrainPositions,colliders,{withoutSeat:'chaya_s'});
   telemetry.report('teaHouseProps',teaHouseProps);
   await checkpoint('buildYotsutsujiContextR95');
   const yotsutsujiContextR95=buildYotsutsujiContextR95(root,features,legacy.materials);
@@ -1171,6 +1173,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   // shared timber top; retain them in the same sector residency/prewarm index.
   for(const object of precinctVerandaFloors){retained.add(object);residencyRetained.add(object);}
   callbacks.progress?.('Finishing the landscape…');await yieldWork();
+  const shopPosters=buildShopPosters(root);telemetry.report('shopPosters',{count:shopPosters.count});
   await checkpoint('batchStaticScene');
   const staticBatches=batchStaticScene(root,retained,128,residencyRetained);
   yotsutsuji.sharedGateShadows=renderer.backend?.isWebGPUBackend?shareYotsutsujiGateShadows(staticBatches.meshes,legacy.materials.blackNemakiMat):0;
@@ -1230,6 +1233,6 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     stationPlacement.placed ? [mappedStationId] : [], omatsuAltar ? [omatsuAltar.osm] : [],
     teaHouses.map(shop => shop.id), yotsutsuji.westBuilding?[yotsutsuji.westBuilding.id]:[]
   ], anchors);
-  return {root,streetFinish,inariParking,architecturalSurfaces,omotesandoBollards,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,hommachiShops,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(stationHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
+  return {root,shopPosters,streetFinish,inariParking,architecturalSurfaces,omotesandoBollards,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,hommachiShops,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(stationHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
     excludesBuilding};
 }

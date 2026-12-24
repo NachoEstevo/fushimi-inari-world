@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {Fn,If,cameraPosition,exp,float,fract,materialColor,materialEmissive,materialOpacity,materialRoughness,max,min,mix,normalWorld,positionWorld,sin,smoothstep,step,uniform,uv,vec2,vec3,vec4} from 'three/tsl';
+import {Fn,If,cameraPosition,exp,float,fract,materialColor,materialEmissive,materialOpacity,materialRoughness,max,min,mix,normalWorld,positionWorld,sin,smoothstep,step,uniform,uv,vec2,vec3,vec4,vertexColor} from 'three/tsl';
 import {LIGHT_PRESETS} from './route-lighting.mjs';
 import {SKY_SUN_DIRECTIONS,skyPalette} from './sky-nodes.mjs';
 
@@ -11,6 +11,7 @@ import {SKY_SUN_DIRECTIONS,skyPalette} from './sky-nodes.mjs';
 // stands for "something opposite" and never depicts a particular building.
 export const GLASS_F0=.075;          // Two air-glass interfaces per pane.
 export const GLASS_SKY_GAIN=1.1;     // Dome is not tone mapped; panes are.
+export const GLASS_CLEAR_GAIN=2.2;   // Sunlit against shaded facades.
 export const GLASS_MIRROR_METRES=8;  // Assumed distance to the opposite side.
 export const GLASS_FOREST_LEVEL=Object.freeze([40,47]); // World metres.
 export const GLASS_DAYLIGHT=Object.freeze({day:1,gold:.62,night:.045});
@@ -101,13 +102,18 @@ export function createArchitecturalGlass(){
   material.emissiveNode=materialEmissive.add(behind).mul(float(1).sub(f)).add(reflection().mul(f));
   material.roughness=.07;material.metalness=0;
  }
- function clear(material){
-  const f=reflectance(),alpha=materialOpacity.oneMinus().mul(f.oneMinus()).oneMinus();
+ // A sheet can store each pane's film in its vertex alpha. The renderer
+ // multiplies that in last, so without this it would dim the mirror as well.
+ function clear(material,filmed){
+  const film=filmed?max(vertexColor().a,.02):float(1);
+  const f=reflectance(),alpha=materialOpacity.mul(film).oneMinus().mul(f.oneMinus()).oneMinus();
   // Blending multiplies by coverage, so divide the mirror by it once.
-  material.opacityNode=alpha;
+  material.opacityNode=alpha.div(film);
   // Clear glass absorbs; lit at full albedo its tint would read as fog.
-  material.colorNode=vec4(materialColor.rgb.mul(materialOpacity.div(max(alpha,.02)).mul(.3)),materialColor.a);
-  material.emissiveNode=materialEmissive.add(reflection().mul(f).div(max(alpha,.02)));
+  material.colorNode=vec4(materialColor.rgb.mul(materialOpacity.mul(film).div(max(alpha,.02)).mul(.3)),materialColor.a);
+  // Behind see-through panes there is a lit room, not darkness, so the mirror
+  // needs the brighter, sunlit part of the street to register at all.
+  material.emissiveNode=materialEmissive.add(reflection().mul(f).mul(GLASS_CLEAR_GAIN).div(max(alpha,.02)));
   material.roughness=Math.min(material.roughness,.09);material.metalness=0;
  }
  // Atlas shop fronts mix printed boards and glazing in a single draw. Only
@@ -137,14 +143,14 @@ export function createArchitecturalGlass(){
 
  const treated=new Map(),stats={facade:0,clear:0,atlas:0,materials:0,extraDraws:0,extraTargets:0,textures:0,names:[]};
  let disposed=false;
- function treat(material,kind,cells){
+ function treat(material,kind,cells,filmed=false){
   if(disposed||!material?.isMeshStandardMaterial||treated.has(material))return false;
   treated.set(material,{colorNode:material.colorNode,emissiveNode:material.emissiveNode,opacityNode:material.opacityNode,roughnessNode:material.roughnessNode,
    roughness:material.roughness,metalness:material.metalness,alphaMap:material.alphaMap,key:Object.hasOwn(material,'customProgramCacheKey')?material.customProgramCacheKey:null});
   if(kind==='atlas')atlas(material,cells);
-  else if(kind===CLEAR){material.alphaMap=null;clear(material);}
+  else if(kind===CLEAR){material.alphaMap=null;clear(material,filmed);}
   else facade(material);
-  const key=`architectural-glass:${kind}:${cells?.map(c=>c.kind+c.box.join()).join('|')??(material.map?'mapped':'plain')}`;
+  const key=`architectural-glass:${kind}:${cells?.map(c=>c.kind+c.box.join()).join('|')??(material.map?'mapped':'plain')}${filmed?':film':''}`;
   material.customProgramCacheKey=()=>key;
   material.needsUpdate=true;
   stats[kind]++;stats.materials++;stats.names.push(material.name||kind);
@@ -158,7 +164,7 @@ export function createArchitecturalGlass(){
    for(const material of [object.material].flat()){
     if(!material||treated.has(material))continue;
     const kind=material.userData?.architecturalGlass??(material.userData?.stationMaterialStudy==='glass'?CLEAR:null);
-    if(kind)treat(material,kind);
+    if(kind)treat(material,kind,undefined,material.vertexColors&&object.geometry.attributes.color?.itemSize===4);
     else{const cells=material.map&&(material.userData?.glassCells??sheets.get(material.map));if(cells)treat(material,'atlas',cells);}
    }
   });

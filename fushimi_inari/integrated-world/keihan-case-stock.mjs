@@ -163,26 +163,80 @@ export function paintKyozuanMenu(ctx){
  }
 }
 
+function wrapped(g,variant){
+ const uv=g.attributes.uv;
+ for(let i=0;i<uv.count;i++){
+  const s=(8*menuWidth+variant*256+3+250*uv.getX(i))/atlasWidth;
+  uv.setXY(i,s,(2+42*uv.getY(i))/atlasHeight);
+ }
+ return g;
+}
+
+// A white votive fox, seated, with a red bib. Local -Z faces the street.
+function shelfFox(put,x,y,v,turn){
+ const place=(g,tint)=>put(g.rotateY(turn),x,y,v,tint),white='#f2ede2';
+ place(new THREE.LatheGeometry([[0,0],[.037,0],[.040,.018],[.031,.058],[.019,.092],[0,.098]].map(p=>new THREE.Vector2(...p)),10).scale(.86,1,1.1),white);
+ place(new THREE.SphereGeometry(.023,10,7).scale(.95,.92,1).translate(0,.112,-.012),white);
+ place(new THREE.ConeGeometry(.0115,.030,7).rotateX(-Math.PI/2).translate(0,.106,-.042),white);
+ for(const s of [-1,1]){
+  place(new THREE.ConeGeometry(.0085,.028,5).rotateZ(-s*.16).translate(s*.0135,.140,-.008),white);
+  place(new THREE.CylinderGeometry(.0075,.009,.055,6).translate(s*.014,.028,-.036),white);
+  place(new THREE.BoxGeometry(.008,.0025,.002).rotateZ(s*.42).translate(s*.0095,.116,-.0345),'#4a2b22');
+ }
+ place(new THREE.ConeGeometry(.013,.085,7).rotateX(.42).translate(.012,.052,.047),white);
+ place(new THREE.CylinderGeometry(.018,.027,.020,10).translate(0,.086,-.008),'#b8322a');
+}
+
+// Wall shelves behind the counter: tins of the day's baking, a pair of shrine
+// foxes, wrapped boxes and sleeved wafers. Stock is illustrative, like the case.
+export function stockBackShelf(u,top,upper,{fb,shaped,palette}){
+ const v=-1.12,food=palette.food,put=(g,x,y,z,tint)=>shaped(g,x,y,z,food,tint);
+ if(upper){
+  for(const [i,x]of [-.47,-.235].entries()){
+   fb(.200,.215,.200,u+x,top+.1075,v,food,i?'#b9b4a4':'#c8c3b2');
+   for(const h of [.012,.203])fb(.206,.012,.206,u+x,top+h,v,food,'#8f8b7e');
+   put(new THREE.CylinderGeometry(.066,.070,.014,14),u+x,top+.222,v,'#a7a394');
+   shaped(wrapped(new THREE.BoxGeometry(.176,.098,.006),i),u+x,top+.112,v+.101,palette.labels);
+  }
+  fb(.235,.012,.13,u+.045,top+.006,v+.03,food,'#8d2f25');
+  shelfFox(put,u-.008,top+.012,v+.03,.22);shelfFox(put,u+.098,top+.012,v+.03,-.22);
+  // Bell-shaped fortune wafers heaped in a shallow woven tray.
+  put(new THREE.CylinderGeometry(.150,.122,.045,14).scale(1,1,.72),u+.40,top+.0225,v,'#a9773f');
+  put(new THREE.CylinderGeometry(.156,.156,.010,14).scale(1,1,.72),u+.40,top+.046,v,'#c79655');
+  for(const [x,y,z,a]of [[-.082,.040,.02,.3],[0,.044,.045,-.5],[.084,.040,.014,.9],[-.042,.046,-.045,1.4],[.046,.046,-.040,-1.1],[.006,.094,.004,.2]])
+   shaped(bellWafer().rotateY(a).scale(.86,.86,.86),u+.40+x,top+y,v+z,food);
+  return;
+ }
+ for(let i=0;i<4;i++){
+  shaped(wrapped(new THREE.BoxGeometry(.262,.048,.175),i%2).rotateY((i%3-1)*.05),u-.44,top+.024+i*.0485,v,palette.labels);
+  if(i<2)shaped(wrapped(new THREE.BoxGeometry(.235,.062,.17),(i+1)%2).rotateY(i?-.06:.03),u+.46,top+.031+i*.0625,v,palette.labels);
+ }
+ // Cream cord crosses each finished stack.
+ fb(.008,.197,.180,u-.40,top+.0985,v,food,'#efe0bd');fb(.008,.128,.176,u+.50,top+.064,v,food,'#efe0bd');
+ for(let i=0;i<4;i++){
+  const x=u-.205+i*.137,z=v+.045-(i%2)*.035;
+  if(i===3){
+   shaped(wrapped(new THREE.BoxGeometry(.105,.170,.075),0),x+.01,top+.085,v,palette.labels);
+   continue;
+  }
+  shaped(pressedWafer().rotateX(-.14),x,top+.004,z,food);
+  shaped(waferInk().rotateX(-.14),x,top+.004,z,food,'#5c3923');
+  fb(.128,.010,.016,x,top+.142,z-.013,food,'#eaddc7');fb(.128,.012,.040,x,top+.006,z,food,'#ae4738');
+ }
+}
+
 // Left case: red take-home packets with loop handles. Right case: open red
 // presentation boxes. See the storefront photograph at inari-kyoto.com/hogyokudo
 // and the bought, cord-bound packet at kouji328.blog.fc2.com/blog-entry-4227.html.
 export function stockGiftBoxes(slot,u,bw,{fb,shaped,palette}){
  const base=1.23,depth=-.49;
- function print(g,variant){
-  const uv=g.attributes.uv;
-  for(let i=0;i<uv.count;i++){
-   const s=(8*menuWidth+variant*256+3+250*uv.getX(i))/atlasWidth;
-   uv.setXY(i,s,(2+42*uv.getY(i))/atlasHeight);
-  }
-  return g;
- }
  for(let col=0;col<3;col++){
   const x=u+(col-1)*bw*.285;
   if(slot===1){
    const w=.226,d=.145,h=.089,levels=col===1?2:1;
    for(let row=0;row<levels;row++){
     const y=base+row*h;
-    shaped(print(new THREE.BoxGeometry(w,h,d),(col+row)%2),x,y+h/2,depth,palette.labels);
+    shaped(wrapped(new THREE.BoxGeometry(w,h,d),(col+row)%2),x,y+h/2,depth,palette.labels);
     fb(.008,h+.002,d+.001,x+w*.24,y+h/2,depth,palette.food,'#edcf9b');
    }
    const y=base+levels*h;
@@ -195,7 +249,7 @@ export function stockGiftBoxes(slot,u,bw,{fb,shaped,palette}){
    for(const sign of [-1,1])fb(.009,h,d,x+sign*(w-.009)/2,base+h/2,depth,palette.food,'#bf4830');
    fb(w,h,.009,x,base+h/2,depth+d*.5,palette.food,'#bd452a');
    const angle=.34,boxHeight=.146;
-   const cover=print(new THREE.BoxGeometry(w,boxHeight,.009),col%2).rotateX(angle);
+   const cover=wrapped(new THREE.BoxGeometry(w,boxHeight,.009),col%2).rotateX(angle);
    // The lid tips away from the visitor. Its bottom edge sits on the hinge.
    shaped(cover,x,base+.012+Math.cos(angle)*boxHeight/2,back-Math.sin(angle)*boxHeight/2,palette.labels);
    for(const sign of [-1,1]){

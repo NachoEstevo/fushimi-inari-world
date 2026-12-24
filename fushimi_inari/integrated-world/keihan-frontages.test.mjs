@@ -15,7 +15,7 @@ const at=(s,u,v)=>{const a=s.points[s.edge];return [a[0]+s.t[0]*u+s.n[0]*v,a[2]+
 test('named shops and observed anonymous facades retain source footprints and bounded static detail',()=>{
  const before=JSON.stringify(features),root=new THREE.Group(),colliders=[],built=buildKeihanFrontages(root,features,surfaces,{},colliders);
  assert.equal(built.built,true);assert.deepEqual(built.builtIds,keihanFrontageIds);
- assert.equal(built.materialBatches,10);assert.equal(built.drawBatches,10);assert.ok(built.triangles<19000);assert.ok(built.collidersAdded<55);
+ assert.equal(built.materialBatches,10);assert.equal(built.drawBatches,10);assert.ok(built.triangles<24000);assert.ok(built.collidersAdded<55);
  for(const store of built.storefronts){assert.deepEqual(store.points,features.buildings.find(b=>b.id===store.id).points.slice(0,-1));assert.ok(store.width>store.widthRange[0]&&store.width<store.widthRange[1]);assert.equal(store.height,6);}
  let lights=0;root.traverse(o=>{if(o.isLight)lights++;if(o.isMesh)for(const value of o.geometry.attributes.position.array)assert.ok(Number.isFinite(value));});assert.equal(lights,0);
  assert.equal(buildKeihanFrontages(root,features,surfaces,{},colliders).group,built.group);assert.equal(root.children.length,1);assert.equal(colliders.length,built.collidersAdded);assert.equal(JSON.stringify(features),before);

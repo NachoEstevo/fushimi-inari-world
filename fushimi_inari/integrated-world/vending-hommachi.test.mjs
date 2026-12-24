@@ -70,11 +70,11 @@ test('sides fit the concrete pad, MIO has only a front panel, and no extra atlas
    assert.equal(sides.size,2);
   }
  }
- assert.ok(bytes<370000,String(bytes));
+ assert.ok(bytes<470000,String(bytes));
  assert.equal(commerce.stats.drawBatches,16);
  assert.equal(commerce.stats.pointLights,0);
  assert.equal(commerce.stats.textureAtlases,2);
- assert.ok(commerce.stats.triangles<11000);
+ assert.ok(commerce.stats.triangles<14500);
 });
 
 test('each of the 36 buttons and both trays faces usable pavement, with a separate served drink',()=>{

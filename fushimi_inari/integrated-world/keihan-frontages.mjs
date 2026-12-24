@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {applyMetricUVs} from './keihan-context-materials.mjs';
@@ -6,7 +7,7 @@ import {applyMerchantPrint,merchantPrintTexture} from './keihan-merchant-print.m
 import {oicyAlley} from './keihan-merchant-oicy.mjs';
 import {terraceRear} from './keihan-merchant-returns.mjs';
 import {foodFront,serviceCounter} from './keihan-merchant-food.mjs';
-import {stockFoodCase,stockGiftBoxes,paintKyozuanMenu,menuPrintU} from './keihan-case-stock.mjs';
+import {stockBackShelf,stockFoodCase,stockGiftBoxes,paintKyozuanMenu,menuPrintU} from './keihan-case-stock.mjs';
 import {markGlazing} from './glazing-mark.mjs';
 
 export const keihanFrontageIds=['way/305213552','way/305213538','way/305213554','way/305213533','way/305213560'];
@@ -29,8 +30,14 @@ function labelTexture(){
   const texture=new THREE.DataTexture(new Uint8Array([230,223,203,255]),1,1);texture.needsUpdate=true;return texture;
  }
  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=256;
- const ctx=canvas.getContext('2d');
- if(!ctx)return null;
+ const context=canvas.getContext('2d');
+ if(!context)return null;
+ paintStoreLabels(context);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
+ return sharpPrint(texture,paintStoreLabels);
+}
+
+function paintStoreLabels(ctx){
  ctx.fillStyle='#ded8c7';ctx.fillRect(0,0,2048,256);
  ctx.textAlign='center';ctx.textBaseline='middle';
  for(const [i,japanese,english]of [[0,'総本家 宝玉堂','SOHONKE HOGYOKUDO'],[1,'京豆庵','KYOZUAN']]){
@@ -46,7 +53,6 @@ function labelTexture(){
   ctx.font='23px sans-serif';ctx.fillText(subtitle,x+256,184,480);
  }
  paintKyozuanMenu(ctx);
- const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
 
 export function buildKeihanFrontages(root,features,surfaces,materials={},colliders=[]){
@@ -213,12 +219,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
     fb(bw-.12,.045,.32,u,y,-1.12,palette.timber);
     for(const du of [-bw*.35,bw*.35])fb(.035,.18,.25,u+du,y-.10,-1.15,palette.stone);
     // Kyozuan uses the printed stock in dessertCounter on these same shelves.
-    if(kind==='senbei')for(let i=0;i<3;i++){
-     const x=u+(i-1)*bw*.24,h=i===1?.115:.085;
-     fb(.24,h,.16,x,y+.023+h/2,-1.11,palette.food,i===1?'#ae513d':'#c99d67');
-     fb(.25,.018,.166,x,y+.024+h,-1.11,palette.food,'#d4ae83');
-     fb(.049,h+.023,.169,x+.052,y+.027+h/2,-1.11,palette.food,'#ece2d1');
-    }
+    if(kind==='senbei')stockBackShelf(u,y+.0225,y>2,{fb,shaped,palette});
    }
   }
   if(kind==='soft-serve'){

@@ -35,9 +35,9 @@ test('the two Mitsutsuji rooms and the upper stops share one opaque fittings map
  assert.ok(canopy.fittings>0&&canopy.fittings<500);
  const group=new THREE.Group(),tea=teaHouseGlazing();root.add(group);
  buildOkumuraTei(root,group,ring('way/626313685'),{floor:171.7,height:3.2},tea.material);
- assert.equal(group.children.length,2);
- const insert=group.getObjectByName('Okumura-tei · cold drinks');
- assert.equal(insert.material,tea.material);assert.equal(insert.geometry.index.count,36);
+ assert.equal(group.children.length,1);
+ const [machine]=root.userData.drinkMachines;
+ assert.equal(machine.id,'okumura-drink-machine');assert.ok(machine.shell.width<1);
  assert.ok(group.getObjectByName('Okumura-tei · awning, offerings and return joinery').geometry.attributes.position.count/3<1500);
  const shared=[];
  root.traverse(o=>{if(o.material===finish)shared.push(o);});

@@ -44,7 +44,7 @@ test('one private terrace replaces the unmatched shell and retains the registere
  assert.equal(inariTerrace(records.filter(s=>s!==stall),features,surfaces,pending),null);
  assert.deepEqual(pending,[]);
  assert.equal(fronts.drawBatches,10);
- assert.ok(fronts.triangles<19000);
+ assert.ok(fronts.triangles<24000);
  let triangles=0;
  for(const key of ['stand','apron','fence','north','flats']){
   const {position,normal}=settlement[key].attributes;

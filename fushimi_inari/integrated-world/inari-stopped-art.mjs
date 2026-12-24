@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 
 // Original plates. The colours and the relationship between the high LED,
@@ -230,6 +231,13 @@ export function stoppedAtlas(){
  if(!globalThis.document?.createElement)return null;
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  const c=canvas.getContext('2d');if(!c)return null;
+ paintTiles(c);
+ const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+ map.name='Inari · Nara line local, pressed steel, seating and signs';
+ return sharpPrint(map,paintTiles);
+}
+
+function paintTiles(c){
  for(const [key,[x,y,w,h]]of Object.entries(tiles)){
   c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();
   if(key==='paper')rect(c,'#fff',0,0,w,h);
@@ -242,7 +250,4 @@ export function stoppedAtlas(){
   else notice(c,key,w,h);
   c.restore();
  }
- const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
- map.name='Inari · Nara line local, pressed steel, seating and signs';
- return map;
 }

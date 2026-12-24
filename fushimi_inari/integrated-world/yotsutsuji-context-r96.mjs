@@ -65,8 +65,7 @@ export function buildYotsutsujiContextR96(root,features,ground,surfaces,{terrain
   }
   records.push({kind:'annex-platform-table',x:p[0],z:p[2],radius:r,base});
  }
- // Unlettered pale display cabinet with simplified colored inventory, seen
- // under main awning. No logos, fabricated shop names or readable labels.
+ // Pale beverage cabinet seen under the main awning.
  {
   const u=3.1,v=.40,p=main.world(u,v,0),r=.66;
   if(safe('main display cabinet',p[0],p[2],r)){
@@ -75,15 +74,10 @@ export function buildYotsutsujiContextR96(root,features,ground,surfaces,{terrain
    const base=Math.max(...bottoms)+.1,h=base-main.floor;
    const toe=Math.min(...bottoms)-.25;
    framedBox(main,u,v,(base+toe-.09)/2-main.floor,1.19,base-toe-.09,.62,stone);
-   for(const [j,q]of feet.entries())parts.box(.085,base-bottoms[j],.08,q[0],(base+bottoms[j])/2,q[2],wood);
-   framedBox(main,u,v,h+.65,1.10,1.30,.48,pale);
-   framedBox(main,u,v+.25,h+.67,.94,.91,.025,glass);
-   framedBox(main,u,v+.27,h+.66,.028,.92,.03,pale);
-   for(const y of [.22,.53,.82,1.11])framedBox(main,u,v+.29,h+y,.98,.025,.028,pale);
-   for(const sign of [-1,1]){
-    framedBox(main,u+sign*.052,v+.30,h+.67,.024,.26,.048,wood);
-    framedBox(main,u+sign*.26,v+.243,h+.123,.31,.073,.006,red);
-   }
+   // The shared drink machine stands on this plinth, facing the court.
+   const front=main.world(u,v+1,0);
+   framedBox(main,u,v,h-.045,1.19,.09,.62,stone);
+   (root.userData.drinkMachines??=[]).push({id:'yotsutsuji-drink-machine',position:[p[0],base,p[2]],yaw:Math.atan2(front[0]-p[0],front[2]-p[2]),existingCollider:false,color:'#e4dfd2'});
    records.push({kind:'main-display-cabinet',x:p[0],z:p[2],radius:r,base});
   }
  }

@@ -5,7 +5,7 @@ import {Group,Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {KEIHAN_SEATING} from './keihan-seat-layout.mjs';
 import {CABIN_DISPLAY,keihanCabinDisplayMaterial} from './keihan-cabin-display.mjs';
-import {TRAIN_PASSENGERS,installTrainPassengers,trainPassengerLayout} from './train-passengers.mjs';
+import {JR_PASSENGERS,TRAIN_PASSENGERS,installTrainPassengers,trainPassengerLayout} from './train-passengers.mjs';
 
 const train={carLength:18.7,carWidth:2.792,carCenters:Array.from({length:7},(_,i)=>(i-6)*19.1),doorOffsets:[-6.1,0,6.1],selectedCar:5,selectedDoor:1};
 const door=train.carCenters[5];
@@ -49,5 +49,13 @@ test('passengers ride with their hands on a strap or folded, inside the car',asy
   const wrist=p.bones['Fist.L'].bone.getWorldPosition(new Vector3());
   assert.ok(Math.abs(wrist.x)<train.carWidth/2-.1);
   assert.ok(wrist.y>.8&&wrist.y<1.25,`${p.hands.habit} hand raised, not hanging`);
+ }
+});
+
+test('JR riders stand in the aisle between the doors of the waiting local',()=>{
+ const jr={carWidth:2.8,carCenters:[-20,0,20,40],doorOffsets:[-6.6,-2.2,2.2,6.6]};
+ for(const s of trainPassengerLayout(jr,JR_PASSENGERS)){
+  assert.ok(Math.abs(s.position[0])<.6,'between the benches');
+  for(const d of jr.doorOffsets)assert.ok(Math.abs(s.z-d)>.9,'clear of the doors');
  }
 });

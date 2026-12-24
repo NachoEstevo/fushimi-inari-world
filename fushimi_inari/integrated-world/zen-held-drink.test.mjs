@@ -5,8 +5,8 @@ import {createZenHeldDrink} from './zen-held-drink.mjs';
 
 test('each selected product is held, sips pause through UI and background time cannot finish a drink',()=>{
  const scene=new Scene(),camera=new PerspectiveCamera(),events=[],drink=createZenHeldDrink({scene,camera,document:null,onConsume:event=>events.push(event)});
- assert.equal(drink.sip(),false);assert.equal(drink.preparationRoots.length,4);
- for(const productId of ['green-tea','water','coffee','citrus']){
+ assert.equal(drink.sip(),false);assert.equal(drink.preparationRoots.length,8);
+ for(const productId of ['green-tea','water','coffee','citrus','hojicha','sports','milk-tea','corn-soup']){
   drink.collect({productId});assert.equal(drink.stats.productId,productId);assert.equal(drink.group.children.filter(c=>c.visible).length,1);assert.equal(drink.group.children.find(c=>c.visible).userData.productId,productId);
  }
  for(let i=0;i<3;i++){
@@ -28,7 +28,7 @@ test('handed drinks reuse commerce resources, reset on replacement and never dis
 
 test('the drink silhouette stays inside the default 45 degree view and clear of the near plane',()=>{
  const scene=new Scene(),camera=new PerspectiveCamera(45,16/9,.2,12000),drink=createZenHeldDrink({scene,camera,document:null});
- for(const aspect of [16/9,320/568,390/844,540/720])for(const productId of ['green-tea','water','coffee','citrus']){
+ for(const aspect of [16/9,320/568,390/844,540/720])for(const productId of ['green-tea','water','coffee','citrus','hojicha','sports','milk-tea','corn-soup']){
   camera.aspect=aspect;camera.updateProjectionMatrix();
   drink.collect({productId});drink.update(0);camera.updateMatrixWorld(true);
   for(const raised of [false,true]){

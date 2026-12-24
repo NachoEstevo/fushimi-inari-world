@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -8,6 +9,10 @@ export const DRINK_PRODUCTS=Object.freeze([
  Object.freeze({id:'water',name:'Water',color:'#78b7d5',vessel:'bottle'}),
  Object.freeze({id:'coffee',name:'Coffee',color:'#a87548',vessel:'can'}),
  Object.freeze({id:'citrus',name:'Citrus soda',color:'#e5b94e',vessel:'bottle'}),
+ Object.freeze({id:'hojicha',name:'Roasted tea',color:'#a4683c',vessel:'bottle',body:'#8a4a22',cap:'#5b2f1c',price:0}),
+ Object.freeze({id:'sports',name:'Sports drink',color:'#8fc3e0',vessel:'bottle',body:'#e6ecec',cap:'#f4f6f5',price:3}),
+ Object.freeze({id:'milk-tea',name:'Milk tea',color:'#d6ab7c',vessel:'bottle',body:'#c89768',cap:'#f3ead6',price:3}),
+ Object.freeze({id:'corn-soup',name:'Corn soup',color:'#f0c23c',vessel:'can',price:2}),
 ]);
 
 function drawLabels(c){
@@ -52,19 +57,45 @@ function drawLabels(c){
   text('キレートレモン',896,293,45,'#252f28','serif');text('Vitamin C',896,353,38,'#5d963e');
   text('Sparkling',896,408,29,'#547e41','serif');text('LEMON',896,459,26,'#6b8649');
  });
+ // Four more shelves of original labels: roasted tea, an isotonic drink,
+ // milk tea and the canned corn soup sold hot in the cold months.
+ rect('#7a3d1d',1024,0,256,512);rect('#f1dfba',1024,96,256,300);rect('#c98a4b',1024,88,256,8);rect('#c98a4b',1024,396,256,8);
+ for(let x=1030;x<1280;x+=12)rect('#8a4a2214',x,96,3,300);
+ front(1152,.292,()=>{
+  text('京の番茶',1152,52,36,'#f6dfb0','serif');
+  for(const [i,ch] of Array.from('ほうじ').entries())text(ch,1205,146+i*62,64,'#4a2010','serif',90);
+  text('茶',1098,256,92,'#4a2010','serif',110);disk('#b8402c',1098,350,24);text('香',1098,350,28,'#fff1d2','serif',40);
+  text('ROASTED GREEN TEA',1152,446,24,'#f6dfb0');
+ });
+ rect('#f8fbfb',1280,0,256,512);rect('#1f6fb8',1280,150,256,212);rect('#7fc1e6',1280,138,256,12);rect('#7fc1e6',1280,362,256,12);
+ front(1408,.24,()=>{
+  text('ION WATER',1408,72,42,'#1f6fb8');text('スポーツ',1408,205,62,'#ffffff');text('ドリンク',1408,275,62,'#ffffff');
+  text('水分補給',1408,332,34,'#cfe9f8');text('500 ml',1408,440,34,'#1f6fb8');
+ });
+ rect('#f4e6cb',1536,0,256,512);rect('#7d2f35',1536,60,256,86);rect('#7d2f35',1536,430,256,30);rect('#c9a254',1536,146,256,7);rect('#c9a254',1536,423,256,7);
+ front(1664,.292,()=>{
+  text('ROYAL',1664,103,58,'#f8ecd2','serif');text('ミルク',1664,212,72,'#5a2520','serif');text('ティー',1664,292,72,'#5a2520','serif');
+  text('Milk Tea',1664,372,42,'#8c4a35','serif');text('HOT / COLD',1664,445,22,'#f8ecd2');
+ });
+ rect('#f3c02f',1792,0,256,512);rect('#fff4cf',1792,322,256,138);rect('#c23a26',1792,60,256,88);
+ front(1920,.272,()=>{
+  text('つぶつぶ',1920,104,52,'#fff6dc');text('コーン',1920,198,66,'#8c2a18');text('スープ',1920,268,66,'#8c2a18');
+  for(let i=0;i<21;i++)disk(i%2?'#f6b81c':'#ffd451',1840+(i%7)*27,350+(i/7|0)*25,14);
+  text('CORN SOUP',1920,436,28,'#8c2a18');text('190 g',1920,486,24,'#8c2a18');
+ });
 }
 
 function createAtlas(doc){
  if(!doc?.createElement){const t=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);t.needsUpdate=true;return t;}
- const canvas=doc.createElement('canvas');canvas.width=1024;canvas.height=512;const c=canvas.getContext('2d');
+ const canvas=doc.createElement('canvas');canvas.width=2048;canvas.height=512;const c=canvas.getContext('2d');
  if(!c){const t=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);t.needsUpdate=true;return t;}
- drawLabels(c);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
+ drawLabels(c);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return sharpPrint(texture,drawLabels,1.5);
 }
 
 function applyAtlas(geometry,index){
  const uv=geometry.attributes.uv;
  // Leave a gutter between neighboring products at lower mip levels.
- for(let i=0;i<uv.count;i++)uv.setX(i,(index+.015+uv.getX(i)*.97)/4);
+ for(let i=0;i<uv.count;i++)uv.setX(i,(index+.015+uv.getX(i)*.97)/DRINK_PRODUCTS.length);
  return geometry;
 }
 
@@ -106,11 +137,11 @@ function canOpening(put){
 
 function vesselParts(product,index,display=false){
  const pieces=[],put=(geometry,key,color)=>pieces.push({geometry,key,color});
- const radial=display?8:16;
+ const radial=display?12:16;
  if(product.vessel==='bottle'){
-  const citrus=product.id==='citrus',water=product.id==='water',radius=citrus?.0235:water?.031:.033;
-  const body=citrus?'#52742f':water?'#d0e3e6':'#c2a964';
-  const cap=citrus?'#e3c538':water?'#3b91ca':'#a1cc42';
+  const citrus=product.id==='citrus',water=['water','sports'].includes(product.id),radius=citrus?.0235:water?.031:.033;
+  const body=product.body??(citrus?'#52742f':water?'#d0e3e6':'#c2a964');
+  const cap=product.cap??(citrus?'#e3c538':water?'#3b91ca':'#a1cc42');
   let points,labelBottom,labelHeight;
   if(citrus){
    // The 155 ml glass bottle has a short shoulder and a small yellow crown cap.
@@ -121,7 +152,7 @@ function vesselParts(product,index,display=false){
    const base=water?(display?[[.020,0],[.027,.002],[radius,.006],[radius*.96,.021],[radius,.027],[radius*.96,.039],[radius,.052]]:[[.020,0],[.027,.002],[radius,.006],[radius*.97,.010],[radius,.015],[radius*.96,.021],[radius,.027],[radius*.96,.033],[radius,.039],[radius*.97,.045],[radius,.052]]):
     [[.020,0],[.029,.002],[radius,.006],[radius*.96,.012],[radius,.018],[radius,.026]];
    points=[...base,[radius,.141],[radius*.98,.149],[radius*.89,.157],[.022,.172],[.014,.180],[.014,.184]];
-   labelBottom=water?.073:.022;labelHeight=water?.066:.121;
+   labelBottom=product.id==='sports'?.058:water?.073:.022;labelHeight=product.id==='sports'?.081:water?.066:.121;
   }
   put(new THREE.LatheGeometry(points.map(([r,y])=>new THREE.Vector2(r,y)),radial),'drinkBody',body);
   const capRadius=citrus?.013:.015,capHeight=citrus?.010:.015,capY=citrus?.117:.1915;

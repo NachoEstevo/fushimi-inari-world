@@ -79,7 +79,7 @@ test('the phone box and post have a continuous paved service apron registered to
    const hit=ray.intersectObject(route.group,true)[0];assert.ok(hit&&Math.abs(hit.point.y-y)<.001);
   }
  }
- assert.equal(route.drawBatches,5);assert.ok(route.triangles<2600);
+ assert.equal(route.drawBatches,5);assert.ok(route.triangles<4200);
 });
 
 test('the real clinic bay has a covered recess, and changed footprints retain their complete shell',()=>{

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {printBounds} from './keihan-merchant-print.mjs';
+import {queuePoster,posterFallback} from './shop-posters.mjs';
 import {panelPrint} from './keihan-sign-layout.mjs';
 
 // Metres, origin on the registered street edge. X is the pedestrian's right
@@ -38,7 +39,8 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
  }
  function panel(x,y,z,w,h,id,tint='#ffffff',tilt=0){
   const a=x-w/2,b=x+w/2,u=y-h/2,v=y+h/2;
-  quad([a,u,z+tilt],[b,u,z+tilt],[b,v,z-tilt],[a,v,z-tilt],tint,id);
+  if(bounds===printBounds&&queuePoster(id,[[a,u,z+tilt],[b,u,z+tilt],[b,v,z-tilt],[a,v,z-tilt]].map(([x,y,z])=>[cx+nz*x+nx*z,floor+y,cz-nx*x+nz*z])))return;
+  quad([a,u,z+tilt],[b,u,z+tilt],[b,v,z-tilt],[a,v,z-tilt],tint,posterFallback[id]??id);
  }
  // Open-backed display joinery. Omit faces buried in the wall/stock. A
  // cabinet is viewed from above, a transom from below, a mullion edge-on.

@@ -31,7 +31,7 @@ test('changed crossing registration fails before objects or colliders are attach
 test('new train and track details are bounded batches, preserve identities and add no lights',()=>{
  const root=new THREE.Group(),colliders=[],r=buildKeihanJrCrossingDetail(root,features,surfaces,colliders,{spec});
  assert.equal(r.built,true);assert.equal(r.trainGroup.children.length,4);assert.equal(r.group.userData.dynamic,true);assert.equal(r.stats.lightsAdded,0);assert.equal(colliders.length,2);
- assert.ok(r.stats.tracks.triangles<60000);assert.ok(r.stats.train.triangles<6000);assert.ok(r.detailGroups.length<=10);
+ assert.ok(r.stats.tracks.triangles<60000);assert.ok(r.stats.train.triangles<14000);assert.ok(r.detailGroups.length<=10);
  let lights=0;root.traverse(o=>{if(o.isLight)lights++;if(o.isMesh)assert.ok(Array.from(o.geometry.attributes.position.array).every(Number.isFinite));});assert.equal(lights,0);
  const again=buildKeihanJrCrossingDetail(root,features,surfaces,colliders,{spec});assert.equal(again,r);assert.equal(colliders.length,2);
  const bounds=new THREE.Box3().setFromObject(r.trainGroup.children[0]);assert.ok(bounds.min.y>=spec.running.at(spec.train.initialFront-spec.train.carLength/2).position[1]-.12);

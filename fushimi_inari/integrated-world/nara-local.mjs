@@ -1,5 +1,7 @@
 import {railParts} from './keihan-rail-parts.mjs';
-import {naraUV,naraLocalMaterial} from './nara-local-art.mjs';
+import * as THREE from 'three';
+import {markGlazing} from './glazing-mark.mjs';
+import {NARA_WINDOWS,naraUV,naraLocalMaterial} from './nara-local-art.mjs';
 
 const steel='#9d9a96',edge='#cac7bf',gasket='#282b2b',graphite='#393837',low='#20201f';
 const bodyY=1.13,beltTop=3.53;
@@ -8,13 +10,13 @@ const bogieOffset=6.62;
 
 // One continuous side with four recessed paired doors. The cabs at the
 // outside ends replace the last short window with a narrower crew door.
-function sides(p,width,length,lead){
+function sides(p,glass,width,length,lead){
  const X=width/2,Z=length/2-.085;
  const doors=[-6.975,-2.325,2.325,6.975];
  for(const s of [-1,1]){
   function wall(a,b,print,depth=0){
    const l=s>0?b:a,r=s>0?a:b,x=s*(X+depth);
-   p.quad([x,bodyY,l],[x,bodyY,r],[x,beltTop,r],[x,beltTop,l],'#fff',print,.82,1);
+   opening(p,glass,{s,x,l,r,print});
    if(print==='door'||print==='crew')return;
    // The folds catch the sky and the lower face stays in shade.
    for(const y of [1.225,1.359,1.494]){
@@ -64,6 +66,56 @@ function sides(p,width,length,lead){
    p.box(0,2.33,end*(Z+.027),2*X,2.4,.054,steel);
    p.box(0,2.219,end*(Z+.217),1.07,2.15,.453,gasket);
    for(const x of [-.56,.56])p.box(x,2.219,end*(Z+.072),.043,2.15,.181,graphite);
+  }
+ }
+}
+
+// The metal around each window is printed; the pane is glass over a lit saloon.
+const windowTop=beltTop-NARA_WINDOWS.top/NARA_WINDOWS.height*(beltTop-bodyY);
+const windowSill=beltTop-NARA_WINDOWS.bottom/NARA_WINDOWS.height*(beltTop-bodyY);
+const lining='#d8d0bf',cushion='#3d4d86';
+function opening(p,glass,{s,x,l,r,print}){
+ const {width,holes}=NARA_WINDOWS[print],at=u=>l+(r-l)*u/width,inner=x-s*.07;
+ const wall=(a,b,y,Y,key,bottom,top)=>{
+  p.quad([x,y,a],[x,y,b],[x,Y,b],[x,Y,a],'#fff',print+key,bottom,top);
+  p.quad([inner,y,b],[inner,y,a],[inner,Y,a],[inner,Y,b],lining,'paper',.62,.8);
+ };
+ wall(l,r,bodyY,windowSill,'Low',.82,.92);wall(l,r,windowTop,beltTop,'High',.98,1);
+ const posts=[0,...holes.flat(),width];
+ for(let i=0;i<posts.length;i+=2)wall(at(posts[i]),at(posts[i+1]),windowSill,windowTop,'Post'+i/2,.92,.98);
+ for(const [u,v]of holes){
+  const a=at(u),b=at(v),pane=x-s*.03;
+  glass.quad([pane,windowSill,a],[pane,windowSill,b],[pane,windowTop,b],[pane,windowTop,a]);
+  // Rubber gasket returns give the cut its thickness.
+  p.quad([x,windowSill,a],[inner,windowSill,a],[inner,windowTop,a],[x,windowTop,a],gasket);
+  p.quad([inner,windowSill,b],[x,windowSill,b],[x,windowTop,b],[inner,windowTop,b],gasket);
+  p.quad([x,windowSill,b],[inner,windowSill,b],[inner,windowSill,a],[x,windowSill,a],gasket);
+  p.quad([inner,windowTop,b],[x,windowTop,b],[x,windowTop,a],[inner,windowTop,a],gasket);
+  if(print!=='bay'&&print!=='short')continue;
+  // Aluminium sash bar and centre post, as on the stopped 205.
+  p.box(x-s*.012,2.52,(a+b)/2,.03,.045,Math.abs(b-a),edge);
+  if(print==='bay')p.box(x-s*.01,(windowTop+windowSill)/2,(a+b)/2,.035,windowTop-windowSill,.055,edge);
+ }
+}
+
+// What shows through a passing window: floor, a lit ceiling, facing benches,
+// grab poles and a few seated riders, all in the car's one opaque batch.
+const coats=['#38435c','#7b3a35','#4c5a45','#8b7a5c','#2f3035','#6a4d63'];
+function saloon(p,X,Z,seed){
+ const w=X-.075;
+ p.quad([-w,1.14,Z],[w,1.14,Z],[w,1.14,-Z],[-w,1.14,-Z],'#5b554d','paper',.8,.8);
+ p.quad([w,3.36,Z],[-w,3.36,Z],[-w,3.36,-Z],[w,3.36,-Z],lining,'paper',1,1);
+ for(const x of [-.42,.42])p.quad([x+.075,3.35,Z-.4],[x-.075,3.35,Z-.4],[x-.075,3.35,-Z+.4],[x+.075,3.35,-Z+.4],'#fff','headlight',1,1);
+ let k=seed*7+3;
+ for(const s of [-1,1])for(const [i,z]of [-4.65,0,4.65].entries()){
+  p.box(s*(w-.25),1.42,z,.5,.14,3.0,cushion);p.box(s*(w-.06),1.82,z,.1,.62,3.0,cushion);
+  for(const e of [-1,1])p.beam([s*(w-.5),1.5,z+e*1.55],[s*(w-.42),3.3,z+e*1.55],.018,'#d99b32',4);
+  for(let j=0;j<5;j++){
+   k=(k*53+17)%97;if(k%5>1)continue;
+   const u=s*(w-.27),v=z+(j-2)*.56,coat=coats[(k+i)%coats.length];
+   p.box(u,1.79,v,.25,.60,.40,coat);p.beam([u,2.08,v],[u,2.20,v],.055,'#d8a988',5);
+   p.beam([u-s*.01,2.16,v],[u-s*.01,2.37,v],.088,'#d8a988',6,true);
+   p.beam([u+s*.022,2.22,v],[u+s*.022,2.42,v],.097,k%2?'#2a211d':'#574a41',6,true);
   }
  }
 }
@@ -146,16 +198,19 @@ function roof(p,powered){
 
 export function buildNaraLocal(parent,spec){
  const {train}=spec,m=naraLocalMaterial(),cars=[];
+ const pane=markGlazing(new THREE.MeshStandardMaterial({color:'#9fb4b6',roughness:.1,transparent:true,opacity:.2,depthWrite:false,vertexColors:true}),'clear','Nara local · saloon glazing');
  let triangles=0;
  for(let i=0;i<train.cars;i++){
   const lead=i===0?1:i===train.cars-1?-1:0;
   const p=railParts(naraUV);
-  sides(p,train.carWidth,train.carLength,lead);
+  const glass=railParts(naraUV);
+  sides(p,glass,train.carWidth,train.carLength,lead);saloon(p,train.carWidth/2,train.carLength/2-.085,i);
   runningGear(p,spec.gauge);roof(p,i===1);
   const mesh=p.flush(parent,m,'Passing local car '+(i+1));
-  cars.push(mesh);triangles+=mesh.geometry.index.count/3;
+  const glazing=glass.flush(mesh,pane,'Passing local glazing '+(i+1));glazing.castShadow=false;
+  cars.push(mesh);triangles+=(mesh.geometry.index.count+glazing.geometry.index.count)/3;
  }
- return {cars,stats:{triangles,batches:cars.length}};
+ return {cars,stats:{triangles,batches:2*cars.length}};
 }
 
 // Locate both bogies on the rail centreline. A tangent at the car centre

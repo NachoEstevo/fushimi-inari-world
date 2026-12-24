@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 import {paintCounter} from './counter-print.mjs';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
@@ -290,6 +291,7 @@ export function mountainStallFinish(root){
  const map=ready?new THREE.CanvasTexture(canvas):new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);
  map.name='Mountain shops and Osanba return · fittings and stock';
  map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true;
+ if(ready)sharpPrint(map,paint);
  const finish=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:.83,side:THREE.DoubleSide});
  finish.name='Mountain stop · joinery, textiles and stock';
  finishes.set(root,finish);return finish;

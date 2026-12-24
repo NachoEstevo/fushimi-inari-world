@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 import {paintReceptionGraphics,amulets} from './reception-lettering.mjs';
 
@@ -98,13 +99,15 @@ export function receptionFinishes(owner){
  const canvas=typeof document==='undefined'?null:document.createElement('canvas');
  if(canvas){canvas.width=W;canvas.height=H;}
  const c=canvas?.getContext?.('2d'),ready=c?.createLinearGradient&&c?.ellipse&&c?.clip;
- if(ready)for(const [id,[x,y,w,h]]of receptionCells){
+ const paintCells=c=>{for(const [id,[x,y,w,h]]of receptionCells){
   c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();
   if(!paintReceptionGraphics(c,id,w,h))surface(c,id,w,h);
   c.restore();
- }
+ }};
+ if(ready)paintCells(c);
  const map=ready?new THREE.CanvasTexture(canvas):new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);
  map.name='Juyosho brocade, notices and joinery';map.anisotropy=4;map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
+ if(ready)sharpPrint(map,paintCells);
  const stock=new THREE.MeshStandardMaterial({map,roughness:.87,vertexColors:true,side:THREE.DoubleSide});
  const indoor=stock.clone();indoor.emissiveMap=map;indoor.emissive.set('#ffce96');
  const setMode=mode=>{indoor.emissiveIntensity=mode==='night'?.39:mode==='gold'?.21:.086;};

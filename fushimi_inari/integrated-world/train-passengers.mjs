@@ -21,16 +21,26 @@ export const TRAIN_PASSENGERS=Object.freeze([
  Object.freeze({site:'train-visitor',x:.62,dz:-4.6,face:[-.4,1],height:1.58})
 ]);
 
-export function trainPassengerLayout(train){
+// Riders of the JR local waiting at Inari. They stay on board, in the aisle
+// between doors, so its clear windows look into a train in service.
+export const JR_PASSENGERS=Object.freeze([
+ Object.freeze({site:'jr-student',x:.36,car:1,z:.55,face:[1,.2],height:1.61}),
+ Object.freeze({site:'jr-commuter',x:-.30,car:1,z:-4.1,face:[1,-.3],height:1.68}),
+ Object.freeze({site:'jr-traveller',x:.30,car:2,z:-4.7,face:[1,.35],height:1.63}),
+ Object.freeze({site:'jr-shopper',x:.12,car:0,z:4.5,face:[1,-.15],height:1.73})
+]);
+
+export function trainPassengerLayout(train,riders=TRAIN_PASSENGERS){
+ if(riders!==TRAIN_PASSENGERS)return riders.map(p=>({...p,position:[p.x,0,train.carCenters[p.car]+p.z],yaw:Math.atan2(p.face[0],p.face[1])}));
  const center=train.carCenters[train.selectedCar],door=center+train.doorOffsets[train.selectedDoor];
  return TRAIN_PASSENGERS.map(p=>({...p,position:[p.x,0,door+p.dz],yaw:Math.atan2(p.face[0],p.face[1])}));
 }
 
-export function installTrainPassengers({station,root,loadAsset}){
+export function installTrainPassengers({station,root,loadAsset,riders=TRAIN_PASSENGERS,line='Keihan',range=70}){
  const group=station?.trainGroup,train=station?.spec?.train;
  const stats={passengers:0,ready:false,error:null};
  if(!group||!train)return {stats,ready:Promise.resolve(stats),update(){},dispose(){}};
- const layout=trainPassengerLayout(train),models=openVisitorModels(root,loadAsset),owned=new Set(),people=[];
+ const layout=trainPassengerLayout(train,riders),models=openVisitorModels(root,loadAsset),owned=new Set(),people=[];
  let disposed=false;
  const ready=Promise.all(layout.map((spot,i)=>models.load(visitorFiles[visitorTemplate(spot.site)]).then(source=>{
   if(disposed)return;
@@ -38,7 +48,7 @@ export function installTrainPassengers({station,root,loadAsset}){
   model.scale.setScalar(scale);model.position.y=-b.min.y*scale;
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
   const elder=dressVisitor(model,spot.site,owned);
-  const holder=new THREE.Group();holder.name=`Keihan passenger ${i+1} · ${spot.site}`;
+  const holder=new THREE.Group();holder.name=`${line} passenger ${i+1} · ${spot.site}`;
   holder.position.set(...spot.position);holder.rotation.y=spot.yaw;holder.add(model);group.add(holder);
   const mixer=new THREE.AnimationMixer(model),idle=asset.animations.find(a=>/idle/i.test(a.name))??asset.animations[0];
   if(idle){const action=mixer.clipAction(idle);action.play();action.time=(i*1.37)%idle.duration;action.timeScale=.85+i*.06;}
@@ -54,7 +64,7 @@ export function installTrainPassengers({station,root,loadAsset}){
   if(disposed||!people.length)return;
   group.getWorldPosition(world);
   // Animate only while the carriage is near; the idle clip is subtle at range.
-  const near=camera.position.distanceToSquared(world)<70*70;
+  const near=camera.position.distanceToSquared(world)<range*range;
   for(const p of people)p.holder.visible=near;
   if(!near)return;
   debt+=Math.min(.1,Math.max(0,dt));if(debt<1/30)return;

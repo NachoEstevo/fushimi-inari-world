@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 
 // One 512-pixel sheet shared by both platforms. The lower-right white swatch
@@ -103,12 +104,13 @@ function finishes(c,tile,rect){
  let seed=191;
  const random=()=>((seed=seed*16807%2147483647)/2147483647);
  function speckle(){
-  const img=c.getImageData(0,0,512,512),a=img.data;
+  // Grain keeps its Normal size when the sheet is painted with more pixels.
+  const s=c.canvas.width/512,size=512*s,img=c.getImageData(0,0,size,size),a=img.data;
   for(const name of ['tarmac','masonry','rib','warning','tactile','step','stepArrows']){
    const [x,y,w,h]=tiles[name];
    for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
-    const k=4*(j*512+i),d=(random()-.5)*(name==='tarmac'?42:21);
-    a[k]+=d;a[k+1]+=d;a[k+2]+=d;
+    const d=(random()-.5)*(name==='tarmac'?42:21);
+    for(let n=0;n<s*s;n++){const k=4*((j*s+Math.floor(n/s))*size+i*s+n%s);a[k]+=d;a[k+1]+=d;a[k+2]+=d;}
    }
   }
   c.putImageData(img,0,0);
@@ -170,6 +172,15 @@ function platformMap(){
  if(!canvas)return null;
  canvas.width=canvas.height=512;
  const c=canvas.getContext?.('2d');if(!c)return null;
+ paintPlatform(c);
+ const map=new THREE.CanvasTexture(canvas);
+ map.name='Inari · enamel, pressed sheet and boarding lanes';
+ map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+ // The smallest sheet carries the largest hanging signs.
+ return sharpPrint(map,paintPlatform,3);
+}
+
+function paintPlatform(c){
  const rect=(x,y,w,h,paint)=>{c.fillStyle=paint;c.fillRect(x,y,w,h);};
  const label=(s,x,y,size,max,paint)=>{
   c.font='bold '+size+'px "Hiragino Sans","Yu Gothic",sans-serif';
@@ -184,9 +195,6 @@ function platformMap(){
  rect(0,0,512,512,'#ffffff');
  c.textBaseline='middle';c.textAlign='center';c.save();
  printSigns(tile,rect,label);fixtures(c,tile,rect,label);finishes(c,tile,rect);
- const map=new THREE.CanvasTexture(canvas);
- map.name='Inari · enamel, pressed sheet and boarding lanes';
- map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;return map;
 }
 
 export function platformMaterial(){

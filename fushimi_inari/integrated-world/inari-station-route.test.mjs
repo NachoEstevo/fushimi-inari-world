@@ -46,6 +46,7 @@ test('existing street segments own pavement levels even if off-road DEM changes'
 
 test('visible tops support continuous outbound and return walks with no rail collision',()=>{
  const root=new THREE.Group(),colliders=[],result=buildInariStationRoute(root,features,surfaces,{},colliders),world=new SpatialCollisionWorld();for(const c of colliders)world.addCylinder(...c.args);
+ const layout=inariStationRouteLayout(features,surfaces);
  let checked=0,maxStep=0,last=null;
  for(const route of [result.routePoints,[...result.routePoints].reverse()])for(let j=1;j<route.length;j++){
   const a=route[j-1],b=route[j],count=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/.05));
@@ -53,12 +54,20 @@ test('visible tops support continuous outbound and return walks with no rail col
    const t=i/count,x=a[0]+(b[0]-a[0])*t,z=a[2]+(b[2]-a[2])*t,added=result.surfaceHeight(x,z),y=added??surfaces.sample(x,z)?.height;
    assert.ok(Number.isFinite(y),'no visible paved owner '+[x,z]);
    const solved=world.resolvePlayer(x,y+1.7,z);assert.ok(Math.hypot(solved.x-x,solved.z-z)<1e-7);
-   if(added!==null){const hits=result.topTriangles.map(t=>triangleHeight(x,z,t)).filter(y=>y!==null);assert.ok(hits.some(h=>Math.abs(h-y)<.001),'walking floor has no matching rendered top '+[x,y,z]);}
+   if(added!==null){const hits=result.topTriangles.map(t=>triangleHeight(x,z,t)).filter(y=>y!==null);assert.ok(hits.some(h=>Math.abs(h-y)<.001)||layout.curbHeight(x,z)===y,'walking floor has no matching rendered top '+[x,y,z]);}
    if(last!==null)maxStep=Math.max(maxStep,Math.abs(y-last));last=y;checked++;
   }
  }
- assert.ok(checked>1500);assert.ok(maxStep<.18);assert.ok(result.triangles<3000);assert.equal(result.drawBatches,5);
+ assert.ok(checked>1500);assert.ok(maxStep<.18);assert.ok(result.triangles<4200,String(result.triangles));assert.equal(result.drawBatches,5);
  const again=buildInariStationRoute(root,features,surfaces,{},colliders);assert.equal(again.group,result.group);assert.equal(root.children.length,1);assert.equal(colliders.length,result.collidersAdded);
+});
+
+test('visitors can step from the road into the station anywhere along its stairs',()=>{
+ const layout=inariStationRouteLayout(features,surfaces),result=buildInariStationRoute(new THREE.Group(),features,surfaces);
+ for(let v=-2;v<=2;v+=.25)for(let u=1.4;u<5;u+=.05){
+  const [x,z]=layout.local(u,v);
+  assert.ok(Number.isFinite(result.surfaceHeight(x,z)??surfaces.sample(x,z)?.height),'gap in the pavement at '+[u,v]);
+ }
 });
 
 test('the oblique warning strip continues from the last tread to the street apron',()=>{

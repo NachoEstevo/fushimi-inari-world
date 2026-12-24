@@ -1,3 +1,4 @@
+import {setVendingSelectionLamp} from './vending-face.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -17,14 +18,14 @@ test('drink selection requires collection before another dispense and has bounde
  assert.match(c.dispense(),/Water/);assert.equal(c.state.phase,'dispensed');
  assert.match(c.select(),/Collect/);assert.equal(c.state.selected,1);assert.match(c.dispense(),/already/);
  assert.match(c.collect(),/Water collected/);assert.equal(c.state.phase,'ready');assert.equal(c.state.collected,1);
- assert.match(c.dispense(),/Water/);assert.equal(changed.length,12);assert.equal(STREET_DRINKS.length,4);
+ assert.match(c.dispense(),/Water/);assert.equal(changed.length,12);assert.equal(STREET_DRINKS.length,8);
 });
 
 test('direct product selection validates the index and cannot change a dispensed drink',()=>{
  const changes=[],c=createDrinkMachineState(s=>changes.push({...s}));
  assert.equal(typeof c.selectIndex,'function');
  c.selectIndex(2);assert.equal(c.state.selected,2);assert.match(c.report(),/Coffee/);
- for(const invalid of [-1,4,1.5,NaN,'1',null]){c.selectIndex(invalid);assert.equal(c.state.selected,2);}
+ for(const invalid of [-1,8,1.5,NaN,'1',null]){c.selectIndex(invalid);assert.equal(c.state.selected,2);}
  assert.equal(changes.length,1);c.dispense();c.selectIndex(0);assert.equal(c.state.selected,2);
  assert.match(c.collect(),/Coffee collected/);c.selectIndex(0);assert.equal(c.state.selected,0);
 });
@@ -35,10 +36,16 @@ test('every visible product slot exposes its corresponding local physical button
   assert.equal(machine.productButtons.length,18);
   for(let row=0;row<3;row++)for(let col=0;col<6;col++){
    const target=machine.productButtons[row*6+col];
-   assert.equal(target.productId,STREET_DRINKS[col%STREET_DRINKS.length].id);
+   assert.ok(STREET_DRINKS.some(d=>d.id===target.productId));
    assert.ok(target.position.every(Number.isFinite));assert.ok(target.width>0&&target.height>0);
    if(col>0)assert.ok(target.position[0]>machine.productButtons[row*6+col-1].position[0]);
    if(row>0)assert.ok(target.position[1]>machine.productButtons[(row-1)*6+col].position[1]);
+  }
+  for(const [i,{id}]of STREET_DRINKS.entries()){
+   assert.ok(machine.productButtons.some(b=>b.productId===id),id+' can be bought');
+   setVendingSelectionLamp(machine.lamp,i);
+   const {start,count}=machine.lamp.geometry.drawRange,p=machine.lamp.geometry.attributes.position;
+   for(let j=start;j<start+count;j++)assert.ok(machine.productButtons.some(b=>b.productId===id&&Math.abs(b.position[0]-p.getX(j)-machine.lamp.position.x)<.04&&Math.abs(b.position[1]-p.getY(j)-machine.lamp.position.y)<.03),id+' lights its own buttons');
   }
   assert.ok(machine.productButtons.every(button=>button.position[2]>.49),'buttons face the visitor, outside the product glazing');
   assert.ok(machine.collectionTarget.position.every(Number.isFinite));
@@ -53,7 +60,7 @@ test('four supported machines and three counter groups are batched without light
  assert.equal(r.built,true);assert.equal(r.machines.length,4);assert.equal(r.detailGroups.length,7);
  assert.equal(r.stats.collidersAdded,2);assert.equal(a.colliders.length,before+2);assert.equal(a.legacy.interactables.length,4);
  // Detailed bottle profiles and molded food add static triangles, not batches or lights.
- assert.ok(r.stats.triangles<38000,JSON.stringify(r.stats));assert.equal(r.stats.drawBatches,46,JSON.stringify(r.stats));
+ assert.ok(r.stats.triangles<56000,JSON.stringify(r.stats));assert.equal(r.stats.drawBatches,46,JSON.stringify(r.stats));
  let lights=0;r.group.traverse(o=>{if(o.isLight)lights++;if(o.isMesh)assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite));});assert.equal(lights,0);
  assert.equal(installKeihanStreetCommerce(a),r);assert.equal(a.legacy.interactables.length,4);assert.equal(a.colliders.length,before+2);
 });
@@ -94,7 +101,7 @@ test('one product atlas labels the physical drinks and is shared across all mach
   assert.deepEqual(printed.filter(v=>names.includes(v)),names,'one original label per drink, reused on the physical containers');
   assert.equal(r.stats.textureAtlases,2);const maps=new Set();
   for(const m of r.machines){const print=m.group.children.find(o=>o.name===m.spec.id+' · print'),labels=m.group.children.find(o=>o.name===m.spec.id+' · drinkLabel');maps.add(labels.material.map);assert.ok(print.material.alphaTest>0);}
-  assert.equal(maps.size,1);assert.equal([...maps][0].image.width,1024);assert.equal([...maps][0].image.height,512);
+  assert.equal(maps.size,1);assert.equal([...maps][0].image.width,2048);assert.equal([...maps][0].image.height,512);
   assert.strictEqual(r.createDrink('water').children.find(o=>o.name==='drinkLabel').material.map,[...maps][0]);r.dispose();
  }finally{if(previous)Object.defineProperty(globalThis,'document',previous);else delete globalThis.document;}
 });
@@ -120,7 +127,7 @@ test('ray hits resolve to the machine ancestor and actions update visible select
  const a=fixture(),r=installKeihanStreetCommerce(a),m=r.machines[0];a.root.updateMatrixWorld(true);
  const eye=new THREE.Vector3(m.spec.position[0]-2,m.spec.position[1]+1.3,m.spec.position[2]),ray=new THREE.Raycaster(eye,new THREE.Vector3(1,0,0),0,3),hit=ray.intersectObjects(a.legacy.interactables,true)[0];assert.ok(hit);
  let target=hit.object;while(target&&!target.userData.interactable)target=target.parent;assert.equal(target,m.group);
- const actions=target.userData.interactable.actions;assert.equal(actions.length,3);actions[0].run();assert.equal(m.controller.state.selected,1);assert.ok(Math.abs(m.lamp.position.x-(-.252))<1e-6);
+ const actions=target.userData.interactable.actions;assert.equal(actions.length,3);actions[0].run();assert.equal(m.controller.state.selected,1);assert.ok(m.lamp.geometry.drawRange.start>0);
  actions[1].run();assert.equal(m.can.visible,true);assert.equal(m.can.children.find(child=>child.visible).userData.productId,STREET_DRINKS[1].id);actions[2].run();assert.equal(m.can.visible,false);
 });
 

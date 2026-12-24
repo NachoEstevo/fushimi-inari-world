@@ -1,3 +1,4 @@
+import {sharpPrint} from './sharp-prints.mjs';
 import * as THREE from 'three';
 
 // All print is drawn for the model. Diagrams are directional graphics, not
@@ -267,10 +268,13 @@ export function concourseFinish(){
   const k=light[id];if(!k)continue;
   g.globalAlpha=k;g.drawImage(canvas,x,y,w,h,x/2,y/2,w/2,h/2);
  }
+ const paintCells=c=>{for(const [id,[x,y,w,h]]of Object.entries(cells)){
+  c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();paint(c,id,w,h);c.restore();
+ }};
  for(const [key,source]of [['map',canvas],['emissiveMap',glow]]){
   const tex=new THREE.CanvasTexture(source);
   tex.name='Inari · concourse '+key;tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
-  m[key]=tex;
+  m[key]=key==='map'?sharpPrint(tex,paintCells):tex;
  }
  return m;
 }
