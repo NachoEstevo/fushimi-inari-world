@@ -6,6 +6,7 @@ import {platformChairs,wallX,wallYaw,posterZ,gateHeader,mountPlatformPrints} fro
 export {KEIHAN_POSTER_CONTENT} from './keihan-station-posters.mjs';
 import {keihanCab} from './keihan-cab.mjs';
 import {carriageFinish,carriageFinishMaterial} from './keihan-train-finishes.mjs';
+import {keihanCabinDisplayMaterial} from './keihan-cabin-display.mjs';
 import {boardingWindowTrim,carriageWindow,carriageSide,detailKeihanCar,detailKeihanDoor,keihanServiceMaterial} from './keihan-train-detail.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {createKeihanStationSpec} from './keihan-station-spec.mjs?v=recorded-immersion-8';
@@ -148,7 +149,7 @@ export function buildKeihanStation(root,materials,features,surfaces,options={}){
  // length and 2.792m width, three doors, green/white livery. No JR labels.
  const trainGroup=new THREE.Group();trainGroup.name='Keihan 13000 appearance local';trainGroup.position.set(spec.track.origin[0],spec.train.floor,spec.track.origin[1]);trainGroup.rotation.y=spec.track.yaw;trainGroup.userData.dynamic=true;group.add(trainGroup);
  const trainParts=staticParts(trainGroup),doors=[];
- const destination=keihanServiceMaterial(),trainPalette={...p,service:destination};labels.push(destination);
+ const destination=keihanServiceMaterial(),cabinDisplay=keihanCabinDisplayMaterial(),trainPalette={...p,service:destination,cabinDisplay};labels.push(destination,cabinDisplay);
  for(const [carIndex,center]of spec.train.carCenters.entries()){
   const {carWidth:W,carLength:L}=spec.train,selectedCar=carIndex===spec.train.selectedCar;
   const cabin=selectedCar?p.cream:null,doorPanel=selectedCar?p.dark:null;
@@ -226,7 +227,7 @@ export function buildKeihanStation(root,materials,features,surfaces,options={}){
  let lastDoor=-1,lastX=NaN,lastY=NaN,lastZ=NaN;
  const setDoorOpen=value=>{const f=clamp(value);if(f!==lastDoor){for(const d of doors)d.leaf.position.z=d.base+d.half*.68*f;lastDoor=f;}return f;};
  const setTrainOffset=offset=>{if(!Array.isArray(offset)||offset.length!==3||!offset.every(Number.isFinite))throw Error('Keihan offset requires three finite metres');const [x,y,z]=offset;if(x===lastX&&y===lastY&&z===lastZ)return;trainGroup.position.set(spec.track.origin[0]+x,spec.train.floor+y,spec.track.origin[1]+z);thresholdGroup.visible=Math.hypot(x,y,z)<.05;lastX=x;lastY=y;lastZ=z;};
- const setMode=mode=>{p.light.emissiveIntensity=mode==='night'?2.6:1.15;for(const m of labels)m.emissiveIntensity=mode==='night'?.55:.08;destination.emissiveIntensity=mode==='night'?.46:.68;};
+ const setMode=mode=>{p.light.emissiveIntensity=mode==='night'?2.6:1.15;for(const m of labels)m.emissiveIntensity=mode==='night'?.55:.08;destination.emissiveIntensity=mode==='night'?.46:.68;cabinDisplay.emissiveIntensity=mode==='night'?.6:.85;};
  const api={built:true,group,spec,passengerPrint:posterMaterial,publicExit:spec.publicExit,trainGroup,thresholdGroup,colliders,closedDoorCollider,builtIds:spec.builtIds,surfaceHeight,setDoorOpen,setTrainOffset,setMode,routePoints:[spec.train.doorPosition,spec.route.platformDoor,spec.route.turn,spec.route.gateApproach,spec.route.gate,spec.route.rampHead,spec.route.rampFoot],stats:{station:stationStats,rail:railStats,train:trainStats,staticTopTriangles:topTriangles.length,colliders:colliders.length},provenance:spec.provenance};
  group.userData={built:true,revision:spec.revision,stats:api.stats};Object.defineProperty(group.userData,'api',{value:api,enumerable:false});setDoorOpen(0);setTrainOffset([0,0,0]);root.add(group);return api;
 }

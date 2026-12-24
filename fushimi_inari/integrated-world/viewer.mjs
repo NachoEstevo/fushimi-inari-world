@@ -56,6 +56,8 @@ import {installStaticColorCull} from './static-color-cull.mjs';
 import {collectInstancePrewarmEntries} from './instance-prewarm-entries.mjs';
 import {installWelcomeScreen} from './welcome-screen.mjs?v=welcome-hud-1';
 import {createTrainArrivalExperience,startTrainArrivalAfterWelcome} from './train-arrival-experience.mjs?v=usability-9';
+import {installTrainPassengers} from './train-passengers.mjs';
+import {installStreetFacadeDetail} from './street-facade-detail.mjs';
 import {buildStationApproachRoutes,joinKeihanSummitLoop} from './station-approach-routes.mjs?v=complete-route-1';
 import {buildStationApproachSurfaceFixes} from './station-approach-surface-fixes.mjs?v=recorded-immersion-5';
 import {advanceGuidedRoute,guidedDirection} from './guided-route-motion.mjs';
@@ -202,6 +204,8 @@ try {
   }});
   loadingStage('Preparing the forest floor…',2);await yieldStartupTask();
   // Deferred groups join the world after their detached shader preparation.
+  // Shared world-projected grain for the shop streets and tea houses (one texture).
+  const streetFacades=installStreetFacadeDetail(assembly.root);document.body.dataset.streetFacadeDetail=JSON.stringify(streetFacades.stats);
   for(const type of ['childadded','childremoved'])assembly.root.addEventListener(type,compilationLights.invalidate);
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
   // r180 preserves an explicitly extended shadow mask. The visitor and
@@ -393,7 +397,7 @@ try {
     routes.add(new Option('Keihan → Hommachi shops','hommachi'),routes.querySelector('option[value="jr"]'));
   }
   let activeRoute=[],routeLine=null,routeRequest=0,walking=false,routeProgress=0,travelled=0,lastTime=performance.now();
-  let arrival=null,arrivalUI=null,zen=null;
+  let arrival=null,arrivalUI=null,zen=null,trainPassengers=null;
   function interruptArrival(){
     zen?.cancelActivity();
     // If the requested destination is unavailable, remain on a safe platform.
@@ -1033,7 +1037,7 @@ try {
     }
     return pondKeyState.key;
   }
-  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();jrGates?.dispose();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
+  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();trainPassengers?.dispose();jrGates?.dispose();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
   telemetry.report('inventory',assembly.inventory);
   loadingStage('Preparing materials for the arrival…',6);
   await textureStreaming.prepare(scene,new THREE.Vector3().fromArray(assembly.keihanStation?.spec.arrival.interiorPose.position??[-355,32,-100]));
@@ -1092,6 +1096,7 @@ try {
       labels:isKeihan?{stationName:'Fushimi-Inari',line:'Keihan Main Line · Platform 2',journey:'Gion-shijo → Fushimi-Inari · Southbound',reference:'Keihan station plan and mapped platform; train and dimensions interpreted from references.',exitHint:'Turn right along the platform to the exit · WASD to walk · click the scene, then move the mouse to look · Esc releases the cursor'}:{}});
     // The train waits behind the welcome sheet so its sound and motion start together.
     startTrainArrivalAfterWelcome({welcome,experience:arrival,reducedMotion:()=>arrivalUI.reducedMotion,onGesture:()=>{audio.setEnabled(welcome.withSound);menu.syncSound();}});
+    if(isKeihan){trainPassengers=installTrainPassengers({station:arrivalStation,root:assembly.root});trainPassengers.ready.then(stats=>{document.body.dataset.trainPassengers=JSON.stringify(stats);});}
     document.body.dataset.startLocation=isKeihan?'Keihan Fushimi-Inari train arrival · Platform 2':'JR Inari fallback · Platform 2';
   }else{
     document.body.dataset.startLocation=startAtOmotesando()?'Omotesando fallback: station unavailable':'Romon fallback: crossing unavailable';
@@ -1224,7 +1229,7 @@ try {
     const gateSource=jrGates&&Math.abs(camera.position.x-jrGates.center[0])<16&&Math.abs(camera.position.z-jrGates.center[2])<16?jrGates:assembly.keihanStation?.spec.gate;
     peopleFrameState.light=$('light').value;
     peopleFrameState.blocked=document.hidden||menu.active||photo.active||journal.active||zen.vending.active||!!arrival?.active||renderPreparation.blocksRendering||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open');
-    sunShafts.setReducedMotion(reducedMotion);sunShafts.update(camera,time/1000);sky.update();flashlight.update();visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000,peopleFrameState.blocked,$('light').value);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
+    sunShafts.setReducedMotion(reducedMotion);sunShafts.update(camera,time/1000);sky.update();flashlight.update();trainPassengers?.update(camera,dt);visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000,peopleFrameState.blocked,$('light').value);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
     cloudShade.update(time/1000,$('light').value);
     if(!showcase?.active&&!arrival?.active&&!renderPreparation.busy&&!(sectorPreparation.busy||qualityPending>0)&&!document.body.classList.contains('welcome-open'))assembly.deferredBuildings.update(camera.position);
     if(!arrival?.active&&!document.body.classList.contains('welcome-open'))textureStreaming.update(camera.position,dt);
@@ -1280,7 +1285,17 @@ try {
   // Start the continuous loop only when the visitor enters. Reset the clock
   // so time spent looking at the cover cannot advance the train or physics.
   welcome.entered.then(()=>{lastTime=performance.now();requestAnimationFrame(animate);});
-  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();walkingPrewarm.setRadius(Math.min(prewarmViewRadius(camera)+24,300));quality.resize();});
+  // The window may change size while the scene is still loading, before this
+  // listener exists. Match the current size once, then follow later changes,
+  // including embedded panes that resize without a window resize event.
+  let viewportKey='';
+  const fitViewport=()=>{
+    const key=`${innerWidth}x${innerHeight}@${devicePixelRatio}`;if(key===viewportKey)return;viewportKey=key;
+    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();walkingPrewarm.setRadius(Math.min(prewarmViewRadius(camera)+24,300));quality.resize();
+  };
+  addEventListener('resize',fitViewport);
+  if(typeof ResizeObserver==='function')new ResizeObserver(fitViewport).observe(document.documentElement);
+  fitViewport();
 }catch(error){
   console.error(error);welcome.fail(`Could not start the walk. ${error.message} Reload the page to try again.`);
 }

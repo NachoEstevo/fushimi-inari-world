@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {REPLACED_FINISHES} from './shared-precinct-images.mjs';
 import {refineShrineBuilding,refineShrineBuildingAsync} from './shrine-building-refinements.mjs';
 
 const fingerprint=scene=>{
@@ -33,6 +34,8 @@ test('task-staged refinements preserve every authored building geometry and diag
    let yields=0;
    assert.equal(await refineShrineBuildingAsync(staged,id,materialSet(),{diagnostics:asyncDiagnostics,now:()=>0,yieldWork:async()=>{yields++;},timing:(name,ms)=>{assert.ok(ms>=0);stages.push(name);}}),staged);
    assert.equal(fingerprint(staged),fingerprint(sync),id);
+   // Their maps are never requested, so no visible mesh may still wear them.
+   staged.traverse(o=>{if(o.isMesh)for(const m of [o.material].flat())assert.ok(!REPLACED_FINISHES.has(m.name),`${id} still draws ${m.name}`);});
    assert.deepEqual(asyncDiagnostics,syncDiagnostics,id);assert.ok(stages.length>2);
    if(id==='romon'){assert.ok(stages.includes('romon-wings'));assert.ok(yields>0);assert.ok(yields<200,'small geometry slices must share tasks instead of creating thousands of timers');}
   }

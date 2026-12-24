@@ -30,13 +30,18 @@ function readPose(value,label){
  * cancel relinquishes the camera (pose=null) before a teleport. skip/reset
  * instead return the safe platform pose with closed doors, including from idle.
  */
-export function createTrainArrivalSequence({interiorPose,platformPose,travelDirection,
-  travelDistance=24,reducedMotion=false,durations={}}={}){
+export function createTrainArrivalSequence({interiorPose,platformPose,cabinPose,travelDirection,
+  travelDistance=24,sway=0,reducedMotion=false,durations={}}={}){
   const interior=readPose(interiorPose,'interiorPose'),platform=readPose(platformPose,'platformPose');
+  // Optional standing pose further inside the car: the visitor watches the
+  // carriage while the train runs in, then walks to the door once it stops.
+  const cabin=cabinPose?readPose(cabinPose,'cabinPose'):null;
+  if(!Number.isFinite(sway)||sway<0)throw new TypeError('sway must be finite and nonnegative');
   const direction=vector(travelDirection,'travelDirection'),length=Math.hypot(...direction);
   if(length<1e-6)throw new TypeError('travelDirection must have a direction');
   if(!Number.isFinite(travelDistance)||travelDistance<0)throw new TypeError('travelDistance must be finite and nonnegative');
   const axis=direction.map(v=>v/length),timing={...TRAIN_ARRIVAL_DURATIONS};
+  const across=[axis[2],0,-axis[0]];
   for(const phase of Object.keys(timing)){
     if(durations[phase]!==undefined){
       if(!Number.isFinite(durations[phase])||durations[phase]<=0)
@@ -66,10 +71,23 @@ export function createTrainArrivalSequence({interiorPose,platformPose,travelDire
       else if(phase==='disembarking'){
         const t=smooth(fraction);
         pose={position:mix(interior.position,platform.position,t),target:mix(interior.target,platform.target,t)};
+      }else if(cabin&&!reducedMotion&&phase==='stopped'){
+        // Walk from the aisle to the doorway: ease in and out, small step bob.
+        const t=smooth(fraction),bob=Math.sin(fraction*Math.PI*6)*.012*Math.sin(fraction*Math.PI);
+        pose={position:mix(cabin.position,interior.position,t),target:mix(cabin.target,interior.target,t)};
+        pose.position[1]+=bob;
       }else{
-        pose=copyPose(interior);
+        const moving=phase==='moving'||phase==='decelerating';
+        pose=copyPose(cabin&&!reducedMotion&&moving?cabin:interior);
         pose.position=pose.position.map((v,i)=>v+trainOffset[i]);
         pose.target=pose.target.map((v,i)=>v+trainOffset[i]);
+        if(moving&&sway&&!reducedMotion){
+          // Speed-scaled body roll over the rail joints; zero at standstill.
+          const speed=phase==='moving'?1:1-fraction,s=elapsed;
+          const side=sway*speed*(Math.sin(s*2.1)*.7+Math.sin(s*5.3+1)*.3),lift=sway*.45*speed*Math.sin(s*7.7)**2;
+          for(let i=0;i<3;i++){pose.position[i]+=across[i]*side;pose.target[i]+=across[i]*side*.4;}
+          pose.position[1]+=lift;
+        }
       }
     }else if(phase==='complete')pose=copyPose(platform);
     const doorProgress=phase==='opening'?smooth(fraction):phase==='disembarking'?1:phase==='closing'?1-smooth(fraction):0;

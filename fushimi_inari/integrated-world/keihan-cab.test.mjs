@@ -28,7 +28,8 @@ test('all 56 wheels rest on the two existing running surfaces',()=>{
 });
 
 test('front service, wipers and headlamps travel with the car without extra draw batches',()=>{
- assert.equal(api.stats.train.batches,10);
+ // Ten structural batches plus the door-top next-stop displays (one merged batch).
+ assert.equal(api.stats.train.batches,11);
  const local=new THREE.Vector3(.144,2.666,train.carLength/2+1);
  const nose=new THREE.Vector3(0,0,-1);
  for(const offset of [[0,0,0],[-.32,0,-24],[0,0,0]]){

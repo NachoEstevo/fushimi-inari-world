@@ -36,6 +36,9 @@ const outfits={
  'soft-serve':{cut:male,style:'Tee',top:0xf6dfbd,bottom:0x403745,hair:0x643831,kit:'Apron',locks:.7},
  yatai:{cut:male,style:'Tee',top:0x4f3640,bottom:0x332d37,hair:0xb3aba2,glasses:true,elder:true,kit:'Apron',locks:.58},
  grill:{cut:female,style:'Tee',top:0xb7654c,bottom:0x363940,hair:0x332630,kit:'Apron',locks:.77},
+ 'train-commuter':{cut:male,top:0x2c3645,bottom:0x2b2f38,hair:0x241d24,kit:'Satchel',plain:true,locks:.8},
+ 'train-student':{cut:female,style:'Cardigan',top:0x34445f,bottom:0x3b3f4e,hair:0x2a2026,kit:'Backpack',pin:false,locks:1.08},
+ 'train-visitor':{cut:kimono,top:0x7b3d52,bottom:0xd5b27c,hair:0x2b2228,lowBun:true,locks:.9},
  senbei:{cut:kimono,style:'Tee',top:0x3b786f,bottom:0xf2b149,hair:0x4c353f,kit:'Apron',lowBun:true,locks:.65,pin:false}
 };
 export const visitorTemplate=site=>outfits[site]?.cut??male;

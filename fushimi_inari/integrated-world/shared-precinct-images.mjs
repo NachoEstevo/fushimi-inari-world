@@ -1,7 +1,19 @@
 // Only generated, content-addressed precinct PNGs participate. Cache source
 // promises, not material textures: each parser owns sampler and color-space state.
 const sources=new Map();
+// Refinement swaps these exported finishes for the shared world materials on
+// every shrine mesh, so their nine maps were downloaded and decoded (about
+// 4 MB) without ever being drawn. The names stay: refinement matches on them.
+export const REPLACED_FINISHES=new Set(['MAT_Gold_Kanagu_Leaf','MAT_Granite_Stone_Moss','MAT_Vermilion_ShuIro']);
+function dropReplacedMaps(json){
+ for(const m of json.materials??[]){
+  if(!REPLACED_FINISHES.has(m.name))continue;
+  delete m.normalTexture;delete m.occlusionTexture;delete m.emissiveTexture;
+  delete m.pbrMetallicRoughness?.baseColorTexture;delete m.pbrMetallicRoughness?.metallicRoughnessTexture;
+ }
+}
 export function sharePrecinctImageSources(parser){
+ dropReplacedMaps(parser.json);
  const load=parser.loadImageSource.bind(parser);
  parser.loadImageSource=(index,loader)=>{
   const image=parser.json.images[index],uri=image.uri;

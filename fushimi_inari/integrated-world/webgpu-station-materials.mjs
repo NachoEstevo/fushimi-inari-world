@@ -81,7 +81,7 @@ export function createStationMaterialStudy(station) {
   const textures = stationBaseSurfaces(station?.spec?.platformFloor);
   for (const k of ['metal', 'paint', 'tactile', 'weave']) textures[k] = grainTexture(k);
   const replacements = new Map(), trainReplacements = new Map(), bindings = [];
-  const stats = { meshes: 0, materials: 0, textures: 6, textureSize: 256, skippedMaterials: 0, enabled: false };
+  const stats = { meshes: 0, materials: 0, textures: 7, textureSize: 256, skippedMaterials: 0, enabled: false };
   const skipped = new Set();
   function replacement(original, inTrain) {
     let kind = original?.color && PALETTE.get(original.color.getHexString(THREE.SRGBColorSpace));
@@ -137,6 +137,9 @@ export function createStationMaterialStudy(station) {
         else material.color.multiplyScalar(1 / .78);
       } else if (role === 'platform-wall') {
         material.map = textures.wall;
+        // Joints and arrises read in both tiers; High swaps in its own set.
+        material.normalMap = textures.wallNormal; material.normalScale.set(1, 1);
+        material.bumpMap = null; material.bumpScale = 0;
         material.color.set(mineral ? '#d4d0c7' : original.color.getHex() === 0x66707c ? '#555b66' : '#f2ebd8');
       }
       if (kind === 'vinyl') {

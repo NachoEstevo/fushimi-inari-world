@@ -15,7 +15,7 @@ test('failed source loads can be retried',async()=>{
  let loads=0;const parser={json:{images:[{uri}]},options:{path:'https://retry.example/integrated-world/'},loadImageSource:async()=>{if(++loads===1)throw Error('offline');return new Texture();}};
  sharePrecinctImageSources(parser);await assert.rejects(parser.loadImageSource(0,{}));assert.ok(await parser.loadImageSource(0,{}));assert.equal(loads,2);
 });
-test('all four generated GLBs parse through Three with only twelve image loads',async()=>{
+test('all four generated GLBs parse through Three and load only the three roof maps they keep',async()=>{
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
  const {readFile}=await import('node:fs/promises');const {gunzipSync}=await import('node:zlib');
  const previousSelf=globalThis.self;globalThis.self=globalThis;let loads=0;
@@ -25,9 +25,9 @@ test('all four generated GLBs parse through Three with only twelve image loads',
    const loader=new GLTFLoader();loader.manager.addHandler(/precinct-shared/,imageLoader);loader.register(sharePrecinctImageSources);
    const bytes=gunzipSync(await readFile(new URL(`${id}.glb.gz`,import.meta.url)));
    const asset=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),new URL('.',import.meta.url).href);
-   let meshes=0;asset.scene.traverse(object=>{if(object.isMesh){meshes++;for(const material of [].concat(object.material))if(material.map)assert.ok(material.map.image.byteLength>0);}});assert.equal(meshes,expected);
+   let meshes=0;asset.scene.traverse(object=>{if(object.isMesh){meshes++;for(const material of [].concat(object.material)){if(/Hiwadabuki/.test(material.name))assert.ok(material.map.image.byteLength>0&&material.normalMap&&material.roughnessMap);else assert.ok(!material.map,material.name);}}});assert.equal(meshes,expected);
   }
-  assert.equal(loads,12);
+  assert.equal(loads,3);
  }finally{if(previousSelf===undefined)delete globalThis.self;else globalThis.self=previousSelf;}
 });
 

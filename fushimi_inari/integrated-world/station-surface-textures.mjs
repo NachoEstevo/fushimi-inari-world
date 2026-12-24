@@ -16,13 +16,46 @@ function texture(data,width,height,name,colorSpace=THREE.NoColorSpace){
  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.generateMipmaps=true;map.minFilter=THREE.LinearMipmapLinearFilter;map.magFilter=THREE.LinearFilter;map.anisotropy=8;map.needsUpdate=true;return map;
 }
 // The balanced study packs colour and grain into one linear field per surface.
-// High repeats the same setting-out at twice the density with separate relief.
+// High repeats the same setting-out with separate relief and roughness.
 // Stone courses and staining at the chair wall: fushimiinari-guide.com/fushimiinari-station/
+// Dado setting-out (interpretive): four courses of unequal height, stones of
+// unequal length and tone, pencil-round arrises and recessed pale mortar, so the
+// wall reads as dressed stone rather than a uniform block grid.
+const WALL_METRES=[3.2,3.1],DADO_TOP=1.08;
+export const STATION_DADO_COURSES=Object.freeze([.25,.53,.79,DADO_TOP]);
+const UPPER_PANEL=.8,UPPER_RAIL=2.04;
+function dadoStones(){
+ const rows=[];
+ for(let c=0;c<STATION_DADO_COURSES.length;c++){
+  const cuts=[];let at=.05+hash(c,7)*.4;
+  // Lengths between 0.38 and 0.86 m, wrapped so the 3.2 m tile stays seamless.
+  while(at<WALL_METRES[0]&&cuts.length<12){cuts.push(at);at+=.38+hash(c+11,cuts.length+3)*.48;}
+  const first=cuts[0],last=cuts.at(-1);
+  if(WALL_METRES[0]-last+first<.3)cuts.pop();
+  rows.push(cuts);
+ }
+ return rows;
+}
+const DADO=dadoStones();
+function dadoSample(z,h){
+ // z, h in metres inside the 3.2 x 3.1 tile. Returns joint distance and stone id.
+ let course=0;while(course<STATION_DADO_COURSES.length-1&&h>STATION_DADO_COURSES[course])course++;
+ const lo=course?STATION_DADO_COURSES[course-1]:0,hi=STATION_DADO_COURSES[course],cuts=DADO[course];
+ let index=cuts.length-1,left=cuts.at(-1)-WALL_METRES[0],right=cuts[0];
+ for(let i=0;i<cuts.length;i++){
+  const next=i+1<cuts.length?cuts[i+1]:cuts[0]+WALL_METRES[0];
+  if(z>=cuts[i]&&z<next){index=i;left=cuts[i];right=next;break;}
+ }
+ const vertical=Math.min(z-left,right-z),horizontal=course===0?hi-h:Math.min(h-lo,hi-h);
+ return {course,stone:course*31+index,edge:Math.min(vertical,horizontal),across:(z-left)/(right-left),up:(h-lo)/(hi-lo)};
+}
 function surface(kind,floor,high=true){
- const deck=kind==='deck',size=high?512:256,count=size*size;
+ const deck=kind==='deck',wall=!deck;
+ // The wall's 6 mm joints alias at 256 px across 3.2 m, so both tiers use 512.
+ const size=high||wall?512:256,count=size*size;
  const color=new Uint8ClampedArray(count*4);
- const packed=high&&new Uint8Array(count*4),heights=high&&new Float32Array(count);
- const metres=deck?[3,3]:[3.2,3.1];
+ const relief=high||wall,packed=high&&new Uint8Array(count*4),heights=relief&&new Float32Array(count);
+ const metres=deck?[3,3]:WALL_METRES;
  const seam=(x,width)=>1-THREE.MathUtils.smoothstep(Math.abs(x-Math.round(x)),0,width);
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const u=(x+.5)/size,v=(y+.5)/size,n=hash(x+61,y+31)-.5,i=(y*size+x)*4;
@@ -38,28 +71,44 @@ function surface(kind,floor,high=true){
    rough=.902+medium*.12+n*.11-wear*.083;ao=1-joint*.11;
    warmth=.032+macro*.048+n*.032+wear*.025;
   }else{
-   const h=metres[1]*v,stone=h<1.08;
-   const row=h/.27,course=Math.floor(row),tile=u*5+(course%2)*.5;
-   const slab=hash(Math.floor(tile)%5,course+103)-.5;
-   const joint=stone?Math.max(seam(row,.048),seam(tile,.021)):seam(u*2,.007);
+   const z=metres[0]*u,h=metres[1]*v;
    // Uneven splashback above the skirting. Do not streak the full wall.
    const wet=1-THREE.MathUtils.smoothstep(h,.105,.38+macro*.29+medium*.15);
-   const grit=wet*(.17+medium*.17+n*.21);
-   const grain=stone?slab*.132+medium*.048+n*.059:medium*.023+n*.022;
-   shade=.958+macro*.054+grain-grit-joint*.15;
-   height=medium*.00024+n*(stone?.00032:.00008)-joint*.00145;
-   rough=(stone?.86:.81)+medium*.086+n*.074+joint*.1;ao=1-joint*.14;
-   warmth=stone?.027+slab*.066+grit*.24:.006;
+   if(h<DADO_TOP){
+    const s=dadoSample(z,h),tone=hash(s.stone,5)-.5,warm=hash(s.stone,9)-.5;
+    // Joints 6 mm wide, recessed 4 mm; 9 mm pencil-round arris on every stone.
+    const joint=1-THREE.MathUtils.smoothstep(s.edge,.0026,.0036);
+    const arris=THREE.MathUtils.smoothstep(s.edge,.003,.012);
+    // Fine sawn grain: low-contrast speckle plus one soft cloud per face.
+    const face=noise(u+tone*.37,v+warm*.21,24)-.5,grain=(hash(x>>1,y>>1)-.5)*.6+n*.4;
+    // Bedding planes run along the stone; a faint cloud keeps faces unequal.
+    const bed=Math.sin((s.up*2.3+tone*5+face*.8)*Math.PI)*.5;
+    const grit=wet*(.16+medium*.1+n*.05);
+    const stoneShade=.9+tone*.15+bed*.018+face*.05+grain*.03+macro*.035-(1-arris)*.06;
+    shade=THREE.MathUtils.lerp(stoneShade,.82+n*.02,joint)-grit;
+    height=joint?-.004*joint:(arris-1)*.0025+face*.0006+grain*.00012;
+    rough=.84+face*.06+n*.04+joint*.1-tone*.04;ao=1-joint*.32-(1-arris)*.06;
+    warmth=.03+warm*.07+tone*.02+grit*.24+joint*.012;
+   }else{
+    // Painted panels with fine butt joints and a mid-height rail.
+    const panel=seam(z/UPPER_PANEL,.0035/UPPER_PANEL),rail=Math.exp(-(((h-UPPER_RAIL)/.004)**2));
+    const cap=Math.exp(-(((h-DADO_TOP-.012)/.01)**2));
+    const orange=noise(u,v,90,60)-.5,shift=hash(Math.floor(z/UPPER_PANEL),17)-.5;
+    shade=.958+macro*.028+orange*.018+n*.014+shift*.025-panel*.24-rail*.17+cap*.04;
+    height=orange*.00009-panel*.0012-rail*.0008+cap*.0006;
+    rough=.66+orange*.06+n*.03+panel*.15;ao=1-panel*.22-rail*.12;warmth=.006;
+   }
   }
   // Linear approximation to the sRGB tile, also used as roughness in Balanced.
   const value=high?shade:shade*shade,cast=high?warmth:2*warmth*shade;
   color[i]=255*value;color[i+1]=255*(value-cast*.31);color[i+2]=255*(value-cast);color[i+3]=255;
+  if(relief)heights[y*size+x]=height;
   if(!high)continue;
-  heights[y*size+x]=height;packed[i]=Math.round(ao*255);
+  packed[i]=Math.round(ao*255);
   packed[i+1]=Math.round(clamp(rough,0,1)*255);packed[i+3]=255;
  }
  const maps={map:texture(new Uint8Array(color.buffer),size,size,'Station '+kind+' albedo',high?THREE.SRGBColorSpace:THREE.NoColorSpace)};
- if(high){
+ if(relief){
   const normal=new Uint8Array(count*4);
   const h=(a,b)=>heights[((b+size)%size)*size+(a+size)%size];
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -69,8 +118,8 @@ function surface(kind,floor,high=true){
    normal[i+2]=Math.round((.5/length+.5)*255);normal[i+3]=255;
   }
   maps.normalMap=texture(normal,size,size,'Station '+kind+' physical normal');
-  maps.roughnessMap=texture(packed,size,size,'Station '+kind+' occlusion / roughness');
  }
+ if(high)maps.roughnessMap=texture(packed,size,size,'Station '+kind+' occlusion / roughness');
  for(const map of Object.values(maps)){
   map.repeat.set(1.5/metres[0],1.5/metres[1]);
   // The 3.2 m wall bays start at z=-200. Keep top and bottom texels separate.
@@ -80,7 +129,8 @@ function surface(kind,floor,high=true){
 }
 
 export function stationBaseSurfaces(floor=31){
- return {mineral:surface('deck',floor,false).map,wall:surface('wall',floor,false).map};
+ const wall=surface('wall',floor,false);
+ return {mineral:surface('deck',floor,false).map,wall:wall.map,wallNormal:wall.normalMap};
 }
 
 export const STATION_CONTACT_BOUNDS=Object.freeze({minX:-323,maxX:-296,minZ:-305,maxZ:-148});

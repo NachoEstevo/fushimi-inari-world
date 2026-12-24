@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createStationSurfaceFinishes} from './station-surface-finishes.mjs';
-import {stationBaseSurfaces,createStationSurfaceTextures} from './station-surface-textures.mjs';
+import {stationBaseSurfaces,createStationSurfaceTextures,STATION_DADO_COURSES} from './station-surface-textures.mjs';
 
 test('both tiers register stone courses to the floor and keep splashback off the upper wall',()=>{
  const floor=30.93;
  const base=stationBaseSurfaces(floor),high=createStationSurfaceTextures(floor,false);
+ assert.ok(base.wallNormal,'Normal quality keeps joint relief');assert.equal(base.wallNormal.image.width,512);
  for(const tile of [base.wall,high.wall.map]){
   tile.updateMatrix();
   const {width,height,data}=tile.image;
@@ -21,8 +22,10 @@ test('both tiers register stone courses to the floor and keep splashback off the
    for(let x=0;x<width;x++)sum+=data[(start+x)*4];
    return sum/width;
   };
-  for(const h of [.27,.54,.81]){
-   assert.ok(strip(h)+15<strip(h+.06),'joint is darker than the course');
+  // Unequal courses: every bed joint is a recessed, shaded line.
+  assert.ok(new Set(STATION_DADO_COURSES.map((h,i)=>+(h-(STATION_DADO_COURSES[i-1]??0)).toFixed(2))).size>2,'courses differ in height');
+  for(const h of STATION_DADO_COURSES.slice(0,-1)){
+   assert.ok(strip(h)+10<strip(h+.06),'joint is darker than the course');
   }
   assert.ok(strip(.19)+20<strip(.95),'splashback above the skirting');
   assert.ok(strip(3.09)>strip(.19)+20,'no vertical repeat at the cornice');

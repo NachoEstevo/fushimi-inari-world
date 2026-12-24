@@ -22,7 +22,7 @@ test('station study shares upgrades, preserves mapped signs, and restores owners
   const study = createStationMaterialStudy({ group });
   assert.equal(first.material, green, 'creation leaves the base comparison intact');
   assert.equal(study.stats.materials, 2);
-  assert.equal(study.stats.textures, 6);
+  assert.equal(study.stats.textures, 7);
   assert.equal(study.stats.textureSize, 256);
   study.setEnabled(true);
   assert.ok(first.material.isMeshPhysicalMaterial);
@@ -75,7 +75,7 @@ test('High tactile studs and upholstery relief share bounded maps and toggle onl
     assert.equal(map.generateMipmaps,true);assert.equal(map.minFilter,THREE.LinearMipmapLinearFilter);assert.ok(map.anisotropy>=4);
     assert.ok(new Set(map.image.data).size>8,'relief has a filtered gradient rather than a flat fill');
   }
-  assert.notEqual(maps[0],maps[1]);assert.equal(study.stats.textures,6);
+  assert.notEqual(maps[0],maps[1]);assert.equal(study.stats.textures,7);
   const point=(u,v)=>maps[0].image.data[(Math.floor(v*256)*256+Math.floor(u*256))*4];
   assert.ok(point(.1,.1)>point(.02,.02)+60,'raised stud centre exceeds its surrounding tile');
   const disposed=[];maps.forEach(map=>map.addEventListener('dispose',()=>disposed.push(map)));
@@ -105,7 +105,7 @@ test('shared platform palette separates train vinyl and door thresholds without 
   const materials=[platform,warning,inside,threshold].map(mesh=>mesh.material);
   study.setQuality('balanced');assert.equal(warning.material.bumpScale,0);assert.equal(inside.material.userData.stationMaterialStudy,'vinyl');
   for(const [i,mesh]of [platform,warning,inside,threshold].entries()){assert.equal(mesh.geometry,geometry);assert.equal(mesh.material,materials[i]);}
-  assert.equal(study.stats.materials,4);assert.equal(study.stats.textures,6);
+  assert.equal(study.stats.materials,4);assert.equal(study.stats.textures,7);
   study.dispose();for(const mesh of [platform,inside])assert.equal(mesh.material,floor);for(const mesh of [warning,threshold])assert.equal(mesh.material,yellow);
   geometry.dispose();floor.dispose();yellow.dispose();
 });
@@ -128,10 +128,10 @@ test('actual station keeps every source buffer and draw owner while its six shar
   const ownedMaterials=new Set(),ownedTextures=new Set();
   for(const {mesh,material}of source)if(mesh.material!==material){
     for(const m of [mesh.material].flat())if(m.userData.stationMaterialStudy){
-      ownedMaterials.add(m);for(const key of ['map','bumpMap','roughnessMap'])if(m[key])ownedTextures.add(m[key]);
+      ownedMaterials.add(m);for(const key of ['map','bumpMap','roughnessMap','normalMap'])if(m[key])ownedTextures.add(m[key]);
     }
   }
-  assert.equal(ownedTextures.size,6);assert.equal(study.stats.materials,ownedMaterials.size);
+  assert.equal(ownedTextures.size,7);assert.equal(study.stats.materials,ownedMaterials.size);
   assert.ok([...ownedMaterials].some(m=>m.userData.stationMaterialStudy==='vinyl'));
   assert.ok([...ownedMaterials].some(m=>m.userData.stationMaterialStudy==='entrance'));
   const shell=[...ownedMaterials].find(m=>m.userData.stationMaterialStudy==='green');
@@ -161,7 +161,7 @@ test('actual station keeps every source buffer and draw owner while its six shar
   let materialsDisposed=0,texturesDisposed=0;
   for(const m of ownedMaterials)m.addEventListener('dispose',()=>materialsDisposed++);
   for(const t of ownedTextures)t.addEventListener('dispose',()=>texturesDisposed++);
-  study.dispose();study.dispose();assert.equal(materialsDisposed,ownedMaterials.size);assert.equal(texturesDisposed,6);
+  study.dispose();study.dispose();assert.equal(materialsDisposed,ownedMaterials.size);assert.equal(texturesDisposed,7);
   assert.equal(tactile.parent,null);assert.equal(tactileDisposed,1);
   for(const record of source){assert.equal(record.mesh.material,record.material);assert.equal(digest(record.geometry),record.digest);}
   const geometries=new Set(source.map(r=>r.geometry)),materials=new Set(source.flatMap(r=>[r.material].flat()));

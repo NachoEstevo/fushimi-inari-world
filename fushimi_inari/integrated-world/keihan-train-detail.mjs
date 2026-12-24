@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {carriageFinish} from './keihan-train-finishes.mjs';
 import {carriageInterior,carriageBay,carriageSeat} from './keihan-train-interior.mjs';
 import {keihanCarSeatSpans} from './keihan-seat-layout.mjs';
+import {CABIN_DISPLAY,keihanCabinDisplays} from './keihan-cabin-display.mjs';
 
 export function keihanServiceMaterial(){
  const m=new THREE.MeshStandardMaterial({color:'#eff2d9',roughness:.38,metalness:.12,emissive:'#ffffff',emissiveIntensity:.7,toneMapped:false});
@@ -32,6 +33,10 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
  const {carWidth:W,carLength:L}=spec.train,selected=carIndex===spec.train.selectedCar;
  const spans=keihanCarSeatSpans(spec.train,center,selected);
  if(selected)carriageInterior(parts,p,spec.train,center);
+ if(selected&&p.cabinDisplay){
+  const {bezel}=keihanCabinDisplays(parts,p.cabinDisplay,spec.train,center);
+  for(const [x,z]of bezel)parts.box(.03,CABIN_DISPLAY.height+.05,CABIN_DISPLAY.width+.05,x,CABIN_DISPLAY.y,z,p.dark);
+ }
  let seats=0,dividers=0,windows=0;
  for(const side of [-1,1]){
   // A recessed sill and upper rubber gasket give glazing a real section.
@@ -84,7 +89,8 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
   if(p.service){
    keihanDisplayPlane(parts,p.service,{x:side*(W/2+.047),y:2.717,z:center,width:1.173,height:.27,side});
    if(selected)keihanDisplayPlane(parts,p.service,{x:side*(W/2+.047),y:1.13,z:center+spec.train.doorOffsets[0]+.94,width:.32,height:.16,side,identity:true});
-   if(selected)for(const v of spec.train.doorOffsets)keihanDisplayPlane(parts,p.service,{x:side*(W/2-.108),y:2.52,z:center+v,width:.71,height:.09,side:-side});
+   // Door-top strips: the next-stop panels in keihan-cabin-display.mjs replace them.
+   if(selected&&!p.cabinDisplay)for(const v of spec.train.doorOffsets)keihanDisplayPlane(parts,p.service,{x:side*(W/2-.108),y:2.52,z:center+v,width:.71,height:.09,side:-side});
   }
  }
  // Two compact air-conditioning housings, rather than a featureless roof slab.

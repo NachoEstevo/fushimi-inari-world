@@ -102,3 +102,22 @@ test('malformed geometry and timing fail immediately instead of producing NaN po
     {travelDirection:[0,0,0]},{travelDistance:Infinity},{durations:{opening:0}},
     {durations:{closing:NaN}},{durations:{moving:-1}}])assert.throws(()=>create(options),TypeError);
 });
+
+test('an optional cabin pose rides in, sways only while moving, then walks to the doorway',()=>{
+  const cabinPose={position:[2,3,12],target:[8,2.8,9]};
+  const sequence=create({cabinPose,sway:.02}),first=sequence.start();
+  assert.ok(Math.abs(first.pose.position[1]-3)<.03,'sway stays within a few centimetres');
+  near(first.pose.position[2]-first.trainOffset[2],12);
+  let state=advance(sequence,6.9);assert.equal(state.phase,'decelerating');
+  state=advance(sequence,.1);assert.equal(state.phase,'stopped');
+  assert.deepEqual(state.pose.target,cabinPose.target);
+  state=advance(sequence,.5);near(state.pose.position[0],(2+4)/2);near(state.pose.target[1],2.9);
+  state=advance(sequence,.5);assert.equal(state.phase,'opening');assert.deepEqual(state.pose,config.interiorPose);
+});
+
+test('reduced motion ignores the cabin walk and the sway',()=>{
+  const cabinPose={position:[2,3,12],target:[8,2.8,9]};
+  const state=create({cabinPose,sway:.02,reducedMotion:true}).start();
+  assert.equal(state.phase,'stopped');assert.deepEqual(state.pose,config.interiorPose);
+  assert.throws(()=>create({sway:-1}),/sway/);
+});

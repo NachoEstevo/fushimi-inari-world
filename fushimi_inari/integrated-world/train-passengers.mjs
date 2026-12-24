@@ -1,0 +1,59 @@
+import * as THREE from 'three';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {openVisitorModels} from './visitor-models.mjs';
+import {dressVisitor,visitorFiles,visitorTemplate} from './visitor-wardrobe.mjs';
+
+// Fellow passengers in the arriving carriage. They reuse the visitor models the
+// walk already loads (shared cache, no new download) and ride inside the train
+// group, so they move with the car on arrival and on the return journey.
+// Positions are in train-local metres: x across the car (+ toward platform 2),
+// z along the formation. They keep clear of the arrival aisle, the doorway and
+// the return seat path planned by zen-return-boarding.mjs.
+export const TRAIN_PASSENGERS=Object.freeze([
+ // Leaning beside the closed door on the far side, phone-height gaze.
+ Object.freeze({site:'train-commuter',x:-1.05,dz:-.42,face:[1,-.25],height:1.72}),
+ // Holding a strap in the preceding bay, facing the windows.
+ Object.freeze({site:'train-student',x:-.18,dz:-2.75,face:[1,.1],height:1.6}),
+ // A visitor in kimono, also bound for the shrine.
+ Object.freeze({site:'train-visitor',x:.62,dz:-4.6,face:[-.4,1],height:1.58})
+]);
+
+export function trainPassengerLayout(train){
+ const center=train.carCenters[train.selectedCar],door=center+train.doorOffsets[train.selectedDoor];
+ return TRAIN_PASSENGERS.map(p=>({...p,position:[p.x,0,door+p.dz],yaw:Math.atan2(p.face[0],p.face[1])}));
+}
+
+export function installTrainPassengers({station,root,loadAsset}){
+ const group=station?.trainGroup,train=station?.spec?.train;
+ const stats={passengers:0,ready:false,error:null};
+ if(!group||!train)return {stats,ready:Promise.resolve(stats),update(){},dispose(){}};
+ const layout=trainPassengerLayout(train),models=openVisitorModels(root,loadAsset),owned=new Set(),people=[];
+ let disposed=false;
+ const ready=Promise.all(layout.map((spot,i)=>models.load(visitorFiles[visitorTemplate(spot.site)]).then(source=>{
+  if(disposed)return;
+  const asset=models.fit(source),model=clone(asset.scene),b=asset.bounds,scale=spot.height/(b.max.y-b.min.y);
+  model.scale.setScalar(scale);model.position.y=-b.min.y*scale;
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+  dressVisitor(model,spot.site,owned);
+  const holder=new THREE.Group();holder.name=`Keihan passenger ${i+1} · ${spot.site}`;
+  holder.position.set(...spot.position);holder.rotation.y=spot.yaw;holder.add(model);group.add(holder);
+  const mixer=new THREE.AnimationMixer(model),idle=asset.animations.find(a=>/idle/i.test(a.name))??asset.animations[0];
+  if(idle){const action=mixer.clipAction(idle);action.play();action.time=(i*1.37)%idle.duration;action.timeScale=.85+i*.06;}
+  mixer.update(0);people.push({holder,mixer});stats.passengers++;
+ }))).then(()=>{stats.ready=true;return stats;},error=>{stats.error=String(error);console.warn('Train passengers unavailable',error);return stats;});
+ const world=new THREE.Vector3();let debt=0;
+ return {stats,ready,people,update(camera,dt){
+  if(disposed||!people.length)return;
+  group.getWorldPosition(world);
+  // Animate only while the carriage is near; the idle clip is subtle at range.
+  const near=camera.position.distanceToSquared(world)<70*70;
+  for(const p of people)p.holder.visible=near;
+  if(!near)return;
+  debt+=Math.min(.1,Math.max(0,dt));if(debt<1/30)return;
+  for(const p of people)p.mixer.update(debt);debt=0;
+ },dispose(){
+  if(disposed)return;disposed=true;
+  for(const p of people){p.mixer.stopAllAction();p.mixer.uncacheRoot(p.mixer.getRoot());const skeletons=new Set();p.holder.traverse(o=>{if(o.isSkinnedMesh)skeletons.add(o.skeleton);});for(const s of skeletons)s.dispose();p.holder.removeFromParent();}
+  for(const m of owned)m.dispose();models.dispose();
+ }};
+}

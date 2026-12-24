@@ -33,6 +33,9 @@ export function createKeihanStationSpec(features,surfaces){
  // Keep accepted camera framing fixed; the corrected selected door moves by
  // only 6 mm and remains inside the tested automatic egress corridor.
  const trainFloor=platformFloor+.025,inside=originalLocal(.25,selectedV),outside=originalLocal(4.2,selectedV),wallLook=originalLocal(12,selectedV),door=local(carWidth/2,selectedV);
+ // Standing in the aisle two metres from the doorway, facing it across the car:
+ // the bench, the door-top display and the platform slide past the windows.
+ const cabin=originalLocal(-.55,selectedV+3.5),cabinLook=originalLocal(1.6,selectedV-1.6);
  const gate=[-302.6,platformFloor,-151.4],rampHead=[-302.6,platformFloor,-149.7];
  return {revision:'Keihan-KH34-arrival-1',source:KEIHAN_SOURCE,builtIds:[...KEIHAN_BUILDING_IDS],
   coordinates:{originLat:34.96714,originLon:135.77267,radius:6378137,x:'east',y:'up',z:'south'},
@@ -42,7 +45,7 @@ export function createKeihanStationSpec(features,surfaces){
   gate:{center:gate,rampHead,rampFoot:gateFoot,width:4.5},
   publicExit:{position:exit,target:[-291.042,exit[1]+1.7,-114.169]},
   route:{platformDoor:[outside[0],platformFloor,outside[1]],turn:[outside[0],platformFloor,-160],gateApproach:[gate[0],platformFloor,-155.5],gate,rampHead,rampFoot:gateFoot,exit},
-  arrival:{announcementLeadTime:10,durations:{stopped:4},interiorPose:{position:[inside[0],trainFloor+1.7,inside[1]],target:[wallLook[0],platformFloor+1.7,wallLook[1]]},platformPose:{position:[outside[0],platformFloor+1.7,outside[1]],target:[wallLook[0],platformFloor+1.7,wallLook[1]]},travelDirection:[direction[0],0,direction[1]],travelDistance:24},
+  arrival:{announcementLeadTime:10,durations:{stopped:4},sway:.014,cabinPose:{position:[cabin[0],trainFloor+1.62,cabin[1]],target:[cabinLook[0],trainFloor+1.7,cabinLook[1]]},interiorPose:{position:[inside[0],trainFloor+1.7,inside[1]],target:[wallLook[0],platformFloor+1.7,wallLook[1]]},platformPose:{position:[outside[0],platformFloor+1.7,outside[1]],target:[wallLook[0],platformFloor+1.7,wallLook[1]]},travelDirection:[direction[0],0,direction[1]],travelDistance:24},
   provenance:'Keihan official KH34 plan: P2 Osaka-bound east side, southern separate gate. User Oct2024 Street View. OSM platforms223276787/789 and existing east-gate buildings/footway. Inferred floor rise .90m, train alignment reconciled to unchanged platform edge, stopping position, ramp grade, detail dimensions; no surveyed/current assignment claim.'};
 }
 export function keihanTrainPlatformGap(spec,v){return platformEdgeAt(spec.track.origin,spec.track.east,spec.track.direction,v)-spec.train.bodyHalfWidth;}
