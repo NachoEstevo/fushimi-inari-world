@@ -11,6 +11,7 @@ import {settleRenderer} from './renderer-settle.mjs';
 import {compileScenePass} from './scene-pass-compilation.mjs';
 import {createCrownProjection} from './forest-lod.mjs';
 import {createShaftVolumePass} from './shaft-volume-pass.mjs';
+import {createSceneMatrixUpdate} from './scene-matrix-update.mjs';
 import {createYotsutsujiSunsetHalo} from './yotsutsuji-sunset-halo.mjs';
 
 // The RenderPipeline applies this once in its output transform (renderOutput);
@@ -49,6 +50,7 @@ export function createRenderQuality({renderer,scene,camera,sun,sky,cityHorizon,s
   let mode='balanced',look='natural',disposed=false,transitioning=false;
   let pending=0,compiling=0,queue=Promise.resolve(),resolution;
   const pipelineGuard=installPendingPipelineGuard(renderer.backend);
+  const matrices=createSceneMatrixUpdate(scene);
   const originalTextures=new Map();
   const updateCrownProjection=projectedCrowns?createCrownProjection(scene,camera):null;
   // Set before the pipeline exists so its first output transform is final.
@@ -155,7 +157,7 @@ export function createRenderQuality({renderer,scene,camera,sun,sky,cityHorizon,s
     // shadow renders use the same world matrices; do not traverse/recompose
     // the whole world again for each shadow pass. Cameras retain their updates.
     const autoUpdate=scene.matrixWorldAutoUpdate;
-    if(autoUpdate)scene.updateMatrixWorld();
+    if(autoUpdate)matrices.update();
     scene.matrixWorldAutoUpdate=false;
     try{post.render();}finally{scene.matrixWorldAutoUpdate=autoUpdate;}
   }
