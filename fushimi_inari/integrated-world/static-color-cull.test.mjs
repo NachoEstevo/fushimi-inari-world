@@ -118,3 +118,24 @@ test('explicit path-margin roots reject four observed distant envelopes while re
  const geometries=new Set();source.traverse(mesh=>{if(mesh.geometry)geometries.add(mesh.geometry);});for(const geometry of geometries)geometry.dispose();
  for(const asset of assets)asset.material.dispose();for(const object of objects)object.dispose();visible.geometry.dispose();
 });
+
+test('cached world spheres answer exactly like the stock frustum test in main and shadow views, and are released',async()=>{
+ const T=await import('three/webgpu');
+ const camera=new T.PerspectiveCamera(50,1.6,.2,150);camera.position.set(3,2,5);camera.updateMatrixWorld(true);
+ const sun=new T.OrthographicCamera(-40,40,40,-40,1,200);sun.position.set(30,60,20);sun.lookAt(0,0,0);sun.updateMatrixWorld(true);
+ const views=[camera,sun].map(view=>new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)));
+ const material=new T.MeshBasicMaterial(),parent=new T.Group(),meshes=[];parent.position.set(1,0,-4);parent.rotation.y=.4;parent.scale.set(1.5,1,2);
+ for(let i=0;i<120;i++){
+  const geometry=new T.BoxGeometry(1+i%5,1,1+i%3),mesh=i%3?new T.Mesh(geometry,material):new T.InstancedMesh(geometry,material,2);
+  if(mesh.isInstancedMesh)for(let k=0;k<2;k++)mesh.setMatrixAt(k,new T.Matrix4().makeTranslation(k*7,0,k*3));
+  mesh.position.set((i*37)%110-55,(i*13)%30-15,(i*53)%120-90);mesh.rotation.set(i,i*.3,0);parent.add(mesh);meshes.push(mesh);
+ }
+ const moving=new T.Mesh(new T.BoxGeometry(),material);parent.add(moving);parent.updateMatrixWorld(true);
+ const stock=meshes.map(mesh=>views.map(view=>mesh.intersectsFrustum(view)));
+ assert.ok(stock.some(([a])=>a)&&stock.some(([a])=>!a)&&stock.some(([,b])=>b)&&stock.some(([,b])=>!b),'fixture covers both answers in both views');
+ const renderer={getRenderObjectFunction:()=>null,setRenderObjectFunction(){},renderObject(){}};
+ const cull=installStaticColorCull(renderer,camera,meshes.map(object=>({object})));
+ assert.equal(cull.stats.cachedSpheres,meshes.length);assert.ok(!Object.hasOwn(moving,'intersectsFrustum'));
+ meshes.forEach((mesh,i)=>{assert.ok(Object.hasOwn(mesh,'intersectsFrustum'));assert.deepEqual(views.map(view=>mesh.intersectsFrustum(view)),stock[i]);});
+ cull.dispose();for(const mesh of meshes)assert.ok(!Object.hasOwn(mesh,'intersectsFrustum'));
+});

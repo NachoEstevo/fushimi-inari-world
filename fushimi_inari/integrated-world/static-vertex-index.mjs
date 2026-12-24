@@ -6,11 +6,14 @@ import {BufferAttribute,BufferGeometry,StaticDrawUsage} from 'three';
 function words(array){
   return array instanceof Float32Array?new Uint32Array(array.buffer,array.byteOffset,array.length):array;
 }
-function identical(buffers,sizes,a,b){
-  for(let j=0;j<buffers.length;j++){
-    const data=buffers[j],n=sizes[j];
-    for(let x=a*n,y=b*n,end=x+n;x<end;x++,y++)if(data[x]!==data[y])return false;
-  }
+// Compare one attribute per call: a single loop over mixed word sizes would
+// keep every element read generic in the hottest path of world finalization.
+function sameFloats(data,n,a,b){
+  for(let x=a*n,y=b*n,end=x+n;x<end;x++,y++)if(data[x]!==data[y])return false;
+  return true;
+}
+function sameBytes(data,n,a,b){
+  for(let x=a*n,y=b*n,end=x+n;x<end;x++,y++)if(data[x]!==data[y])return false;
   return true;
 }
 
@@ -29,18 +32,28 @@ export function indexStaticTriangles(geometry){
       !(a.array instanceof Float32Array||a.array instanceof Uint8Array))return 0;
     buffers.push(words(a.array));sizes.push(a.itemSize);stride+=a.itemSize*a.array.BYTES_PER_ELEMENT;
   }
+  const floats=[],floatSizes=[],bytes=[],byteSizes=[];
+  for(let j=0;j<buffers.length;j++){
+    const byte=buffers[j] instanceof Uint8Array;
+    (byte?bytes:floats).push(buffers[j]);(byte?byteSizes:floatSizes).push(sizes[j]);
+  }
+  const same=(a,b)=>{
+    for(let j=0;j<floats.length;j++)if(!sameFloats(floats[j],floatSizes[j],a,b))return false;
+    for(let j=0;j<bytes.length;j++)if(!sameBytes(bytes[j],byteSizes[j],a,b))return false;
+    return true;
+  };
   const pos=words(p.array),cache=new Uint32Array(count<4096?512:4096);
   // Many neighbouring triangles reuse a location on different planes. A
   // normal in the hash keeps one face from evicting the corner of another.
   const normal=attrs.normal?.itemSize===3?words(attrs.normal.array):null;
-  const index=count<=65535?new Uint16Array(count):new Uint32Array(count);
+  const index=count<=65535?new Uint16Array(count):new Uint32Array(count),first=new Uint32Array(count);
   let unique=0;
   for(let i=0,j=0;i<count;i++,j+=3){
     let hash=Math.imul(pos[j],73856093)^Math.imul(pos[j+1],19349663)^Math.imul(pos[j+2],83492791);
     if(normal)hash^=Math.imul(normal[j],702343)^Math.imul(normal[j+1],1295209)^Math.imul(normal[j+2],3021377);
     const slot=(hash^(hash>>>16))&(cache.length-1),previous=cache[slot]-1;
-    if(previous>=0&&identical(buffers,sizes,previous,i))index[i]=index[previous];
-    else{cache[slot]=i+1;index[i]=unique++;}
+    if(previous>=0&&same(previous,i))index[i]=index[previous];
+    else{cache[slot]=i+1;first[unique]=i;index[i]=unique++;}
   }
   // 0xffff is the 16-bit restart sentinel, so the maximum usable ID is 65534.
   const saved=(count-unique)*stride-count*(unique<=65535?2:4);
@@ -49,10 +62,8 @@ export function indexStaticTriangles(geometry){
     const key=names[j],source=attrs[key],n=sizes[j],data=buffers[j];
     const values=new source.array.constructor(unique*n),target=words(values);
     // IDs increase at first occurrence. Re-expand to recover original order.
-    for(let i=0,next=0;i<count;i++)if(index[i]===next){
-      for(let src=i*n,dst=next*n,k=0;k<n;k++)target[dst+k]=data[src+k];
-      next++;
-    }
+    for(let next=0,dst=0;next<unique;next++)
+      for(let src=first[next]*n,end=src+n;src<end;)target[dst++]=data[src++];
     const attr=new BufferAttribute(values,n,source.normalized);
     attr.name=source.name;attr.gpuType=source.gpuType;
     geometry.setAttribute(key,attr);
