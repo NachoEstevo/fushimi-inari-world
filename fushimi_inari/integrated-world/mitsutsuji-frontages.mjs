@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {mountainStallFinish} from './mountain-stall-finishes.mjs';
 import {mitamaTeaStalls} from './mitama-tei.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 export const mitsutsujiFrontageSpecs=Object.freeze([
   {id:'way/301527744',front:[0,1],height:5.55,kind:'gift'},
@@ -22,7 +23,7 @@ export function buildMitsutsujiFrontages(root,features,surfaces,materials,collid
   const roof=new THREE.MeshStandardMaterial({color:'#48504b',roughness:.9,side:THREE.DoubleSide});
   const fittings=mountainStallFinish(root);
   const shadow=new THREE.MeshStandardMaterial({color:'#1d241f',roughness:1});
-  const glazing=new THREE.MeshStandardMaterial({color:'#67716a',roughness:.5,metalness:.06});
+  const glazing=markGlazing(new THREE.MeshStandardMaterial({color:'#67716a',roughness:.5,metalness:.06}),'facade','Mitsutsuji glazing');
   const stone=materials.stoneMat??materials.entryStoneMat??new THREE.MeshStandardMaterial({color:'#858174',roughness:1});
   const canopy=new THREE.MeshStandardMaterial({color:'#bbb9a5',roughness:.73,side:THREE.DoubleSide});
   const batches=new Map(),records=[],builtIds=[],pending=[],frontages=[];

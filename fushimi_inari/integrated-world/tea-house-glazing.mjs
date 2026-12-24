@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import {markGlazing} from './glazing-mark.mjs';
 
 // Views through the closed sliding panes. One opaque eight-tile plate for
-// both tea houses, so there is no extra transparency or reflection pass.
+// both tea houses, so there is no extra transparency or reflection pass; the
+// shared glass response (architectural-glass.mjs) mirrors the sky over it.
 // References for the screens, cups and cabinet: yotsutsuji13/14, Zekkeikana.
 function pane(ctx,index){
  const upstairs=index>3;
@@ -72,14 +74,8 @@ function pane(ctx,index){
    }
    rect(84+sx,54,13,202,'#443123');
    rect(0,0,256,256,shade(0,0,0,256,'#080d1480','#152d331a','#1009056e'));
-   // Sky and canopy caught in the outer glass. Vary the horizon in each bay.
-   rect(0,0,256,256,shade(0,16,0,208,upstairs?'#b0d8e2ba':'#92c6e744','#50869837','#19323214'));
-   for(let j=0;j<66;j++){
-     const x=(j*83+index*57)%267,y=(j*39+index*17)%76+19*Math.sin(x*.021+index);
-     oval(x,y,6+(j%7),4+j%5,j%2?'#27413232':'#a7b39424');
-   }
  }
- rect(0,0,256,256,shade(0,0,256,80,'#eefaff0d','#d4ffff13','#ffffff00','#a6cfed24'));
+ // The outer pane's sky and canopy are live reflections, never painted here.
  for(const x of [0,249])rect(x,0,7,256,'#201d18aa');
  for(const y of [0,249])rect(0,y,256,7,'#211d19aa');
 }
@@ -107,6 +103,7 @@ export function teaHouseGlazing(){
  }
  const material=new THREE.MeshStandardMaterial({map,color:map?'#ebfaff':'#807c6b',
    roughness:.29,metalness:.16,emissiveMap:map,emissive:'#ffffff'});
+ markGlazing(material,'facade','Tea room glazing');
  function setMode(mode){
    material.emissive.set(mode==='gold'?'#ffbb78':mode==='night'?'#ffc78a':'#e9f4ff');
    material.emissiveIntensity=mode==='gold'?.87:mode==='night'?.51:.29;

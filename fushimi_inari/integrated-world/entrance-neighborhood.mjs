@@ -10,6 +10,7 @@ import {southStreet} from './inari-south-street.mjs';
 import {inaKiosk} from './npc-ina-kiosk.mjs';
 import {shrineStreetCorner} from './inari-street-corner.mjs';
 import {limePlaster} from './omotesando-finishes.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 // Permanent map-backed context for the otherwise empty entrance surroundings.
 // This is restrained footprint massing, not a verified facade reconstruction.
@@ -24,7 +25,7 @@ export function buildEntranceNeighborhood(root,features,ground,materials,collide
  const gishikidenConcrete=new THREE.MeshStandardMaterial({color:'#aeb4af',roughness:.94});
  const gishikidenPaving=new THREE.MeshStandardMaterial({color:'#999c94',roughness:.98,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  const gishikidenFrame=new THREE.MeshStandardMaterial({color:'#777e78',roughness:.72,metalness:.18});
- const gishikidenEntranceGlass=new THREE.MeshStandardMaterial({color:'#40595d',roughness:.31,metalness:.24});
+ const gishikidenEntranceGlass=markGlazing(new THREE.MeshStandardMaterial({color:'#40595d',roughness:.31,metalness:.24}),'facade','Gishikiden entrance glazing');
  const minamiRoof=new THREE.MeshStandardMaterial({color:'#69716f',roughness:.83,side:THREE.DoubleSide});
  const minamiTile=new THREE.MeshStandardMaterial({color:'#79817e',roughness:.82});
  const minamiTimber=new THREE.MeshStandardMaterial({color:'#554b3e',roughness:.95}),minamiScreen=new THREE.MeshStandardMaterial({color:'#b8b6a3',roughness:.73}),minamiAwning=new THREE.MeshStandardMaterial({map:avenue.map,vertexColors:true,side:THREE.DoubleSide,roughness:.95});

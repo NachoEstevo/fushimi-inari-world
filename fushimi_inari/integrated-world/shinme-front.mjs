@@ -1,30 +1,17 @@
 import * as THREE from 'three';
 import {precinctPanels} from './precinct-timber-panels.mjs';
 import {shinmeGable} from './shinme-gable.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 const red=0xf15826,edge=0xef733e,oxide=0x97331e,green=0x226754;
 const white=0xfef9ed,dark=0x33231f,ochre=0xcbaa68,stamp=0xf0bc66;
 
 function pane(group,z){
-  // A single pane behind the real grid. Keep the centre clear, with a faint
-  // impression of the tree line only near the upper edge of the window.
-  const n=128,data=new Uint8Array(n*n*4);
-  let seed=417;
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    const row=Math.sin(x/11)*8+Math.sin(x/3)*5+Math.cos(y/4+x/5)*4;
-    const sky=y+row+(seed/4294967296-.5)*13>96;
-    const line=(x+y*.42)%43<1.7;
-    const j=(y*n+x)*4;
-    data[j]=sky?207:87;data[j+1]=sky?226:128;data[j+2]=sky?228:118;
-    data[j+3]=(sky?54:21)+(line?18:0);
-  }
-  const map=new THREE.DataTexture(data,n,n);
-  map.colorSpace=THREE.SRGBColorSpace;map.generateMipmaps=true;map.needsUpdate=true;
-  map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter;
+  // One clear pane behind the real grid. The mirrored sky and tree line come
+  // from the shared glass response instead of a picture on the window.
   const g=new THREE.PlaneGeometry(2.466,2.473).rotateY(Math.PI);
-  const m=new THREE.MeshStandardMaterial({name:'Shinme · glazing',map,transparent:true,
-    roughness:.14,metalness:.08,depthWrite:false});
+  const m=markGlazing(new THREE.MeshStandardMaterial({name:'Shinme · glazing',color:'#8fb0a8',transparent:true,opacity:.11,
+    roughness:.09,depthWrite:false}),'clear');
   const window=new THREE.Mesh(g,m);
   window.position.set(0,1.785,z+.035);window.receiveShadow=true;group.add(window);
 }

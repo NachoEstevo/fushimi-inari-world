@@ -253,6 +253,7 @@ function paint(c,id,w,h){
 export function concourseFinish(){
  const m=new THREE.MeshStandardMaterial({name:'JR Inari · ticket hall and fixtures',vertexColors:true,
   roughness:.69,metalness:.08,side:THREE.DoubleSide,emissive:'#fffefa',emissiveIntensity:.37});
+ m.userData.glassCells=[{kind:'glass',box:concourseUV.glass}];
  if(!globalThis.document?.createElementNS)return m;
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
  const c=canvas.getContext('2d');if(!c)return m;

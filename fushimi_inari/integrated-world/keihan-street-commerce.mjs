@@ -9,6 +9,7 @@ import {yataiSite,yataiWorktop,grillTurner} from './keihan-yatai-grill.mjs';
 import {appendStreetFood,STREET_FOOD_ITEMS} from './keihan-street-food.mjs';
 import {DRINK_PRODUCTS,createDrinkVesselResources} from './drink-vessels.mjs';
 import {createVendingSelectionLamp,drawVendingAtlas,setVendingSelectionLamp} from './vending-face.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 export const STREET_DRINKS=DRINK_PRODUCTS;
 
@@ -131,7 +132,7 @@ export function installKeihanStreetCommerce(assembly){
  const machinePalette={...palette,
   color:new THREE.MeshPhysicalMaterial({color:'#ffffff',vertexColors:true,roughness:.42,metalness:.02,clearcoat:.18,clearcoatRoughness:.30}),
   print:new THREE.MeshStandardMaterial({map:texture,roughness:.45,alphaTest:.1,emissive:'#e3f3ed',emissiveIntensity:.38}),
-  glass:new THREE.MeshPhysicalMaterial({color:'#b9d7d5',transparent:true,opacity:.085,depthWrite:false,roughness:.12,ior:1.5,envMapIntensity:.7})
+  glass:markGlazing(new THREE.MeshPhysicalMaterial({color:'#b9d7d5',transparent:true,opacity:.085,depthWrite:false,roughness:.12,ior:1.5,envMapIntensity:.7}),'clear','Food service case glass')
  };
  // Keep dark ink dark on the station machines while the backlit drinks,
  // labels and price strips retain their colour after dusk.

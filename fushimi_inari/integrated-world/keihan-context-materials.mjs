@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {markGlazing} from './glazing-mark.mjs';
 
 // Static fields shared by every context facade; one tile spans 1.5 metres.
 // These affect finish only, leaving mapped parcel silhouettes and tints intact.
@@ -26,7 +27,7 @@ export function createKeihanContextMaterials(){
   plaster:new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.96,roughnessMap:plasterFinish,bumpMap:plasterFinish,bumpScale:.0007}),
   roof:new THREE.MeshStandardMaterial({color:'#555d5b',roughness:.94}),
   timber:new THREE.MeshStandardMaterial({color:'#564a3c',roughness:.88}),
-  glass:new THREE.MeshStandardMaterial({name:'Keihan residential windows',color:'#526b6b',roughness:.43,metalness:.14}),
+  glass:markGlazing(new THREE.MeshStandardMaterial({name:'Keihan residential windows',color:'#526b6b',roughness:.43,metalness:.14})),
   shutter:new THREE.MeshStandardMaterial({color:'#b1b0a4',roughness:.85,roughnessMap:shutterFinish,bumpMap:shutterFinish,bumpScale:.0002}),
   cloth:new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.97})
  };

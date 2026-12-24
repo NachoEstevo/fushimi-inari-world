@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {clothWidth,clothHeight,paintTrailShopSigns,shopTypeface} from './trail-shop-signs.mjs';
 import {paintIseyaSign} from './iseya-frontage.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 // These repeatable surfaces contain material variation, never cast shadows.
 // Albedo images can stream later without replacing the texture or material.
@@ -84,6 +85,7 @@ export function createArchitecturalSurfaceLibrary({loadTexture,assets={}}={}){
   if(!materials.has(kind)){
    const textures=getMaps(kind);
    materials.set(kind,new THREE.MeshStandardMaterial({name:`Mapped context ${kind}`,vertexColors:kind==='timber'||kind==='mineral',...textures,bumpScale:kind==='roof'?.0004:.002,color:kind==='glazing'?'#626e62':'#ffffff',roughness:kind==='glazing'?.27:1,metalness:0,envMapIntensity:.3,side:THREE.DoubleSide}));
+   if(kind==='glazing')markGlazing(materials.get(kind));
   }
   if(disposed)throw new Error('Architectural surface library is disposed');
   return materials.get(kind);

@@ -266,6 +266,8 @@ function backlight(image){
 
 export function lotFinish(){
  const map=lotPrint();
- return new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:.86,alphaTest:.42,
+ const material=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:.86,alphaTest:.42,
   side:THREE.DoubleSide,emissiveMap:backlight(map?.image),emissive:map?'#fff':'#000',emissiveIntensity:1});
+ material.userData.glassCells=[{kind:'glass',box:lotUV.glass}];
+ return material;
 }

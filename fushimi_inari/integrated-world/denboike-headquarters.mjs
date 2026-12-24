@@ -1,3 +1,4 @@
+import {markGlazing} from './glazing-mark.mjs';
 import * as THREE from 'three';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {textureStreaming} from './texture-streaming.mjs?v=repair-20261025b';
@@ -33,7 +34,7 @@ export function appendDenboikeHeadquarters(root,features,ground,materials,collid
   cedar.colorSpace=THREE.SRGBColorSpace;cedar.wrapS=cedar.wrapT=THREE.RepeatWrapping;
   const boards=new THREE.MeshStandardMaterial({name:'Denboike timber siding',map:cedar,color:0x83716a,roughness:.96,side:THREE.DoubleSide});
   const roof=new THREE.MeshStandardMaterial({name:'Denboike sheet-metal roofing',color:0x707674,roughness:.8,metalness:.10,side:THREE.DoubleSide});
-  const glass=materials.blackNemakiMat;
+  const glass=markGlazing(new THREE.MeshStandardMaterial({name:'Denboike gable glazing',color:'#4a5754',roughness:.2}));
   const quad=(a,b,c,d,mat)=>p.sheet([...a,...b,...c,...a,...c,...d],mat);
   const piers=[[0,0],[w,0],[w,-tail],[wing,-tail],[wing,-d],[0,-d]];
   for(let i=0;i<piers.length;i++){

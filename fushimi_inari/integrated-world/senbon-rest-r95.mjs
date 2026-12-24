@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {okushaWorshipFittings} from './okusha-worship.mjs';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
 import {okushaArchitecturePlan} from './okusha-architecture.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 export function buildSenbonRestR95(root,features,anchor,materials){
   if(root.children.some(g=>g.userData.senbonRestR95))return null;
@@ -16,7 +17,7 @@ export function buildSenbonRestR95(root,features,anchor,materials){
   group.userData={senbonRestR95:true,source:'User court stills 69a82189 / 3ee9aa06, inspected 2026-10-23',dimensions:'OSM footprint; facade bay distribution and heights estimated'};
   const front=new THREE.Group();front.position.copy(reception.position);front.rotation.copy(reception.rotation);group.add(front);
   const p=staticParts(front),wood=new THREE.MeshStandardMaterial({color:'#40382e',roughness:.94}),shutter=new THREE.MeshStandardMaterial({color:'#867158',roughness:.96}),
-    pane=new THREE.MeshStandardMaterial({color:'#404c49',roughness:.46}),cloth=new THREE.MeshStandardMaterial({color:'#dad8ce',roughness:1}),edge=new THREE.MeshStandardMaterial({color:'#353b39',roughness:.84});
+    pane=markGlazing(new THREE.MeshStandardMaterial({color:'#404c49',roughness:.46}),'facade','Senbon rest glazing'),cloth=new THREE.MeshStandardMaterial({color:'#dad8ce',roughness:1}),edge=new THREE.MeshStandardMaterial({color:'#353b39',roughness:.84});
   // Replace only recognized repetitive reception panels/slats. The mapped toilet
   // building and its opaque envelope/collision remain under their own owner.
   const removal=reception.children.filter(c=>{

@@ -4,6 +4,7 @@ import {carAtlas,carAtlasBytes,carUV} from './jr-parked-vehicles-art.mjs';
 import {placeChassis,wheelsAndContact} from './jr-parked-vehicles-chassis.mjs';
 import {addBody} from './jr-parked-vehicles-shell.mjs';
 import {dressVehicle} from './jr-parked-vehicles-trim.mjs';
+import {markGlazing} from './glazing-mark.mjs';
 
 // Folded mirrors included. Local +Z is the nose. Dimensions are rounded
 // parking envelopes, not manufacturer-specific models or badge designs.
@@ -98,7 +99,7 @@ export function buildParkedVehicles(root,places,sharedMap){
  }
  const face={map:sharedMap??carAtlas(),vertexColors:true,side:THREE.DoubleSide};
  const body=new THREE.MeshStandardMaterial({...face,roughness:.48,metalness:.078});
- const windows=new THREE.MeshStandardMaterial({...face,roughness:.15,transparent:true,depthWrite:false});
+ const windows=markGlazing(new THREE.MeshStandardMaterial({...face,roughness:.15,transparent:true,depthWrite:false}),'clear','Parked car glazing');
  const shadow=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,
   transparent:true,depthWrite:false,toneMapped:false});
  windows.forceSinglePass=shadow.forceSinglePass=true;
