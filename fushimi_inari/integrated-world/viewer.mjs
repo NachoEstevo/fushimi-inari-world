@@ -647,14 +647,17 @@ try {
     hangingEmitters:[...assembly.senbonEmitters,...assembly.teaHouses.emitters,...assembly.romonLamps.hanging,...assembly.gehaidenLamps,...assembly.naihaidenLamps,...assembly.hondenLamps],
     lanternMaterial:assembly.legacy.materials.lanternGlowMat,existingLights:assembly.legacy.lanternPointLights
   });
-  skyCover.setLamps([...routeLighting.lamps,...(assembly.keihanUrasando.counterLights??[]).map(position=>({position,gain:.6}))]);
+  // Staffed counters keep their lights on all day; every other lamp waits for dusk.
+  const staffedLamps=(assembly.inventory.reception?.merchantEmitters??[]).map(position=>({position,gain:.85}));
+  const eveningLamps=[...routeLighting.lamps,...(assembly.keihanUrasando.counterLights??[]).map(position=>({position,gain:.6}))];
+  const lightLamps=()=>skyCover.setLamps($('light').value==='day'?staffedLamps:eveningLamps);
   telemetry.report('routeLighting',{...routeLighting.stats,field:skyCover.stats});
   const sunOffset=new THREE.Vector3();
   $('light').onchange=()=>{
     const mode=$('light').value;
     const preset=LIGHT_PRESETS[mode]??LIGHT_PRESETS.day;
     sun.intensity=preset.sun;sun.color.set(preset.color);sunOffset.fromArray(preset.offset);
-    hemi.intensity=preset.fill;hemi.color.set(preset.sky);hemi.groundColor.set(preset.ground);hemi.setHorizon(preset.horizon,preset.offset);hemi.setShelter(preset.shelter,preset.lamps);sun.shadow.radius=preset.penumbra;
+    hemi.intensity=preset.fill;hemi.color.set(preset.sky);hemi.groundColor.set(preset.ground);hemi.setHorizon(preset.horizon,preset.offset);hemi.setShelter(preset.shelter,preset.lamps);lightLamps();sun.shadow.radius=preset.penumbra;
     sunShadows.invalidate();renderer.toneMappingExposure=preset.exposure;sky.setMode(mode);routeLighting.setMode(mode);viewingDistance.setTimeOfDay(mode);panorama.setMode(mode);
     eveningStreet.setMode(mode);
     assembly.omotesandoBollards?.setMode(mode);
@@ -964,6 +967,11 @@ try {
   $('trail-guide').onchange=()=>{if(routeLine){routeLine.visible=$('trail-guide').checked;marker.visible=routeLine.visible&&activeRoute.length>1;document.body.dataset.trailGuide=JSON.stringify({enabled:routeLine.visible,...routeLine.userData.routeGuide});}};
   // Bind food interactions after synchronous vendor roots exist; models load asynchronously.
   const streetLife=installKeihanStreetLife(assembly,{onStats:telemetry.enabled?stats=>telemetry.report('streetLife',stats):undefined});
+  for(const {x,y,z,yaw,kind}of streetLife.plan.vendors){
+    const lamp={position:[x+.4*Math.sin(yaw),y+2.3,z+.4*Math.cos(yaw)],gain:kind==='otani'?.95:.5};
+    staffedLamps.push(lamp);eveningLamps.push(lamp);
+  }
+  skyCover.setLamps([]);lightLamps();
   zen=installZenExperience({scene,camera,cameraElement:renderer.domElement,walker,controls,assembly,shop:summitShop,visitors,streetCommerce,audio,audit:query.has('audit')||query.get('gpuAudit')==='1',
     getTimeOfDay:()=>$('light').value,getQuality:()=>quality.mode,
     // Compiling a detached building coexists with live frames. A prompt

@@ -69,3 +69,7 @@ The shipped file came from 64 stops. Small facade details do not need a rebake.
 - One cover height is stored per square metre. Stacked roofs or floors share it, and a wall thinner than a metre can leak a little shade or lamp light.
 - The lamp field has no shadows. It is kept short and weak for that reason.
 - Checked in the desktop app's browser only, in Normal and High with WebGPU and once in Normal with the WebGL 2 fallback. Physical phones, Safari and Firefox were not tested.
+
+## Counters by day
+
+The table above describes the first version, where no lamp lit anything by day. Shop interiors read as closed, so staffed counters (the shrine reception and every street vendor) now keep their lamps on all day. The lamp field is repainted only when the lighting mode changes. All other lamps still wait for sunset. This is a design choice, not a measurement of the real shops.

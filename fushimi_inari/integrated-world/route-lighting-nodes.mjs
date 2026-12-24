@@ -12,9 +12,10 @@ import {float,vec3,uv,exp,smoothstep,uniform,instancedBufferAttribute,positionVi
 // more of it in the sun and less in the sky, so shade reads as shade. horizon
 // is the broad glow on the sun's side (SkyFillLight), relative to fill.
 // penumbra is the shadow filter radius in atlas texels. shelter is the colour of
-// the light left under a roof, and lamps the level of the lamp field.
+// the light left under a roof, and lamps the level of the lamp field. By day
+// that field only holds staffed counters (viewer.mjs).
 export const LIGHT_PRESETS={
- day:{sun:2.55,color:0xffeed2,sky:0xcce4ff,ground:0x806b52,fill:1.16,horizon:{color:0xfff0d8,strength:.2},shelter:0xf6e2c8,lamps:0,penumbra:1.1,exposure:1,offset:SUN_DIRECTIONS.day,glow:0,power:0},
+ day:{sun:2.55,color:0xffeed2,sky:0xcce4ff,ground:0x806b52,fill:1.16,horizon:{color:0xfff0d8,strength:.2},shelter:0xf6e2c8,lamps:1.7,penumbra:1.1,exposure:1,offset:SUN_DIRECTIONS.day,glow:0,power:0},
  gold:{sun:2.5,color:GOLDEN_ATMOSPHERE.light,sky:GOLDEN_ATMOSPHERE.sky,ground:GOLDEN_ATMOSPHERE.ground,fill:.84,horizon:{color:0xffa873,strength:1.2},shelter:0xe2b49c,lamps:.75,penumbra:1.9,exposure:1.15,offset:SUN_DIRECTIONS.gold,glow:.55,power:5},
  night:{sun:.52,color:0xa9c1f2,sky:0x91a8cc,ground:0x484963,fill:.68,horizon:{color:0x91a8cc,strength:0},shelter:0x7f8fb4,lamps:2.3,penumbra:1.9,exposure:1.45,offset:SUN_DIRECTIONS.night,glow:1,power:16}
 };

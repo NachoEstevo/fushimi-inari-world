@@ -71,3 +71,11 @@ test('the sky fill is one hemisphere light, scaled with its intensity, and respe
   for(const material of [{aoNode:{}},{userData:{skyCoverBaked:true}}])assert.equal(build(material),0);
   assert.equal(build({aoMap:{},lightMap:{}}),1,'street contact maps do not know about eaves');
 });
+
+test('lamps can change with the hour without leaving the previous set lit',()=>{
+  const cover=createSkyCover({grid}),day=[{position:[-4.5,3,-4.5],gain:.8}],evening=[{position:[4.5,3,4.5],gain:.8}];
+  const lit=(x,z)=>THREE.DataUtils.fromHalfFloat(cover.map.image.data[4*((z+10)*20+x+10)+3]);
+  cover.setLamps(day);assert.ok(lit(-5,-5)>.6&&lit(4,4)<.05);
+  const version=cover.map.version;cover.setLamps(day);assert.equal(cover.map.version,version,'no upload when nothing changed');
+  cover.setLamps(evening);assert.ok(lit(-5,-5)<.05&&lit(4,4)>.6);
+});

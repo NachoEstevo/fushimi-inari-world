@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Group,Vector3} from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {KEIHAN_SEATING} from './keihan-seat-layout.mjs';
 import {CABIN_DISPLAY,keihanCabinDisplayMaterial} from './keihan-cabin-display.mjs';
-import {TRAIN_PASSENGERS,trainPassengerLayout} from './train-passengers.mjs';
+import {TRAIN_PASSENGERS,installTrainPassengers,trainPassengerLayout} from './train-passengers.mjs';
 
 const train={carLength:18.7,carWidth:2.792,carCenters:Array.from({length:7},(_,i)=>(i-6)*19.1),doorOffsets:[-6.1,0,6.1],selectedCar:5,selectedDoor:1};
 const door=train.carCenters[5];
@@ -27,4 +30,24 @@ test('the door-top display carries KH34 and stays above the doors',()=>{
  assert.equal(m.userData.lines.code,'KH34');assert.match(m.userData.lines.ja,/伏見稲荷/);
  assert.ok(CABIN_DISPLAY.y-CABIN_DISPLAY.height/2>2.4,'clears the 2.4 m door leaf');
  m.dispose();
+});
+
+test('passengers ride with their hands on a strap or folded, inside the car',async t=>{
+ const trainGroup=new Group();
+ const crew=installTrainPassengers({station:{trainGroup,spec:{train}},root:new Group(),loadAsset:async name=>{
+  const b=readFileSync(new URL(`../assets/models/visitors/${name}.glb`,import.meta.url));
+  return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
+ }});
+ t.after(()=>crew.dispose());
+ const stats=await crew.ready;
+ assert.equal(stats.error,null);assert.equal(crew.people.length,3);
+ assert.deepEqual(crew.people.map(p=>p.hands?.habit).sort(),['gathered','strap','straps']);
+ const camera={position:new Vector3(0,1.6,door)};
+ for(let i=0;i<60;i++)crew.update(camera,1/30);
+ trainGroup.updateMatrixWorld(true);
+ for(const p of crew.people){
+  const wrist=p.bones['Fist.L'].bone.getWorldPosition(new Vector3());
+  assert.ok(Math.abs(wrist.x)<train.carWidth/2-.1);
+  assert.ok(wrist.y>.8&&wrist.y<1.25,`${p.hands.habit} hand raised, not hanging`);
+ }
 });

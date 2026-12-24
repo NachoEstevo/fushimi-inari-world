@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {openVisitorModels} from './visitor-models.mjs';
 import {dressVisitor,visitorFiles,visitorTemplate} from './visitor-wardrobe.mjs';
+import {bindVisitorRig,captureVisitorPose,resetVisitorRig} from './visitor-rig.mjs';
+import {bindPersonPresence,posePersonPresence} from './person-presence.mjs';
+import {bindIdleHands} from './visitor-idle-hands.mjs';
 
 // Fellow passengers in the arriving carriage. They reuse the visitor models the
 // walk already loads (shared cache, no new download) and ride inside the train
@@ -34,12 +37,17 @@ export function installTrainPassengers({station,root,loadAsset}){
   const asset=models.fit(source),model=clone(asset.scene),b=asset.bounds,scale=spot.height/(b.max.y-b.min.y);
   model.scale.setScalar(scale);model.position.y=-b.min.y*scale;
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
-  dressVisitor(model,spot.site,owned);
+  const elder=dressVisitor(model,spot.site,owned);
   const holder=new THREE.Group();holder.name=`Keihan passenger ${i+1} · ${spot.site}`;
   holder.position.set(...spot.position);holder.rotation.y=spot.yaw;holder.add(model);group.add(holder);
   const mixer=new THREE.AnimationMixer(model),idle=asset.animations.find(a=>/idle/i.test(a.name))??asset.animations[0];
   if(idle){const action=mixer.clipAction(idle);action.play();action.time=(i*1.37)%idle.duration;action.timeScale=.85+i*.06;}
-  mixer.update(0);people.push({holder,mixer});stats.passengers++;
+  mixer.update(0);
+  // Standing for the whole ride, so the pause never runs out.
+  const person={holder,root:holder,mixer,index:i,elder,animationTime:i*2.3,state:{state:'pause',pause:Infinity}};
+  person.bones=bindPersonPresence(bindVisitorRig(model),model);
+  person.hands=bindIdleHands(person,model,spot.height);
+  people.push(person);stats.passengers++;
  }))).then(()=>{stats.ready=true;return stats;},error=>{stats.error=String(error);console.warn('Train passengers unavailable',error);return stats;});
  const world=new THREE.Vector3();let debt=0;
  return {stats,ready,people,update(camera,dt){
@@ -50,7 +58,14 @@ export function installTrainPassengers({station,root,loadAsset}){
   for(const p of people)p.holder.visible=near;
   if(!near)return;
   debt+=Math.min(.1,Math.max(0,dt));if(debt<1/30)return;
-  for(const p of people)p.mixer.update(debt);debt=0;
+  for(const p of people){
+   const distance=camera.position.distanceTo(p.holder.getWorldPosition(world));
+   p.animationTime+=debt;
+   resetVisitorRig(p.bones);p.mixer.update(debt);captureVisitorPose(p.bones);
+   posePersonPresence(p.bones,p.animationTime,p.index,0,0,0,p);
+   p.hands?.(debt,null,distance);
+  }
+  debt=0;
  },dispose(){
   if(disposed)return;disposed=true;
   for(const p of people){p.mixer.stopAllAction();p.mixer.uncacheRoot(p.mixer.getRoot());const skeletons=new Set();p.holder.traverse(o=>{if(o.isSkinnedMesh)skeletons.add(o.skeleton);});for(const s of skeletons)s.dispose();p.holder.removeFromParent();}

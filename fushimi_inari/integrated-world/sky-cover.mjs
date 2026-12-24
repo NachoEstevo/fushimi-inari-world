@@ -107,8 +107,13 @@ export function createSkyCover({grid=SKY_COVER_GRID}={}){
       map.needsUpdate=true;strength.value=1;stats.status='ready';return true;
     }catch(error){stats.status='unavailable';stats.error=String(error?.message??error);return false;}
   }
+  // Which lamps are lit changes with the hour. Repaint only when it does.
+  let lit=null;
   function setLamps(lamps){
-    Object.assign(stats,paintLampField(map.image.data,lamps,grid));map.needsUpdate=true;
+    if(lamps===lit)return;
+    const data=map.image.data;
+    if(lit)for(let i=2;i<data.length;i+=4)data[i]=data[i+1]=0;
+    lit=lamps;Object.assign(stats,paintLampField(data,lamps,grid));map.needsUpdate=true;
   }
   return {map,strength,sample,load,setLamps,stats,dispose(){map.dispose();}};
 }
