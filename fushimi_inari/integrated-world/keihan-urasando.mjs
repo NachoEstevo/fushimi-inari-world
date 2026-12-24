@@ -54,7 +54,7 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
  palette.cloth.map=merchantPrintTexture(root);
  palette.red.side=THREE.DoubleSide;
  palette.glass.color.set('#fff1c8');palette.glass.emissive.set('#ffbf77');palette.glass.emissiveIntensity=1.3;
- const batches=new Map(),pending=[],floors=[],videoFacades=[],merchantEmitters=[];
+ const batches=new Map(),pending=[],floors=[],videoFacades=[],merchantEmitters=[],counterLights=[];
  function put(g,key,tint='#ffffff'){
   const geo=g.index?g.toNonIndexed():g;if(geo!==g)g.dispose();
   if(key==='cloth'){
@@ -86,6 +86,11 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
   merchantUpper(d,s,merchant,bays);
   if(['mochi','chaya','textiles','inariya'].includes(merchant.sign)){
    const [x,z]=at(w*.47,.95);merchantEmitters.push([x,floor+2.26,z]);
+  }
+  // Open counters are lit from under the awning. These only enter the lamp
+  // field at dusk: no live light, no fitting and nothing at a closed shutter.
+  else for(const u of kind==='entry-north'?[w/4,w*.75]:openBays.map(i=>(i+.5)*bw)){
+   const [x,z]=at(u,.12);counterLights.push([x,floor+2.3,z]);
   }
   if(kind.startsWith('entry-'))put(hommachiReturn(s),'cloth');
   const canopy=new THREE.BoxGeometry(w+.14,.075,.88);
@@ -163,5 +168,5 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
  // Keep facade detail off those surfaces to avoid a second floating grid.
  for(const [key,parts]of batches){const geometry=mergeGeometries(parts,false);parts.forEach(p=>p.dispose());const mesh=new THREE.Mesh(geometry,palette[key]);mesh.name='Urasando '+key;mesh.castShadow=key!=='glass';mesh.receiveShadow=true;group.add(mesh);}
  const surfaceHeight=(x,z)=>{for(const f of floors){const dx=x-f.a[0],dz=z-f.a[2],u=dx*f.t[0]+dz*f.t[1],v=dx*f.n[0]+dz*f.n[1];if(u>.16&&u<f.width-.16&&v<=0&&v>=-f.depth)return f.height;if(v>0&&v<4.9&&f.ramp)return f.ramp(u,v);}return null;};
- group.userData={built:true,merchantEmitters,videoFacades,builtIds:layout.frontages.map(s=>s.id),frontages:layout.frontages.map(({at,...s})=>s),torii,surfaceHeight,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Mapped Urasando source footprints; user July2025 StreetView V9rdlksoCt1-9trEC5DgSw, zTzNxb0AchRWsNcF690i9g, JIF05XmG1RnmiJiO2GPEdA, q639HVk2kpcrXKO84h2khw; official sandow.jp merchant frontage, pzqrZKD0eR8 March 2026 and K0UC5GkHbaU display forms; OSM ceremonial gates952687112/1051331882, entry duplicate node12178150874 counted once.',inferred:'Facade dimensions, upper stories beyond photographs, product displays and torii heights are visual estimates. Selected shop names supported by mapped nodes or merchant references; see Keihan merchant study. Festival lantern strings and temporary barriers omitted for spring. No current-inventory or surveyed claim.'};root.add(group);colliders.push(...pending);return {group,...group.userData};
+ group.userData={built:true,merchantEmitters,counterLights,videoFacades,builtIds:layout.frontages.map(s=>s.id),frontages:layout.frontages.map(({at,...s})=>s),torii,surfaceHeight,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Mapped Urasando source footprints; user July2025 StreetView V9rdlksoCt1-9trEC5DgSw, zTzNxb0AchRWsNcF690i9g, JIF05XmG1RnmiJiO2GPEdA, q639HVk2kpcrXKO84h2khw; official sandow.jp merchant frontage, pzqrZKD0eR8 March 2026 and K0UC5GkHbaU display forms; OSM ceremonial gates952687112/1051331882, entry duplicate node12178150874 counted once.',inferred:'Facade dimensions, upper stories beyond photographs, product displays and torii heights are visual estimates. Selected shop names supported by mapped nodes or merchant references; see Keihan merchant study. Festival lantern strings and temporary barriers omitted for spring. No current-inventory or surveyed claim.'};root.add(group);colliders.push(...pending);return {group,...group.userData};
 }

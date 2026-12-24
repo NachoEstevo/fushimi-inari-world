@@ -8,12 +8,15 @@ import {float,vec3,uv,exp,smoothstep,uniform,instancedBufferAttribute,positionVi
 // Exposure is calibrated for the Neutral (Khronos PBR) output transform set by
 // render-quality-nodes.mjs, which is ~1.4x darker in mid-tones than ACES at the
 // same exposure but keeps vermilion hue/saturation and paving texture contrast.
-// Day keeps the outgoing energy of the original preset. Cooler skylight
-// separates the open shade from warm sun and the bounce off paving.
+// Day keeps the outgoing energy of the original preset on open ground, with
+// more of it in the sun and less in the sky, so shade reads as shade. horizon
+// is the broad glow on the sun's side (SkyFillLight), relative to fill.
+// penumbra is the shadow filter radius in atlas texels. shelter is the colour of
+// the light left under a roof, and lamps the level of the lamp field.
 export const LIGHT_PRESETS={
- day:{sun:2.005,color:0xffeed2,sky:0xcce4ff,ground:0x806b52,fill:1.495,exposure:1,offset:SUN_DIRECTIONS.day,glow:0,power:0},
- gold:{sun:2.5,color:GOLDEN_ATMOSPHERE.light,sky:GOLDEN_ATMOSPHERE.sky,ground:GOLDEN_ATMOSPHERE.ground,fill:1.06,exposure:1.15,offset:SUN_DIRECTIONS.gold,glow:.55,power:5},
- night:{sun:.39,color:0xa9c1f2,sky:0x91a8cc,ground:0x484963,fill:.735,exposure:1.45,offset:SUN_DIRECTIONS.night,glow:1,power:16}
+ day:{sun:2.55,color:0xffeed2,sky:0xcce4ff,ground:0x806b52,fill:1.16,horizon:{color:0xfff0d8,strength:.2},shelter:0xf6e2c8,lamps:0,penumbra:1.1,exposure:1,offset:SUN_DIRECTIONS.day,glow:0,power:0},
+ gold:{sun:2.5,color:GOLDEN_ATMOSPHERE.light,sky:GOLDEN_ATMOSPHERE.sky,ground:GOLDEN_ATMOSPHERE.ground,fill:.84,horizon:{color:0xffa873,strength:1.2},shelter:0xe2b49c,lamps:.75,penumbra:1.9,exposure:1.15,offset:SUN_DIRECTIONS.gold,glow:.55,power:5},
+ night:{sun:.52,color:0xa9c1f2,sky:0x91a8cc,ground:0x484963,fill:.68,horizon:{color:0x91a8cc,strength:0},shelter:0x7f8fb4,lamps:2.3,penumbra:1.9,exposure:1.45,offset:SUN_DIRECTIONS.night,glow:1,power:16}
 };
 
 // Interpretive low path lights. Grounded outside the paved trail; not a survey
@@ -103,5 +106,8 @@ export function installRouteLighting(scene,route,ground,{extraRoutes=[],existing
   }
   pool.fade(dt,preset.power);
  }
- return {positions,stats:{markers:positions.length,draws:3,dynamicLights:3,shadows:0},setMode,update};
+ // Steady light for the lamps beyond the three moving slots. Paper lanterns and
+ // low columns keep a share of a trail lamp, as they do in the pool above.
+ const lamps=emitters.map((position,i)=>({position,gain:i>=hangingStart?.5:gains[i]<1?.4:.85}));
+ return {positions,lamps,stats:{markers:positions.length,draws:3,dynamicLights:3,shadows:0},setMode,update};
 }

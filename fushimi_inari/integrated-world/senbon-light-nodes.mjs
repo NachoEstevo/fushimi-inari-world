@@ -39,6 +39,8 @@ export function illuminateSenbon(pathGroup,light){
   function finish(original){
     const mat=new THREE.MeshStandardNodeMaterial();
     THREE.MeshStandardMaterial.prototype.copy.call(mat,original);
+    // The paving field already holds the sky seen between the gates.
+    mat.userData={...mat.userData,skyCoverBaked:true};
     const field=texture(map,uv(1));
     const spill=field.a.mul(255/127).sub(128/127).max(0);
     // The gravel beneath a sleeve sees little sky. The rest of the shade

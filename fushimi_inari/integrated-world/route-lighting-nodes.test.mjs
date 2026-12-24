@@ -27,7 +27,11 @@ test('Neutral-calibrated exposures keep night readable without lighting it as da
  const {day,gold,night}=LIGHT_PRESETS;
  assert.deepEqual([day.exposure,gold.exposure,night.exposure],[1,1.15,1.45]);
  assert.ok(day.exposure<gold.exposure&&gold.exposure<night.exposure,'darker presets open exposure rather than adding light energy');
- assert.ok(day.sun/day.fill<2.15/1.55,'daylight sun-to-fill ratio is softened for unclipped plaster and paving');
+ // Shade is carried by a darker sky, never by a brighter sunlit surface: pale
+ // paving and plaster keep the output of the original 2.15 / 1.55 preset.
+ const height=day.offset[1]/Math.hypot(...day.offset);
+ assert.ok(day.sun*height+day.fill<=2.15*height+1.55,'sunlit paving and plaster stay below the clip point');
+ assert.ok(day.fill/(day.sun*height+day.fill)<.42,'open shade is clearly darker than sun');
  assert.ok((night.sun+night.fill)*night.exposure<(day.sun+day.fill)*day.exposure*.6,'night remains far below daylight output');
 });
 

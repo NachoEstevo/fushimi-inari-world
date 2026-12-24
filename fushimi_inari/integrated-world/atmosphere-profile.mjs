@@ -7,6 +7,6 @@ export const SUN_DIRECTIONS=Object.freeze({
 });
 
 export const GOLDEN_ATMOSPHERE=Object.freeze({
- light:0xff9662,sky:0x9daecf,ground:0x65555b,disc:'#ff623b',horizon:'#ec9a74',
- skyPalette:Object.freeze(['#555e9d','#b17d9f','#ec9a74','#ffe5b9','#937b9b'])
+ light:0xff9662,sky:0xa4b1cb,ground:0x745747,disc:'#ff623b',horizon:'#ec9a74',
+ skyPalette:Object.freeze(['#55629b','#b98795','#ec9a74','#ffe5b9','#937b9b'])
 });
