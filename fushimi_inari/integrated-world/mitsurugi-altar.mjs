@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {refineMitsurugiPavilion} from './mitsurugi-pavilion.mjs';
 import {precinctPanels} from './precinct-timber-panels.mjs';
 import {sakakiVase,sakeBottle,fruitStand,friedTofu,waterJar,saltDish,cupSake} from './shrine-offering-set.mjs';
 
@@ -45,8 +46,10 @@ export function dressMitsurugiAltar(compound,materials={}){
   put(x,top-.075,z,w-.08,.012,d-.08,0x2b211b);
   for(let i=-3;i<=3;i++)put(x,top-.028,z+i*d*.125,w-.07,.036,.026,i%2?light:wood);
  }
+ const candleLamps=dressCandleHouses(compound,materials);
+ const connectBell=refineMitsurugiPavilion(compound,panels,materials);
  panels.finish(group,materials,'Mitsurugi altar and offerings');
- return {tables:2,offerings:9,candleLamps:dressCandleHouses(compound,materials)};
+ return {tables:2,offerings:9,candleLamps,connectBell};
 }
 
 // The authored house was a closed iron block with its candles hanging in front

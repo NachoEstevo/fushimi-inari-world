@@ -2,6 +2,51 @@ import * as THREE from 'three';
 import {finishPrecinctVeranda} from './precinct-veranda-materials.mjs';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
+// Continue the return visible at the corner of IMG_6572_20210311. The
+// spacing on this side is inferred. Everything joins the existing batches.
+function approachJoinery(box,part,red,black,gold,timber,profile,halfWidth){
+ const x=-3.29,rails=[1.07,1.367];
+ // A narrow sill, recessed skirt and short bearers under the veranda.
+ box(.048,.037,4.78,-3.375,1.044,0,timber);
+ box(.058,.144,4.67,-3.131,.795,0,black);
+ for(const z of [-2.28,-1.14,0,1.14,2.28])box(.128,.16,.13,x,.796,z,red);
+
+ // The square lower rails meet the round coping on alternate uprights.
+ // Leave the gaps open so the plaster shows through at eye height.
+ for(const y of rails)box(.084,.084,4.68,x,y,0,red);
+ for(let i=-8;i<=8;i++){
+  const height=i%2?.27:.48;
+  box(i%8?.062:.103,height,i%8?.064:.104,x,1.10+height/2,i*.285,red);
+ }
+ const coping=(radius,length,z,material,open)=>part(new THREE.CylinderGeometry(radius,radius,length,8,1,open)
+   .rotateX(Math.PI/2).translate(x,1.60,z),material);
+ coping(.039,4.50,0,red,true);
+ for(const sign of [-1,1]){
+  coping(.045,.15,sign*2.315,gold,false);
+  for(const y of rails)box(.114,.094,.108,x,y,sign*2.303,gold);
+ }
+ // A short return ties the near end into the first front column.
+ for(const y of [...rails,1.60]){
+  box(.185,.065,.073,-3.205,y,2.28,red);
+  box(.072,.062,.31,-3.126,y,2.407,red);
+ }
+
+ // Stepped brackets carry the long eave plate out to the front portico.
+ box(.167,.11,4.91,-3.199,3.696,.261,red);
+ box(.10,.035,4.78,-3.166,3.624,.265,timber);
+ for(const z of [-2.03,0,2.03,2.63]){
+  box(.183,.107,.163,-3.178,3.46,z,red);
+  box(.259,.112,.242,-3.209,3.562,z,red);
+  box(.018,.064,.074,-3.347,3.563,z,gold);
+  if(z<2.1)box(.019,.077,.077,-3.219,2.79,z,gold);
+ }
+ for(const z of [-1.91,-1.20,.09,.88,1.67,2.38]){
+  const reach=halfWidth(z)-3.22,y=profile(z)-.275;
+  box(reach,.098,.097,-3.12-reach/2,y,z,red);
+  box(.022,.068,.067,-3.13-reach,y,z,gold);
+ }
+}
+
 // Photographic envelope refinement, not a measured reconstruction. Call before
 // moveObject's world transform. The exact legacy signatures limit ownership.
 export function refineGondenFacade(object,materials){
@@ -105,6 +150,7 @@ export function refineGondenFacade(object,materials){
   for(const y of [1.16,1.60])box(6.60,.075,.075,0,y,-2.36,red);
   for(let i=0;i<=20;i++)box(.055,.52,.065,-3.25+i*6.5/20,1.35,-2.36,red);
   for(const x of [-3.25,3.25])box(.10,.65,.10,x,1.34,-2.36,red);
+  if(veranda)approachJoinery(box,part,red,black,gold,timber,profile,halfWidth);
   for(const [material,parts]of batches){const geo=mergeGeometries(parts);parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geo,material);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);}
   group.userData.gondenFacadeR65={references:['Pakutaso81550','Commons Fushimi Inari-taisha Gonden.jpg (2019)','https://fushimiinari-guide.com/wp-content/uploads/IMG_6572_20210311.jpg','https://fushimiinari-guide.com/wp-content/uploads/IMG_6571_20210311.jpg'],roofPlan:[8.4,6.6],estimatedRidgeHeight:ridgeY,estimatedBayWidth:1.24,frontBays:5,rearBays:5,rearFinish:'Photographed white plaster/vermilion framing and low balustrade',placementAndColliderUnchanged:true,limits:'Photographic proportions; rear spacing fitted to inherited envelope. Opposite gable structural finish inferred from photographed rear corner; carvings, unseen openings and close neighbouring structure not reconstructed'};
  }

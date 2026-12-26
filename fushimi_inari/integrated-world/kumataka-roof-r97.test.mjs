@@ -34,3 +34,22 @@ test('both curved slopes have complete overhead coverage and upward-wound finite
 test('unregistered or unrecognized roof owner is unchanged',()=>{
   const f=fixture();delete f.owner.userData.kumatakaRegistrationR97;const children=[...f.details.children];assert.equal(buildKumatakaRoofR97(f.root),null);assert.deepEqual(f.details.children,children);
 });
+test('projecting rafters, recessed gables and a folded copper edge share the two roof buffers',()=>{
+  const f=fixture(),r=buildKumatakaRoofR97(f.root);
+  f.root.updateMatrixWorld(true);
+  const hit=(from,dir)=>new THREE.Raycaster(new THREE.Vector3(...from),new THREE.Vector3(...dir)).intersectObject(r.group,true)[0];
+  for(const side of [-1,1]){
+    const under=x=>hit([x,3,side*3.28],[0,1,0]).point.y;
+    assert.ok(under(-5.8)+.07<under(-5.56),'rafter stands proud of the soffit');
+    const gable=z=>hit([-2,3.47,z],[-1,0,0]).point.x;
+    assert.ok(gable(side*.96)>gable(side*.79)+.03,'batten projects from the gable');
+    const edge=hit([-5.8,4,side*3.452],[0,-1,0]);
+    assert.equal(edge.object.material.metalness,.22);
+  }
+  assert.equal(r.batches,2);
+  for(const mesh of r.group.children){
+    const {color,position}=mesh.geometry.attributes;
+    assert.equal(color.count,position.count);assert.equal(mesh.material.vertexColors,true);
+    assert.ok(color.array.every(c=>c>0&&Number.isFinite(c)));
+  }
+});

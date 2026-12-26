@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {curvedLintel,shide,staticParts} from './mountain-landmarks-geometry.mjs';
 import {appendDenboikeHeadquarters} from './denboike-headquarters.mjs';
 import {appendDenboikeOfferings} from './denboike-offerings.mjs';
+import {addDenboikeRitual,tsukihiShelf} from './denboike-rituals.mjs';
 import {textureStreaming} from './texture-streaming.mjs?v=repair-20261025b';
 
 // The survey map and dated site photographs distinguish the two approaches.
@@ -29,7 +30,21 @@ function layout(building,path,area,ground){
   const grade=(u,v)=>ground(...world(u,v));
   if(!ring.every(p=>Number.isFinite(ground(p[0],p[2])))||
      ![-3.2,0,3.2].every(u=>[-4,0,6].every(v=>Number.isFinite(grade(u,v)))))return null;
-  return {x,z,yaw,world,grade};
+  const along=(ends[0][0]-x)*s+(ends[0][2]-z)*c;
+  const across=(ends[0][0]-x)*c-(ends[0][2]-z)*s;
+  return {x,z,yaw,world,grade,along,across,endpoint:ends[0]};
+}
+
+// Both builders use the same surveyed end, axis and altar frame. The
+// approaches enter the floor query before the shrine fixtures are added.
+export function denboikeSites(features,ground){
+  const sites=[];
+  for(const spec of COURTS){
+    const building=features.buildings.find(b=>b.id===spec.building),path=features.paths.find(p=>p.id===spec.path);
+    const site=layout(building,path,spec.area,ground);
+    if(site)sites.push({...site,...spec});
+  }
+  return sites;
 }
 
 function inscription(p,atlas,slot,w,h,x,y,z){
@@ -83,8 +98,9 @@ function stone(p,x,y,z,width,height,depth,seed,mat){
     const pos=g.attributes.position,colors=new Uint8Array(pos.count*3);
     for(let i=0;i<pos.count;i++){
       const v=(pos.getY(i)-y)/height;
-      const grain=.72+.12*v+.07*Math.sin(seed*3.4+pos.getX(i)*4.2+pos.getZ(i)*2.9);
-      colors.set([grain*255,(grain+.017*(1-v))*255,(grain-.02)*255],i*3);
+      const moss=.09*(1-v)*(.5+.5*Math.sin(seed*3.4+pos.getX(i)*4.2+pos.getZ(i)*2.9));
+      const grain=.49+.37*Math.min(1,v*1.4)+.076*Math.sin(seed+pos.getX(i)*9);
+      colors.set([(grain-moss)*255,grain*255,(grain-.032-moss)*255],i*3);
     }
     g.setAttribute('color',new THREE.Uint8BufferAttribute(colors,3,true));
   }
@@ -144,8 +160,12 @@ function southernPavilion(p,site,m,colliders){
     p.box(w,h,.035,x,y,.77,m.wood);
     inscription(p,m.atlas,i,w-.01,h-.01,x,y,.789);
   }
-  p.beam([0,roofBase-.16,.59],[0,roofBase-1.22,.59],.023,m.rope,.032,7);
-  p.put(new THREE.SphereGeometry(.071,10,6).translate(0,roofBase-.16,.59),m.wood);
+  // Keep the cord under the front tie, clear of the newly open central walk.
+  const cordY=roofBase-.142;
+  p.beam([-.626,cordY,.62],[-.626,cordY-1,.62],.023,m.rope,.032,7);
+  p.put(new THREE.SphereGeometry(.071,10,6).translate(-.626,cordY,.62),m.wood);
+  p.beam([-.626,cordY-1,.62],[-.626,cordY-1.125,.62],.037,m.rope,.064,7);
+  p.beam([-.626,cordY-.979,.62],[-.626,cordY-1.024,.62],.041,m.red,.044,7,true);
   const top=site.grade(0,-2.15)+.42;
   const bottom=Math.min(...[-1.29,1.29].flatMap(x=>[-2.82,-1.51].map(z=>site.grade(x,z))))-.09;
   p.box(2.58,top-bottom,1.31,0,(top+bottom)/2,-2.165,m.stone);
@@ -157,7 +177,7 @@ function southernPavilion(p,site,m,colliders){
   p.box(3.16,.27,1.11,0,top+.685,-4.18,m.stone);
   for(let i=0;i<7;i++){
     const x=-1.44+i*.47;
-    stone(p,x,toe,-2.60,.56,top+.52-toe,.38,11+i,m.worn);
+    stone(p,x,toe,-2.60,.56,top+.47-toe,.38,11+i,m.worn);
   }
   for(let row=0;row<3;row++){
     const count=row===2?5:6;
@@ -183,6 +203,7 @@ function southernPavilion(p,site,m,colliders){
   appendDenboikeOfferings(p,top,m);
   colliders.push({type:'box',args:[...site.world(0,-3.21),1.66,1.70,site.yaw,toe,top+2.34,'denboike_southern_altar']});
   stoneGate(p,site,5.65,1.42,2.91,m,colliders,true);
+  return top;
 }
 
 function tsukihiAltar(p,site,m,colliders){
@@ -197,8 +218,8 @@ function tsukihiAltar(p,site,m,colliders){
   p.beam([0,top+1.22,z+.31],[.50,top+1.25,z+.19],.018,m.rope,.018,6);
   for(const x of [-.39,.38])shide(p,x,top+1.23,z+.27,.64,m.paper);
   for(const x of [-.98,.98]){
-    p.box(.44,.07,.32,x,top+.27,z+.14,m.stone);
-    for(const side of [-1,1])p.box(.075,.52,.30,x+side*.156,top+.32,z+.14,m.stone);
+    p.box(.44,.07,.32,x,top+tsukihiShelf-.035,z+.14,m.stone);
+    for(const side of [-1,1])p.box(.075,.58,.30,x+side*.156,top+.29,z+.14,m.stone);
     p.box(.32,.25,.045,x,top+.40,z+.02,m.roof);
     const cap=new THREE.CylinderGeometry(.22,.37,.13,4).rotateY(Math.PI/4).scale(1,1,.8);
     p.put(cap.translate(x,top+.64,z+.14),m.stone);
@@ -210,18 +231,16 @@ function tsukihiAltar(p,site,m,colliders){
   p.box(.29,1.24,.245,sx,y+.73,sz,m.stone);
   inscription(p,m.atlas,3,.276,1.21,sx,y+.73,sz+.124);
   colliders.push({type:'cylinder',args:[...site.world(sx,sz),.19,y-.03,y+1.35,'denboike_name_stone']});
+  return top;
 }
 
-export function buildDenboikeWorshipCourts(root,features,materials,ground,colliders){
+export function buildDenboikeWorshipCourts(root,features,materials,ground,colliders,targets){
   const existing=root.getObjectByName(NAME);
   if(existing)return {group:existing,...existing.userData};
   const group=new THREE.Group();group.name=NAME;
   const builtIds=[],stats={triangles:0,batches:0};
   let palette;
-  for(const spec of COURTS){
-    const building=features.buildings.find(b=>b.id===spec.building),path=features.paths.find(p=>p.id===spec.path);
-    const site=layout(building,path,spec.area,ground);
-    if(!site)continue;
+  for(const site of denboikeSites(features,ground)){
     if(!palette){
       const map=textureStreaming.load(new URL('../assets/textures/denboike-nameboards-v1.webp',import.meta.url).href);
       map.colorSpace=THREE.SRGBColorSpace;
@@ -237,14 +256,18 @@ export function buildDenboikeWorshipCourts(root,features,materials,ground,collid
       palette.worn=palette.stone.clone();
       palette.worn.color.set(0xaeaa98);palette.worn.vertexColors=true;palette.worn.roughness=.99;
     }
-    const local=new THREE.Group();local.name=spec.kind;local.position.set(site.x,0,site.z);local.rotation.y=site.yaw;
+    const local=new THREE.Group();local.name=site.kind;local.position.set(site.x,0,site.z);local.rotation.y=site.yaw;
     const p=staticParts(local);
-    if(spec.kind==='daiyashiro')southernPavilion(p,site,palette,colliders);
-    else tsukihiAltar(p,site,palette,colliders);
+    const build=site.kind==='daiyashiro'?southernPavilion:tsukihiAltar;
+    const top=build(p,site,palette,colliders);
     const totals=p.flush();
+    if(targets){
+      totals.triangles+=addDenboikeRitual(local,site,top,materials,targets);
+      totals.batches++;
+    }
     for(const mesh of local.children)mesh.castShadow=false;
     stats.triangles+=totals.triangles;stats.batches+=totals.batches;
-    group.add(local);builtIds.push(spec.building);
+    group.add(local);builtIds.push(site.building);
   }
   const headquarters=appendDenboikeHeadquarters(group,features,ground,materials,colliders);
   if(headquarters){

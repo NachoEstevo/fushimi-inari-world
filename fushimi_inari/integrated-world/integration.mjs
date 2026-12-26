@@ -1,6 +1,9 @@
 import {hondenLampLocations} from './honden-gallery.mjs';
 import {createArchitecturalSurfaceLibrary} from './architectural-surface-library.mjs';
-import {buildKandakaraShrine} from './kandakara-shrine.mjs';
+import {buildPeakAccess} from './peak-access.mjs';
+import {buildDenboikeApproaches} from './denboike-approaches.mjs';
+import {buildWaysideShrines} from './wayside-shrines.mjs';
+import {buildKandakaraShrine,kandakaraStepHeight} from './kandakara-shrine.mjs';
 import {buildTakeyaKeepsakes} from './takeya-keepsakes.mjs';
 import {buildLateralWaymarkers,distanceStoneGateExclusion} from './lateral-waymarkers.mjs';
 import {createStartupCheckpoint,yieldStartupTask} from './startup-work.mjs';
@@ -992,6 +995,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   telemetry.report('okushaArchitecture',okushaCourt??null);
   const terraces=supportTerraces(root,legacy,ground);
   const precinctLife=installPrecinctLife(root,legacy,callbacks,offeringGrille,[byakkoShrine?.bell,ainomine?.bell,...tamayamaBells]);
+  mitsurugiAltar?.connectBell?.();
   const forestSubcells={mode:'selective-shadow-only',minTriangles:50000,size:forestSubcellSize,mountainDrawCellSize:80,mountainShadowCellSize:forestSubcellSize?32:80,originalMeshCount:0,chunks:0,instances:0},legacyPartitionRoots=[];
   const staticInstanceRoots=[...mountainDrawRoots,...extendedForestRoots];
   for(const mesh of legacy.foliage){
@@ -1083,30 +1087,33 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   telemetry.report('keihanApproach',keihanApproach?{built:true,triangles:keihanApproach.triangles,drawBatches:keihanApproach.drawBatches}:{built:false});
   telemetry.report('keihanFrontages',{built:keihanFrontages.built,builtIds:keihanFrontages.builtIds,triangles:keihanFrontages.triangles});
   await checkpoint('buildKandakaraShrine');
-  const kandakaraShrine=buildKandakaraShrine(root,features,surfaces,legacy.materials);
+  const kandakaraShrine=buildKandakaraShrine(root,features,surfaces,legacy.materials,legacy.interactables,callbacks.effect);
   telemetry.report('kandakaraShrine',kandakaraShrine);
+  telemetry.report('waysideShrines',buildWaysideShrines(root,features,surfaces,legacy.materials,legacy.interactables,callbacks.effect));
   await checkpoint('buildOmatsuAltar');
   const omatsuAltar=buildOmatsuAltar(root,features,surfaces,legacy.materials,colliders,{terrainPositions:renderedTerrainPositions});
   telemetry.report('omatsuAltar',omatsuAltar);
+  buildDenboikeApproaches(root,features,surfaces,legacy.materials);
   // Batch static detail by material after placement. Interactive objects and
   // animated candle flames retain their original identity and callbacks.
   root.updateMatrixWorld(true);
   callbacks.progress?.('Preparing walking routes…');await yieldWork();
   await checkpoint('createPublicFloorQuery');
+  telemetry.report('peakAccess',buildPeakAccess(root,surfaces,legacy.materials,byId,colliders));
   const publicFloorHit=createPublicFloorQuery(THREE,root,legacy.materials,surfaces,ground);
   await checkpoint('createPublicGravelSupport');
   const publicGravelSupport=createPublicGravelSupport(byId.romon,features);
   // Mesh paving uses the shared height window; shader-painted gravel uses its
   // bounded authored footprint. Neither grants surrounding terrain or roofs.
   const isPublicWalkSupport=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&(!!publicFloorHit(x,z)||publicGravelSupport(x,z));
-  function stationHeight(x,z){
-    return keihanStation?.surfaceHeight(x,z)??keihanCrossing?.surfaceHeight?.(x,z)??keihanApproach?.surfaceHeight(x,z)??
+  function localSurfaceHeight(x,z){
+    return kandakaraStepHeight(kandakaraShrine.approach,x,z)??keihanStation?.surfaceHeight(x,z)??keihanCrossing?.surfaceHeight?.(x,z)??keihanApproach?.surfaceHeight(x,z)??
       keihanFrontages?.surfaceHeight?.(x,z)??keihanUrasando?.surfaceHeight?.(x,z)??inariStation?.surfaceHeight(x,z)??
       inariStationRoute?.surfaceHeight(x,z)??inariStationFrontage?.surfaceHeight?.(x,z);
   }
   function walkHeight(x,z,previous=ground(x,z)){
-    const stationFloor=stationHeight(x,z);
-    if(Number.isFinite(stationFloor))return stationFloor;
+    const local=localSurfaceHeight(x,z);
+    if(Number.isFinite(local))return local;
     const base=surfaces.height(x,z);
     const hit=publicFloorHit(x,z,previous);
     return hit?Math.max(base,hit.point.y+.025):base;
@@ -1115,7 +1122,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   const inariLampHut=buildInariLampHut(root,features,legacy.materials,walkHeight,colliders);
   telemetry.report('inariLampHut',inariLampHut);
   await checkpoint('buildDenboikeWorshipCourts');
-  const denboikeCourts=buildDenboikeWorshipCourts(root,features,legacy.materials,walkHeight,colliders);
+  const denboikeCourts=buildDenboikeWorshipCourts(root,features,legacy.materials,walkHeight,colliders,legacy.interactables);
   telemetry.report('denboikeWorshipCourts',denboikeCourts.stats);
   await checkpoint('buildOkushaNorthBoundaryR103');
   const okushaNorthBoundary=buildOkushaNorthBoundaryR103(root,features,legacy.materials,colliders,{terrainPositions:renderedTerrainPositions,walkHeight});
@@ -1238,6 +1245,6 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
     stationPlacement.placed ? [mappedStationId] : [], omatsuAltar ? [omatsuAltar.osm] : [],
     teaHouses.map(shop => shop.id), yotsutsuji.westBuilding?[yotsutsuji.westBuilding.id]:[]
   ], anchors);
-  return {root,shopPosters,shopStock,candleLamps:mitsurugiAltar?.candleLamps??[],streetFinish,inariParking,architecturalSurfaces,omotesandoBollards,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,hommachiShops,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(stationHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
+  return {root,shopPosters,shopStock,candleLamps:mitsurugiAltar?.candleLamps??[],streetFinish,inariParking,architecturalSurfaces,omotesandoBollards,okumiyaStandards,romonLamps,gehaidenLamps,naihaidenLamps,hondenLamps,teaHouses:{setMode:glazing.setMode,emitters:teaHouseProps.emitters},senbonEmitters,zenShelters,temizuyaWetStone,deferredBuildings,staticBatches,instancePrewarmEntries,staticBoundaryRoots:[mappedBoundaries.group,...(callbacks.cullPathMargins?pathMarginRoots:[])],shadowPartitions:forestSubcells,staticInstanceTransforms:staticInstances,keihanRail,keihanStation,keihanCrossing,keihanApproach,keihanFrontages,keihanStreetContext,hommachiShops,keihanUrasando,inariStation,inariStationRoute,inariStationFrontage,isWalkable:(x,z)=>Number.isFinite(localSurfaceHeight(x,z))||!!surfaces.sample(x,z),apronTransitionsR100:apronTransitionsR100.report??apronTransitionsR100,spatial,ground,omotesandoArrival,mikoshikoPrecinct:mikoshiko,shinsenjoPrecinct:shinsenjo,renderedTerrainPositions,officePonds,yashimaga,shinikeWater,mitsuFrontageAprons,walkHeight,precinctLife,forestChunks,surfaces,pathDistance,legacy,colliders,inventory,entranceSurfaces,isPublicWalkSupport,
     excludesBuilding};
 }

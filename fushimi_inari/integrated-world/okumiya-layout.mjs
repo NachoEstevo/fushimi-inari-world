@@ -4,7 +4,7 @@ import {roofHeight} from './roof-profile.mjs';
 // describe a visual reconstruction, not a measured architectural survey.
 export const okumiyaLayout=Object.freeze({
   roofWidth:7.8,roofDepth:6.2,roofCentreZ:.28,ridgeZ:-.27,
-  roofRise:2.05,roofEaveY:3.5416,
+  roofRise:3.12,roofEaveY:3.5416,
   wallWidth:5.6,wallDepth:3.8,verandaWidth:6.3,verandaDepth:4.4,
   verandaFloor:1.61,railTop:2.09,
   frontBayCentres:Object.freeze([-1.8,0,1.8]),
@@ -12,11 +12,10 @@ export const okumiyaLayout=Object.freeze({
 });
 
 export function okumiyaRoofY(x,z){
-  const local=z-okumiyaLayout.roofCentreZ;
-  const t=local>=-.55?(local+.55)/3.65:(local+.55)/2.55;
-  // Keep the R65 eave height while restoring the taller photographed gable.
-  // The profile's endpoint is 0.28 * rise, so subtract it before anchoring.
-  return okumiyaLayout.roofEaveY+roofHeight(t,okumiyaLayout.roofRise)-okumiyaLayout.roofRise*.28+.12*Math.pow(Math.abs(x/3.9),6);
+  const {ridgeZ,roofDepth,roofWidth,roofCentreZ,roofRise,roofEaveY}=okumiyaLayout;
+  const run=roofDepth/2+(z>=ridgeZ?1:-1)*(roofCentreZ-ridgeZ);
+  // Hold both eaves in place as the ridge rises above the stair landing.
+  return roofEaveY+roofHeight((z-ridgeZ)/run,roofRise)-roofHeight(1,roofRise)+.12*Math.pow(2*x/roofWidth,6);
 }
 
 // Follow the long front roof slope. Flat beams previously intersected the

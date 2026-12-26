@@ -67,3 +67,28 @@ export function offeringTable(face,x,y,z,w,d,seed=0){
  waterJar(face,u(-.12),y,z+d*.66);saltDish(face,u(.14),y,z+d*.70);
  cupSake(face,u(.42),y,z+d*.60);cupSake(face,u(.56),y,z+d*.68);
 }
+
+// Build the gift at the tail of the same opaque batch. A visit changes
+// only the submitted range, without uploading new vertices or materials.
+export function finishOffering(panels,group,materials,targets,action,addGift){
+ const resting=panels.vertexCount;
+ addGift();
+ const count=panels.vertexCount,triangles=panels.finish(group,materials,action.title);
+ const mesh=group.children.at(-1),geometry=mesh.geometry;
+ geometry.setDrawRange(0,resting);
+ if(targets){
+  const {message,sound,effect,...details}=action;
+  const available=()=>geometry.drawRange.count===resting;
+  mesh.userData.interactable={
+   ...details,language:'en',isAvailable:available,
+   directAction(){
+    if(!available())return;
+    geometry.setDrawRange(0,count);
+    if(sound)effect?.(sound);
+    return message;
+   }
+  };
+  targets.push(mesh);
+ }
+ return {mesh,triangles};
+}

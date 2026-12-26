@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {staticParts} from './mountain-landmarks-geometry.mjs';
+import {staticParts,sweep} from './mountain-landmarks-geometry.mjs';
 
 export const kumatakaRoofProfileR97=z=>{
   const t=Math.min(1,Math.abs(z)/3.4);return 3.35+.95*Math.pow(1-t,1.45)+.13*Math.pow(t,8);
@@ -14,6 +14,50 @@ function lowerTriangles(geometry){
     g.setAttribute(name,new THREE.Float32BufferAttribute(values,a.itemSize));
   }
   return g;
+}
+
+function eaves(parts,metal,timber,back,front,half,segments){
+  // Mitre the curved bargeboards, replacing the hidden end caps at every
+  // joint with visible rafters and battens at the same triangle count.
+  for(const [x,out] of [[front,1],[back,-1]]){
+    sweep(parts,timber,segments*2,t=>{
+      const z=(t*2-1)*half,y=kumatakaRoofProfileR97(z);
+      const inner=x-.03*out,outer=x+.048*out;
+      return [[inner,y+.005,z],[outer,y+.005,z],[outer,y-.162,z],[inner,y-.139,z]];
+    });
+    for(let i=-6;i<=6;i++){
+      const z=i*.48,h=kumatakaRoofProfileR97(z)-.125-3.22;
+      parts.box(.05,h,.05,x-.07*out,3.22+h/2,z,timber);
+    }
+  }
+  for(const side of [-1,1]){
+    for(let i=-6;i<=6;i++)parts.box(.102,.124,.97,-5.8+i*.48,3.285,side*2.912,timber);
+    // Thin folded copper edge standing clear of the cedar fascia.
+    sweep(parts,metal,1,t=>{
+      const x=back-.052+(front-back+.104)*t;
+      return [[x,3.481,side*3.375],[x,3.509,side*3.462],[x,3.452,side*3.468],[x,3.452,side*3.447]];
+    });
+  }
+}
+
+// Bake shelter and copper runoff into the two existing static buffers.
+function tintRoof(mesh,isCopper){
+  const {position:p,normal:n}=mesh.geometry.attributes;
+  const colors=new THREE.BufferAttribute(new Float32Array(p.count*3),3);
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=Math.abs(p.getZ(i));
+    if(isCopper){
+      const edge=z/3.4,patina=.5+.5*Math.sin(7*z+2*x);
+      const shine=y>4.32||z>3.45?1.16:1;
+      colors.setXYZ(i,(.88-.22*edge)*shine,(.94+.055*patina)*shine,(.87+.12*edge)*shine);
+    }else{
+      const inset=Math.min(Math.abs(x+2.8),Math.abs(x+8.8));
+      const gable=inset<.1&&Math.abs(n.getX(i))>.92;
+      const light=gable?(inset>.08?.70:1.04):z>3.34?.87:y<3.35?.80:.56;
+      colors.setXYZ(i,1.05*light,.94*light,.87*light);
+    }
+  }
+  mesh.geometry.setAttribute('color',colors);mesh.material.vertexColors=true;
 }
 
 /** After mapped pavilion registration, before global batching. */
@@ -37,11 +81,11 @@ export function buildKumatakaRoofR97(root){
     // Both surface windings point upward, even before double-sided materials.
     if(side>0)for(let j=0;j<face.length;j+=9){const q=face.slice(j+3,j+6);face.splice(j+3,3,...face.slice(j+6,j+9));face.splice(j+6,3,...q);}
     p.sheet(face,metal);p.sheet(face.map((n,j)=>j%3===1?n-.105:n),timber);
-    for(const x of [front,back])p.beam([x,ya-.04,a],[x,yb-.04,b],.055,timber,.055,4);
     // Continuous closed upper gables at both roof ends. The absent rear gable
     // was the apparent rectangular hole seen through the open pavilion.
     for(const x of [front-.09,back+.09])p.sheet([x,3.22,a,x,3.22,b,x,ya-.105,a,x,ya-.105,a,x,3.22,b,x,yb-.105,b],timber);
   }
+  eaves(p,metal,timber,back,front,half,segments);
   for(const z of [-half,half])p.box(6.04,.14,.11,-5.8,kumatakaRoofProfileR97(z)-.045,z,timber);
   p.box(6.20,.11,.18,-5.8,4.345,0,metal);
   for(let x=back+.24;x<front-.1;x+=.48)for(const side of [-1,1])for(let j=0;j<10;j++){
@@ -50,6 +94,7 @@ export function buildKumatakaRoofR97(root){
     for(const dx of [-w,w])p.sheet([x+dx,ya,a,x+dx,ya+.018,a,x+dx,yb,b,x+dx,yb,b,x+dx,ya+.018,a,x+dx,yb+.018,b],metal);
   }
   const stats=p.flush();
+  for(const mesh of group.children)tintRoof(mesh,mesh.material===metal);
   const removedTriangles=roof[0].geometry.attributes.position.count/3+[wood[0],dark[0]].reduce((s,o,i)=>s+(o.geometry.attributes.position.count-filtered[i].attributes.position.count)/3,0);
   roof[0].removeFromParent();wood[0].geometry=filtered[0];dark[0].geometry=filtered[1];details.add(group);
   group.userData={...stats,removedTriangles,triangleDelta:stats.triangles-removedTriangles,profile:'3.35 + .95(1-t)^1.45 + .13t^8, t=abs(z)/3.4',rearClosure:'Inferred completion of unseen roof end; same existing envelope',sources:['https://fushimiinari-guide.com/wp-content/uploads/P3600730_20190210.jpg','https://fushimiinari-guide.com/wp-content/uploads/P3600706_20190210.jpg']};

@@ -54,13 +54,13 @@ export function graniteFaces(originY=0){
 // The joints shift inward on the upper courses. Keep the six .17 m rises
 // and .36 m pitch of the authored stair. Joint offsets and wear are inferred.
 const joints=[[.026],[.042],[-.34,.52],[-.72,.71],[-.66,.65],[-.91,.58]];
-export function graniteTread(index){
- const {face,finish}=graniteFaces(),edges=[-2.4,...joints[index],2.4];
+export function graniteTread(index,halfWidth=2.4){
+ const {face,finish}=graniteFaces(),edges=[-halfWidth,...joints[index],halfWidth];
  const back=-.2;
  let previous;
  function cut(x,tone,depth=0){
   const patch=Math.sin(x*16+index*3.71)+.61*Math.cos(x*11.7-index*.91);
-  const edge=Math.max(0,Math.abs(x)-2.06)/.34;
+  const edge=Math.max(0,Math.abs(x)-(halfWidth-.34))/.34;
   const dry=Math.max(0,1-Math.abs(x-.08)/1.16);
   const wear=tone*(1-.34*edge+.17*dry);
   const y=.075+patch*.001,top=.085-.18*depth;
@@ -85,7 +85,7 @@ export function graniteTread(index){
    face([previous[1],section[1],section[2],previous[2]],0xebe6d9);
    face([previous[2],section[2],section[3],previous[3]],0xe7e3da);
   }
-  if(Math.abs(x)===2.4){
+  if(Math.abs(x)===halfWidth){
    const [base,lip,nose,rear]=section,end=points=>face(x<0?points.reverse():points,0xaba591);
    end([base,[x,-.085,back,.34],rear,nose]);end([base,nose,lip]);
   }
@@ -164,4 +164,42 @@ export function coursedGranite(walls){
    [1.405,.17,.17,.85],[1.405,.22,.22,.53],[1.465,.22,.22,.83],[1.48,.204,.204,1]],0xb8b7ae,side*u,z);
  }
  return {blocks,geometry:finish()};
+}
+
+// Replace the flat 12.5 × 13 m and 21 × 22 m plaza blocks in place. Keep
+// the mapped granite at its original two-metre projection. More cuts under
+// the lamps and cheek walls bake the contact shadows into the courtyard.
+export function weatherPeakPlaza(apron,summit){
+ const {width,height,depth}=apron.geometry.parameters;
+ const {face,finish}=graniteFaces();
+ const w=width/2,d=depth/2,h=height/2;
+ const lamp=summit?3.75:3.15,cheek=summit?2.76:2.16,front=summit?-1.2:-1;
+ const steps=[.81,cheek-.7,cheek-.32,cheek,cheek+.34,lamp-.31,lamp,lamp+.31,lamp+.74,
+  w-1.25,w-.34,w];
+ const xs=[...steps.map(x=>-x).reverse(),0,...steps];
+ const zs=[-d,-d+.4,-d+1.4,-3,-1.5,...[.24,.53,1.4,2.11,2.45,2.79,3.14,3.61].map(z=>z+front),3.9,d-1.25,d-.33,d];
+ function top(x,z){
+  const u=Math.abs(x),v=z-front;
+  const distance=Math.min(w-u,d-Math.abs(z));
+  const damp=Math.max(0,1-distance/1.2)*(.26+.095*Math.cos(x*5+z));
+  const underLamp=Math.max(0,1-Math.hypot(u-lamp,v-2.45)/.74);
+  const base=Math.max(0,1-Math.hypot(Math.max(0,Math.abs(u-cheek)-.26),Math.max(0,v-2.47))/.54);
+  const room=Math.max(0,1-Math.max(v-.25,0)/.61);
+  const foot=Math.max(0,1-Math.abs(v-2.3)/.43)*Math.max(0,Math.min(1,cheek-u));
+  const occlusion=Math.max(.67*underLamp,.48*base,.58*room,.22*foot);
+  return [x,h,z,(.98+.047*Math.cos(x*2.9-z*3.6))*(1-damp)*(1-occlusion)];
+ }
+ for(let j=1;j<zs.length;j++)for(let i=1;i<xs.length;i++){
+  const a=xs[i-1],b=xs[i],c=zs[j-1],e=zs[j];
+  const edge=i===1||i===xs.length-1||j===1||j===zs.length-1;
+  face([top(a,e),top(b,e),top(b,c),top(a,c)],edge?0xe4ebd3:0xffffff);
+ }
+ const rim=[[-w,d],[w,d],[w,-d],[-w,-d]];
+ for(let i=0;i<4;i++){
+  const [a,b]=rim[i],[c,e]=rim[(i+1)%4];
+  face([[a,-h,b,.41],[c,-h,e,.41],top(c,e),top(a,b)],0xd6d4c9);
+ }
+ apron.geometry=finish(.5);
+ apron.material=apron.material.clone();apron.material.vertexColors=true;
+ apron.userData.publicWalkSupport=true;
 }

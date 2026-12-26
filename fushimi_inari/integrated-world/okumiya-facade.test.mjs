@@ -71,7 +71,7 @@ test('refined geometry is finite, nondegenerate and contained within the pavilio
     }
   }
   const bounds=new THREE.Box3().setFromObject(f.group);
-  assert.ok(bounds.min.y>=-1e-6&&bounds.max.y<5.35);assert.ok(bounds.min.x>=-4.03&&bounds.max.x<=4.03);
+  assert.ok(bounds.min.y>=-1e-6&&bounds.max.y>6.05&&bounds.max.y<6.11);assert.ok(bounds.min.x>=-4.03&&bounds.max.x<=4.03);
   assert.ok(bounds.min.z>=-2.87&&bounds.max.z<=3.43);
   assert.equal(detailMeshes,8);assert.ok(triangles<15000,`geometry budget exceeded: ${triangles}`);
 });
@@ -83,7 +83,10 @@ test('the taller asymmetric roof retains both eave heights and uses metric bark 
     assert.ok(Math.abs(okumiyaRoofY(x,-2.82)-expected)<1e-8);
     assert.ok(Math.abs(okumiyaRoofY(x,3.38)-expected)<1e-8);
   }
-  assert.ok(okumiyaRoofY(0,okumiyaLayout.ridgeZ)>4.9);
+  // From the stair landing the old profile left less than a degree of roof.
+  const angle=z=>Math.atan2(okumiyaRoofY(0,z)-1.75,8.73-z);
+  const crest=-2.82+13*okumiyaLayout.roofDepth/32;
+  assert.ok((angle(crest)-angle(3.38))*180/Math.PI>4.5);
   assert.ok(okumiyaRoofY(0,-1.5)<okumiyaRoofY(0,.96));
   const uvs=f.roof.geometry.attributes.uv,values=Array.from(uvs.array);
   assert.ok(Math.max(...values)-Math.min(...values)>7,'roof texture must not stretch one tile over the entire pavilion');

@@ -3,7 +3,9 @@
 // the Denbō-ike courts. The 2020 approach photo also shows low lateral boughs.
 // https://maps.gsi.go.jp/#18/34.96734/135.77634/&ls=seamlessphoto&disp=1
 // https://hayabusa8823.hatenablog.com/entry/2020/12/31/160039
-const crowns=[[321,-23,.45],[329,-28,.56],[340,-24,.46]];
+// Prioritize the trunks behind the two altars rather than the office
+// farther east. This keeps the filtered light low in both approach views.
+const crowns=[[322,-32,.39],[326,-26,.43],[338,-25,.4]];
 
 export function locateDenboikeGrove(buckets,features,pathDistance){
   const found=[];

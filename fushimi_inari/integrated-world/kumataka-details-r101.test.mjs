@@ -36,3 +36,21 @@ test('actual registered detail footprint clears full public paving plus player r
 test('unrecognized source contracts fail before adding partial fittings',()=>{
   for(const invalid of ['roof','owner']){const f=fixture();if(invalid==='roof')f.roof.material.color.set('#000000');else delete f.owner.userData.kumatakaRegistrationR97;const children=[...f.entry.children];assert.equal(buildKumatakaDetailsR101(f.root),null);assert.deepEqual(f.entry.children,children);}
 });
+test('temizuya fittings reuse the post timber and shaded roof without editing the stone',()=>{
+  const f=fixture(),map=new THREE.Texture();map.name='Architectural timber albedo';
+  const posts=new THREE.Mesh(new THREE.BoxGeometry(.11,2.25,.11).translate(.82,1.125,.61),new THREE.MeshStandardMaterial({map}));
+  f.entry.add(posts);
+  const r=buildKumatakaDetailsR101(f.root);
+  const trim=r.group.children.find(mesh=>mesh.material.map===map);
+  assert.ok(trim);assert.equal(trim.material.vertexColors,true);
+  assert.ok(f.roof.geometry.attributes.color.getX(0)<f.roof.geometry.attributes.color.getX(2),'eaves darker than ridge');
+  const {color,position}=posts.geometry.attributes;
+  for(let i=0;i<position.count;i++)if(position.getY(i)<.05)assert.ok(color.getX(i)<.6);
+  assert.equal(f.basin.geometry.attributes.color,undefined);
+  f.root.updateMatrixWorld(true);
+  for(const side of [-1,1]){
+    const from=new THREE.Vector3(.294,3,side*.45).applyMatrix4(f.entry.matrixWorld);
+    const [hit]=new THREE.Raycaster(from,new THREE.Vector3(0,-1,0)).intersectObject(trim);
+    assert.ok(hit.point.y-f.entry.position.y>2.48,'raised joint clears the original roof sheet');
+  }
+});

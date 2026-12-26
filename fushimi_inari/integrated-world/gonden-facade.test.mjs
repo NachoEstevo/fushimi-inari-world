@@ -20,3 +20,38 @@ test('Gonden bark retains shared maps at fine metric courses and veranda owns on
  for(let i=0;i<p.count;i++){assert.ok(Math.abs(uv.getX(i)-p.getX(i)/1.10)<1e-5);assert.ok(Math.abs(uv.getY(i)-p.getZ(i)/.72)<1e-5);}
  assert.notEqual(veranda.geometry,originalGeometry);assert.equal(veranda.material[0],f.materials.vermilionMat);assert.equal(veranda.geometry.groups.length,2);
 });
+
+test('approach balustrade follows the veranda, with open bays, brass sleeves and supported eave ends',()=>{
+ const {group,materials,wall}=fixture();
+ const veranda=new THREE.Mesh(new THREE.BoxGeometry(6.8,.16,4.8),materials.vermilionMat);
+ veranda.position.y=.95;group.add(veranda);
+ refineGondenFacade(group,materials);
+ const side=(y,z)=>hit(group,[-8,y,z],[1,0,0]);
+ const {vermilionMat:red,goldMat:gold}=materials;
+ assert.equal(side(1.60,1).object.material,red);
+ assert.equal(side(1.60,2.30).object.material,gold);
+ assert.equal(side(1.367,2.30).object.material,gold);
+ assert.equal(side(1.367,2.48).object.material,red);
+ assert.equal(side(1.21,.57).object.material,red);
+ assert.equal(side(1.21,.70).object,wall);
+ assert.equal(side(.80,1.14).object.material,red);
+ assert.equal(side(3.563,2.03).object.material,gold);
+ assert.equal(side(3.56,0).object.material,gold);
+ assert.equal(side(2.20,1).object,wall);
+ const batches=group.children.filter(m=>m.geometry?.type==='BufferGeometry');
+ assert.equal(batches.length,6);
+ assert.equal(new Set(batches.map(m=>m.material)).size,6);
+ assert.ok(batches.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0)<=5476+900);
+ assert.ok(group.children.every(m=>m.isMesh));
+ for(const mesh of batches){
+  const p=mesh.geometry.attributes.position;
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+   if(y<3.4)assert.ok(x>=-3.401,'extends beyond the veranda');
+   if(y>3.85&&x<-3.1&&Math.abs(z)<2.1&&mesh.material===red){
+    const t=Math.abs(z+.6)/(z>=-.6?4.15:2.45);
+    assert.ok(y<5.45-1.64*(1-(1-t)**2)+.14*t**8-.15,'rafter projects through the roof');
+   }
+  }
+ }
+});

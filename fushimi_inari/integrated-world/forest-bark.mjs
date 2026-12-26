@@ -5,27 +5,42 @@ import * as THREE from 'three';
 // floating triangular feet on the downhill side of a tree.
 export function mountainTrunk(){
   const sides=14,positions=[],colors=[],uv=[],indices=[];
-  // height, core radius, buttress projection, bark UV, ambient factor
-  const rings=[[-1.65,.39,.49,-.46,.34],[-.44,.44,.55,.012,.44],[.09,.465,.47,.206,.60],
-    [.48,.475,.305,.358,.76],[1.52,.435,.096,.568,.9],[3.48,.374,.031,.966,.96],
-    [6.49,.29,.014,.531,.95],[9.8,.212,.008,.957,.82]];
+  // Height, core, projection, grain V, ambient, vertical relief, twist phase. Both
+  // streamed maps repeat three times. Stay inside a single tile so the
+  // roots never reappear on the shaft or reverse the normal map.
+  const rings=[[-1.65,.39,.49,.008,.34,0,-.92],[-.44,.44,.55,.062,.44,0,.024],[.09,.465,.47,.186,.62,0,.412],
+    [.48,.475,.305,.312,.79,.15,.716],[1.52,.435,.096,.592,.91,.24,1.136],[3.48,.374,.031,.791,.96,.13,1.62],
+    [6.49,.29,.014,.905,.95,.08,1.78],[9.8,.212,.008,.987,.82,0,1.914]];
+  const lobes=Array.from({length:sides},(_,i)=>{
+    const a=i*2*Math.PI/sides;
+    return (.5+.5*Math.sin(a*5+Math.cos(a*3)*.53))**1.9;
+  });
   for(let row=0;row<rings.length;row++){
-    const [y,core,flare,v,ambient]=rings[row];
+    const [y,core,flare,v,ambient,relief,phase]=rings[row];
+    const arc=[0];
     for(let i=0;i<=sides;i++){
-      const a=i*2*Math.PI/sides,ridge=(.5+.5*Math.sin(a*5+Math.cos(a*3)*.53))**1.9;
-      const twist=a+Math.sin(a*2.0+v*2)*.068;
-      const radius=core*(1+.042*Math.cos(a*3)) + flare*ridge;
+      const k=i%sides,a=k*2*Math.PI/sides,ridge=lobes[k];
+      // Vary the height of each root shoulder, keeping the buried skirt
+      // and its lateral bounds intact for the shared distant taper.
+      const rise=.55*Math.sin(a*3+.7)+.45*Math.cos(a*4-y*.28);
+      const twist=a+Math.sin(a*2+phase)*.068;
+      const radius=core*(1+.042*Math.cos(a*3))+flare*ridge*(1-relief*(1-rise));
       const bend=.058*Math.sin(y*1.1);
-      positions.push(Math.sin(twist)*radius+bend,y,Math.cos(twist)*radius+.029*Math.sin(y*.8));
-      // Legacy bark and normal maps have repeat.y=3. Confine the root
-      // section to the collar and use the vertical grain up the shaft.
-      uv.push(i/sides,v/3);
-      const light=ambient*(.82+.28*ridge);
-      colors.push(light,light*(1.02-.24*v),light*(.87+.04*v));
+      const x=Math.sin(twist)*radius+bend,z=Math.cos(twist)*radius+.029*Math.sin(y*.8);
+      if(i)arc.push(arc[i-1]+Math.hypot(x-positions.at(-3),z-positions.at(-1)));
+      positions.push(x,y+rise*relief,z);
+      // Bake damp recesses into the existing vertex tint. The forest's
+      // individual trunk rotations expose different faces to each path.
+      const valley=Math.max(0,(lobes[(k+sides-1)%sides]+lobes[(k+1)%sides])*.5-ridge);
+      const damp=valley*Math.min(1,flare*3.4)*(.77+.23*Math.sin(2*a+y));
+      const light=ambient*(.85+.23*ridge+.048*rise)*(1-.24*damp);
+      colors.push(light*(1-.22*damp),light*(1.02-.24*v+.14*damp),light*(.87+.04*v-.12*damp));
       if(!row||i===sides)continue;
       const curr=row*(sides+1)+i,prev=curr-sides-1;
       indices.push(prev,prev+1,curr,curr,prev+1,curr+1);
     }
+    // Weight the grain by arc length to prevent stretching on long facets.
+    for(let i=0;i<=sides;i++)uv.push(.072+.72*arc[i]/arc[sides]+.28*i/sides,v/3);
   }
   const top=positions.length/3;
   for(let i=0;i<sides;i++){

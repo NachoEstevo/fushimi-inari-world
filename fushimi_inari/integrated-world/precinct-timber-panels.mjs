@@ -42,7 +42,7 @@ export function precinctPanels(site){
   mesh.receiveShadow=mesh.castShadow=true;group.add(mesh);
   return points.length/9;
  }
- return {face,box,finish};
+ return {face,box,finish,get vertexCount(){return points.length/3;}};
 }
 
 const timber=0x684f3a,shadow=0x453832,sill=0x917056;
