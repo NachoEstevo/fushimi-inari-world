@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {merchantDisplay} from './keihan-merchant-display.mjs';
-import {printBounds} from './keihan-merchant-print.mjs';
+import {foodFront} from './keihan-merchant-food.mjs';
+import {printBounds,teaCurtain} from './keihan-merchant-print.mjs';
 import {dessertCounter,coaster} from './keihan-dessert-counter.mjs';
 import {dangoCounter,sauceBottles} from './keihan-grill-counter.mjs';
 
@@ -64,4 +65,44 @@ test('the grates support the existing skewers, and each condiment faces the cust
   regions.add(hit.uv.y);
  }
  assert.equal(regions.size,3);
+});
+
+
+test('folded noren preserve each print through the crease in the original four triangles per panel',()=>{
+ const d=merchantDisplay([0,0],[0,1],0);
+ d.noren(0,2,-.3,2,.54,5,'#f6e4ca');
+ const {position,uv}=d.finish().attributes;
+ assert.equal(position.count,5*4*3);
+ const [u,,v]=printBounds('linen');
+ for(let i=0;i<position.count;i+=12){
+  assert.ok(Math.abs(uv.getX(i)-u)<1e-6&&Math.abs(uv.getX(i+7)-v)<1e-6);
+  for(const [a,b]of [[i+1,i+6],[i+2,i+10]]){
+   assert.equal(uv.getX(a),uv.getX(b));
+   assert.equal(uv.getY(a),uv.getY(b));
+   assert.deepEqual(new THREE.Vector3().fromBufferAttribute(position,a),new THREE.Vector3().fromBufferAttribute(position,b));
+  }
+  assert.ok(position.getZ(i+1)>position.getZ(i)&&position.getZ(i+1)>position.getZ(i+7));
+ }
+});
+
+test('the four drops share one inscription and are hung from the Kyōzuan ceiling',()=>{
+ const mesh=fixtures((d,w)=>foodFront(d,w,'soft-serve'),4.32);
+ const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,0,-1));
+ function sample(x,y){
+  ray.ray.origin.set(x,y,0);
+  const hit=ray.intersectObject(mesh)[0];
+  assert.ok(hit&&Math.abs(hit.distance-.818)<.04,'expected serving window detail at '+[x,y]);
+  return hit;
+ }
+ for(const side of [-1,1])for(const y of [2.244,2.27,2.45,2.572]){
+  sample(side*.7185,y);
+ }
+ assert.equal(new Set(teaCurtain).size,4);
+ for(let i=0;i<4;i++){
+  const [u,,v]=printBounds(teaCurtain[i]);
+  const x=((i+.5)/4-.5)*1.391;
+  const hit=sample(x,2.061);
+  assert.ok(Math.abs((hit.uv.x-u)/(v-u)-.5)<.005);
+  assert.ok(sample(x,2.236).distance<hit.distance,'bar overlaps the hem');
+ }
 });

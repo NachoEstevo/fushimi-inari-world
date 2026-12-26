@@ -41,9 +41,17 @@ const names=new Map([...signs,...hangings].map(([id,...style])=>[id,style]));
 for(const [i,id]of surfaces.entries()){
  const slot=i<17?i:i+1;
  const pitch=slot<14?166:256;
- const width={wrappers:128,foxPack:112,kitchen:200,board:96,wall:96}[id]??pitch;
+ const width={wrappers:128,foxPack:112,kitchen:146,bottles:202,board:96,wall:96}[id]??pitch;
  cells.set(id,[slot%6*pitch,592+Math.floor(slot/6)*108,width,108]);
 }
+// Reserve the last 54 px of each of the two background shelf cells
+// for the four nearby hanging panels. Each glyph has its own mip gutter.
+export const teaCurtain=['ujiU','ujiJi','matchaMa','matchaCha'];
+for(const [i,key]of teaCurtain.entries()){
+ const [x,y,w]=cells.get(i<2?'bottles':'kitchen');
+ cells.set(key,[x+w,y+(i%2)*54,54,54]);
+}
+
 // The crosswise patterns and white swatch need less horizontal resolution.
 // Pack the narrow sign and the bridge shop boards next to these five cells.
 for(const [id,x,y,w]of [
@@ -176,7 +184,14 @@ function paint(c){
  c.textAlign='center';c.textBaseline='middle';
  for(const [id,bounds]of cells){
   const [x,y,w,h]=bounds;c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();
-  if(counterCells.has(id))paintCounter(c,id,w,h);
+  if(teaCurtain.includes(id)){
+   const [text,bg,fg]=names.get('matcha');
+   c.fillStyle=bg;c.fillRect(0,0,w,h);
+   for(let j=2;j<h;j+=2){c.fillStyle='#e0e6bc10';c.fillRect(0,j,w,1);}
+   boardSpace(c,w,h,1);
+   line(c,text[teaCurtain.indexOf(id)],0,0,72,65,fg);
+  }
+  else if(counterCells.has(id))paintCounter(c,id,w,h);
   else if(approachCells.has(id)||bridgeCells.has(id))paintApproach(c,id,w,h);
   else if(hommachiCells.has(id))paintHommachi(c,id,w,h);
   else if(inariStreetCells.has(id))paintInariStreet(c,id,w,h);

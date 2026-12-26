@@ -1,8 +1,21 @@
 import {dangoCounter} from './keihan-grill-counter.mjs';
+import {teaCurtain} from './keihan-merchant-print.mjs';
 import {dessertCounter} from './keihan-dessert-counter.mjs';
 import {boxedStock,lacquerTray} from './keihan-merchant-display.mjs';
 
 const cream='#ffe7bc',ink='#3b2c27',cedar='#a26538',red='#b2392f',tea='#658056';
+
+// The bar overlaps the top of the cloth. Seat both hangers against
+// the actual lower face of the counter roof, behind the fascia.
+function hangingBar(d,width,y,z,ceiling){
+ const height=ceiling-y;
+ d.block(0,y+.007,z,width+.117,.032,.034,cedar,'board');
+ for(const side of [-1,1]){
+  const x=side*(width/2+.023);
+  d.block(x,y+height/2,z,.016,height,.018,ink,'paper','post');
+  d.block(x,y+.008,z,.026,.044,.046,'#c19754','paper');
+ }
+}
 
 // Each row has one broad serving counter plus a narrow bay beside the
 // separately interactive drink machine. Keep fittings on the case axis.
@@ -23,6 +36,7 @@ export function serviceCounter(d,bw,caseX,caseW,green,wide){
     lacquerTray(d,caseX+.56,base+.156*j,z,.98,4,red,j?'#dfd4b2':'#85aa4f','riceBowl');
    }else boxedStock(d,caseX,base+.05+.156*j,z,caseW-.26,9,stock,j?'floral':null);
   }
+  hangingBar(d,bw-.35,2.423,-.39,2.545);
   d.noren(0,2.423,-.39,bw-.35,.462,5,green?'#ede0be':'#914752');
   for(let j=0;j<2;j++)boxedStock(d,0,1.56+j*.37,-1.075,bw-.37,9,stock,green?'teaWrap':null);
  }else{
@@ -51,7 +65,8 @@ export function foodFront(d,w,kind){
   dessertCounter(d,w);
   d.blade(w/2-.2,4.53,'soy',1.37,.47);
   for(const x of [-w*.286,w*.286])d.panel(x,4.64,.027,1.434,.912,'screen','#86634a');
-  d.noren(0,2.237,-.818,1.391,.311,4,'#63754b');
+  hangingBar(d,1.391,2.237,-.818,2.573);
+  d.noren(0,2.237,-.818,1.391,.326,teaCurtain.length,'#fffbe9',teaCurtain);
  }else{
   dangoCounter(d,w);
   d.blade(w/2-.174,4.16,'dango',1.507,.405);

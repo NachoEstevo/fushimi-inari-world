@@ -72,13 +72,20 @@ export function merchantDisplay([cx,cz],[nx,nz],floor,bounds=printBounds){
    quad([l,k,j],[l,k,m],[l,t,m],[l,t,j],'#ffffff',id);
   }
  }
- function noren(x,y,z,w,h,n,tint,id){
-  const step=w/n;
+ // One fold instead of a flat sheet and a detached narrow return.
+ // Keep a continuous UV across the crease, even for individual letters.
+ function noren(x,y,z,w,h,n,tint,id='linen'){
+  const step=w/n,depth=Math.min(.019,h*.059,step*.073);
   for(let j=0;j<n;j++){
-   const a=x-w/2+step*j+.012,b=a+step-.024,c=y-h-.015*Math.sin(j*2);
-   const v=z+.013*Math.cos(j*4);
-   quad([a,c,v],[b,c+.012,v+.01],[b,y,z],[a,y,z],tint,id??'linen',1,.72);
-   quad([a,c,v],[a+.01,c+.001,v+.014],[a+.01,y,z+.014],[a,y,z],tint,'paper',.52,.38);
+   const a=x-w/2+step*j+.012,b=a+step-.024;
+   const phase=j*2.4+x,fold=.5+.14*Math.sin(phase);
+   const print=Array.isArray(id)?id[j]:id;
+   const hem=y-h+depth*.63*Math.sin(phase);
+   const ridge=a+(b-a)*fold;
+   const bottom=[ridge,hem-.005,z+depth],top=[ridge,y,z+.23*depth];
+   const shade=.81+.082*Math.cos(phase);
+   quad([a,hem,z-depth*.63],bottom,top,[a,y,z],tint,print,shade,.52,tint,0,fold);
+   quad(bottom,[b,hem+.007,z-depth*.38],[b,y,z],top,tint,print,1.04,.73,tint,fold,1);
   }
  }
  function lantern(x,y,z,tint='#e75031',r=.125,hook=2.45){

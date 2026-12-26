@@ -55,6 +55,40 @@ function paintStoreLabels(ctx){
  paintKyozuanMenu(ctx);
 }
 
+// Interpretive countertop freezer. The controls and vents share the static
+// print batch. Its local +X runs opposite the surveyed frontage coordinate.
+function softServeDispenser(w,d,fb,shaped,palette){
+ const u=w-.85,x=w/2-u,steel='#a9b6b6',rubber='#282d2d';
+ for(const du of [-.27,.27])fb(.045,.91,.045,u+du,.455,-1.20,palette.stone);
+ fb(.67,.06,.50,u,.94,-1.08,palette.stone);
+ fb(.50,.49,.40,u,1.215,-1.09,palette.plaster,'#e4e8e5');
+ fb(.505,.017,.406,u,1.4685,-1.09,palette.stone);
+ d.panel(x,1.407,-.889,.476,.085,'paper',rubber);
+ for(let i=0;i<6;i++){
+  const y=1.23+i*.024,r=x+.251;
+  d.quad([r,y,-.96],[r,y,-1.208],[r,y+.011,-1.208],[r,y+.011,-.96],rubber,'paper',.91,.38);
+ }
+ d.block(x,1.276,-.863,.424,.115,.056,rubber,'paper');
+ fb(.42,.025,.20,u,.983,-.85,palette.dark);
+ for(let j=-3;j<=3;j++){
+  const l=x+j*.05-.013,r=l+.026;
+  d.quad([l,.997,-.761],[r,.997,-.761],[r,.997,-.889],[l,.997,-.889],steel);
+ }
+ for(const side of [-1,1]){
+  const a=u+side*.11,b=x-side*.11,tint=side<0?'#688f4e':'#b85036';
+  d.panel(b,1.407,-.887,.104,.041,'paper',tint);
+  d.panel(b-.072,1.407,-.887,.015,.015,'paper','#cbf8ac');
+  // Sleeve through the manifold, discharge below, pull handle above.
+  shaped(new THREE.CylinderGeometry(.044,.044,.076,8).rotateX(-Math.PI/2),a,1.271,-.81,palette.food,steel);
+  shaped(new THREE.CylinderGeometry(.027,.017,.084,8,1,true),a,1.196,-.808,palette.dark);
+  const angle=.42;
+  for(const [r,h,t,color,open] of [[.011,.064,.064,steel,true],[.021,.06,.124,tint,false]]){
+   const lever=new THREE.CylinderGeometry(r,r,h,7,1,open).rotateX(-angle);
+   shaped(lever,a,1.271+t*Math.cos(angle),-.808+t*Math.sin(angle),palette.food,color);
+  }
+ }
+}
+
 export function buildKeihanFrontages(root,features,surfaces,materials={},colliders=[]){
  const name='Registered Keihan approach food storefronts',old=root.getObjectByName(name);
  if(old)return {group:old,...old.userData};
@@ -189,7 +223,9 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
   }
   fb(w,2.65,.14,w/2,1.325,-1.43,palette.dark);blocker(w,.14,w/2,-1.43,0,2.65,'keihan_store_display_back');
   const detail=merchantDisplay(at(w/2,0),s.n,floor);
-  foodFront(detail,w,kind);put(detail.finish(),palette.cloth);
+  foodFront(detail,w,kind);
+  if(kind==='soft-serve')softServeDispenser(w,detail,fb,shaped,palette);
+  put(detail.finish(),palette.cloth);
   fb(w,h-2.65,.15,w/2,(h+2.65)/2,-.075,palette.plaster,kind==='senbei'?'#ffb1aa':'#ffffff');
   for(const u of [.11,w-.11]){fb(.22,2.7,.34,u,1.35,-.17,palette.plaster);blocker(.22,.34,u,-.17,0,2.7,'keihan_store_jamb');}
   // Each canopy is above walking clearance. Products and cases remain inside
@@ -222,18 +258,13 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
     if(kind==='senbei')stockBackShelf(u,y+.0225,y>2,{fb,shaped,palette});
    }
   }
-  if(kind==='soft-serve'){
-   const u=w-.85;
-   for(const du of [-.27,.27])fb(.045,.91,.045,u+du,.455,-1.20,palette.stone);
-   fb(.67,.06,.50,u,.94,-1.08,palette.stone);
-   fb(.50,.49,.40,u,1.215,-1.09,palette.plaster);
-   fb(.38,.15,.025,u,1.32,-.876,palette.dark);
-   for(const du of [-.11,.11]){fb(.035,.15,.045,u+du,1.18,-.85,palette.dark);fb(.075,.035,.065,u+du,1.245,-.83,palette.red);}
-   fb(.42,.025,.20,u,.985,-.85,palette.dark);
-  }
   for(const [slot,[u,bw]]of caseData.entries()){
    fb(bw,.68,.68,u,.34,-.43,kind==='senbei'?palette.timber:palette.plaster);blocker(bw,.68,u,-.43,0,1.25,'keihan_store_display_case');
-   fb(bw,.065,.74,u,.73,-.43,palette.dark);fb(bw,.06,.62,u,1.20,-.42,palette.plaster);
+   // Fill the gap over the cabinet. Cut the vertical trim between the
+   // sill and cap so their visible side faces cannot fight for depth.
+   const sill=.7625,cap=1.17;
+   fb(bw,sill-.68,.74,u,(.68+sill)/2,-.43,palette.dark);
+   fb(bw,.06,.62,u,cap+.03,-.42,palette.plaster);
    if(kind==='senbei'){
     // Association photograph: the two separate timber cases have angled
     // glazed display lids, with multiple narrow framed panes.
@@ -243,7 +274,7 @@ export function buildKeihanFrontages(root,features,surfaces,materials={},collide
      shaped(frame,u-(bw-.09)/2+pane*(bw-.09)/4,.99,-.14,palette.timber);
     }
    }else fb(bw-.09,.40,.035,u,.98,-.085,palette.glass);
-   for(const du of [-bw/2+.025,bw/2-.025])fb(.05,.47,.63,u+du,.98,-.42,palette.timber);
+   for(const du of [-bw/2+.025,bw/2-.025])fb(.05,cap-sill,.63,u+du,(cap+sill)/2,-.42,palette.timber);
    stockFoodCase(kind,u,bw,slot,{fb,shaped,palette});
    if(kind==='senbei')stockGiftBoxes(slot,u,bw,{fb,shaped,palette});
   }

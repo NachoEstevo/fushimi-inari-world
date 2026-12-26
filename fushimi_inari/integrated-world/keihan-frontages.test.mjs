@@ -73,6 +73,44 @@ test('the observed soft-serve model has a physical plinth touching its shop floo
  assert.ok(hits.some(h=>Math.abs(h.point.y-s.floor)<1e-5),'the plinth reaches the single real shop floor');
 });
 
+test('the exposed sides of the food cases have neither floating rails nor overlapping trim',()=>{
+ const root=new THREE.Group(),built=buildKeihanFrontages(root,features,surfaces);
+ root.updateMatrixWorld(true);
+ for(const s of built.storefronts.filter(shop=>['soft-serve','senbei'].includes(shop.kind))){
+  const edge=s.kind==='senbei'?.90+1.35/2:.94+1.4/2;
+  const [x,z]=at(s,edge+.09,-.43);
+  const inward=new THREE.Vector3(-s.t[0],0,-s.t[1]);
+  for(const height of [.669,.689,.74,.77,1.16,1.18,1.205,1.224]){
+   const ray=new THREE.Raycaster(new THREE.Vector3(x,s.floor+height,z),inward,0,.096);
+   const hits=ray.intersectObject(root,true).filter(h=>Math.abs(h.distance-.09)<.001);
+   assert.equal(hits.length,1,s.kind+' at '+height);
+  }
+ }
+});
+
+test('Kyozuan pull handles extend from their valves with cup clearance over the drip tray',()=>{
+ const root=new THREE.Group(),built=buildKeihanFrontages(root,features,surfaces);
+ const s=built.storefronts.find(store=>store.kind==='soft-serve');
+ root.updateMatrixWorld(true);
+ const inward=new THREE.Vector3(-s.n[0],0,-s.n[1]);
+ for(const u of [s.width-.96,s.width-.74]){
+  const [x,z]=at(s,u,-.705);
+  function face(y){
+   const [hit]=new THREE.Raycaster(new THREE.Vector3(x,s.floor+y,z),inward,0,.2).intersectObject(root,true);
+   assert.ok(hit,'dispenser is backed');
+   return hit.distance+.705;
+  }
+  const valve=face(1.27),grip=face(1.38),outlet=face(1.19);
+  assert.ok(grip>.72&&grip<valve&&valve<outlet&&outlet<.81);
+  for(let y=1.211;y<1.36;y+=.004)assert.ok(face(y)<.81,'the tap has no floating sections');
+  assert.ok(face(1.09)>.87,'clear space for a cup');
+  const [a,b]=at(s,u,-.808);
+  const [tray]=new THREE.Raycaster(new THREE.Vector3(a,s.floor+1.15,b),new THREE.Vector3(0,-1,0),0,.18).intersectObject(root,true);
+  assert.ok(tray&&Math.abs(tray.point.y-s.floor-.997)<.003);
+ }
+ assert.equal(built.drawBatches,10);
+});
+
 test('missing or changed registration withholds replacements without mutating scene or colliders',()=>{
  const variants=[
   {...features,buildings:features.buildings.filter(b=>b.id!==keihanFrontageIds[0])},
