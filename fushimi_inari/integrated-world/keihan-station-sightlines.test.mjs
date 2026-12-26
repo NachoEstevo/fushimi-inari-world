@@ -6,6 +6,8 @@ import {boardingTileCorners} from './keihan-boarding.mjs';
 import {buildKeihanStation} from './keihan-station.mjs';
 import {buildKeihanStationDetailPolish} from './keihan-station-detail-polish.mjs';
 import {posterZ,wallX,wallYaw,platformRows,platformSeats} from './keihan-station-platform.mjs';
+import {postLines,postX} from './keihan-platform-canopy.mjs';
+import {postPlate} from './keihan-station-art.mjs';
 
 const features=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url),'utf8'));
 const station=buildKeihanStation(new THREE.Group(),{},features,{height:()=>30.03});
@@ -33,6 +35,51 @@ function seenFrom(origin,destination){
  const eye=new THREE.Vector3(...origin),direction=destination.clone().sub(eye).normalize();
  return new THREE.Raycaster(eye,direction,0,24).intersectObject(group,true).find(h=>!h.object.material.transparent);
 }
+
+test('KH34 column plates face both walking directions without overlapping the straps',()=>{
+ const [u,v,w,h]=postPlate;
+ for(const [i,z]of postLines.entries())if(i%2){
+  for(const side of [-1,1])for(const dy of [-.325,0,.325]){
+   const x=postX(z),y=spec.platformFloor+1.595+dy;
+   const hit=seenFrom([x,y,z+side],new THREE.Vector3(x,y,z));
+   assert.equal(hit?.object.material.name,'Keihan platform prints and ceiling');
+   assert.ok(Math.abs(hit.point.z-z)<.165,'less than 1 cm proud of lacquer');
+   assert.ok(Math.abs(hit.uv.x*1536-u-w/2)<.01);
+   assert.ok(Math.abs((1-hit.uv.y)*768-v-h/2+dy*(h-3)/.756)<.01,'upright both ways');
+  }
+ }
+});
+
+test('car numbers and identity plates clear the door pockets on both faces of all seven cars',()=>{
+ const {trainGroup}=station,{train}=spec;
+ for(const [i,center]of train.carCenters.entries())for(const side of [-1,1]){
+  const at=(y,z)=>{
+   const start=trainGroup.localToWorld(new THREE.Vector3(side*2,y,center+z));
+   const direction=new THREE.Vector3(-side,0,0).transformDirection(trainGroup.matrixWorld);
+   const hit=new THREE.Raycaster(start,direction,0,1).intersectObject(trainGroup,true)[0];
+   assert.ok(hit?.object.material.userData.carIdentifier);
+   return hit.uv;
+  };
+  const number=at(2.725,train.doorOffsets.at(-1)-.86);
+  assert.equal(Math.floor(number.x*16),i);
+  assert.ok(number.y>.75,'number sits above the destination strip in the atlas');
+  assert.ok(at(1.181,train.doorOffsets[0]+.99).x>.5,'operator name on the right half of the atlas');
+ }
+});
+
+test('platform-side trim on the last car frames the windows without blocking the view',()=>{
+ const {trainGroup}=station,{train}=spec;
+ const direction=new THREE.Vector3(-1,0,0).transformDirection(trainGroup.matrixWorld);
+ for(const door of train.doorOffsets)for(const edge of [-1,1]){
+  const hit=u=>{
+   const start=new THREE.Vector3(2,1.66,train.carCenters.at(-1)+door+edge*u);
+   return new THREE.Raycaster(trainGroup.localToWorld(start),direction,0,1).intersectObject(trainGroup,true)[0];
+  };
+  assert.ok(hit(.325).object.material.transparent);
+  assert.match(hit(.575).object.material.name,/carriage fittings/);
+  assert.ok(hit(.65).distance<2-train.carWidth/2-.04);
+ }
+});
 
 test('all edges of the exit and east entrance prints remain legible through the full detail layer',()=>{
  const front=spec.arrival.platformPose.position;

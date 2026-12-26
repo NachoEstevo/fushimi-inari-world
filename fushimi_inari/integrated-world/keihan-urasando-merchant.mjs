@@ -5,8 +5,8 @@ import {merchantDisplay} from './keihan-merchant-display.mjs';
 // Open bays reference the March walkthrough; assignments within each facade
 // are inferred. Closed bays retain their shutters and all blockers stay put.
 export const urasandoMerchants={
- 'way/296201563':{awning:'#476198',wall:'#e7dec7',upper:'slats'},
- 'way/305214377':{awning:'#bd7947',wall:'#77372c',upper:'lattice',bays:['ice']},
+ 'way/296201563':{awning:'#496078',wall:'#e7dec7',upper:'slats'},
+ 'way/305214377':{awning:'#335751',wall:'#77372c',upper:'lattice',bays:['ice']},
  'way/295577541':{awning:'#544133',wall:'#e2d8bd',upper:'balcony',sign:'chaya',blade:'chayaSide'},
  'way/296201558':{awning:'#178167',wall:'#edeae1',upper:'window',bays:['rack','table']},
  'way/296201560':{awning:'#ce816e',wall:'#eeeeea',upper:'siding',sign:'souvenir',bays:['rack','souvenirs',null,'parcels']},
@@ -59,12 +59,16 @@ export function merchantUpper(d,s,m,bays){
  }
  // A tapered ceramic eave with a dark drip edge and raised convex tiles.
  d.block(0,h-.11,.11,w+.16,.15,.39,dark,'board','rail');
+ // The narrow ridges taper into a continuous tile bed at the wall.
+ // Keep the full relief of the visible noses without hidden back faces.
+ const edge=w*.5+.08;
+ d.quad([-edge,h-.04,.325],[edge,h-.04,.325],[edge,h+.06,-.08],[-edge,h+.06,-.08],'#454c4d');
  for(let u=.08;u<w;u+=.27){
   const x=u-w*.5;
   for(const sign of [-1,1]){
    const a=x+Math.min(0,.068*sign),b=x+Math.max(0,.068*sign);
    const ya=h+(sign<0?-.04:.015),yb=h+(sign<0?.015:-.04);
-   d.quad([a,ya,.325],[b,yb,.325],[b,yb+.10,-.08],[a,ya+.10,-.08],'#707671');
+   d.triangle([a,ya,.325],[b,yb,.325],[x,h+.06,-.08],'#707671');
   }
   d.triangle([x-.068,h-.04,.325],[x+.068,h-.04,.325],[x,h+.015,.325],'#7a7774');
  }

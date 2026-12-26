@@ -47,6 +47,12 @@ function* forestWork(root,legacy,features,anchors,ground,pathDistance,colliders,
     const key=`${Math.floor(px/80)},${Math.floor(pz/80)}`;
     const tree={x:px,y,z:pz,scale:.85+random()*.65,yaw:random()*Math.PI*2,broad:random()<.76,under:distance<22,edge:distance<11?nearest:null};
     if(outlookOpening(px,pz))continue;
+    // The far shore of Shin-ike is wooded almost to the ground. Spread
+    // two of the existing lateral boughs down the hill, well away from
+    // buildings and paths. Preserve both the random stream and LOD counts.
+    if(tree.broad&&px>558&&px<609&&pz> -144&&pz< -63&&distance>8&&!blocked(px-2,pz)){
+      tree.lowerCanopy={height:.53+.16*Math.cos(tree.yaw*3),x:px-2,z:pz};
+    }
     if(!buckets.has(key))buckets.set(key,[]);
     buckets.get(key).push(tree);
   }

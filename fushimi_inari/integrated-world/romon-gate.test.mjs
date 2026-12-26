@@ -65,6 +65,19 @@ test('cloth clears the walker, gilt face stays visible, and inner piers and open
   assert.equal(strut[0]?.object.name,'MAT_Vermilion_ShuIro');
 });
 
+test('both leaves have recessed joints, raised nail plates and inset hinge caps facing the passage',async()=>{
+  const {scene,m}=await fixture();
+  for(const side of [-1,1]){
+    const hit=(y,z)=>new THREE.Raycaster(new THREE.Vector3(0,y,z),new THREE.Vector3(side,0,0)).intersectObject(scene)[0];
+    const board=hit(3.85,-.987),seam=hit(3.85,-.821),stud=hit(3.61,-.987),cap=hit(2.35,-.25);
+    assert.equal(board.object.material,m.vermilionMat);
+    assert.ok(seam.distance>board.distance+.004&&seam.distance<board.distance+.007);
+    assert.equal(stud.object.material.name,'Rōmon · enamel, hardware and blinds');
+    assert.equal(cap.object.material,stud.object.material);
+    assert.ok(stud.distance<board.distance-.01&&cap.distance>1.59);
+  }
+});
+
 test('lamp locations follow the complete shrine transform, and unknown geometry is left untouched',()=>{
   const p=romonLampLocations(new THREE.Matrix4().makeRotationY(-Math.PI/2).setPosition(-2,40,1));
   assert.equal(p.hanging.length,4);assert.equal(p.standing.length,2);

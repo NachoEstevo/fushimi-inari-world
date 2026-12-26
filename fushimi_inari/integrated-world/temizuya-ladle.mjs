@@ -90,34 +90,11 @@ function ladleMotion(ladle){
  };
 }
 
-// The legacy box crossed the thin cup wall. Stop it inside the ferrule,
-// fit the back end of the ferrule to the bowl, and shave the millimetre
-// previously inside the bamboo under the grip. Keep both resting pivots.
-function fitHandle(ladle){
- const handle=ladle.children.find(o=>o.geometry?.parameters?.depth===.85);
- const ferrule=ladle.getObjectByName('ladle-handle-ferrule');
- if(!handle||!ferrule)return;
- for(const mesh of [handle,ferrule]){
-  const {geometry}=mesh,p=geometry.attributes.position;
-  for(let i=0;i<p.count;i++){
-   if(mesh===handle){
-    if(p.getZ(i)<0)p.setZ(i,.03-mesh.position.z);
-    if(p.getY(i)<0)p.setY(i,-.0115);
-   }else if(p.getY(i)<0){
-    const radius=.1+.01*(.0225-p.getZ(i))/.075;
-    p.setY(i,rim.z+Math.sqrt(radius*radius-p.getX(i)**2)-mesh.position.z+.0001);
-   }
-  }
-  p.needsUpdate=true;geometry.computeBoundingBox();geometry.computeBoundingSphere();
- }
-}
-
 export function ladleInteraction(ladle,active,callbacks){
  const group=ladle.parent;
  const pool=group.children.find(o=>o.userData.temizuyaBasin);
  const dark=ladle.position.x<0;
  const motion=ladleMotion(ladle);
- fitHandle(ladle);
  // Aiming just above the basin collider lets the existing contact test
  // distinguish the two cups, even where the handle boxes overlap in view.
  const focus=group.localToWorld(new Vector3(ladle.position.x,1.526,.05));

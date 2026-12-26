@@ -6,7 +6,7 @@ import {wallX,wallYaw} from './keihan-station-platform.mjs';
 // Platform 1 photograph, August 2020. All printed graphics share the P2 atlases.
 // https://ameblo.jp/kaze-no-fukumamani/entry-12964772013.html
 const iron='#253039',dark='#39434c',steel='#6d777e',red='#bf391e';
-export function stationSightlines({box,beam,panel,parts,passengerPrint},spec){
+export function stationSightlines({box,beam,sleeve,panel,parts,passengerPrint},spec){
  // Through the first door, the wall changes width before the seating area.
  box(1.04,.114,1.025,-303.419,3.218,-202.101,dark);
  for(const [z,x]of [[-206.31,-305.284],[-198.56,wallX(-198.56)-.183]]){
@@ -16,7 +16,8 @@ export function stationSightlines({box,beam,panel,parts,passengerPrint},spec){
  // Across from the arrival car, only the visible bays of platform 1.
  for(let i=0;i<=9;i++){
   const z=-205+5.4*i,x=-318.66-(z+179)*.032;
-  beam([x,0,z],[x,3.16,z],.122,red);
+  // Both ends finish inside the platform and the roof.
+  sleeve(x,z,0,3.18,.122,red,8);
   beam([x,0,z],[x,.101,z],.138,steel);
   box(3.32,.102,.14,-319,3.125,z,steel);
   if(i%2===0){

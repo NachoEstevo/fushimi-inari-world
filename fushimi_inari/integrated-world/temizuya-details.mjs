@@ -50,8 +50,6 @@ export function refineTemizuyaDetails(group){
   // Instance colours are already the final moss colour. A dark material tint
   // would multiply them into near-black spots under the pavilion roof.
   const moss=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1});
-  const brass=new THREE.MeshStandardMaterial({color:'#b19550',metalness:.52,roughness:.46});
-  const metal=new THREE.MeshStandardMaterial({color:'#d1c9b6',metalness:.47,roughness:.28});
   const box=(name,w,h,d,x,y,z,mat)=>{
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
     mesh.name=name;mesh.position.set(x,y,z);mesh.receiveShadow=true;details.add(mesh);return mesh;
@@ -74,14 +72,6 @@ export function refineTemizuyaDetails(group){
     shade.set('#666b39').multiplyScalar(.88+random()*.18);patches.setColorAt(count++,shade);
   }
   patches.instanceMatrix.needsUpdate=true;patches.instanceColor.needsUpdate=true;details.add(patches);
-  // Preserve each animated group and its handle. Add rolled lips and the small
-  // metal ferrule where the wooden handle enters the cup, as in the close-up.
-  for(const ladle of ladles){
-    const rim=new THREE.Mesh(new THREE.TorusGeometry(.108,.006,6,24),metal);
-    rim.name='rolled-ladle-rim';rim.rotation.x=Math.PI/2;rim.position.set(0,.0525,-.12);ladle.add(rim);
-    const ferrule=new THREE.Mesh(new THREE.CylinderGeometry(.026,.022,.095,12),brass);
-    ferrule.name='ladle-handle-ferrule';ferrule.rotation.x=Math.PI/2;ferrule.position.set(0,0,.018);ladle.add(ferrule);
-  }
   // A dark hollow mouth makes the existing bamboo inlet read as a pipe rather
   // than a capped rod. Its centre matches the inherited falling water stream.
   const mouth=new THREE.Mesh(new THREE.CircleGeometry(.026,16),wet);

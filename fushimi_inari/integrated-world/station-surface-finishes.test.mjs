@@ -4,6 +4,28 @@ import * as THREE from 'three';
 import {createStationSurfaceFinishes} from './station-surface-finishes.mjs';
 import {stationBaseSurfaces,createStationSurfaceTextures,STATION_DADO_COURSES} from './station-surface-textures.mjs';
 
+test('deck contraction joints wrap at 1.5 m intervals and retain opposing bevel normals in High',()=>{
+ const base=stationBaseSurfaces(),high=createStationSurfaceTextures(31,false);
+ function strip(map,column){
+  const {width,height,data}=map.image,x=(column+width)%width;
+  let sum=0;
+  for(let y=0;y<height;y++)sum+=data[(y*width+x)*4];
+  return sum/height;
+ }
+ for(const map of [base.mineral,high.deck.map]){
+  assert.equal(map.repeat.x,.5);
+  for(const joint of [0,map.image.width/2]){
+   assert.ok(strip(map,joint)+25<strip(map,joint+6));
+   assert.ok(Math.abs(strip(map,joint)-strip(map,joint-1))<8,'even tone across the join');
+  }
+ }
+ const n=high.deck.normalMap;
+ for(const x of [0,n.image.width/2]){
+  assert.ok(strip(n,x-1)>138&&strip(n,x)<118,'slopes down toward both sides of the cut');
+ }
+ for(const map of [...Object.values(base),...Object.values(high.deck),...Object.values(high.wall)])map.dispose();
+});
+
 test('both tiers register stone courses to the floor and keep splashback off the upper wall',()=>{
  const floor=30.93;
  const base=stationBaseSurfaces(floor),high=createStationSurfaceTextures(floor,false);

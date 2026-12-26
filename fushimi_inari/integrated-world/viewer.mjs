@@ -268,7 +268,8 @@ try {
   await blendEntranceGroundAsync(terrainGeo,terrainMaterial,courtyard,romon,features,{yieldWork:yieldStartupTask,weight:terrainWeights.z});
   await startupCheckpoint('blendKeihanStreetGround');
   blendKeihanStreetGround(terrainGeo,terrainMaterial,features,assembly.streetFinish,await townPaving);
-  await packTerrainWeights(terrainGeo,cover,precinctGrass,startupCheckpoint);
+  await packTerrainWeights(terrainGeo,cover,precinctGrass,startupCheckpoint,assembly.colliders);
+  terrainMaterial.aoNode=terrainWeights.w.oneMinus();
   const cloudShade=attachCloudShade(terrainMaterial);
   await startupCheckpoint('spatialMeshes');
   const landscape=await spatialMeshesAsync(terrainGeo,terrainMaterial,160,null,{yieldWork:yieldStartupTask});scene.add(landscape);terrainGeo.dispose();

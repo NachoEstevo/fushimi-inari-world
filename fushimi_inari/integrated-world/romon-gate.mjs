@@ -30,17 +30,32 @@ function doors(parts,m,enamel){
   const red=m.vermilionMat,black=m.blackNemakiMat;
   for(const side of [-1,1]){
     const x=side*1.78;
-    parts.box(.126,2.88,1.68,x,3.625,-.987,red);
+    const face=(tile,offset,y,z)=>parts.put(tile.rotateY(-side*Math.PI/2).translate(x-side*offset,y,z),enamel,false);
+    // The five boards meet at shallow V-shaped seams. Keep the grooves in
+    // the wood batch so the normal map and baked contact shadows continue
+    // from the framing to the leaves.
+    for(let i=-2;i<=2;i++){
+      const z=-.987+i*.334;
+      const board=new THREE.BoxGeometry(.126,2.88,.334,1,1,3);
+      const p=board.attributes.position;
+      for(let k=0;k<p.count;k++){
+        if(Math.abs(p.getZ(k))>.14)continue;
+        p.setZ(k,Math.sign(p.getZ(k))*.158);
+        if(side*p.getX(k)<0)p.setX(k,-side*.069);
+      }
+      board.computeVertexNormals();parts.put(board.translate(x,3.625,z),red);
+      for(const y of [2.77,3.61,4.42]){
+        face(reliefTile('stud',.112,.112,.014).rotateZ(Math.PI/4),.071,y,z);
+      }
+    }
     for(const y of [2.35,4.88]){
       parts.box(.035,.111,1.52,x-side*.071,y,-.987,black);
+      face(reliefTile('hinge',1.471,.108),.091,y,-.987);
       for(const z of [-.25,-1.73]){
         const cap=new THREE.BoxGeometry(.042,.145,.145).rotateX(Math.PI/4);
         parts.put(cap.translate(x-side*.071,y,z),black);
+        face(reliefTile('gilt',.115,.115,.009).rotateZ(Math.PI/4),.094,y,z);
       }
-    }
-    for(const y of [2.77,3.61,4.42])for(let i=0;i<5;i++){
-      const stud=reliefTile('stud',.101,.101).rotateZ(Math.PI/4).rotateY(-side*Math.PI/2);
-      parts.put(stud.translate(x-side*.064,y,-1.655+i*.334),enamel,false);
     }
     for(const z of [-1.833,-.14]){
       parts.box(.139,2.89,.053,x,3.626,z,red);
@@ -58,9 +73,18 @@ function doors(parts,m,enamel){
 
 // Projecting, stepped timber arms seen from the foot of the stairs and from
 // the rear court. Narrow head plates sit on the ends, never across a bay.
-function brackets(parts,m,face){
+function brackets(parts,m,face,enamel){
   const gold=m.goldMat,red=m.vermilionMat;
   const box=(w,h,d,x,y,z,mat=red)=>parts.box(w,h,d,x,y,z*face,mat);
+  const boss=(w,h,x,y,z,rise)=>parts.put(reliefTile('gilt',w,h,rise)
+    .rotateY(face<0?Math.PI:0).translate(x,y,z*face),enamel,false);
+  // Shikkui panels between the cross rails and short uprights. Match the
+  // subdivisions in real_photos/09_romon_day_front.jpg on both elevations.
+  for(const x of [-3.55,3.55]){
+    box(3.09,.079,.138,x,5.054,2.61);
+    box(.106,.63,.149,x,5.054,2.61);
+    box(.107,1.42,.143,x,8.195,2.453);
+  }
   for(const x of [-5.2,-1.9,1.9,5.2]){
     for(const [y,z,reach] of [[5.88,2.97,.63],[6.13,3.14,.88],[9.095,3.014,.70],[9.37,3.237,.96],[9.68,3.478,1.08]]){
       box(reach*2,.126,.248,x,y,z);
@@ -71,7 +95,10 @@ function brackets(parts,m,face){
         box(.136,.094,.015,x+sign*(reach-.14),y-.056,z+.241,gold);
       }
     }
-    for(const y of [3.13,4.84,7.624])box(.125,.138,.029,x,y,2.909,gold);
+    for(const y of [3.13,4.84,7.624]){
+      box(.125,.138,.029,x,y,2.909,gold);
+      boss(.122,.129,x,y,2.926,.012);
+    }
     box(.453,.205,.30,x,5.644,2.903);
     box(.216,.158,.02,x,5.639,3.057,gold);
     box(.66,.175,.42,x,8.818,2.83);
@@ -84,7 +111,7 @@ function brackets(parts,m,face){
   // Alternating front fascia tips and square decorative bearing plates.
   for(let i=-22;i<=22;i++){
     box(.219,.144,.064,i*.26,6.435,3.33,gold);
-    box(.064,.077,.022,i*.26,6.435,3.369,m.blackNemakiMat);
+    boss(.143,.139,i*.26,6.435,3.365);
   }
   for(let i=-34;i<=34;i++){
     const x=i*.206;
@@ -104,7 +131,7 @@ export async function refineRomonGate(scene,m,yieldWork){
   hengaku(parts,m,enamel);
   doors(parts,m,enamel);
   await yieldWork();
-  for(const face of [-1,1]){brackets(parts,m,face);await yieldWork();}
+  for(const face of [-1,1]){brackets(parts,m,face,enamel);await yieldWork();}
   romonLanterns(parts,m,source.wallLanterns);
   await yieldWork();
   const figures=romonGuardians(parts,m,enamel,source);

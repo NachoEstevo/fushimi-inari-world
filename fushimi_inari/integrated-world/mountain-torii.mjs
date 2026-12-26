@@ -202,7 +202,14 @@ export function buildMountainTorii(root,legacy,spatial,surfaces,colliders,{exclu
     if(!list.length)continue;
     const geometry=geometryFor(source,thickness);
     const mesh=new THREE.InstancedMesh(geometry,material,list.length);
-    list.forEach(({m,variation},i)=>{mesh.setMatrixAt(i,m);if(source===legacy.torii.geometry)mesh.setColorAt(i,new THREE.Color().setRGB(variation.tint,variation.tint*.96,variation.tint*.92));});mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);
+    const tint=new THREE.Color();
+    list.forEach(({m,variation},i)=>{
+      mesh.setMatrixAt(i,m);
+      if(source!==legacy.torii.geometry)return;
+      const {pigment,tint:value}=variation;
+      mesh.setColorAt(i,tint.setRGB(value,value*(.75+.43*pigment),value*(.79+.26*pigment)));
+    });
+    mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);
   }
   }
   buildToriiInscriptions(root,matrices,{halfSpan:1.24,bottomRadius:.135,topRadius:.122,bottomY:.65,topY:3.27});

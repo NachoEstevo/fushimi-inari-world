@@ -66,6 +66,18 @@ test('Shin-ike slope growth follows dry exposed collar triangles and preserves s
  assert.ok(fringe.receiveShadow&&!fringe.castShadow);
  assert.equal(fringe.geometry.index.count,report.shore.triangles*3);
  assert.ok(fringe.geometry.attributes.position.array.every(Number.isFinite));
+ const {uv,position}=fringe.geometry.attributes;
+ assert.equal(uv.count,position.count);
+ assert.ok(uv.array.every(Number.isFinite));
+ const map=fringe.material.map;
+ assert.ok(map.generateMipmaps&&map.image.data.length===128*128*4);
+ assert.deepEqual([...map.image.data.slice(0,4)],[255,255,255,255],'neutral texel for sedges');
+ const patches=report.hillsidePatches;
+ assert.ok(patches.length>10&&patches.length<=29);
+ for(const {x,y,z,bottom} of patches){
+  assert.ok(Math.abs(66.2+.03*(x-530)+.015*(z+150)-y)<1e-5);
+  assert.ok(bottom<y);
+ }
  assert.equal(report.trees.length,report.newColliders);
  assert.ok(report.cascades.length>45);
  const crowns=root.getObjectByName('Shin-ike bank mature crowns R97');

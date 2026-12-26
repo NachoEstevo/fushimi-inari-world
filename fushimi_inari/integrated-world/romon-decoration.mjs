@@ -66,22 +66,51 @@ function drawSudare(ctx){
   ctx.fillStyle='#49331f';ctx.fillRect(512,250,512,6);
 }
 
-function drawFastener(ctx){
-  // Diamond nail heads on the inner faces of the open door leaves.
-  ctx.save();ctx.translate(768,512);ctx.fillStyle='#170f0b';ctx.fillRect(-256,-256,512,512);
-  for(let j=0;j<8;j++){
-    ctx.rotate(Math.PI/4);
-    ctx.fillStyle=j%2?'#413432':'#684b39';ctx.beginPath();ctx.ellipse(0,109,47,116,0,0,Math.PI*2);ctx.fill();
+function rosette(ctx,gilt){
+  // Dark forged nail plates inside the passage, gilded versions on the
+  // pillars. Reuse the bottom right of the plaque atlas for both finishes.
+  ctx.save();ctx.translate(gilt?896:640,384);
+  const metal=ctx.createLinearGradient(-92,-96,96,110);
+  for(const [i,c] of ['#9c5b22','#ffe7a7','#c5812b','#ffce65','#a16322'].entries())metal?.addColorStop(i/4,c);
+  const gold=metal??'#e9bc61',dark='#29221e';
+  ctx.fillStyle=gilt?gold:'#302929';ctx.fillRect(-128,-128,256,256);
+  ctx.strokeStyle=gilt?dark:gold;ctx.lineWidth=3;ctx.strokeRect(-111,-111,222,222);
+  for(const side of [-1,1])for(const top of [-1,1]){
+    ctx.fillStyle=gilt?'#8b5719':gold;ctx.beginPath();ctx.arc(95*side,95*top,5,0,Math.PI*2);ctx.fill();
   }
-  for(const [r,color] of [[85,'#987348'],[71,'#2e241f'],[57,'#786551'],[42,'#54432f']]){
-    ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  for(let i=0;i<12;i++){
+    ctx.rotate(Math.PI/6);
+    ctx.fillStyle=gilt?'#764717':'#17100e';ctx.beginPath();ctx.ellipse(0,57,17,46,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=gilt?gold:'#9e8058';ctx.beginPath();ctx.ellipse(0,57,13,39,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=gilt?'#8a5e19':'#533824';ctx.beginPath();ctx.ellipse(0,57,5,27,0,0,Math.PI*2);ctx.fill();
+  }
+  for(const [r,c] of [[46,dark],[41,gold],[31,'#714727'],[23,'#ffdd8a']]){
+    ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
+
+function hinge(ctx){
+  ctx.save();ctx.translate(512,512);
+  ctx.fillStyle='#1c1b1f';ctx.fillRect(0,0,512,64);
+  for(const y of [15,46]){
+    ctx.fillStyle='#78624a';ctx.fillRect(0,y,512,2);
+    ctx.fillStyle='#403631';ctx.fillRect(0,y+2,512,2);
+  }
+  // Keep the two outer rivets clear of the raised diamond end caps.
+  for(let i=0;i<5;i++){
+    const x=66+95*i;
+    for(const [r,c] of [[13,'#684327'],[11,'#d5a964'],[9,'#392821'],[6,'#d9b777']]){
+      ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,31,r,0,Math.PI*2);ctx.fill();
+    }
   }
   ctx.restore();
 }
 
 export function romonAtlas(){
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=768;
-  const ctx=canvas.getContext('2d');drawHengaku(ctx);drawSudare(ctx);drawFastener(ctx);
+  const ctx=canvas.getContext('2d');drawHengaku(ctx);drawSudare(ctx);
+  rosette(ctx,false);rosette(ctx,true);hinge(ctx);
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;
   const material=new THREE.MeshStandardMaterial({map,roughness:.67,metalness:.13});
@@ -89,9 +118,16 @@ export function romonAtlas(){
   return material;
 }
 
-const rects={hengaku:[2,2,508,764],blind:[514,2,508,252],stud:[514,258,508,508]};
-export function reliefTile(kind,w,h){
-  const [u,v,du,dv]=rects[kind],geo=new THREE.PlaneGeometry(w,h),uv=geo.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,(u+du*uv.getX(i))/1024,1-(v+dv*(1-uv.getY(i)))/768);
+const rects={hengaku:[2,2,508,764],blind:[514,2,508,252],stud:[519,263,242,242],
+  gilt:[775,263,242,242],hinge:[518,525,500,36]};
+export function reliefTile(kind,w,h,rise=0){
+  const divisions=rise?3:1;
+  const [u,v,du,dv]=rects[kind],geo=new THREE.PlaneGeometry(w,h,divisions,divisions),{uv,position:p}=geo.attributes;
+  for(let i=0;i<uv.count;i++){
+    const x=uv.getX(i),y=uv.getY(i);
+    if(rise&&x>0&&x<1&&y>0&&y<1)p.setZ(i,rise);
+    uv.setXY(i,(u+du*x)/1024,1-(v+dv*(1-y))/768);
+  }
+  if(rise)geo.computeVertexNormals();
   return geo;
 }

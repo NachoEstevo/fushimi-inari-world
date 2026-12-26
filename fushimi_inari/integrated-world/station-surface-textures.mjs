@@ -62,14 +62,20 @@ function surface(kind,floor,high=true){
   const macro=noise(u,v,5)-.5,medium=noise(u,v,32)-.5;
   let shade,height,rough,ao,warmth;
   if(deck){
-   // Dark fine aggregate. The narrow cuts lose their edges over worn patches.
-   const joint=Math.max(seam(u*2,.009),seam(v*2,.009))*(.76+.45*medium+.27*n);
-   const chip=high?hash(x>>1,y>>1):hash(x,y),fleck=chip>.935?.11:chip<.08?-.145:0;
+   // 1.5 m concrete pours. Keep the same grit locations in both tiers and
+   // a footprint wide enough to retain the contraction joints in Normal.
+   const du=u*2,dv=v*2,tone=hash(Math.floor(du)+13,Math.floor(dv)+7)-.5;
+   const edge=1.5*Math.min(Math.abs(du-Math.round(du)),Math.abs(dv-Math.round(dv)));
+   const chip=high?hash(x>>1,y>>1):hash(x,y),grit=chip-.5;
    const wear=THREE.MathUtils.smoothstep(macro+medium*.56,.06,.47);
-   shade=.883+macro*.097+medium*.092+n*.162+fleck-joint*.17+wear*.06;
-   height=n*.0012+medium*.0009+fleck*.0014-joint*.0018;
-   rough=.902+medium*.12+n*.11-wear*.083;ao=1-joint*.11;
-   warmth=.032+macro*.048+n*.032+wear*.025;
+   const joint=1-THREE.MathUtils.smoothstep(edge,.002,.011+grit*.004);
+   const shoulder=1-THREE.MathUtils.smoothstep(edge,.006,.047+medium*.034+grit*.018);
+   const fleck=(chip>.935?.1:chip<.08?-.116:0)*(1-.43*wear);
+   const polish=wear*(1-shoulder);
+   shade=.885+tone*.059+macro*.11+medium*.094+n*.13+fleck-joint*.23-shoulder*.051+polish*.064;
+   height=n*(.0011-.00035*polish)+medium*.001+fleck*.002-joint*.0032-shoulder*.0009;
+   rough=.898+medium*.14+n*.095-polish*.156+shoulder*.036;ao=1-joint*.17-shoulder*.055;
+   warmth=.031+tone*.021+macro*.042+n*.032+polish*.025+shoulder*.013;
   }else{
    const z=metres[0]*u,h=metres[1]*v;
    // Uneven splashback above the skirting. Do not streak the full wall.

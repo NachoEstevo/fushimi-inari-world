@@ -5,6 +5,8 @@ import {applyMetricUVs} from './keihan-context-materials.mjs';
 import {merchantDisplay,boxedStock} from './keihan-merchant-display.mjs';
 import {applyMerchantPrint,merchantPrintTexture} from './keihan-merchant-print.mjs';
 import {urasandoMerchants,videoOpenBays,merchantUpper,hommachiReturn,urasandoReturn} from './keihan-urasando-merchant.mjs';
+import {awningTrim,benchCover,shopNoren,teaParasol} from './keihan-urasando-fabric.mjs';
+import {marketGate,entryLantern} from './keihan-urasando-entrance.mjs';
 import {urasandoApron} from './keihan-urasando-apron.mjs';
 import {merchandiseBay,chayaRecess} from './keihan-urasando-display.mjs';
 
@@ -40,11 +42,24 @@ export function keihanUrasandoLayout(features,surfaces){
  return {frontages,streetHeight};
 }
 
+// Cull only buried faces before flattening the static batches. With the
+// source edge's yaw the street is local -Z. A visitor in the tea room can
+// also see the back sides of the posts and light fittings.
+function exposedBox(w,h,d,visible){
+ const g=new THREE.BoxGeometry(w,h,d);
+ const normal=g.attributes.normal;
+ const indices=g.index.array.filter(i=>visible(normal.getY(i),normal.getZ(i)));
+ g.clearGroups();
+ g.setIndex(new THREE.BufferAttribute(indices,1));
+ return g;
+}
+const wallFace=(y,z)=>y>=0&&z<=0;
+
 export function buildKeihanUrasando(root,features,surfaces,materials={},colliders=[]){
  const name='Mapped Urasando merchant corridor',old=root.getObjectByName(name);if(old)return {group:old,...old.userData};
  const layout=keihanUrasandoLayout(features,surfaces);if(!layout)return {built:false,builtIds:[],reason:'Urasando source footprints or paved grade missing'};
  const group=new THREE.Group();group.name=name;
- const colors={plaster:'#d3cbb7',timber:'#624632',dark:'#292e28',stone:'#91948b',cloth:'#ffffff',red:'#bd3e29',food:'#c9a75e',glass:'#8faaa0'},palette=Object.fromEntries(Object.entries(colors).map(([key,color])=>[key,new THREE.MeshStandardMaterial({color,roughness:key==='glass'?.42:.91,vertexColors:key==='cloth',metalness:key==='glass'?.13:0})]));
+ const colors={plaster:'#d3cbb7',timber:'#624632',dark:'#292e28',stone:'#91948b',cloth:'#ffffff',red:'#bd3e29',food:'#593729',glass:'#8faaa0'},palette=Object.fromEntries(Object.entries(colors).map(([key,color])=>[key,new THREE.MeshStandardMaterial({color,roughness:key==='glass'?.42:.91,vertexColors:key==='cloth',metalness:key==='glass'?.13:0})]));
  const library=materials?.architecturalSurfaceLibrary;
  if(library?.getMaps){
   const timber=library.getMaps('timber'),plaster=library.getMaps('plaster');
@@ -52,35 +67,52 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
   palette.plaster.bumpMap=plaster.bumpMap;palette.plaster.roughnessMap=plaster.roughnessMap;palette.plaster.bumpScale=.0007;
  }
  palette.cloth.map=merchantPrintTexture(root);
- palette.red.side=THREE.DoubleSide;
+ // Give the masonry and painted gates their own existing grain response.
+ // Their static shade gradients no longer sample the cloth weave.
+ for(const key of ['red','stone']){
+  palette[key].color.set('#ffffff');
+  palette[key].vertexColors=true;
+ }
  palette.glass.color.set('#fff1c8');palette.glass.emissive.set('#ffbf77');palette.glass.emissiveIntensity=1.3;
  const batches=new Map(),pending=[],floors=[],videoFacades=[],merchantEmitters=[],counterLights=[];
- function put(g,key,tint='#ffffff'){
+ function put(g,key,tint=colors[key]){
   const geo=g.index?g.toNonIndexed():g;if(geo!==g)g.dispose();
-  if(key==='cloth'){
-   if(!geo.attributes.color){
-    applyMerchantPrint(geo);
-    const c=new THREE.Color(tint),colors=new Float32Array(geo.attributes.position.count*3);
-    for(let i=0;i<colors.length;i+=3){colors[i]=c.r;colors[i+1]=c.g;colors[i+2]=c.b;}
-    geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
-   }
-  }else if(library?.getMaps&&(key==='timber'||key==='plaster')){
+  if(palette[key].vertexColors&&!geo.attributes.color){
+   if(key==='cloth')applyMerchantPrint(geo);
+   const c=new THREE.Color(tint),rgb=new Float32Array(geo.attributes.position.count*3);
+   for(let i=0;i<rgb.length;i+=3){rgb[i]=c.r;rgb[i+1]=c.g;rgb[i+2]=c.b;}
+   geo.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+  }
+  if(library?.getMaps&&(key==='timber'||key==='plaster')){
    applyMetricUVs(geo);const uv=geo.attributes.uv;
    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*1.5,uv.getY(i)*1.5);
-  }else geo.deleteAttribute('uv');
+  }else if(key!=='cloth')geo.deleteAttribute('uv');
   if(!batches.has(key))batches.set(key,[]);batches.get(key).push(geo);
  }
  const box=(w,h,d,x,y,z,key,yaw=0,tint)=>{if(Math.min(w,h,d)<=0)return;const g=new THREE.BoxGeometry(w,h,d);g.rotateY(yaw);g.translate(x,y,z);put(g,key,tint);};
- const beam=(a,b,r,key,radial=6)=>{const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),delta=bv.clone().sub(av),g=new THREE.CylinderGeometry(r,r,delta.length(),radial);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));g.translate(...av.add(bv).multiplyScalar(.5).toArray());put(g,key);};
+ const beam=(a,b,r,key,radial=6)=>{const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),delta=bv.clone().sub(av),g=new THREE.CylinderGeometry(r,r,delta.length(),radial,1,true);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize()));g.translate(...av.add(bv).multiplyScalar(.5).toArray());put(g,key);};
  for(const s of layout.frontages){const {points,width:w,height:h,floor,at,yaw,kind}=s,foundation=Math.min(floor-.18,...points.map(p=>p[1]-.2)),fb=(bw,bh,bd,u,y,v,key,tint)=>{const [x,z]=at(u,v);box(bw,bh,bd,x,floor+y,z,key,yaw,tint);},shaped=(g,u,y,v,key,tint)=>{const [x,z]=at(u,v);g.rotateY(yaw);g.translate(x,floor+y,z);put(g,key,tint);},block=(bw,bd,u,v,y0,y1,tag)=>{const [x,z]=at(u,v);pending.push({type:'box',args:[x,z,bw/2,bd/2,yaw,floor+y0,floor+y1,tag]});};
   // Full exact polygon massing replaces the previous neighborhood shell.
   // Only the selected street edge receives a shallow, backed display recess.
   for(let i=0;i<points.length;i++){if(i===s.edge)continue;
    const trim=urasandoReturn(s,i);if(trim)put(trim,'cloth');
-   const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx),base=Math.min(foundation,surfaces.height(a[0],a[2])-.12,surfaces.height(b[0],b[2])-.12);box(length,floor+h-base,.12,(a[0]+b[0])/2,(floor+h+base)/2,(a[2]+b[2])/2,'plaster',angle);pending.push({type:'box',args:[(a[0]+b[0])/2,(a[2]+b[2])/2,length/2,.06,angle,base,floor+h,'urasando_source_wall']});}
+   const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx),base=Math.min(foundation,surfaces.height(a[0],a[2])-.12,surfaces.height(b[0],b[2])-.12);
+   const wall=exposedBox(length,floor+h-base,.12,wallFace);
+   wall.rotateY(angle).translate((a[0]+b[0])/2,(floor+h+base)/2,(a[2]+b[2])/2);
+   put(wall,'plaster');
+   pending.push({type:'box',args:[(a[0]+b[0])/2,(a[2]+b[2])/2,length/2,.06,angle,base,floor+h,'urasando_source_wall']});}
   const shape=new THREE.Shape();points.forEach((p,i)=>i?shape.lineTo(p[0],-p[2]):shape.moveTo(p[0],-p[2]));shape.closePath();put(new THREE.ExtrudeGeometry(shape,{depth:floor-foundation,bevelEnabled:false}).rotateX(-Math.PI/2).translate(0,foundation,0),'stone');put(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,floor+h,0),'dark');
-  const recess=kind==='sando-chaya'?1.6:.85;fb(w,2.7,.12,w/2,1.35,-recess,'dark');block(w,.12,w/2,-recess,0,2.7,'urasando_display_back');fb(w,h-2.7,.14,w/2,(h+2.7)/2,-.07,kind==='entry-south'?'timber':'plaster');
-  const bays=Math.max(2,Math.round(w/2.7)),bw=w/bays;for(let i=0;i<=bays;i++){const u=i*bw,base=layout.streetHeight(...at(u,0))-floor;fb(.13,2.8-base,.20,u,(2.8+base)/2,-.10,'timber');block(.13,.20,u,-.10,base,2.8,'urasando_front_post');}
+  const tea=kind==='sando-chaya',recess=tea?1.6:.85;
+  shaped(new THREE.PlaneGeometry(w,2.7).rotateY(Math.PI),w/2,1.35,.06-recess,'dark');
+  block(w,.12,w/2,-recess,0,2.7,'urasando_display_back');
+  shaped(exposedBox(w,h-2.7,.14,wallFace),w/2,(h+2.7)/2,-.07,kind==='entry-south'?'timber':'plaster');
+  const bays=Math.max(2,Math.round(w/2.7)),bw=w/bays;
+  const postFace=(y,z)=>y===0&&(z<=0||tea),lampFace=(y,z)=>y<=0&&(z<=0||tea);
+  for(let i=0;i<=bays;i++){
+   const u=i*bw,base=layout.streetHeight(...at(u,0))-floor;
+   shaped(exposedBox(.13,2.8-base,.20,postFace),u,(2.8+base)/2,-.10,'timber');
+   block(.13,.20,u,-.10,base,2.8,'urasando_front_post');
+  }
   const merchant=urasandoMerchants[s.id],openBays=videoOpenBays[s.id]??[];
   const d=merchantDisplay(at(w/2,0),s.n,floor);
   merchantUpper(d,s,merchant,bays);
@@ -95,11 +127,12 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
   if(kind.startsWith('entry-'))put(hommachiReturn(s),'cloth');
   const canopy=new THREE.BoxGeometry(w+.14,.075,.88);
   canopy.rotateX(-.26);shaped(canopy,w/2,2.95,.22,'cloth',merchant.awning);
-  fb(w+.14,.14,.055,w/2,2.79,.64,'cloth',merchant.awning);
+  awningTrim(d,s,merchant,bays);
   fb(w+.22,.10,.40,w/2,h-.05,.1,'dark');
-  for(const u of [.16,w-.16]){
-   const a=at(u,.03),b=at(u,.57);
-   beam([a[0],floor+2.48,a[1]],[b[0],floor+2.81,b[1]],.018,'timber',4);
+  // Keep the neighbouring sushi menu visible around the tea-room corner.
+  for(const u of tea?[w]:[0,w]){
+   const a=at(u,-.029),b=at(u,.527);
+   beam([a[0],floor+2.304,a[1]],[b[0],floor+2.613,b[1]],.031,'timber',4);
   }
   videoFacades.push({id:s.id,openBays:[...openBays],slopedAwning:true,balcony:merchant.upper==='balcony'||kind==='entry-north',source:'K0UC5GkHbaU 01:16–01:26; pzqrZKD0eR8 05:11–07:52; parcel and bay fit-outs inferred'});
   const apron=urasandoApron(s,surfaces);
@@ -113,24 +146,33 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
    corner.block(0,2.78,.215,span+.15,.17,.47,'#3d443d','board','rail');
    put(corner.finish(),'cloth');
    // Keep the low fence and ice-display opening from the earlier capture.
-   for(let u=.16;u<w;u+=.28)if(!openBays.includes(Math.floor(u/bw)))fb(.065,.88,.065,u,.44,-.06,'stone');
+   for(let u=.16;u<w;u+=.28)if(!openBays.includes(Math.floor(u/bw))){
+    const h=.878+.007*Math.cos(31*u);
+    const wash=['#ac9f87','#a49782','#968c79'][Math.floor(u/.28)%3];
+    shaped(exposedBox(.065,h,.065,wallFace),u,h/2,-.06,'stone',wash);
+   }
    for(let i=0;i<bays;i++)if(!openBays.includes(i))for(const y of [.2,.67])fb(bw,.06,.055,(i+.5)*bw,y,-.08,'timber');
    block(w,.12,w/2,-.1,0,.95,'urasando_observed_low_fence');
   }
   if(kind==='sando-chaya'){
    chayaRecess(d,w);
-   for(const u of [1.22,w-1.15])fb(.84,.03,.105,u,2.582,-1.20,'glass');
+   for(const u of [1.22,w-1.15])shaped(exposedBox(.84,.03,.105,lampFace),u,2.596,-1.20,'glass');
    // A small public recess is backed; cases and bench stay inside footprint.
    floors.push({a:s.a,t:s.t,n:s.n,width:w,depth:1.4,height:Math.fround(floor),ramp:apron?.teaRamp});
-   const benchU=w*.74;fb(w*.35,.13,.66,benchU,.45,-.62,'food');fb(w*.35,.06,.62,benchU,.55,-.62,'red');for(const du of [-w*.14,w*.14])for(const v of [-.88,-.36])fb(.07,.40,.07,benchU+du,.20,v,'timber');block(w*.35,.66,benchU,-.62,0,.6,'urasando_tea_bench');
+   const benchU=w*.74;
+   fb(w*.35,.144,.65,benchU,.457,-.62,'food');
+   benchCover(d,w*.5-benchU,w*.35);
+   for(const du of [-w*.14,w*.14])for(const v of [-.88,-.36])fb(.07,.40,.07,benchU+du,.20,v,'timber');
+   block(w*.35,.66,benchU,-.62,0,.6,'urasando_tea_bench');
    fb(1.30,.65,.52,.88,.325,-.48,'timber');fb(1.32,.08,.54,.88,.70,-.48,'red');block(1.30,.56,.88,-.48,0,1.08,'urasando_tea_case');
    const umbrellaU=w*.52,[px,pz]=at(umbrellaU,-.88);
    beam([px,floor,pz],[px,floor+2.52,pz],.035,'dark');
-   const parasol=new THREE.ConeGeometry(1.141,.413,24,1,true);
-   shaped(parasol,umbrellaU,2.314,-.88,'red');
-   for(let j=0;j<24;j++){
-    const angle=j*Math.PI/12;
-    beam([px,floor+2.51,pz],[px+Math.cos(angle)*1.14,floor+2.09,pz+Math.sin(angle)*1.14],.012,'timber',4);
+   const ribs=24;
+   teaParasol(d,w*.5-umbrellaU,-.88,ribs);
+   for(let j=0;j<ribs;j++){
+    const angle=2*Math.PI*j/ribs;
+    const [x,z]=at(umbrellaU-Math.cos(angle)*1.14,-.88+Math.sin(angle)*1.14);
+    beam([px,floor+2.51,pz],[x,floor+2.09,z],.012,'timber',4);
    }
    pending.push({type:'cylinder',args:[px,pz,.04,floor,floor+2.6,'urasando_tea_parasol']});
   }else{
@@ -142,26 +184,30 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
      bay.panel(0,1.28,-.764,bw-.17,2.47,'lattice');
      bay.block(0,.54,-.47,bw-.31,1.03,.46,'#a0694d','wall');
      boxedStock(bay,0,1.11,-.42,bw-.37,7,['#eac087','#c3412f','#eee4ba']);
-     bay.noren(0,2.45,-.18,bw-.28,.53,4,'#f5dcb9');
+     bay.block(0,2.499,-.12,bw,.09,.14,'#693c2b','board','rail');
+     shopNoren(bay,0,2.45,-.18,bw-.28,.53,4,'#f5dcb9');
      if(i===3)bay.panel(0,2.23,-.13,1,.31,'yatsuhashi');
     }else merchandiseBay(bay,bw-.17,kind==='entry-north'?'entry':merchant.bays[i],i);
-    if(kind!=='shutter-row'||openBays.includes(i))fb(bw*.47,.037,.112,u,2.373,-.431,'glass');
+    if(kind!=='shutter-row'||openBays.includes(i)){
+     const high=kind==='entry-south'&&!openBays.includes(i);
+     shaped(exposedBox(bw*.47,.037,.112,lampFace),u,high?2.603:2.382,-.431,'glass');
+    }
     put(bay.finish(),'cloth');
    }
   }
   put(d.finish(),'cloth');
  }
  const torii=[];
- for(const source of URASANDO_TORII_SOURCES){const a=source.a,b=source.b,c=[(a[0]+b[0])/2,(a[1]+b[1])/2],span=Math.hypot(b[0]-a[0],b[1]-a[1]),t=[(b[0]-a[0])/span,(b[1]-a[1])/span],yaw=-Math.atan2(t[1],t[0]),y=layout.streetHeight(...c),key=source.material==='stone'?'stone':'red',h=source.height;
+ for(const source of URASANDO_TORII_SOURCES){const a=source.a,b=source.b,c=[(a[0]+b[0])/2,(a[1]+b[1])/2],span=Math.hypot(b[0]-a[0],b[1]-a[1]),t=[(b[0]-a[0])/span,(b[1]-a[1])/span],y=layout.streetHeight(...c);
   // The separate OSM node at the entry is the same gate, never a second torii.
-  for(const p of [a,b]){const py=layout.streetHeight(...p);beam([p[0],py,p[1]],[p[0],y+h-.25,p[1]],source.material==='stone'?.16:.14,key,8);box(.42,.22,.42,p[0],py+.11,p[1],'stone');if(source.material!=='stone')beam([p[0],py+.15,p[1]],[p[0],py+.70,p[1]],.155,'dark',8);pending.push({type:'cylinder',args:[p[0],p[1],.19,py,y+h,'urasando_torii_pillar']});}
-  box(span+.45,.18,.21,c[0],y+h-.85,c[1],key,yaw);box(span+1.0,.26,.30,c[0],y+h-.24,c[1],key,yaw);for(const side of [-1,1]){const u=side*(span/2+.36),x=c[0]+t[0]*u,z=c[1]+t[1]*u;box(.45,.11,.35,x,y+h-.04,z,source.material==='stone'?'stone':'dark',yaw);}
-  box(.24,.54,.18,c[0],y+h-.57,c[1],key,yaw);torii.push({...source,center:c,span,base:y});
+  marketGate({source,center:c,t,span,y,streetHeight:layout.streetHeight,box,put,pending});
+  torii.push({...source,center:c,span,base:y});
   if(source.material!=='stone')for(const side of [-1,1]){
    // Pair of permanent stone lanterns visible beyond the entry in frame09.
    // Relative spacing is estimated from that view, not an added OSM claim.
    const forward=[-t[1],t[0]],x=c[0]+forward[0]*2.8+t[0]*side*1.75,z=c[1]+forward[1]*2.8+t[1]*side*1.75,base=layout.streetHeight(x,z);
-   box(.62,.17,.62,x,base+.085,z,'stone');box(.42,.18,.42,x,base+.26,z,'stone');box(.25,.92,.25,x,base+.81,z,'stone');box(.48,.12,.48,x,base+1.31,z,'stone');box(.39,.40,.39,x,base+1.57,z,'stone');box(.22,.20,.012,x,base+1.58,z-.202,'dark');const roof=new THREE.ConeGeometry(.46,.25,4);roof.rotateY(Math.PI/4);roof.translate(x,base+1.89,z);put(roof,'stone');beam([x,base+2.0,z],[x,base+2.13,z],.07,'stone');pending.push({type:'cylinder',args:[x,z,.31,base,base+2.15,'urasando_entry_stone_lantern']});
+   put(entryLantern([x,z],forward,base),'stone');
+   pending.push({type:'cylinder',args:[x,z,.31,base,base+2.15,'urasando_entry_stone_lantern']});
   }
  }
  // Textured path meshes own paving and its joints across both Urasando routes.

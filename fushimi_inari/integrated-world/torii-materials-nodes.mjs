@@ -16,15 +16,23 @@ function nodeCopy(source){
 const gapLight=()=>normalGeometry.x.abs().mul(.62).add(.56);
 // All vertices of a single timber share the same offset. A position-based
 // rotation around the post would tilt the grain or open a seam on its back.
-const localGrain=()=>varying(float(instanceIndex).mul(vec2(.37703,.75488)).fract());
+// The old second increment was almost twice the first. After eight
+// timbers both axes landed near the same knot. Use a two-dimensional R2
+// sequence and keep replacement cohorts from starting on the same cut.
+const localGrain=(weathered=false)=>varying(float(instanceIndex).mul(vec2(.75487767,.56984029))
+  .add(weathered?vec2(.41,.59):vec2(.07,.31)).fract());
 function tunnelPaint(color,grain,lintel){
   const {blackBaseHeight,crossbarUnderside,pillarCenters}=routeSpec.senbon;
   const p=positionGeometry;
   if(lintel){
     const gap=p.x.abs().sub(pillarCenters*.5).abs();
     const joint=smoothstep(.054,.216,gap).mul(.46).add(.54);
-    const under=normalGeometry.y.min(0).mul(.3).add(1);
-    return color.mul(joint).mul(under);
+    // A narrow line of worn paint at the lower arris catches the bounce
+    // from the paving. Recess the underside as it reaches the upright.
+    const under=normalGeometry.y.min(0).mul(.23).add(1);
+    const arris=smoothstep(.001,.009,p.y.sub(crossbarUnderside).abs()).oneMinus()
+      .mul(normalGeometry.z.abs()).mul(.19);
+    return color.mul(joint).mul(under.add(arris));
   }
   const lifted=grain.sub(.39).mul(.23);
   const foot=smoothstep(blackBaseHeight,blackBaseHeight+.23,p.y.add(lifted)).mul(.34).add(.66);
@@ -51,7 +59,7 @@ function timberLight(mat,color,light,lintel=false){
   const field=timberField(light,lintel);
   const warm=field.a.mul(255/127).sub(128/127).max(0);
   const sky=field.r;
-  const open=sky.mul(.96).add(.35);
+  const open=sky.mul(.97).add(lintel?.43:.35);
   const ambient=day.mul(.95).add(gold.mul(.62)).add(.29);
   const rebound=vec3(1.07,.9,.84).mul(open).mul(ambient);
   // Keep the moving pool for visitors. A low indirect term continues
@@ -91,9 +99,13 @@ function mountainPaint(color,grain){
   const joint=smoothstep(.123,.297,dx.max(p.y.sub(2.64).abs().mul(.918))).mul(.47).add(.53);
   const socket=smoothstep(.68,.954,p.y.add(grain.sub(.52).mul(.19))).mul(.42).add(.58);
   const top=float(1).sub(smoothstep(2.86,3.235,p.y).mul(.34));
-  const under=normalGeometry.y.min(0).mul(.36).add(1);
+  const under=normalGeometry.y.min(0).mul(.33).add(1);
+  // The vertical strut seats against the top beam and the through rail.
+  const strut=smoothstep(.08,.176,p.x.abs()).oneMinus();
+  const seat=smoothstep(.135,.221,p.y.sub(2.91).abs());
+  const contact=strut.mul(seat).mul(.41).oneMinus();
   const sides=normalGeometry.x.abs().mul(.24).add(.801);
-  return color.mul(socket).mul(joint).mul(top).mul(under).mul(sides);
+  return color.mul(socket).mul(joint).mul(top).mul(under).mul(sides).mul(contact);
 }
 
 function mountainSleeve(legacy,wood){
@@ -141,9 +153,16 @@ export function toriiMaterials(legacy,{separateInk=false,smallGate=false,light=n
     const shift=positionWorld.x.mul(.217).add(positionWorld.z.mul(.319));
     // A slight slope on lengthwise grain, as on a plank cut across
     // growth rings, avoids matching knot pairs across the same beam.
-    const course=lintel?vec2(uv().x.add(uv().y.mul(.091)),uv().y.mul(.83)):uv().mul(vec2(1,1.97));
+    // The cedar fibres run along V. Use physical metres for the nuki,
+    // wedges and shimaki, including faces that have unit box UVs.
+    const p=positionGeometry;
+    const across=normalGeometry.y.abs().greaterThan(.68).select(p.z,p.y);
+    const along=p.x.add(p.z.mul(normalGeometry.x.abs()));
+    const course=lintel?varying(vec2(across.mul(1.41).add(p.x.mul(.032)),along.mul(.578))):
+      uv().mul(vec2(1,1.97));
+    const cut=localGrain(material===weathered);
     const grainUv=smallGate
-      ?course.add(localGrain())
+      ?course.add(cut)
       :uv().add(vec2(0,shift));
     const wood=smallGate?light?.wood:lintel?null:mountainWood;
     if(wood){
@@ -151,18 +170,21 @@ export function toriiMaterials(legacy,{separateInk=false,smallGate=false,light=n
       // Replace the old colour sample and keep the existing fine normal.
       material.map=wood;material.roughnessMap=null;
       material.envMapIntensity=.19;material.clearcoat=0;
-      const coordinates=smallGate?grainUv:attribute('cedarUv','vec2').add(localGrain());
+      const coordinates=smallGate?grainUv:attribute('cedarUv','vec2').add(cut);
       const cedar=texture(wood,coordinates);
       const old=material===weathered,coat=vec3(...pigment);
-      const wearGain=old ? 1.02 : lintel ? .62 : .34;
+      const wearGain=old ? 1.13 : lintel ? .61 : .31;
       const stain=cedar.b.sub(.5).mul(old?1.19:.67);
       const luminosity=cedar.r.sub(.51).mul(old?2.18:1.57).add(1).add(stain).clamp(.29,1.39);
       const flake=cedar.g.mul(wearGain).saturate();
       const exposed=mix(vec3(.089,.029,.013),vec3(.7,.357,.118),cedar.r);
       // The wider replacement gates carry denser vermilion. Leave a
       // suggestion of the fibres beneath intact paint on these surfaces.
-      const fibre=smallGate?luminosity:mix(float(1),luminosity,old ? .64 : .327);
-      const pigmentColor=mix(coat.mul(fibre),exposed,smallGate?flake:flake.mul(.71));
+      const fibre=smallGate?luminosity:mix(float(1),luminosity,old ? .76 : .38);
+      const pigmentColor=mix(coat.mul(fibre),exposed,smallGate?flake:flake.mul(.76));
+      // Thin, chalky spots scatter light more than sealed lacquer. The
+      // mask is already in the colour lookup, including its mip filtering.
+      material.roughnessNode=flake.mul(.18).add(old?.71:lintel?.65:.56);
       if(!smallGate){
         material.colorNode=vec4(mountainPaint(pigmentColor,cedar.r),1);
         return;

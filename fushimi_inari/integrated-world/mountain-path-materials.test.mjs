@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {mountainPathMaterials} from './mountain-path-materials.mjs';
+import {mountainPathMaterials,stainMountainSteps} from './mountain-path-materials.mjs';
 
 test('mountain stairs keep their single matte tile and uneven restrained joint wear',()=>{
  const previous=globalThis.document,operations=[];let canvases=0;
@@ -20,4 +20,17 @@ test('mountain stairs keep their single matte tile and uneven restrained joint w
   assert.ok(!operations.some(o=>o.w===2&&o.h===256),'no continuous dark stripe across the tread');
   tread.map.dispose();tread.dispose();retaining.dispose();source.dispose();
  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});
+
+test('world-space step stains agree on shared edges even across different tile coordinates',()=>{
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute([324,76,-34,324,76,-34,324.5,76,-33],3));
+ g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,1,.5,0],2));
+ stainMountainSteps(g);
+ const {color}=g.attributes;
+ assert.ok(color.normalized&&color.array instanceof Uint8Array);
+ assert.deepEqual(color.array.slice(0,3),color.array.slice(3,6));
+ assert.notDeepEqual(color.array.slice(0,3),color.array.slice(6));
+ assert.ok(color.array.every(v=>v>=130));
+ g.dispose();
 });

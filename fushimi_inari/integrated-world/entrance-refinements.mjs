@@ -7,7 +7,8 @@ import {receptionLevels} from './reception-levels.mjs';
 import {sculptEntranceFoxes} from './precinct-life.mjs?v=32';
 import * as THREE from 'three';
 import {staticParts} from './mountain-landmarks-geometry.mjs';
-import {basinGranite,bambooGrain} from './temizuya-textures.mjs';
+import {basinGranite,bambooGrain,bambooNodes} from './temizuya-textures.mjs';
+import {addHishaku} from './temizuya-hishaku.mjs';
 import {basinSurface,graniteTrough} from './temizuya-basin.mjs';
 import {refineTemizuyaCanopy} from './temizuya-canopy.mjs?v=69';
 
@@ -51,44 +52,51 @@ function refineBasin(g){
   for(const x of [-1.17,1.17])rack.box(.10,.035,1.43,x,.30,0,wet);
   rack.box(2.45,.035,.10,0,.30,.72,wet);
   // The pole under the cups sits lower than the one under the handles.
-  const bamboo=new THREE.MeshStandardMaterial({color:'#d7b577',map:bambooGrain(),roughness:.74});
-  const node=new THREE.MeshStandardMaterial({color:'#d7bc83',roughness:.77});
-  const binding=new THREE.MeshStandardMaterial({color:'#332b21',roughness:.95});
+  const bamboo=new THREE.MeshStandardMaterial({color:'#efcc92',map:bambooGrain(),roughness:.36});
+  const node=new THREE.MeshStandardMaterial({color:'#a47243',roughness:.49});
+  const binding=new THREE.MeshStandardMaterial({color:'#4f3b2d',roughness:.91});
+  const pole=(r,length,offset)=>{
+    const g=new THREE.CylinderGeometry(r,r,length,12),uv=g.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)+offset,.5+(uv.getY(i)-.5)*length/2.45);
+    return g;
+  };
   const hoop=(radius,w)=>new THREE.CylinderGeometry(radius,radius,w,10,1,true);
   for(const z of [-.42,-.068,.496]){
     const r=z===-.068?.028:.036,y=z===-.068?1.171:1.174;
-    rack.put(new THREE.CylinderGeometry(r,r,2.45,12).rotateZ(Math.PI/2).translate(0,y,z),bamboo,false);
+    rack.put(pole(r,2.45,z).rotateZ(Math.PI/2).translate(0,y,z),bamboo,false);
     for(const side of [-1,1]){
       rack.put(new THREE.CircleGeometry(r*.78,12).rotateY(side*Math.PI/2).translate(side*1.226,y,z),binding);
-      for(const u of [.34,.79,1.14])rack.put(hoop(r+.002,.013).rotateZ(Math.PI/2).translate(u*side,y,z),node);
+      for(const u of bambooNodes)rack.put(hoop(r+.002,.009).rotateZ(Math.PI/2).translate(u*side,y,z),node);
     }
     for(const x of [-.94,0,.94])for(const side of [-1,1]){
       // The two lashings wrap opposite diagonals of the touching cylinders.
       const loop=[];
       for(let j=0;j<10;j++){
         const upper=j<5,a=(j%5)*Math.PI/4+(upper?0:Math.PI),c=Math.cos(a);
-        const h=(upper?y:1.111)+(upper?r+.004:.036)*Math.sin(a);
+        // One cord rides over the other at the top and bottom crossings.
+        const lift=side>0?.009*Math.pow(Math.sin(a),4):0;
+        const h=(upper?y:1.111)+((upper?r+.004:.036)+lift)*Math.sin(a);
         loop.push(new THREE.Vector3(x+side*.036*c,h,z+(r+.004)*c));
       }
-      rack.put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop,true),12,.0045,4,true),binding);
+      rack.put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop,true),16,.0045,4,true),binding);
     }
   }
-  for(const x of [-.94,0,.94])rack.put(new THREE.CylinderGeometry(.032,.032,1.13,10).rotateX(Math.PI/2).translate(x,1.111,0),bamboo,false);
+  for(const x of [-.94,0,.94]){
+    rack.put(pole(.032,1.13,x*.31).rotateX(Math.PI/2).translate(x,1.111,0),bamboo,false);
+    for(const side of [-1,1]){
+      rack.put(new THREE.CircleGeometry(.024,12).rotateY(side<0?Math.PI:0).translate(x,1.111,.566*side),binding);
+      rack.put(hoop(.034,.009).rotateX(Math.PI/2).translate(x,1.111,.34*side),node);
+    }
+  }
   const guide=sign('手水 · Rinse your hands',.86,.20);guide.position.set(0,1.50,-.47);g.add(guide);
   rack.box(.89,.228,.033,0,1.50,-.489,binding);
   for(const x of [-.30,.30])rack.box(.025,.38,.025,x,1.29,-.49,bamboo);
-  rack.put(new THREE.CylinderGeometry(.037,.037,.624,12).rotateX(Math.PI/2+.109).translate(.68,1.254,-.48),bamboo,false);
+  rack.put(pole(.037,.624,.14).rotateX(Math.PI/2+.109).translate(.68,1.254,-.48),bamboo,false);
   for(const z of [-.74,-.425,-.40,-.246]){
     rack.put(hoop(.04,.016).rotateX(Math.PI/2+.109).translate(.68,1.22-(z+.17)*.109,z),z<-.5||z>-.3?node:binding);
   }
   rack.flush();
-  const metal=new THREE.MeshStandardMaterial({color:'#c1b9a3',metalness:.47,roughness:.26,side:THREE.DoubleSide});
-  for(const [i,x] of [-.58,.50].entries()){
-    const ladle=new THREE.Group();ladle.userData.ladle=true;ladle.position.set(x,1.2215,.06);ladle.rotation.y=i?-.22:.25;
-    box(.035,.025,.85,0,0,.34,i?bamboo:materialsWood(),ladle);
-    const bowl=new THREE.Mesh(new THREE.CylinderGeometry(.11,.10,.075,20,1,true),metal);bowl.position.set(0,.015,-.12);ladle.add(bowl);
-    const bottom=new THREE.Mesh(new THREE.CircleGeometry(.10,20),metal);bottom.rotation.x=-Math.PI/2;bottom.position.set(0,-.022,-.12);ladle.add(bottom);g.add(ladle);
-  }
+  addHishaku(g);
   return basin;
 }
 function materialsWood(){return new THREE.MeshStandardMaterial({color:'#615f50',roughness:.85});}

@@ -70,6 +70,18 @@ test('path fixture preserves the bevel, landing courses and colour-free curb bat
     const data=snapshot(group);
     const {scope,...counts}=data[0].userData.mountainPaths;
     data[0].userData={...data[0].userData,mountainPaths:counts};
+    // The step tint is the sole new stream. Verify it independently so
+    // the original geometry, curbs, UV and material fingerprint still holds.
+    const painted=data.filter(o=>o.attributes?.color);
+    assert.equal(painted.length,1);
+    const [{attributes,material}]=painted;
+    assert.equal(material.vertexColors,true);
+    assert.equal(attributes.color.length,114*3);
+    assert.equal(attributes.color.length,attributes.position.length);
+    assert.ok(attributes.position.every((v,i)=>i%3!==1||v>99),'only mountain steps');
+    assert.ok(new Set(attributes.color).size>20);
+    delete attributes.color;
+    material.vertexColors=false;
     const hash=createHash('sha256').update(JSON.stringify(data)).digest('hex');
     assert.equal(hash,'b1cd431f8db6063dadfcdade2bfcfafbf6b854e2970ebd563a60a4b5f7d3d488');
   }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}

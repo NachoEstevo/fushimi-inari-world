@@ -68,3 +68,41 @@ test('three final terrain weights share a vertex word after the stone shoulders 
    assert.fail('incorrect terrain channel at '+i);
  }
 });
+
+test('terrain ambient occlusion shares the fourth byte and follows tree roots, not gate posts',
+ {skip:Number(THREE.REVISION)<180},async()=>{
+ const {packTerrainWeights}=await import('./terrain-weights.mjs');
+ const geometry=new THREE.BufferGeometry(),points=[-2,-1,0,1,2,3,5,10];
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(points.flatMap(x=>[x,63,-10]),3));
+ const w=new Float32Array(points.length).fill(.5);
+ geometry.setAttribute('entranceGround',new THREE.BufferAttribute(w,1));
+ const tree={type:'cylinder',args:[0,-10,.44,63,73,'forest_tree']};
+ const gate={type:'cylinder',args:[10,-10,.5,63,66,'senbon_torii']};
+ await packTerrainWeights(geometry,w,w,()=>{},[tree,gate,tree]);
+ const t=geometry.attributes.terrainWeights;
+ assert.equal(t.array.byteLength,4*points.length);
+ assert.ok(t.getW(2)>.5&&t.getW(2)<.7);
+ assert.equal(t.getW(0),t.getW(4));
+ assert.ok(t.getW(2)>t.getW(3)&&t.getW(3)>t.getW(4)&&t.getW(4)>t.getW(5));
+ assert.equal(t.getW(6),0);assert.equal(t.getW(7),0);
+ assert.equal(t.getX(2),128/255);assert.equal(t.getZ(2),128/255);
+ geometry.dispose();
+});
+
+test('coarse terrain limits tree shade at corners shared with detailed faces',
+ {skip:Number(THREE.REVISION)<180},async()=>{
+ const {packTerrainWeights}=await import('./terrain-weights.mjs');
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute([
+  0,63,0, 1,63,0, 0,63,-1, 0,63,0, 0,64,10, 10,64,0
+ ],3));
+ const w=new Float32Array(6);
+ geometry.setAttribute('entranceGround',new THREE.BufferAttribute(w,1));
+ await packTerrainWeights(geometry,w,w,()=>{},[{type:'cylinder',args:[0,0,.53,63,73,'tree']}]);
+ const t=geometry.attributes.terrainWeights;
+ assert.equal(t.getW(0),t.getW(3));
+ assert.ok(t.getW(0)>0&&t.getW(0)<.16);
+ assert.ok(t.getW(1)>.2&&t.getW(2)>.2);
+ assert.equal(t.getW(4),0);
+ geometry.dispose();
+});

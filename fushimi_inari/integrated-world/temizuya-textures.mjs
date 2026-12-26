@@ -38,15 +38,34 @@ export function basinGranite(){
  return granite;
 }
 
+// The longer rails have the same nodes as the three-dimensional collars.
+// Map shorter pieces to a subset of the rail. The streaks run along the
+// fibres and collect around the joints, as in real_photos/01_romon_day.jpg.
+export const bambooNodes=[.34,.79,1.14];
 export function bambooGrain(){
-  const data=new Uint8Array(96*64*4);
-  for(let u=0;u<96;u++)for(let v=0;v<64;v++){
-    const i=(v*96+u)*4;
-    const tone=219+Math.sin(u*1.486)*12+Math.sin(u*3.76+v*.047)*12+Math.sin(v*.387+u*.34)*6;
-    data[i]=tone+6;data[i+1]=tone;data[i+2]=tone-2;data[i+3]=255;
+  const w=96,h=512,data=new Uint8ClampedArray(w*h*4),knots=new Float32Array(h);
+  for(let v=0;v<h;v++){
+    const x=Math.abs(2.45*((v+.5)/h-.5));
+    knots[v]=Math.min(...bambooNodes.map(n=>Math.abs(x-n)));
   }
-  const map=surfaceMap(data,96,64);
-  map.wrapS=map.wrapT=THREE.RepeatWrapping;return map;
+  let seed=651;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let u=0;u<w;u++){
+    const a=u*2*Math.PI/w;
+    const fibres=14*Math.sin(4*a)+7*Math.sin(17*a)+25*(random()-.5);
+    const split=random()<.07,centre=random(),length=.04+random()*.14;
+    for(let v=0;v<h;v++){
+      const i=(v*w+u)*4,x=Math.abs(2.45*((v+.5)/h-.5));
+      const knot=knots[v];
+      const blotch=Math.sin(5*a+x*22)*Math.sin(2*a-x*17)+.5*Math.sin(13*a+x*71);
+      const wet=Math.max(0,1-knot*8+blotch*.29);
+      const seam=split&&Math.abs(v/h-centre)<length?54:0;
+      const tone=222+fibres+12*blotch+28*(random()-.5)-seam-50*wet-43*Math.max(0,1-knot*48);
+      data[i]=tone+3;data[i+1]=tone-12*wet;data[i+2]=tone-22*wet;data[i+3]=255;
+    }
+  }
+  const map=surfaceMap(new Uint8Array(data.buffer),w,h);
+  map.wrapS=THREE.RepeatWrapping;map.anisotropy=4;return map;
 }
 
 // A tiny painted map of the open sides, timber lattice and sky. Project the

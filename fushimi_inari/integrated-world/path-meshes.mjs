@@ -16,7 +16,7 @@ import {outsideArrival} from './okusha-arrival.mjs';
 import {mountainStep,stairCoping} from './mountain-steps.mjs';
 import {terrainSkinDepth} from './terrain-triangles.mjs?v=99-release';
 import {isMountainPathSegment,mountainKerbWidth,mountainShoulder,mountainPathUV} from './mountain-path-layout.mjs';
-import {mountainPathMaterials} from './mountain-path-materials.mjs';
+import {mountainPathMaterials,stainMountainSteps} from './mountain-path-materials.mjs';
 import {partitionOkushaPathTrianglesR95} from './okusha-path-junction-r95.mjs';
 import {subtractConvex} from './entrance-area-surfaces-layout.mjs';
 
@@ -299,6 +299,7 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish,deriveNormals=fa
     // Derivatives recover the same face normal as the unindexed triangle
     // list. The renderer can share a corner across slopes and hard edges.
     if(deriveNormals){material.flatShading=true;geo.deleteAttribute('normal');}
+    if(key==='mountainTread')stainMountainSteps(geo);
     if(key==='street')finishRoadSurface(geo,material,streetFinish);
     if(fork&&(key==='senbon'||key==='senbonGravel')){
       const light=new Float32Array(uv.length);

@@ -7,7 +7,7 @@ import {CABIN_DISPLAY,keihanCabinDisplays} from './keihan-cabin-display.mjs';
 export function keihanServiceMaterial(){
  const m=new THREE.MeshStandardMaterial({color:'#eff2d9',roughness:.38,metalness:.12,emissive:'#ffffff',emissiveIntensity:.7,toneMapped:false});
  m.name='Keihan inferred service and carriage display atlas';
- m.userData={service:'Local / Yodoyabashi',provenance:'Interpretive P2 direction display, not an observed departure or scheduled service',carIdentifier:'Selected carriage position, not a surveyed fleet vehicle number'};
+ m.userData={service:'Local / Yodoyabashi',provenance:'Interpretive P2 direction display, not an observed departure or scheduled service',carIdentifier:'Position in the seven-car consist, not a surveyed fleet vehicle number'};
  if(globalThis.document?.createElement){const c=document.createElement('canvas');c.width=1024;c.height=256;const ctx=c.getContext('2d');if(ctx){
   ctx.fillStyle='#142322';ctx.fillRect(0,0,1024,256);ctx.textAlign='center';ctx.textBaseline='middle';
   // Service tile uses a 512 x 128 crop matching the long LED panel.
@@ -15,8 +15,28 @@ export function keihanServiceMaterial(){
   ctx.textAlign='center';ctx.font='bold 46px "Yu Gothic",sans-serif';ctx.fillText('\u6dc0\u5c4b\u6a4b',320,98);ctx.font='24px sans-serif';ctx.fillText('Yodoyabashi',320,147);
   ctx.fillStyle='#142322';for(let x=0;x<512;x+=4)ctx.fillRect(x,64,1,128);for(let y=64;y<192;y+=4)ctx.fillRect(0,y,512,1);
   ctx.strokeStyle='#a7b4a4';ctx.lineWidth=5;ctx.strokeRect(568,32,400,192);ctx.fillStyle='#f1f2dd';ctx.font='bold 62px sans-serif';ctx.fillText('KEIHAN',768,99);ctx.font='30px sans-serif';ctx.fillText('京阪電車',768,166);
+  // The unused gutter above the service LED carries one enamel number per
+  // car. These indicate positions within this train, not fleet numbers.
+  for(let i=0;i<7;i++){
+   ctx.fillStyle='#96a6a2';ctx.fillRect(i*64+3,3,58,58);
+   ctx.fillStyle='#132c30';ctx.fillRect(i*64+5,5,54,54);
+   ctx.fillStyle='#dfdfc9';ctx.font='bold 44px sans-serif';ctx.fillText(String(i+1),i*64+32,34);
+  }
   m.map=new THREE.CanvasTexture(c);m.map.colorSpace=THREE.SRGBColorSpace;m.map.anisotropy=4;m.emissiveMap=m.map;m.color.set('#ffffff');
  }}return m;
+}
+
+function carriagePlate(parts,m,side,x,z,carIndex){
+ const plate=new THREE.PlaneGeometry(.158,.158),uv=plate.attributes.uv;
+ for(let i=0;i<uv.count;i++)uv.setXY(i,(carIndex*64+2+60*uv.getX(i))/1024,1-(62-60*uv.getY(i))/256);
+ parts.put(plate.rotateY(side*Math.PI/2).translate(side*x,2.725,z),m,false);
+}
+
+// Pressed channel with open ends. The back is buried in the enamel.
+function beltRail(parts,metal,side,width,height,length,x,y,z){
+ const rail=new THREE.BoxGeometry(width,height,length),index=rail.index.array;
+ rail.setIndex([...index.slice(side<0?6:0,side<0?12:6),...index.slice(12,24)]);
+ parts.put(rail.translate(side*x,y,z),metal);
 }
 
 export function keihanDisplayPlane(parts,material,{x,y,z,width,height,side=0,identity=false,crop=[0,1]}){
@@ -46,6 +66,8 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
     if(selected)parts.box(.095,.038,span-.14,side*(W/2+.012),y,center+mid,p.dark);
     else carriageSide(parts,.095,.038,span-.14,side*(W/2+.012),y,center+mid,p.dark);
    }
+   const sill=new THREE.PlaneGeometry(span-.165,.031).rotateY(side*Math.PI/2);
+   carriageFinish(parts,p.seat,'bead',sill.translate(side*(W/2+.061),1.313,center+mid));
    if(selected)parts.box(.13,.035,span-.16,side*(W/2-.025),1.29,center+mid,p.metal);
    const panes=Math.max(1,Math.round((span-.16)/1.35));
    for(let k=1;k<panes;k++)carriageSide(parts,.095,1.08,.045,side*(W/2+.012),1.85,center+lo+.08+(span-.16)*k/panes,p.dark,true);
@@ -57,6 +79,17 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
   }
   for(const v of spec.train.doorOffsets){
    const x=side*(W/2-.13);
+   // The last car stays alongside the exit aisle. Its closed doors are
+   // examined from the platform, so only the outward trim is visible.
+   if(side===1&&!selected&&carIndex===spec.train.carCenters?.length-1){
+    for(const edge of [-1,1]){
+     boardingWindowTrim(parts,p.seat,W/2+.01,center+v+edge*.325,[1],2);
+     const seam=new THREE.PlaneGeometry(.033,2.39).rotateY(Math.PI/2);
+     parts.put(seam.translate(W/2+.048,1.202,center+v+edge*.65),p.dark);
+    }
+    const lip=new THREE.PlaneGeometry(1.333,.038).rotateY(Math.PI/2);
+    carriageFinish(parts,p.seat,'bead',lip.translate(W/2+.049,2.41,center+v));
+   }
    if(selected)parts.box(.32,.012,1.28,x,.012,center+v,p.yellow);
    else{
     // Beyond the boarding car only the top of this 12 mm strip is visible.
@@ -67,9 +100,9 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
   }
   // Recessed panel joints and a stainless kick rail catch light differently
   // from painted bodywork, using the existing metal material batch.
-  parts.box(.018,.045,L-.12,side*(W/2+.041),.11,center,p.metal);
+  beltRail(parts,p.metal,side,.018,.045,L-.12,W/2+.041,.11,center);
   // Each horizontal reveal catches the station probe at a different angle.
-  parts.box(.031,.026,L-.126,side*(W/2+.041),2.88,center,p.metal);
+  beltRail(parts,p.metal,side,.031,.026,L-.126,W/2+.041,2.88,center);
   if(selected){
    for(const {span,mid}of spans){
     parts.box(.014,.018,span-.075,side*(W/2+.045),1.075,center+mid,p.metal);
@@ -88,15 +121,18 @@ export function detailKeihanCar(parts,spec,p,carIndex,center){
   }
   if(p.service){
    keihanDisplayPlane(parts,p.service,{x:side*(W/2+.047),y:2.717,z:center,width:1.173,height:.27,side});
-   if(selected)keihanDisplayPlane(parts,p.service,{x:side*(W/2+.047),y:1.13,z:center+spec.train.doorOffsets[0]+.94,width:.32,height:.16,side,identity:true});
+   // Keep the maker's plate in front of the sliding-door pocket and clear
+   // of the light green stripe below it, including the boarding carriage.
+   keihanDisplayPlane(parts,p.service,{x:side*(W/2+.067),y:1.181,z:center+spec.train.doorOffsets[0]+.99,width:.334,height:.167,side,identity:true});
+   carriagePlate(parts,p.service,side,W/2+.043,center+spec.train.doorOffsets.at(-1)-.86,carIndex);
    // Door-top strips: the next-stop panels in keihan-cabin-display.mjs replace them.
    if(selected&&!p.cabinDisplay)for(const v of spec.train.doorOffsets)keihanDisplayPlane(parts,p.service,{x:side*(W/2-.108),y:2.52,z:center+v,width:.71,height:.09,side:-side});
   }
  }
- // Two compact air-conditioning housings, rather than a featureless roof slab.
+ // The roof closes the bottom of each housing, the grille closes the top.
  for(const v of [-4.5,4.5]){
-  parts.box(1.68,.22,2.85,0,3.40,center+v,p.metal);
-  const grille=new THREE.PlaneGeometry(1.48,2.57).rotateX(-Math.PI/2).translate(0,3.513,center+v);
+  carriageSide(parts,1.68,.22,2.85,0,3.40,center+v,p.metal,true);
+  const grille=new THREE.PlaneGeometry(1.68,2.85).rotateX(-Math.PI/2).translate(0,3.51,center+v);
   carriageFinish(parts,p.seat,'grille',grille);
  }
  return {seats,dividers,windows};
@@ -112,7 +148,7 @@ function doorPocket(parts,p,side,W,z,edge){
  parts.put(lower.translate(side*(W/2+.064),.54,at),p.cream);
  const lining=new THREE.PlaneGeometry(.69,2.395).rotateY(-side*Math.PI/2);
  carriageFinish(parts,p.seat,'lining',lining.translate(side*(W/2-.096),1.198,at));
- parts.box(.172,1.092,.042,side*(W/2-.015),1.85,z+edge*1.348,p.dark);
+ carriageSide(parts,.172,1.092,.042,side*(W/2-.015),1.85,z+edge*1.348,p.dark,true);
  if(edge<0){
   const art=new THREE.PlaneGeometry(.487,.221).rotateY(-side*Math.PI/2);
   carriageFinish(parts,p.seat,'water',art.translate(side*(W/2-.105),1.74,at));
@@ -121,9 +157,8 @@ function doorPocket(parts,p,side,W,z,edge){
 
 // The selected pair is seen at arm's length from both sides. Fit rounded
 // bezels over the rectangular reveals without changing the moving glass.
-export function boardingWindowTrim(parts,material,dx=0,dz=0,faces=[-1,1]){
+export function boardingWindowTrim(parts,material,dx=0,dz=0,faces=[-1,1],steps=6){
  const vertices=[],uv=[],indices=[];
- const steps=6;
  for(const face of faces){
   const first=vertices.length/3;
   for(let corner=0;corner<4;corner++)for(let k=0;k<=steps;k++){

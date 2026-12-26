@@ -1,5 +1,20 @@
-import {ClampToEdgeWrapping} from 'three';
+import {ClampToEdgeWrapping,Uint8BufferAttribute} from 'three';
 import {fineGranite} from './surface-materials.mjs';
+
+// Long wet runs break up repeated courses without a second texture. Keep
+// this continuous across triangles, UV seams, curb faces and spatial cells.
+export function stainMountainSteps(geometry){
+  const p=geometry.attributes.position,tint=new Uint8BufferAttribute(p.count*3,3,true);
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const bed=Math.sin(1.48*x+.64*z+1.75*y);
+    const damp=.5+.5*Math.cos(.81*x-1.43*z-.41*y+bed);
+    const moss=damp*damp*(.5+.5*bed);
+    const light=.96+.034*Math.sin(18.96*y)-damp*.17;
+    tint.setXYZ(i,light-.103*moss,light+.043*moss,light-.24*moss);
+  }
+  geometry.setAttribute('color',tint);
+}
 
 // Mineral chips, capillary stains and the narrow dark joint at the back of
 // each step all use the existing 512 × 256 tile and its bump sampler.
@@ -25,6 +40,16 @@ export function mountainPathMaterials(legacy){
   ]);
   let seed=4371;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  // Rain collects in narrow, interrupted streaks below the lip. Fade
+  // each toward the drier top and keep the leading edge free of dark runs.
+  for(let i=0;i<92;i++){
+    const width=1+Math.floor(random()**2*16),x=Math.floor(random()*(w-width));
+    const height=19+random()**2*51;
+    const stain=ctx.createLinearGradient(0,248-height,0,248);
+    stain.addColorStop(0,'rgba(43,37,26,0)');
+    stain.addColorStop(1,i%5?'rgba(57,54,35,.23)':'rgba(202,195,173,.19)');
+    ctx.fillStyle=stain;ctx.fillRect(x,248-height,width,height);
+  }
   // The coping is exposed to the forest floor. Keep most moss in its
   // outer groove and leave clean, lightly polished centres on the treads.
   for(let i=0;i<1250;i++){
@@ -35,6 +60,7 @@ export function mountainPathMaterials(legacy){
     ctx.fillStyle=row===2?'rgba(54,67,24,.28)':i%3?'rgba(36,33,24,.17)':'rgba(201,189,149,.18)';
     ctx.fillRect(x,y,1+Math.floor(random()*7),1+Math.floor(random()*3));
   }
+  tread.vertexColors=true;
   tread.map.wrapT=ClampToEdgeWrapping;tread.map.needsUpdate=true;
   tread.bumpMap=tread.map;tread.bumpScale=.003;tread.roughness=.97;
   return {mountainTread:tread,mountainRetaining:retaining};

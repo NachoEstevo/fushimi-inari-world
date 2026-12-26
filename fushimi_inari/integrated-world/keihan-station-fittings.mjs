@@ -1,3 +1,5 @@
+import {fareGateFaces} from './keihan-fare-gate-front.mjs';
+import {ceilingPanel,postPlate} from './keihan-station-art.mjs';
 import * as THREE from 'three';
 import {directionArt,bars,platformGallery,rampSoffit} from './keihan-platform-gallery.mjs';
 import {platformEdgePaint} from './keihan-boarding.mjs';
@@ -34,8 +36,13 @@ export function addStationFittings(parts,map,station){
   }
   g.setAttribute('color',new THREE.BufferAttribute(a,3));
  }
- function box(w,h,d,x,Y,z,tint,yaw=0,slope=0){
+ function box(w,h,d,x,Y,z,tint,yaw=0,slope=0,openEnds=false){
   const g=new THREE.BoxGeometry(w,h,d);
+  if(openEnds){
+   // The only removed faces are +/-Y, buried inside the coping and handrail.
+   const index=g.index.array;
+   g.setIndex([...index.slice(0,12),...index.slice(24)]);
+  }
   color(g,tint,true);
   if(slope){
    const p=g.attributes.position;
@@ -126,7 +133,7 @@ function platformRoof({box,beam,sleeve,panel}){
  const {width,yaw,z:center}=canopy,wall=wallX(center);
  for(let i=0;i<16;i++){
   const z=center+(i-7.5)*3.125*Math.cos(yaw);
-  panel([1180,576,126,192],width-.025,3.125,canopyX(z),3.171,z,yaw,false,true);
+  panel(ceilingPanel,width-.025,3.125,canopyX(z),3.171,z,yaw,false,true);
  }
  // Steel angles, service lines and their shadowing lips under the roof.
  for(const offset of [8.69,7.62,6.66,5.69,4.12,2.62,1.47]){
@@ -152,6 +159,15 @@ function platformRoof({box,beam,sleeve,panel}){
  for(const [i,z] of postLines.entries()){
   const x=postX(z),next=postLines[i+1];
   sleeve(x,z,0,.067,.18,steel,12);
+  if(i%2){
+   // Two straps hold the enamel signs at eye height. Keep the exposed face
+   // 8 mm outside the round post and in line with the boarding aisle.
+   for(const h of [1.27,1.92])sleeve(x,z,h-.014,h+.014,.162,steel,12);
+   for(const side of [-1,1]){
+    box(.179,.764,.04,x,1.595,z+side*.141,iron);
+    panel(postPlate,.164,.756,x,1.595,z+side*.163,side<0?Math.PI:0);
+   }
+  }
   box(.506,.135,.444,x,3.062,z,iron,yaw);
   if(!next)continue;
   const mid=(z+next)/2,length=(next-z)/Math.cos(yaw),px=postX(mid);
@@ -173,29 +189,6 @@ function platformRoof({box,beam,sleeve,panel}){
  panel(directionArt(0),3.45,3.45/6,-302.5,2.70,-175.959);
 }
 
-function fareGateFaces({box,panel},spec){
- const z=spec.gate.center[2]-.05;
- // Fronts stay within their housings. Lane width, readers, contact timing and
- // moving leaves are still controlled by the fare-gate owner.
- for(const x of [-305,-303.4,-301.8]){
-  for(const side of [-1,1]){
-   const face=z+side*.729;
-   const direction=x===-305?1:x===-301.8?-1:-side;
-   const yaw=side<0?Math.PI:0;
-   box(.301,.281,.012,x,.54,face,iron);
-   panel([1452,576,84,96],.124,.149,x+direction*.069,.553,face+side*.009,yaw,direction!==side);
-   panel([1452,672,84,96],.09,.109,x-direction*.077,.568,face+side*.009,yaw);
-   box(.093,.031,.016,x-direction*.075,.465,face+side*.002,'#f4c44b');
-   box(.338,.041,.009,x,.36,face,dark);
-   box(.3,.064,.018,x,.075,face,iron);
-   for(const offset of [-.11,.11])box(.048,.064,.018,x+offset,.075,face+side*.006,steel);
-   box(.285,.043,.019,x,.716,face,'#f5d54b');
-  }
- }
- // The narrow shoulder is a plinth beneath the outer gate only.
- box(1.81,.712,2.36,-304.72,-.366,-151.012,'#908e87');
-}
-
 function approach({box,beam,sleeve,panel,parts,passengerPrint},spec){
  const {rampHead:a,rampFoot:b}=spec.gate;
  const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),rise=b[1]-a[1];
@@ -211,7 +204,7 @@ function approach({box,beam,sleeve,panel,parts,passengerPrint},spec){
   box(.256,.052,length,x,y+.466,z,'#8b8880',yaw,rise/length);
   for(let i=0;i<18;i++){
    const [a,b,c]=point(u,(i+.5)/18,0);
-   box(.041,.521,.043,a,b+.702,c,dark,yaw);
+   box(.041,.521,.043,a,b+.702,c,dark,yaw,0,true);
    if(i===0)continue;
    const [p,q,r]=point(u,i/18,0);
    box(.245,.488,.009,p,q+.19,r,'#8c8d88',yaw);

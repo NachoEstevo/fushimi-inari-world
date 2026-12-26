@@ -26,13 +26,16 @@ function pillarLantern(parts,m,x,s){
     box(.043,.878,.043,dx,0,dz,red);
     if(dz>0)box(.05,.057,.048,dx,-.407,dz+.012,metal);
   }
-  for(const t of [-.12,-.04,.04,.12]){
-    box(.009,.774,.009,t,0,.206,dark);
-    for(const side of [-1,1])box(.009,.774,.009,.206*side,0,t,dark);
-  }
-  for(const dy of [-.20,0,.20]){
-    box(.41,.013,.01,0,dy,.205,dark);
-    for(const side of [-1,1])box(.01,.013,.41,.205*side,dy,0,dark);
+  // The inner panes are visible from the door leaves and on the return walk.
+  for(const side of [-1,1]){
+    for(const t of [-.12,-.04,.04,.12]){
+      box(.009,.774,.009,t,0,.206*side,dark);
+      box(.009,.774,.009,.206*side,0,t,dark);
+    }
+    for(const dy of [-.20,0,.20]){
+      box(.41,.013,.01,0,dy,.205*side,dark);
+      box(.01,.013,.41,.205*side,dy,0,dark);
+    }
   }
   for(const sign of [-1,1]){
     const slab=(width,height,depth,dy,dz,mat)=>{
@@ -46,7 +49,11 @@ function pillarLantern(parts,m,x,s){
   box(.08,.075,.62,0,.609,0,dark);
   box(.109,.096,.17,0,.346,-.269,red);
   box(.109,.096,.17,0,-.346,-.269,red);
-  for(const dx of [-.192,.192])parts.beam([x+dx,y-.45,z+s*.19],[x+dx,y-.52,z+s*.19],.026,metal,.012,6);
+  const pendant=[[0,-.554],[.024,-.524],[.026,-.508],[.014,-.488],[.032,-.48],[.032,-.45]];
+  for(const dx of [-.192,.192]){
+    const finial=new THREE.LatheGeometry(pendant.map(([r,h])=>new THREE.Vector2(r,h)),6);
+    parts.put(finial.translate(x+dx,y,z+s*.19),metal);
+  }
 }
 
 function standingDetails(parts,m,x){

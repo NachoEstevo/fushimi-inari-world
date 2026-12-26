@@ -4,6 +4,28 @@ import * as THREE from 'three';
 import {installKeihanFareGates} from './keihan-fare-gates.mjs';
 import {createRecordedSoundEvents} from './recorded-sound-events.mjs';
 const make=()=>installKeihanFareGates({built:true,group:new THREE.Group(),spec:{platformFloor:31,gate:{center:[-302.6,31,-151.4]}}});
+test('reader pads rest on the same plinth in either tier and use two Balanced draws',()=>{
+ const gate=make(),floor=31;
+ const base=gate.group.getObjectByName('Keihan original reader plates');
+ assert.equal(base.children.length,2);
+ for(const mode of ['balanced','high']){
+  gate.setQuality(mode);
+  const reader=mode==='balanced'?base:gate.group.getObjectByName('Keihan High gate fittings');
+  reader.updateMatrixWorld(true);
+  for(const x of [-305,-303.4,-301.8]){
+   // Look under the reader from the existing plinth centre. The top of
+   // that casting is +.9725 and its rear edge is 13 cm from centre.
+   const ray=new THREE.Raycaster(new THREE.Vector3(x,floor+.95,-151.10),new THREE.Vector3(0,1,0));
+   const under=ray.intersectObject(reader)[0];
+   assert.ok(under&&under.distance<=.0225,'no air gap under the case');
+   ray.ray.origin.y=floor+1.1;ray.ray.origin.x=x+.078;ray.ray.direction.y=-1;
+   const ring=ray.intersectObject(reader)[0];
+   assert.ok(ring?.object.material.isMeshBasicMaterial,'illuminated ring over the plinth');
+   assert.ok(ring.point.y>floor+1.035&&ring.point.y<floor+1.045);
+  }
+ }
+ gate.dispose();
+});
 test('closed lanes block both walking and ground-level guided travel, then open before crossing',()=>{
  const g=make();assert.deepEqual(g.state.open,[0,0]);
  for(const y of [31,32.7])assert.equal(g.canMove([-302.6,y,-152],[-302.6,y,-151]),false);

@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import {waterClock,waterRipples} from './water-ripples.mjs';
 import {cameraPosition,smoothstep,uniform,modelViewMatrix,positionGeometry,normalGeometry,reflect,texture,positionWorld,positionLocal,normalWorldGeometry,faceDirection,normalView,cameraViewMatrix,positionViewDirection,materialColor,materialRoughness,materialOpacity,vec2,vec3,vec4,sin,cos,exp,normalize,dot,abs,clamp,mix,pow,transformNormalToView} from 'three/tsl';
 
-const palettes={pond:{day:'#5a8171',gold:'#75846c',night:'#39555a'},lake:{day:'#4e7e87',gold:'#708b8d',night:'#314a58'},shinike:{day:'#334939',gold:'#53573a',night:'#293733'}};
+const palettes={pond:{day:'#5a8171',gold:'#75846c',night:'#39555a'},lake:{day:'#4e7e87',gold:'#708b8d',night:'#314a58'},shinike:{day:'#305051',gold:'#515940',night:'#263638'}};
 
 // Two oblique wave fields share the canal's existing mipmapped gradient.
 // The slow component modulates wind strength; short capillaries fade first
@@ -15,7 +15,7 @@ function pondRipples(xz,time,strength,shinike){
  const lod=range.mul(.041).clamp(0,3.6);
  const a=texture(pattern,p).level(lod).toVar();
  const b=texture(pattern,q).level(lod.add(.48)).toVar();
- const breeze=a.b.mul(.71).add(.64);
+ const breeze=shinike?a.b.mul(1.06).add(.32):a.b.mul(.71).add(.64);
  const far=smoothstep(29,93,range).oneMinus();
  const wind=strength.mul(breeze).mul(far).mul(shinike?1:.83);
  const slope=a.rg.sub(.5).mul(vec2(.052,.084)).add(b.gr.sub(.5).mul(vec2(-.044,.042)));
@@ -39,11 +39,14 @@ export function createWaterAppearance({kind='pond'}={}){
  material.colorNode=materialColor.mul(swell.add(water.light));
  if(shinike){
   const facing=clamp(abs(dot(normalView,positionViewDirection)),0,1);
-  const grazing=pow(facing.oneMinus(),3);
-  material.roughnessNode=materialRoughness.mul(.46).add(water.light.abs()).clamp(.052,.13);
-  material.opacityNode=mix(materialOpacity,.975,grazing);
+  // Fade the suspended colour faster at grazing incidence, so the
+  // reflected tree line remains legible across the lake.
+  const grazing=facing.oneMinus().toVar();
+  const fresnel=grazing.mul(grazing);
+  material.roughnessNode=materialRoughness.mul(.32).add(water.light.abs()).clamp(.04,.11);
+  material.opacityNode=mix(materialOpacity,.985,fresnel);
   // Energy reflected into the view no longer lights the suspended silt.
-  material.colorNode=material.colorNode.mul(grazing.mul(.85).oneMinus());
+  material.colorNode=material.colorNode.mul(fresnel.mul(.94).oneMinus());
  }
  let mode='day';
  material.userData.waterAppearance={

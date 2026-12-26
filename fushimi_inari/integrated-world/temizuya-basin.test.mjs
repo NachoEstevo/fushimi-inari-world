@@ -43,6 +43,27 @@ test('ladles rest on the rack and remain operable through both cups and the basi
  assert.equal(splashes,2);
 });
 
+test('the shared spun bowls stay open to the water and each ladle uses three meshes',()=>{
+ const {root,ladles}=fixture();
+ root.updateMatrixWorld(true);
+ const cups=ladles.map(l=>l.getObjectByName('rolled-ladle-rim'));
+ assert.equal(cups[0].geometry,cups[1].geometry);
+ assert.equal(cups[0].material,cups[1].material);
+ for(const cup of cups){
+  assert.equal(cup.parent.children.length,3);
+  const hit=(x,z)=>{
+   const from=cup.localToWorld(new THREE.Vector3(x,.1,z));
+   const ray=new THREE.Raycaster(from,new THREE.Vector3(0,-1,0));
+   const first=ray.intersectObject(cup.parent)[0];
+   assert.equal(first.object,cup);
+   return cup.worldToLocal(first.point).y;
+  };
+  assert.ok(Math.abs(hit(.01,.05)+.072)<.0001,'base of the cup');
+  assert.ok(hit(.005,.089)<-.07,'no ferrule or grip inside the cup');
+  assert.ok(hit(.001,.107)>.005,'lip above the water line');
+ }
+});
+
 test('local stream and impact stay aligned after late spatial batching',()=>{
  const {root,g,legacy,water,ladles}=fixture();
  const retained=new Set(legacy.interactables);

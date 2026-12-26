@@ -1,3 +1,4 @@
+import {paintGateFront} from './keihan-fare-gate-front.mjs';
 import {paintBoardingMarks} from './keihan-boarding.mjs';
 
 // White foxes, dark slats and vermilion frames are documented in Keihan's
@@ -33,6 +34,35 @@ export function curledFox(c,x,y,scale,sign){
  c.restore();
 }
 
+// The KH34 enamel plates occupy the end of the ceiling swatch. The narrow
+// face is set vertically so the kanji retain square proportions on a post.
+export const ceilingPanel=[1180,576,80,192],postPlate=[1262,576,44,192];
+function canopyArt(c){
+ c.save();c.translate(1180,0);
+ const steel=c.createLinearGradient(0,0,80,0);
+ for(const [p,tint]of [[0,'#697379'],[.25,'#758086'],[.59,'#5d686e'],[1,'#4b5b61']])steel.addColorStop(p,tint);
+ rect(c,steel,0,0,80,192);
+ for(let x=2;x<80;x+=8){
+  rect(c,'#354449',x,0,1,192);rect(c,'#aebabe',x+1,0,1,192);
+ }
+ for(let y=0;y<192;y+=24){
+  rect(c,'#314044',0,y,80,2);rect(c,'#8f9b9c',0,y+2,80,1);
+  rect(c,'#35434644',0,y+3,80,2);
+  for(let x=3;x<80;x+=8)rect(c,'#24343a',x,y+4,1,2);
+ }
+ c.translate(82,0);
+ rect(c,green,0,0,44,192);rect(c,'#fffcf0',3,3,38,178);
+ c.fillStyle=green;c.beginPath();c.arc(22,23,17,0,Math.PI*2);c.fill();
+ c.fillStyle='#fffdee';c.textAlign='center';c.textBaseline='middle';
+ c.font='bold 11px sans-serif';c.fillText('KH',22,16);
+ c.font='bold 19px sans-serif';c.fillText('34',22,30);
+ c.fillStyle=black;c.font='bold 29px "Hiragino Kaku Gothic ProN",sans-serif';
+ for(const [i,glyph]of [...'伏見稲荷'].entries())c.fillText(glyph,22,58+32*i,32);
+ rect(c,'#df6b31',3,175,38,6);
+ for(const x of [8,36])rect(c,'#8b8982',x,171,2,2);
+ c.restore();
+}
+
 export function paintStationArt(c){
  // Locker image runs lengthwise down the atlas's right edge.
  c.save();c.translate(1152,576);c.rotate(-Math.PI/2);
@@ -64,16 +94,9 @@ export function paintStationArt(c){
  c.fillText('伏見稲荷',408,96,421);
  rect(c,green,816,0,192,192);fox(c,843,12,1.24);
  rect(c,'#343849',1008,0,172,192);curledFox(c,1036,24,1.24,1);
- rect(c,'#596169',1180,0,356,192);
- for(let x=1180;x<1536;x+=18){rect(c,'#3a474d',x,0,6,192);rect(c,'#737d81',x+6,0,2,192);}
- for(let y=0;y<192;y+=48){rect(c,'#344148',1180,y,356,4);rect(c,'#738083',1180,y+4,356,1);}
+ canopyArt(c);
  paintBoardingMarks(c);
- // The two doorpost indicators use the narrow edge left by the roof panel.
- rect(c,'#162924',1452,0,84,96);
- c.save();c.translate(1452,0);c.fillStyle='#67ff8c';c.beginPath();c.moveTo(8,39);c.lineTo(43,39);c.lineTo(43,17);
- c.lineTo(76,48);c.lineTo(43,79);c.lineTo(43,57);c.lineTo(8,57);c.closePath();c.fill();c.restore();
- rect(c,'#205991',1452,96,84,96);
- c.fillStyle='#ffffff';c.font='bold 53px sans-serif';c.fillText('IC',1494,144);
+ paintGateFront(c);
  c.restore();
 }
 

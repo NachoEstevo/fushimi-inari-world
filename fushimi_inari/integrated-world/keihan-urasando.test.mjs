@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import {heightAt} from '../geography/geo-core.mjs';
 import {makePathSurfaces} from './path-surfaces.mjs';
 import {SpatialCollisionWorld} from './collision.mjs';
+import {buildShopStock,collectShopStock} from './shop-stock.mjs';
+import {printBounds} from './keihan-merchant-print.mjs';
 import {entranceNeighborhoodLayout} from './entrance-neighborhood-layout.mjs';
 import {buildKeihanUrasando,keihanUrasandoLayout,URASANDO_TORII_SOURCES,videoOpenBays} from './keihan-urasando.mjs';
 const features=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url))),terrain=JSON.parse(readFileSync(new URL('../geography/terrain.json',import.meta.url))),surfaces=makePathSurfaces(features,(x,z)=>heightAt(terrain,x,z));
@@ -76,5 +78,68 @@ test('both mapped Urasando routes leave paving joints to the textured path owner
    }))overlayTriangles++;
   }
   assert.equal(overlayTriangles,0,id+' must not have a second geometric joint grid above its paving');
+ }
+});
+
+test('the coping is continuous over both gates and turns upward at either tip',()=>{
+ const {root,result}=make();
+ for(const {a,b,center,span,base,height}of result.torii){
+  const dx=(b[0]-a[0])/span,dz=(b[1]-a[1])/span;
+  const top=u=>{
+   const x=center[0]+dx*u,z=center[1]+dz*u;
+   const hit=new THREE.Raycaster(new THREE.Vector3(x,base+height+.15,z),new THREE.Vector3(0,-1,0),0,.35).intersectObject(root,true)[0];
+   assert.ok(hit,'no sky gap in the cap');
+   return hit.point.y;
+  };
+  for(const side of [-1,1]){
+   let y=top(0);
+   for(let i=1;i<=12;i++){
+    const next=top((i-.04)*side*(span*.5+.61)/12);
+    assert.ok(next>=y,'smooth rise from the centre');
+    y=next;
+   }
+   assert.ok(y-top(0)>.10);
+  }
+ }
+});
+
+test('both entry lanterns have openings through the stone and a solid frame',()=>{
+ const {root,colliders,result}=make();
+ const {a,b,span}=result.torii[0],dx=(b[0]-a[0])/span,dz=(b[1]-a[1])/span;
+ const lamps=colliders.filter(c=>c.args.at(-1)==='urasando_entry_stone_lantern');
+ assert.equal(lamps.length,2);
+ for(const {args:[x,z,,base]}of lamps){
+  for(const [nx,nz]of [[dx,dz],[-dz,dx],[-dx,-dz],[dz,-dx]]){
+   const ray=new THREE.Raycaster(new THREE.Vector3(x+nx*.36,base+1.52,z+nz*.36),new THREE.Vector3(-nx,0,-nz),0,.72);
+   assert.equal(ray.intersectObject(root,true).length,0);
+   ray.ray.origin.y+=.145;
+   const hit=ray.intersectObject(root,true)[0];assert.ok(hit&&hit.distance<.23);
+   // An oblique view through the near opening must see the inner stone
+   // surface at the far corner, not just the bevel of a floating ring.
+   ray.ray.origin.set(x+nx*.36-nz*.09,base+1.57,z+nz*.36+nx*.09);
+   ray.ray.direction.set(-nx+nz*.41,0,-nz-nx*.41).normalize();
+   const inside=ray.intersectObject(root,true)[0];
+   assert.ok(inside&&inside.distance>.49&&inside.distance<.53);
+  }
+ }
+});
+
+test('the assembled street keeps all stock and the mochi signs clear of the fabric',()=>{
+ collectShopStock();
+ const {root,result}=make(),stock=buildShopStock(root);
+ assert.ok(stock.count>=168);
+ assert.equal(result.drawBatches+stock.group.children.length,10);
+ // Existing whole-corridor budget with modelled gifts and filled shelving.
+ assert.ok(result.triangles+stock.triangles<=94269);
+ const s=keihanUrasandoLayout(features,surfaces).frontages.find(s=>s.id==='way/305214369');
+ const bw=s.width/4,[u,v,r,t]=printBounds('mochiSide');
+ for(let i=0;i<2;i++){
+  const [x,z]=s.at(bw*(i+.5)-(bw-.17)*.32,1);
+  const ray=new THREE.Raycaster(new THREE.Vector3(x,0,z),new THREE.Vector3(-s.n[0],0,-s.n[1]),0,1.5);
+  for(const y of [1.32,1.73,2.09]){
+   ray.ray.origin.y=s.floor+y;
+   const hit=ray.intersectObject(root,true)[0];
+   assert.ok(hit?.uv&&hit.uv.x>u&&hit.uv.x<r&&hit.uv.y>v&&hit.uv.y<t);
+  }
  }
 });
