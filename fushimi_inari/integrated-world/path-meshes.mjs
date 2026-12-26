@@ -86,11 +86,11 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish,deriveNormals=fa
     return height==null?ground(x,z):height+terrainSkinDepth;
   }:ground;
   yield 'path ribbons and curbs';
-  const group=new THREE.Group(),buckets={stone:[],earth:[],street:[],restricted:[],edge:[],rail:[],senbon:[],senbonGravel:[],senbonDrain:[],precinct:[],omotesando:[],mountainPaving:[],mountainTread:[],mountainRiser:[],mountainRetaining:[]};
+  const group=new THREE.Group(),buckets={stone:[],earth:[],kandakaraGravel:[],street:[],restricted:[],edge:[],rail:[],senbon:[],senbonGravel:[],senbonDrain:[],precinct:[],omotesando:[],mountainPaving:[],mountainTread:[],mountainRiser:[],mountainRetaining:[]};
   const uvBuckets={mountainRiser:[],stone:[],precinct:[],senbon:[],senbonGravel:[],senbonDrain:[],omotesando:[],mountainPaving:[],mountainTread:[],mountainRetaining:[]};
   const uvByVertices=new Map(Object.entries(uvBuckets).map(([key,uv])=>[buckets[key],uv]));
   const detail={segments:0,treads:0,groundedShoulders:0,retainingFaces:0,scope:'Mountain stone paths east of x=255 m and the resolved Okumiya flight'};
-  let roadCuts=null,myobu=null;
+  let roadCuts=null,myobu=null,courtCuts;
   const quad=(out,...corners)=>{
     const uv=uvByVertices.get(out);
     for(const polygon of outsideArrival(corners))for(let i=1;i<polygon.length-1;i++)for(const p of [polygon[0],polygon[i+1],polygon[i]]){
@@ -145,6 +145,23 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish,deriveNormals=fa
       const bucket=paving(s);
       const va=s.distance/2,vb=(s.distance+len)/2,u=s.width/2;
       quad(buckets[bucket],[...point(s.a,s.ya,-s.width/2),0,va],[...point(s.b,s.yb,-s.width/2),0,vb],[...point(s.b,s.yb,s.width/2),u,vb],[...point(s.a,s.ya,s.width/2),u,va]);
+    }else if(s.id==='way/1268326288'&&s.kind==='earth'&&!s.stair){
+      // At Kandakara the diagonal spur used to cross the approach stones
+      // and float over the bank. The two mapped stone paths own the joins.
+      courtCuts??=network.segments.flatMap((q,i)=>q.id==='way/1268326291'||q.id==='way/127324643'?[pathFootprint(network.segments,i)]:[]);
+      const fill=corners=>{
+        for(const tri of clipPathRibbon(corners,courtCuts))quad(buckets.kandakaraGravel,...tri);
+      };
+      const left=s.width/2;
+      const a=point(s.a,s.ya,-left),b=point(s.b,s.yb,-left);
+      const c=point(s.b,s.yb,left),d=point(s.a,s.ya,left);
+      const foot=(p,v)=>{
+        const [x,,z]=point(p,0,v);
+        return [x,trailSoil(x,z)-terrainSkinDepth-.03,z];
+      };
+      fill([a,b,c,d]);
+      fill([foot(s.a,-left-.28),foot(s.b,-left-.28),b,a]);
+      fill([d,c,foot(s.b,left+.28),foot(s.a,left+.28)]);
     }else if(mountain){
       const corners=[point(s.a,s.ya,-s.width/2),point(s.b,s.yb,-s.width/2),point(s.b,s.yb,s.width/2),point(s.a,s.ya,s.width/2)];
       if(s.stair)mountainStep(s,corners,len,buckets,quad);
@@ -254,9 +271,11 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish,deriveNormals=fa
   }
   yield 'path materials';
   const earth=legacy.materials.gravelMat.clone();earth.color.set('#71644d');
+  const kandakaraGravel=legacy.materials.gravelMat.clone();
+  kandakaraGravel.color.set('#eedec4');
   // Fine granite without paving joints continuing vertically across risers.
   const stairFace=fineGranite();
-  const materials={omotesando:omotesandoPaving(),precinct:legacy.materials.precinctPaving,stone:legacy.materials.flagstoneMat,edge:stairFace,earth,
+  const materials={omotesando:omotesandoPaving(),precinct:legacy.materials.precinctPaving,stone:legacy.materials.flagstoneMat,edge:stairFace,earth,kandakaraGravel,
     senbon:senbonPaving(),senbonGravel:fork&&senbonGravel(),senbonDrain:fork&&senbonDrain(),
     street:new THREE.MeshStandardMaterial({color:0x636862,roughness:1}),
     restricted:new THREE.MeshStandardMaterial({color:0x766e5e,roughness:1}),

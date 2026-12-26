@@ -18,14 +18,9 @@ export function kandakaraWorship(group,materials,origin,yaw,targets,effect,eave)
   for(const z of [.9,-.32,-1.40])box(2.33*s,(eave-1)/2,z,.115,eave+1,.112,oak);
   box(s*2.271,eave-.294,1.991,.098,.076,.018,brass);
  }
- box(0,eave+.378,1.66,.414,.537,.142,ink);
- box(0,eave+.378,1.738,.352,.46,.021,brass);
- box(0,eave+.378,1.754,.31,.418,.018,0x272923);
- for(let i=0;i<8;i++){
-  const a=i*Math.PI/4;
-  const at=(u,v)=>[Math.cos(a)*u-Math.sin(a)*v,eave+.378+Math.sin(a)*u+Math.cos(a)*v,1.767];
-  face([at(.012,0),at(.088,.026),at(.131,0),at(.088,-.026)],brass);
- }
+ box(0,eave+.424,1.66,.314,.634,.142,ink);
+ box(0,eave+.424,1.738,.253,.592,.021,brass);
+ box(0,eave+.424,1.754,.217,.56,.018,0x272923);
  // Recessed paired doors, metalwork and a narrow transom.
  for(const s of [-1,1]){
   box(.335*s,.27,-1.466,.647,1.48,.07,0x713720);

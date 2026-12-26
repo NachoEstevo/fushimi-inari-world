@@ -68,16 +68,27 @@ function backdrop(owner,root,surfaces,ground,materials,features,colliders){
  const flank=summit?13.6:9.48,back=summit?-15.6:-12.4;
  place(1.293,back-2.14,summit?5.56:9.26);
  for(const s of [-1,1]){
+  const valley=zone==='ninomine'&&s>0;
   place(s*6.48,back-1.25,8.35+s*.81);
-  place(s*(flank+.75),back+2.7,9.14-s*.73);
+  // On Ninomine's downhill side the ground drops over four metres in
+  // the gap to the ridge. Move one overlapping tree down the slope.
+  // Its highest sprays stay below eye level on the public terrace.
+  if(valley)place(17,4,4.82);
+  else place(s*(flank+.75),back+2.7,9.14-s*.73);
   place(s*(flank+2.3),-5.92,8.9+s*.88);
   const roofSide=zone==='sannomine'&&s<0;
   place(s*flank,roofSide?-5.84:-2.88,4.47-s*.53);
-  place(s*flank,-6.34,3.06);
+  // Reuse four shrubs from the dense rear clusters. Keep them outside
+  // the granite and leave a clear view over the tips towards the valley.
+  if(valley)place(7.46,2.44,1.22);
+  else place(s*flank,-6.34,3.06);
   if(!roofSide)place(s*(flank+.81),.83,3.47);
-  place(s*(flank-.53),back+2.83,2.49);
+  if(valley)place(9.3,6.64,1.28);
+  else if(zone==='ninomine')place(-7.56,2.94,1.12);
+  else place(s*(flank-.53),back+2.83,2.49);
   if(!roofSide)place(s*(flank-2.07),-2.31,2.28);
-  place(s*(flank-1.31),-4.36,1.48);
+  if(valley)place(8.10,4.74,1.51);
+  else place(s*(flank-1.31),-4.36,1.48);
   if(summit){
    // Close the near edge through the side walls while keeping the
    // distant ridgelines open from the east and west walking terraces.

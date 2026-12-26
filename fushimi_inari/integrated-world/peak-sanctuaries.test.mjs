@@ -2,6 +2,8 @@ import {batchStaticScene} from './spatial-static-batches.mjs';
 import {terrainTriangles} from './terrain-triangles.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {heightAt} from '../geography/geo-core.mjs';
 import * as THREE from 'three';
 import {refinePeakSanctuaries} from './peak-sanctuaries.mjs';
 import {refineShrineRoofs} from './shrine-roofs.mjs';
@@ -190,4 +192,37 @@ test('the rear grove batches with its own stair, never a neighbouring sanctuary 
   assert.equal(f.rope.parent,f.canopy);
   assert.ok(f.rope.getObjectByName('Suzu · bound cloth and tassel'));
  }
+});
+
+test('Ninomine slope reuses the foliage budget and keeps the path, podium and view above the shrubs clear',()=>{
+ const {owner,root}=sanctuary('ninomine');
+ const dem=JSON.parse(readFileSync(new URL('../geography/terrain.json',import.meta.url)));
+ const x=1039.792,z=-15.821,y=heightAt(dem,x,z);
+ owner.position.set(x,y,z);owner.rotation.y=.7167205846141584;
+ const positions=terrainTriangles({cols:8,rows:8,xmin:1010,zmin:-50,step:10},()=>true,(u,v)=>{
+  const t=THREE.MathUtils.smoothstep(Math.hypot(x-u,z-v)/12,.7,1.3);
+  return THREE.MathUtils.lerp(y,heightAt(dem,u,v),t)-.06;
+ });
+ const surfaces={segments:[{a:[1042.07,0,-3.739],b:[1042.127,0,-4.141],width:1.8}]};
+ const materials={entryStoneMat:new THREE.MeshStandardMaterial(),vermilionMat:new THREE.MeshStandardMaterial(),
+  blackNemakiMat:new THREE.MeshStandardMaterial()};
+ const {ninomine}=refinePeakSanctuaries(root,materials,surfaces,positions,[],{});
+ const grove=root.getObjectByName('ninomine · rear woodland');
+ assert.equal(ninomine.plants,19);
+ assert.equal(grove.count,28);
+ const p=grove.geometry.attributes.position,inv=owner.matrixWorld.clone().invert();
+ const pose=new THREE.Matrix4(),q=new THREE.Vector3();
+ let tips=0,highest=-Infinity;
+ for(let i=0;i<grove.count;i++){
+  grove.getMatrixAt(i,pose);pose.premultiply(inv);
+  if(q.setFromMatrixPosition(pose).z<1.5)continue;
+  tips++;
+  for(let j=0;j<p.count;j++){
+   q.fromBufferAttribute(p,j).applyMatrix4(pose);
+   assert.ok(Math.abs(q.x)>6.25,'leaves cross the court');
+   highest=Math.max(highest,q.y);
+  }
+ }
+ assert.equal(tips,6);
+ assert.ok(highest>1&&highest<1.4,'the hillside should be visible below eye height');
 });

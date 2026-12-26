@@ -166,6 +166,31 @@ export function coursedGranite(walls){
  return {blocks,geometry:finish()};
 }
 
+// Ninomine's approach sees the full exposed front of the apron. Dress
+// its outer course down into the soil. The landing still meets the same
+// unbroken horizontal surface, including the dark bedding lines.
+function ninomineCoping(face,w,h,d){
+ const back=d-.33,bed=back+.015;
+ const strip=(a,b,k)=>{
+  const point=(x,y,z,gain)=>[x,y,z,k*gain];
+  const course=(y,z,light,Y,Z,bright,color)=>face([
+   point(a,y,z,light),point(b,y,z,light),point(b,Y,Z,bright),point(a,Y,Z,bright)
+  ],color);
+  course(-h,d,.28,h-.086,d,.49,0x929480);
+  course(h-.086,d,.65,h,d,.92,0xd5d1b8);
+  course(h,d,.86,h,bed,.78,0xe4e5d2);
+  course(h,bed,.46,h,back,.56,0x939583);
+ };
+ let left=-w;
+ for(let i=1;i<=16;i++){
+  const right=i===16?w:-w+2*w*i/16+.086*Math.sin(i*2.13);
+  const end=i===16?right:right-.016;
+  strip(left,end,.95+.10*Math.cos(i*1.73));
+  if(end<right)strip(end,right,.34);
+  left=right;
+ }
+}
+
 // Replace the flat 12.5 × 13 m and 21 × 22 m plaza blocks in place. Keep
 // the mapped granite at its original two-metre projection. More cuts under
 // the lamps and cheek walls bake the contact shadows into the courtyard.
@@ -173,6 +198,7 @@ export function weatherPeakPlaza(apron,summit){
  const {width,height,depth}=apron.geometry.parameters;
  const {face,finish}=graniteFaces();
  const w=width/2,d=depth/2,h=height/2;
+ const coping=apron.parent?.userData.zone==='ninomine';
  const lamp=summit?3.75:3.15,cheek=summit?2.76:2.16,front=summit?-1.2:-1;
  const steps=[.81,cheek-.7,cheek-.32,cheek,cheek+.34,lamp-.31,lamp,lamp+.31,lamp+.74,
   w-1.25,w-.34,w];
@@ -189,13 +215,14 @@ export function weatherPeakPlaza(apron,summit){
   const occlusion=Math.max(.67*underLamp,.48*base,.58*room,.22*foot);
   return [x,h,z,(.98+.047*Math.cos(x*2.9-z*3.6))*(1-damp)*(1-occlusion)];
  }
- for(let j=1;j<zs.length;j++)for(let i=1;i<xs.length;i++){
+ if(coping)ninomineCoping(face,w,h,d);
+ for(let j=1;j<zs.length-(coping?1:0);j++)for(let i=1;i<xs.length;i++){
   const a=xs[i-1],b=xs[i],c=zs[j-1],e=zs[j];
   const edge=i===1||i===xs.length-1||j===1||j===zs.length-1;
   face([top(a,e),top(b,e),top(b,c),top(a,c)],edge?0xe4ebd3:0xffffff);
  }
  const rim=[[-w,d],[w,d],[w,-d],[-w,-d]];
- for(let i=0;i<4;i++){
+ for(let i=coping?1:0;i<4;i++){
   const [a,b]=rim[i],[c,e]=rim[(i+1)%4];
   face([[a,-h,b,.41],[c,-h,e,.41],top(c,e),top(a,b)],0xd6d4c9);
  }

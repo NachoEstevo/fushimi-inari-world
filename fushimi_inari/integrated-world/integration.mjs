@@ -3,6 +3,7 @@ import {createArchitecturalSurfaceLibrary} from './architectural-surface-library
 import {buildPeakAccess} from './peak-access.mjs';
 import {buildDenboikeApproaches} from './denboike-approaches.mjs';
 import {buildWaysideShrines} from './wayside-shrines.mjs';
+import {buildKandakaraCourt} from './kandakara-court.mjs';
 import {buildKandakaraShrine,kandakaraStepHeight} from './kandakara-shrine.mjs';
 import {buildTakeyaKeepsakes} from './takeya-keepsakes.mjs';
 import {buildLateralWaymarkers,distanceStoneGateExclusion} from './lateral-waymarkers.mjs';
@@ -1089,6 +1090,8 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('buildKandakaraShrine');
   const kandakaraShrine=buildKandakaraShrine(root,features,surfaces,legacy.materials,legacy.interactables,callbacks.effect);
   telemetry.report('kandakaraShrine',kandakaraShrine);
+  const kandakaraCourt=buildKandakaraCourt(root,features,surfaces,legacy.materials,colliders,legacy.interactables,callbacks.effect,kandakaraShrine);
+  telemetry.report('kandakaraCourt',kandakaraCourt);
   telemetry.report('waysideShrines',buildWaysideShrines(root,features,surfaces,legacy.materials,legacy.interactables,callbacks.effect));
   await checkpoint('buildOmatsuAltar');
   const omatsuAltar=buildOmatsuAltar(root,features,surfaces,legacy.materials,colliders,{terrainPositions:renderedTerrainPositions});
@@ -1229,8 +1232,9 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   inventory.anchors=spatial.anchors.length;
   await checkpoint('registeredZenShelters');
   const zenShelters=registeredZenShelters({features,colliders,mitsurugi:mappedRoofCanopies,okusha:okushaMappedSheltersR102,yotsutsuji:yotsutsujiContextR95});
+  if(kandakaraCourt.shelter)zenShelters.push(kandakaraCourt.shelter);
   const buildingOwners = [
-    kandakaraShrine, yakurikiTrail, mitsurugiCafe, mappedRoofCanopies, azumamaroAnnexes, peakCourts, gozendaniCourts, kiyohashi, kiyotaki,
+    kandakaraShrine, kandakaraCourt, yakurikiTrail, mitsurugiCafe, mappedRoofCanopies, azumamaroAnnexes, peakCourts, gozendaniCourts, kiyohashi, kiyotaki,
     keihanUrasando, keihanStreetContext, hommachiShops, hommachiBoundary, hommachiTanka, canalNeighborhood, keihanStation, keihanFrontages,
     inariStationFrontage, inariStation, inariStationRoute, okushaMappedSheltersR102, okushaHillside,
     kumatakaRegistrationR97, restBoundaryR96, shinkosuiWellR96, mappedChojaR95,

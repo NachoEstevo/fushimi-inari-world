@@ -10,7 +10,7 @@ import {createProximityInteractions} from './proximity-interaction.mjs';
 import {batchStaticScene} from './spatial-static-batches.mjs';
 import {WALKING_EYE_HEIGHT} from './walking-motion.mjs';
 import {buildDenboikeApproaches} from './denboike-approaches.mjs';
-import {buildDenboikeWorshipCourts} from './denboike-worship-courts.mjs';
+import {buildDenboikeWorshipCourts,denboikeSites} from './denboike-worship-courts.mjs';
 import {mountainPathBed} from './mountain-path-bed.mjs';
 import {terrainTriangles} from './terrain-triangles.mjs';
 import {forestFloor} from './forest-floor.mjs';
@@ -113,6 +113,32 @@ test('only matched spurs receive paving and the decorative planting stays outsid
   assert.equal(buildDenboikeApproaches(empty,{...features,buildings:[]},surfaces,materials),null);
   assert.equal(buildDenboikeApproaches(empty,features,{...surfaces,segments:[]},materials),null);
   assert.equal(empty.children.length,0);
+});
+
+test('understory leaves gaps behind each plinth and opens towards eye height',()=>{
+  for(const site of denboikeSites(features,surfaces.height)){
+    const root=new THREE.Group(),buildings=features.buildings.filter(b=>b.id===site.building);
+    buildDenboikeApproaches(root,{...features,buildings},surfaces,materials);
+    const mesh=root.getObjectByName('Denboike · gravel margins and understory');
+    assert.ok(!mesh.material.transparent&&!mesh.material.alphaTest&&mesh.receiveShadow);
+    const back=site.kind==='daiyashiro'?-4.91:-2.72;
+    const ray=new THREE.Raycaster();ray.far=5;
+    ray.ray.direction.set(-Math.sin(site.yaw),0,-Math.cos(site.yaw));
+    // Sample two bands across the back of the altar, 64 rays each.
+    let low=0,high=0;
+    for(let i=0;i<16;i++){
+      const [x,z]=site.world((i-7.5)*.34,back);
+      for(let j=0;j<8;j++){
+        ray.ray.origin.set(x,surfaces.renderedFloor(x,z)+.19+.22*j,z);
+        const hit=ray.intersectObject(mesh,false)[0];
+        if(!hit)continue;
+        assert.ok(hit.distance>.4,'shoot intersects the plinth clearance');
+        if(j<4)low++;else high++;
+      }
+    }
+    assert.ok(low>8&&low<44,'leave openings between the shoots');
+    assert.ok(high<low&&high<16,'keep the view into the grove');
+  }
 });
 
 test('Tsukihi candles sit on the stone shelf and the lit tips clear the roof',()=>{

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {weatherPeakPlaza} from './ichinomine-granite.mjs';
 import {refineIchinomine} from './ichinomine-refinements.mjs';
 import {peakApproach} from './peak-approach.mjs';
 import {createPublicFloorQuery} from './public-walk-domain.mjs';
@@ -143,4 +144,26 @@ test('six supported treads climb onto the terrace and descend to the apron, incl
  assert.ok(steps.every(o=>!Object.hasOwn(o.userData,'publicWalkSupport')));
  assert.equal(post.parent,court);assert.equal(cap.parent,court);
  assert.equal(root.getObjectByName('Ichinomine summit elevation notice'),undefined);
+});
+
+test('Ninomine front stone joints remain flush across the landing on a single mapped mesh',()=>{
+ const material=new THREE.MeshStandardMaterial({map:new THREE.Texture()});
+ function plaza(zone){
+  const owner=new THREE.Group(),mesh=new THREE.Mesh(new THREE.BoxGeometry(12.5,.4,13),material);
+  owner.userData.zone=zone;owner.add(mesh);mesh.position.y=-.15;
+  weatherPeakPlaza(mesh,false);owner.updateMatrixWorld(true);
+  return mesh;
+ }
+ const ni=plaza('ninomine'),reference=plaza('sannomine');
+ assert.equal(ni.material.map,material.map);
+ assert.equal(ni.userData.publicWalkSupport,true);
+ assert.equal(ni.geometry.groups.length,0);
+ const extra=(ni.geometry.attributes.position.count-reference.geometry.attributes.position.count)/3;
+ assert.ok(extra>0&&extra<=200);
+ const ray=new THREE.Raycaster();
+ for(let i=0;i<=100;i++)for(const z of [6.16,6.175,6.193,6.46,6.499]){
+  ray.set(new THREE.Vector3(-6.24+i*.1248,1,z),new THREE.Vector3(0,-1,0));
+  const surface=ray.intersectObject(ni,false)[0];
+  assert.ok(surface&&Math.abs(surface.point.y-.05)<.00001,'interrupted approach surface');
+ }
 });

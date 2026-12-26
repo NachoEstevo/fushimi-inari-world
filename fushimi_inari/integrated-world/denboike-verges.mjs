@@ -61,27 +61,36 @@ function fronds(face,x,y,z,seed){
   }
 }
 
-// Low foliage between the existing cedar trunks, set behind the plinths.
-// The root section sinks into the surveyed slope. Staggered ridges keep the
-// upper outline broken rather than hiding the forest behind a solid wall.
-function understory(face,x,y,z,size,seed){
-  const ring=(i,h,r)=>{
-    const a=i*Math.PI/4+seed;
-    const radius=r*size*(.76+.19*Math.sin(a*3+seed));
-    return [x+Math.sin(a)*radius,y+size*h,z+Math.cos(a)*radius];
-  };
-  const crown=i=>ring(i,.77+.29*wave(i*1.95+seed),.58);
-  const foot=i=>ring(i,-.28,1);
-  for(let i=0;i<8;i++){
-    const j=(i+1)%8,shade=evergreen[(i+seed)%5];
-    face([foot(i),foot(j),crown(j),crown(i)],shade,.59);
-    face([crown(i),crown(j),[x,y+1.07*size,z]],shade,.86);
-    const p=crown(i);
-    for(let k=0;k<3;k++){
-      const angle=i*.78+k*2.15,l=.24*size;
-      const point=(t,w,h)=>[p[0]+l*(t*Math.cos(angle)+w*Math.sin(angle)),
-        p[1]+l*h,p[2]+l*(t*Math.sin(angle)-w*Math.cos(angle))];
-      face([point(-.5,0,-.82),point(.22,-.31,.56),point(1,0,.82),point(.41,.35,.46)],shade,1+.31*wave(i+k));
+// Sasa-like sprays. Two opaque facets meet along the midrib, with a
+// slightly rolled edge. Lower shoots sit in the shade of the upper ones.
+const blades=[0x648043,0x739342,0x4d763e,0x588052,0x869749];
+export function blade(face,[x,y,z],angle,length,pitch,seed,light){
+  const c=Math.cos(angle),s=Math.sin(angle),roll=.10*Math.sin(seed*5);
+  const tip=[x+c*length,y+pitch*length,z+s*length];
+  const tint=blades[seed%blades.length];
+  for(const side of [-1,1]){
+    const t=.40+.07*side,w=side*(.125+.058*wave(seed));
+    const edge=[x+length*(t*c-w*s),y+length*(pitch*t+.079+side*roll),z+length*(t*s+w*c)];
+    face([[x,y,z],edge,tip],tint,light*(side===1?1.13:.81));
+  }
+}
+
+// Six staggered shoots use the old solid shrub's 72 triangles. Each root
+// follows the bank independently, leaving views through to the cedar grove.
+export function understory(face,x,z,base,size,seed){
+  for(let i=0;i<6;i++){
+    const id=seed*6+i,a=seed*3.7+i*2.4,c=Math.cos(a),s=Math.sin(a);
+    const spread=.11+.26*wave(id*7.4),rx=x+spread*c,rz=z+spread*s;
+    const y=base(rx,rz)-.053,h=size*(.51+.49*wave(id*4.8));
+    const lean=.19+.32*wave(id*3.61);
+    const stem=(t,w=0)=>[rx+lean*c*t-w*s,y+t*h,rz+lean*s*t+w*c];
+    face([stem(0,-.012),stem(0,.012),stem(1,.005),stem(1,-.005)],0x5f6937,.69);
+    for(let j=0;j<5;j++){
+      const k=id*5+j,t=.34+.165*j;
+      const angle=a+(j===4?0:(j%2?1:-1)*(1.64-.23*j+.3*Math.sin(k)));
+      const length=(.28+.17*wave(k*17))*(.75+.27*h);
+      const pitch=-.42+.19*j+.17*Math.sin(k*4.1);
+      blade(face,stem(t),angle,length,pitch,k,.49+.82*t);
     }
   }
 }
@@ -99,8 +108,8 @@ export function buildDenboikeVerges(root,lanes,materials){
     }
     for(let i=0;i<10;i++){
       const offset=i%5-2,row=Math.floor(i/5);
-      const [x,z]=site.world(offset*1.48+row*.76,-(south?6.1:4)-1.46*row-.42*wave(i));
-      understory(panels.face,x,base(x,z),z,.97+.92*row+.61*wave(i*5),i);
+      const [x,z]=site.world(offset*1.36+row*.65,-(south?6.24:4.05)-1.08*row-.42*wave(i));
+      understory(panels.face,x,z,base,.67+.53*row+.47*wave(i*5),i+(south?10:0));
     }
   }
   panels.finish(root,materials,'Denboike · gravel margins and understory');

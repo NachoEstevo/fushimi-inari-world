@@ -97,3 +97,23 @@ test('path construction prepares the fixed Hommachi road cuts once for all Omote
     paths.buildPathMeshes(f.network,f.legacy,f.ground);assert.equal(scans,1);
   }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });
+
+test('Kandakara gravel meets the stone edges at both ends without crossing over the slabs',()=>{
+  const previous=globalThis.document;globalThis.document=canvasDocument();
+  try{
+    const {network,legacy}=fixture();
+    const segment=(id,x,z,u,v,kind)=>({id,a:[x,81,z],b:[u,81,v],ya:81,yb:81,width:1.3,kind,distance:0,stair:false});
+    network.segments=[
+      segment('way/1268326291',375,67,381,67,'stone'),
+      segment('way/1268326288',379,67,381,74,'earth'),
+      segment('way/127324643',378,74,385,74,'stone')
+    ];
+    const group=paths.buildPathMeshes(network,legacy,()=>80.73);
+    group.updateMatrixWorld();
+    const gravel=[];
+    group.traverse(o=>{if(o.material?.color?.getHexString()==='eedec4')gravel.push(o);});
+    const hit=(x,z)=>new THREE.Raycaster(new THREE.Vector3(x,83,z),new THREE.Vector3(0,-1,0)).intersectObjects(gravel)[0];
+    assert.ok(hit(380,70.5));
+    for(const z of [67,67.5,73.5,74])assert.ok(!hit(379+2*(z-67)/7,z));
+  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});

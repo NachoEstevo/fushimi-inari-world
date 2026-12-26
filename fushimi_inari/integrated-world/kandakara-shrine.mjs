@@ -192,7 +192,9 @@ export function buildKandakaraShrine(root,features,surfaces,materials,targets,ef
  stats.triangles+=kandakaraWorship(group,materials,at(.5,counterY+.87,tableDepth),yaw,targets,effect,eave-counterY-.87);
  stats.batches++;stats.primitives++;
  group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});
- group.userData={built:true,builtIds:[ID],source:SOURCE,sourceDate:'2019',dimensionsInferred:true,roofInferred:true,front:'west approach',frontGrade,landingY:counterY,shide:4,steps:risers,stepRise:rise,approach,landingInferred:true,counterInferred:true,extraLights:0,extraColliders:0,...stats};
+ const [px,py,pz]=at(.5,eave+.424,tableDepth-1.755);
+ const tablet={x:px,y:py,z:pz,yaw:yaw+Math.PI};
+ group.userData={tablet,built:true,builtIds:[ID],source:SOURCE,sourceDate:'2019',dimensionsInferred:true,roofInferred:true,front:'west approach',frontGrade,landingY:counterY,shide:4,steps:risers,stepRise:rise,approach,landingInferred:true,counterInferred:true,extraLights:0,extraColliders:0,...stats};
  root.add(group);return group.userData;
 }
 
