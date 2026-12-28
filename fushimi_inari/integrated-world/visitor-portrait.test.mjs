@@ -5,7 +5,7 @@ import {AnimationMixer,Group,Ray,Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {prepareVisitorTemplate} from './visitor-appearance.mjs';
 import {dressVisitor,visitorFiles,visitorAssetURL} from './visitor-wardrobe.mjs';
-import {bindFace,animateFace,bindPersonPresence,observePasserby} from './person-presence.mjs';
+import {bindFace,animateFace,bindPersonPresence,directGlance,observePasserby} from './person-presence.mjs';
 import {bindVisitorRig,resetVisitorRig,captureVisitorPose} from './visitor-rig.mjs';
 import {animateAki} from './zen-story-people-motion.mjs';
 
@@ -48,6 +48,19 @@ for(const name of visitorFiles)test(name+' lids cover the catchlights without sq
  assert.ok(face.eyes.scale.y<.005);
  const closed=sample();
  assert.ok(closed.every((v,i)=>v.covered&&v.p.distanceTo(open[i].p)<1e-5));
+ asset.dispose();
+});
+
+test('a turn carries the fringe without accumulating on top of its individual sweep',async()=>{
+ const asset=await portrait('Casual_Female'),model=asset.scene,owned=new Set();
+ dressVisitor(model,'ina',owned);
+ const rig=bindPersonPresence(bindVisitorRig(model),model),fringe=model.getObjectByName('Fringe');
+ const rest=fringe.rotation.z;
+ for(let frame=0;frame<120;frame++)directGlance(rig,.22,.02);
+ assert.ok(fringe.rotation.z>rest+.04&&fringe.rotation.z<rest+.06);
+ directGlance(rig,0,0);
+ assert.equal(fringe.rotation.z,rest);
+ for(const part of owned)part.dispose();
  asset.dispose();
 });
 

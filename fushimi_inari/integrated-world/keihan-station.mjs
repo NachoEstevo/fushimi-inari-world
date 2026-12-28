@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {drawDirectionDisplay} from './keihan-platform-gallery.mjs';
 import {drawStationFascia,drawStationTransom,drawStationShutter} from './keihan-station-art.mjs';
 import {drawPlatformExit,visitorPosterMaterial} from './keihan-station-posters.mjs';
-import {platformChairs,wallX,wallYaw,posterZ,gateHeader,mountPlatformPrints} from './keihan-station-platform.mjs';
+import {platformChairs,lockerZ,wallX,wallYaw,posterZ,gateHeader,mountPlatformPrints} from './keihan-station-platform.mjs';
 export {KEIHAN_POSTER_CONTENT} from './keihan-station-posters.mjs';
 import {keihanCab} from './keihan-cab.mjs';
 import {carriageFinish,carriageFinishMaterial} from './keihan-train-finishes.mjs';
@@ -131,8 +131,13 @@ export function buildKeihanStation(root,materials,features,surfaces,options={}){
  platformChairs(parts,p,spec.platformFloor,collider);
  // Detailed interactive cabinets are installed after static batching.
  for(const z of [-169.0,-170.25])collider(-299.65,z,.78,1.14,0,spec.platformFloor,spec.platformFloor+1.85,'keihan-platform-vending');
- for(let i=0;i<5;i++){box(.65,1.9,.58,-299.8,spec.platformFloor+.95,-196+i*.65,p.dark);for(let j=0;j<3;j++){box(.025,.59,.57,-300.14,spec.platformFloor+.33+j*.62,-196+i*.65,p.metal);box(.03,.05,.05,-300.16,spec.platformFloor+.40+j*.62,-196+i*.65+.20,p.dark);}}
- collider(-299.8,-194.7,.72,3.25,0,spec.platformFloor,spec.platformFloor+1.95,'keihan-platform-lockers');
+ // One carcass behind all fifteen doors. Their key slots and pull tags are
+ // on the close-range artwork, so no duplicate controls are buried inside.
+ box(.65,1.9,3.23,-299.8,spec.platformFloor+.95,lockerZ,p.dark);
+ for(let i=0;i<5;i++)for(let j=0;j<3;j++){
+  box(.051,.599,.635,-300.15,spec.platformFloor+.379+j*.609,lockerZ+(i-2)*.6444,p.metal);
+ }
+ collider(-299.82,lockerZ,.74,3.304,0,spec.platformFloor,spec.platformFloor+1.95,'keihan-platform-lockers');
  const posterMaterial=visitorPosterMaterial();labels.push(posterMaterial);
  mountPlatformPrints(parts,spec.platformFloor,p,posterMaterial);
  const railGroup=new THREE.Group();railGroup.position.set(spec.track.origin[0],spec.railTop,spec.track.origin[1]);railGroup.rotation.y=spec.track.yaw;group.add(railGroup);const rails=staticParts(railGroup);

@@ -1,3 +1,4 @@
+import {buildShinikeLanding} from './shinike-landing.mjs';
 import {hondenLampLocations} from './honden-gallery.mjs';
 import {createArchitecturalSurfaceLibrary} from './architectural-surface-library.mjs';
 import {buildPeakAccess} from './peak-access.mjs';
@@ -1096,6 +1097,7 @@ export async function integrate(scene,renderer,terrain,features,callbacks={}){
   await checkpoint('buildOmatsuAltar');
   const omatsuAltar=buildOmatsuAltar(root,features,surfaces,legacy.materials,colliders,{terrainPositions:renderedTerrainPositions});
   telemetry.report('omatsuAltar',omatsuAltar);
+  buildShinikeLanding(root,surfaces,legacy.materials,shinikeWater);
   buildDenboikeApproaches(root,features,surfaces,legacy.materials);
   // Batch static detail by material after placement. Interactive objects and
   // animated candle flames retain their original identity and callbacks.

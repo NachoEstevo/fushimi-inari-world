@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {senbonShaft,senbonShoe,senbonStoneAtlas} from './senbon-granite.mjs';
 import {fineGranite} from './surface-materials.mjs';
 import {senbonFork} from './senbon-fork.mjs';
 
@@ -15,7 +16,7 @@ export function alignSenbonThreshold(root,network,colliders){
   // The landing owns the new flush iron drain. The old rectangular bar
   // would float above the new incline and span both outside edges.
   grate.removeFromParent();
-  const gate=fork.center(5.38),stone=fork.center(7.91);
+  const gate=fork.center(5.38),stone=fork.center(7.8);
   group.position.fromArray(gate);group.position.y-=.09;
   group.rotation.set(0,fork.yaw+Math.PI,0);
   group.updateMatrixWorld(true);
@@ -23,24 +24,23 @@ export function alignSenbonThreshold(root,network,colliders){
   const posts=[],granite=fineGranite();
   granite.bumpMap=granite.map;granite.bumpScale=.008;
   granite.color.set(0xebe8dd);
+  const carved=senbonStoneAtlas(pillar,granite);
   for(const o of group.children)if(o!==shrub&&o!==pillar){
     o.material=granite;
-    const uv=o.geometry.attributes.uv;
-    if(o.geometry.type==='CylinderGeometry'){
-      const height=o.geometry.parameters.height;
-      for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2,uv.getY(i)*height*2);
-    }
+    o.receiveShadow=true;
   }
   for(const o of group.children){
     const p=o.geometry?.parameters;
     if(p?.radiusBottom===.54||p?.radiusBottom===.32){
       o.position.x=Math.sign(o.position.x)*2.45;
       if(p.radiusBottom===.54){
-        // Preserve the visible shoulder at the same level and bury the shoe
-        // past the low corner of the sloping one-metre terrain cell.
-        o.scale.y=2.75;o.position.y-=.28;
+        o.geometry=senbonShoe();o.position.y=0;
         const v=group.localToWorld(new THREE.Vector3(o.position.x,0,0));
         posts.push({type:'cylinder',args:[v.x,v.z,.49,v.y-.56,v.y+4.8,'senbon_stone_torii']});
+      }else if(carved){
+        const side=Math.sign(o.position.x);
+        o.geometry=senbonShaft(side);o.material=pillar.material;
+        o.rotation.y=-side*.22;
       }
     }else if(p?.width===7.2||p?.width===8.2)o.scale.x=.81;
   }
@@ -49,7 +49,7 @@ export function alignSenbonThreshold(root,network,colliders){
     colliders.push(...posts);
   }
   // A shallow stone socket hides the grade change between paving and soil.
-  const plinth=new THREE.Mesh(new THREE.BoxGeometry(.36,.52,.38),group.children[0].material);
+  const plinth=new THREE.Mesh(new THREE.BoxGeometry(.238,.52,.238),granite);
   plinth.position.copy(local(stone,-.23));plinth.rotation.y=Math.PI/4;plinth.receiveShadow=true;group.add(plinth);
   pillar.position.copy(local(stone,.535));pillar.rotation.y=Math.PI/4;
   pillar.scale.set(.76,.76,.76);
@@ -57,45 +57,15 @@ export function alignSenbonThreshold(root,network,colliders){
   crest.position.copy(local(stone,1.085));crest.receiveShadow=true;group.add(crest);
   pillar.name='Senbon bifurcation stone';
   pillar.material.bumpMap=pillar.material.map;pillar.material.bumpScale=.005;
-  const image=pillar.material.map?.image,ctx=image?.getContext('2d');
-  if(ctx?.getImageData)engrave(pillar,image,ctx);
+  pillar.receiveShadow=true;
   const note=pillar.userData.interactable;
   if(note){
     note.title='Piedra de la bifurcación · 千本鳥居';
     note.description='Los dos corredores de torii vuelven a encontrarse en Okusha. La piedra señala el camino hacia el oratorio interior.';
   }
-  shrub.position.copy(local(fork.center(8.42),1.01));
-  shrub.scale.set(.71,1.19,.83);
+  shrub.position.copy(local(fork.center(8.72),.98));
+  shrub.scale.set(.46,1.16,.91);
   colliders.push({type:'cylinder',args:[stone[0],stone[2],.19,stone[1]-.18,stone[1]+1.115,'senbon_waystone']});
   group.updateMatrixWorld(true);
   return {gate,stone,posts:posts.length,drain:'flush',shrub:true};
-}
-
-// Each approach sees its own half of the arrow, meeting at the arris. Keep
-// the historical distance text from the source, with a single mark per face.
-function engrave(pillar,image,ctx){
-  image.width=256;image.height=512;
-  ctx.fillStyle='#9c9a92';ctx.fillRect(0,0,256,512);
-  ctx.fillStyle=ctx.strokeStyle='#552b22';ctx.lineWidth=4;ctx.lineJoin='round';
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.beginPath();ctx.moveTo(46,30);ctx.lineTo(24,48);ctx.lineTo(232,48);ctx.lineTo(210,30);ctx.stroke();
-  for(const u of [64,192])for(const [index,glyph] of Array.from('奥之院へ一丁').entries()){
-    ctx.font='600 '+(index<3?55:39)+'px "Yu Mincho","Hiragino Mincho ProN",serif';
-    ctx.fillText(glyph,u,107+index*57);
-  }
-  const pixels=ctx.getImageData(0,0,image.width,image.height),d=pixels.data;
-  let seed=481;
-  for(let i=0;i<d.length;i+=4){
-    const t=i/d.length,u=(i/4%128)/128;
-    const noise=((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
-    const patina=noise*51-Math.max(0,t-.78)*145-Math.max(0,.06-Math.min(u,1-u))*90;
-    d[i]+=patina;d[i+1]+=patina;d[i+2]+=patina-4;
-  }
-  ctx.putImageData(pixels,0,0);pillar.material.map.needsUpdate=true;
-  const uv=pillar.geometry.attributes.uv;
-  for(let i=0;i<uv.count;i++){
-    const face=Math.floor(i/4);
-    if(face===1||face===4)uv.setX(i,uv.getX(i)*.5+(face===4?.5:0));
-    else uv.setXY(i,.67+uv.getX(i)*.09,.035+uv.getY(i)*.065);
-  }
 }

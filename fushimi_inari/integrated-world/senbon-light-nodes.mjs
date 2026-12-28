@@ -46,9 +46,13 @@ export function illuminateSenbon(pathGroup,light){
     // The gravel beneath a sleeve sees little sky. The rest of the shade
     // picks up reflected vermilion, strongest with the low west light.
     const sky=field.r,shade=float(1).sub(sky);
-    const red=shade.mul(day.mul(.28).add(gold.mul(.44)));
-    const base=mix(vec3(.14,.115,.135),vec3(1),sky).add(vec3(.8,.12,.025).mul(red));
-    const streak=vec3(1.39,1.23,1.025).mul(field.g).mul(day)
+    const red=shade.mul(day.mul(.35).add(gold.mul(.48)));
+    // The baked sky channel already follows individual stone courses
+    // and the half-staggered edges. Recover those variations in shade
+    // without another lookup or a separate per-fragment tile pattern.
+    const openness=sky.mul(1.28).sub(.155).saturate();
+    const base=mix(vec3(.155,.12,.13),vec3(1),openness).add(vec3(.87,.17,.04).mul(red));
+    const streak=vec3(1.78,1.58,1.28).mul(field.g).mul(day)
       .add(vec3(1.12,.43,.138).mul(field.b).mul(gold));
     const pool=vec3(.61,.285,.11).mul(spill).mul(lamps);
     mat.colorNode=vec4(materialColor.rgb.mul(base),materialColor.a);

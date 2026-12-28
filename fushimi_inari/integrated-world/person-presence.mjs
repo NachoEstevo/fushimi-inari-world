@@ -14,7 +14,8 @@ export function bindFace(model){
  const pupils=model.getObjectByName('Gaze'),jaw=model.getObjectByName('Speech');
  const {open=1,level=0,width=1,curve=1}=model.userData.portrait??{};
  const sliding=pupils?.parent?.name==='Face';
- return {eyes,brows,mouth,pupils,jaw,open,width,curve,sliding,browY:brows.position.y+level};
+ const fringe=model.getObjectByName('Fringe');
+ return {eyes,brows,mouth,pupils,jaw,open,width,curve,sliding,browY:brows.position.y+level,fringe,sweep:fringe?.rotation.z};
 }
 
 // A few syllables interrupted by a pause. Begin and end with closed lips.
@@ -32,7 +33,20 @@ export function focusEyes(face,yaw,pitch){
 }
 
 export function directGlance(rig,yaw,pitch){
- focusEyes(workspaces.get(rig)?.face,yaw,pitch);
+ const w=workspaces.get(rig),face=w?.face;
+ if(!face)return;
+ // A few millimetres of follow-through in the fringe when turning.
+ // Use the gap between the target and the head, never the last pose.
+ if(face.fringe){
+  const target=face.sweep+(reducePersonMotion()?0:clamp(yaw*.47,.052));
+  if(target!==face.fringe.rotation.z)face.fringe.rotation.z=target;
+ }
+ // Shift between the listener's eyes, with a longer hold on either side.
+ if(w.attention>.01){
+  const beat=(w.time+1.38*w.phase)%2.74;
+  yaw+=.012*w.attention*(MathUtils.smoothstep(beat,.38,.49)-2*MathUtils.smoothstep(beat,1.33,1.43)+MathUtils.smoothstep(beat,2.07,2.16));
+ }
+ focusEyes(face,yaw,pitch);
 }
 
 // Measure only the current line, before Web Audio takes ownership of its
@@ -41,30 +55,39 @@ const voices=new WeakMap();
 export function followSpeech(actor,ctx,buffer,at,duration){
  const jaw=actor.getObjectByName?.('Speech');
  if(!jaw||reducePersonMotion())return;
- const rate=buffer.sampleRate,samples=buffer.getChannelData(0);
+ const rate=buffer.sampleRate,samples=buffer.getChannelData(0),lag=Math.max(1,Math.round(rate/3000));
  const frames=new Float32Array(Math.ceil(duration*40)+1);
+ const round=new Float32Array(frames.length);
  const end=Math.min(samples.length,Math.floor((at+duration)*rate));
  for(let f=0;f<frames.length-1;f++){
   const offset=Math.floor((at+f/40)*rate),limit=Math.min(end,offset+Math.ceil(rate/40));
-  let power=0,count=0;
-  for(let i=offset;i<limit;i+=8){power+=samples[i]*samples[i];count++;}
+  let power=0,change=0,count=0;
+  for(let i=offset;i<limit;i+=8){
+   const sample=samples[i],delta=i-offset>=lag?sample-samples[i-lag]:0;
+   power+=sample*sample;change+=delta*delta;count++;
+  }
   const level=Math.min(1,Math.max(0,(Math.sqrt(power/Math.max(1,count))-.012)*5.7));
   frames[f]=Math.max(level,(frames[f-1]??0)*.58);
+  // Broad, smooth vowels round the lips. The slope relative to energy
+  // distinguishes them from brighter sounds at the same loudness.
+  const soft=1-MathUtils.smoothstep(change/(power+.0001),.24,1.22);
+  round[f]=MathUtils.lerp(round[f-1]??soft,soft,.48);
  }
  const start=ctx.currentTime;
- const read=()=>{
+ const voice={round:0,read(){
   const t=Math.max(0,ctx.currentTime-start)*40,i=Math.floor(t);
   if(i>=frames.length-1||reducePersonMotion())return 0;
-  return frames[i]+(frames[i+1]-frames[i])*(t-i);
- };
- voices.set(jaw,read);
- return ()=>{if(voices.get(jaw)===read)voices.delete(jaw);};
+  this.round=MathUtils.lerp(round[i],round[i+1],t-i);
+  return MathUtils.lerp(frames[i],frames[i+1],t-i);
+ }};
+ voices.set(jaw,voice);
+ return ()=>{if(voices.get(jaw)===voice)voices.delete(jaw);};
 }
 
 export function animateFace(face,time,seed,smile=0,reply=0){
  if(!face)return;
  const spoken=face.jaw&&voices.get(face.jaw);
- if(spoken)reply=spoken();
+ if(spoken)reply=spoken.read();
  // A slightly irregular interval keeps bystanders from blinking in unison.
  const phase=time*(1+.045*Math.sin(seed))+1.37*seed+.29*Math.sin(time*.91+seed);
  const cycle=phase%8.8;
@@ -77,8 +100,9 @@ export function animateFace(face,time,seed,smile=0,reply=0){
  face.eyes.scale.y=(1-blink)*face.open*(1-smile*.16+.048*reply);
  face.brows.position.y=face.browY+.014*smile+.006*reply;
  face.brows.rotation.z=.023*smile*Math.sin(seed+time*2.16);
- face.mouth.scale.x=face.width+.12*smile-.09*reply;
- face.mouth.scale.y=face.curve+.34*smile+.07*reply;
+ const rounded=reply?(spoken?.round??(.5+.5*Math.sin(time*11.4+seed)))*reply:0;
+ face.mouth.scale.x=face.width+.12*smile-.05*reply-.2*rounded;
+ face.mouth.scale.y=face.curve+.34*smile-.115*reply+.087*rounded;
  face.jaw?.position.set(0,-.023*reply,-.007*reply);
 }
 
@@ -214,7 +238,7 @@ export function posePersonPresence(rig,time,phase,movement,gaze,pitch=0,person,g
  rig.Head.bone.rotateX(pitch+.037*looking+(glance*.055+breath*.01)*free-(elder?.04:0));
  const w=workspaces.get(rig);
  if(!w)return;
- w.time=time;w.phase=phase;w.vendor=vendor;w.palms=0;
+ w.time=time;w.phase=phase;w.vendor=vendor;w.palms=0;w.attention=attention;
  // A brief acknowledgement on approach, without stopping the walker
  // or breaking an observation or an exchange already in progress.
  const met=person?.attention??0;

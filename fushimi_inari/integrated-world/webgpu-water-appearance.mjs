@@ -1,7 +1,7 @@
 import {basinCeiling} from './temizuya-textures.mjs';
 import * as THREE from 'three/webgpu';
 import {waterClock,waterRipples} from './water-ripples.mjs';
-import {cameraPosition,smoothstep,uniform,modelViewMatrix,positionGeometry,normalGeometry,reflect,texture,positionWorld,positionLocal,normalWorldGeometry,faceDirection,normalView,cameraViewMatrix,positionViewDirection,materialColor,materialRoughness,materialOpacity,vec2,vec3,vec4,sin,cos,exp,normalize,dot,abs,clamp,mix,pow,transformNormalToView} from 'three/tsl';
+import {Fn,If,cameraPosition,smoothstep,uniform,modelViewMatrix,positionGeometry,normalGeometry,reflect,texture,positionWorld,positionLocal,normalWorldGeometry,faceDirection,normalView,cameraViewMatrix,positionViewDirection,materialColor,materialRoughness,materialOpacity,vec2,vec3,vec4,sin,cos,exp,normalize,dot,abs,clamp,mix,pow,transformNormalToView} from 'three/tsl';
 
 const palettes={pond:{day:'#5a8171',gold:'#75846c',night:'#39555a'},lake:{day:'#4e7e87',gold:'#708b8d',night:'#314a58'},shinike:{day:'#305051',gold:'#515940',night:'#263638'}};
 
@@ -19,7 +19,39 @@ function pondRipples(xz,time,strength,shinike){
  const far=smoothstep(29,93,range).oneMinus();
  const wind=strength.mul(breeze).mul(far).mul(shinike?1:.83);
  const slope=a.rg.sub(.5).mul(vec2(.052,.084)).add(b.gr.sub(.5).mul(vec2(-.044,.042)));
- return {slope:slope.mul(wind),light:b.b.sub(.5).mul(.058).mul(wind)};
+ return {range,slope:slope.mul(wind),light:b.b.sub(.5).mul(.058).mul(wind)};
+}
+
+// A short packet of capillary waves in the reflected surface. Idle frames
+// skip the radial calculation. The same graph handles the WebGL fallback.
+function shinikeEcho(xz,pulse,rain,time,range){
+ return Fn(()=>{
+  const wave=vec3(0).toVar();
+  If(pulse.z.greaterThan(0),()=>{
+   const delta=xz.sub(pulse.xy),distance=delta.length().max(.001);
+   const front=distance.sub(pulse.z.mul(1.68));
+   const envelope=smoothstep(0,.32,pulse.z).mul(smoothstep(1.03,2.42,pulse.z).oneMinus())
+    .mul(smoothstep(.05,.74,front.add(.26).abs()).oneMinus()).mul(smoothstep(0,.18,distance));
+   const crest=cos(front.mul(19.2)).mul(envelope);
+   wave.assign(vec3(delta.div(distance).mul(crest.mul(.117)),crest.max(0).mul(.16)));
+  });
+  // Droplets scatter the reflection itself. Each expanding ring dies out
+  // before its cell edge, even at the maximum random offset. No noise map.
+  If(rain.greaterThan(.001).and(range.lessThan(23)),()=>{
+   const p=xz.mul(1.46),cell=p.floor();
+   const phase=sin(dot(cell,vec2(13.31,31.17))).mul(197.73).fract();
+   const offset=vec2(phase,phase.mul(16.77).fract()).sub(.5).mul(.39);
+   const d=p.fract().sub(.5).sub(offset),radius=d.length().max(.003);
+   const t=time.mul(phase.mul(.35).add(.96)).add(phase.mul(13)).fract();
+   const front=radius.sub(t.mul(.27));
+   const ring=smoothstep(0,.077,front.abs()).oneMinus().mul(smoothstep(0,.13,t))
+    .mul(smoothstep(.28,.84,t).oneMinus()).mul(cos(front.mul(93)));
+   const near=smoothstep(9,23,range).oneMinus();
+   const drop=ring.mul(rain).mul(near);
+   wave.addAssign(vec3(d.div(radius).mul(drop.mul(.057)),drop.max(0).mul(.24)));
+  });
+  return wave;
+ })();
 }
 
 // Only the normal changes. Even tilted lakes retain the authored surface.
@@ -32,6 +64,13 @@ export function createWaterAppearance({kind='pond'}={}){
  const time=uniform(0),strength=uniform(1);
  const xz=positionWorld.xz;
  const water=pondRipples(xz,time,strength,shinike);
+ const echo=shinike?uniform(new THREE.Vector3(0,0,-1)):null;
+ const drizzle=shinike?uniform(0):null;
+ if(echo){
+  const wave=shinikeEcho(xz,echo,drizzle,time,water.range);
+  water.slope=water.slope.add(wave.xy);
+  water.light=water.light.add(wave.z);
+ }
  const swell=sin(dot(xz,vec2(.17,.11))).mul(.035).add(.97);
  const worldSlope=vec3(water.slope.x,0,water.slope.y);
  const tangentSlope=worldSlope.sub(normalWorldGeometry.mul(dot(worldSlope,normalWorldGeometry)));
@@ -50,7 +89,7 @@ export function createWaterAppearance({kind='pond'}={}){
  }
  let mode='day';
  material.userData.waterAppearance={
-  kind,uniforms:{uWaTime:time,uWaStrength:strength},get mode(){return mode;},
+  kind,echo,drizzle,uniforms:{uWaTime:time,uWaStrength:strength},get mode(){return mode;},
   update:waterClock(time),
   setMode(value){
    if(!palettes[kind][value])throw new RangeError('Water mode must be day, gold or night');

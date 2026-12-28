@@ -92,19 +92,28 @@ export function installCityPanorama(scene,features,ground,excludes,{yieldWork,no
       const buildingTriangles=wallEdges*2+roofFaces.length;
       if(!roofFaces.length||budgetTriangles+buildingTriangles>CITY_PANORAMA_MAX_TRIANGLES)continue;
       budgetTriangles+=buildingTriangles;
-      const shade=.78+((stagedCount*37)%23)/100;
+      // Keep the near mapped band distinct from the hazier blocks on the
+      // cylinder. A few pale concrete caps break up the rows of dark tile.
+      // Everything is baked into the original vertex buffer at preparation.
+      const tone=((stagedCount*37)%23)/22;
+      const shade=.45+.46*tone;
+      const tile=stagedCount%7===1?.57:.14+.18*tone;
       for(let i=0;i<ring.length;i++){
         const a=ring[i],c=ring[(i+1)%ring.length],len=Math.hypot(c[0]-a[0],c[2]-a[2]);
         if(len<.5)continue;
         const q=[[a[0],base,a[2]],[c[0],base,c[2]],[c[0],roof,c[2]],[a[0],roof,a[2]]];
         const st=[[0,0],[len/3,0],[len/3,(roof-base)/3],[0,(roof-base)/3]];
-        for(const j of [0,1,2,0,2,3]){vertices.push(...q[j]);uv.push(...st[j]);colors.push(shade,shade*.98,shade*.94);}
+        const face=shade*(.57+.43*Math.abs((c[2]-a[2])/len));
+        for(const j of [0,1,2,0,2,3]){
+          const light=j<2?face*.61:face;
+          vertices.push(...q[j]);uv.push(...st[j]);colors.push(light*.92,light*.96,light);
+        }
       }
       // Close the exact source footprint at the already-authored roof datum.
       // A constant facade-background texel avoids painting windows on roofs.
       for(const face of roofFaces)for(const index of face){
         const p=ring[index];vertices.push(p[0],roof,p[2]);uv.push(1/128,1/128);
-        colors.push(shade*.70,shade*.69,shade*.66);
+        colors.push(tile*.76,tile*.91,tile*1.06);
       }
       stagedCount++;
     }

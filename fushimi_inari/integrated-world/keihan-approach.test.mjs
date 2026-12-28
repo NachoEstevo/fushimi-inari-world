@@ -67,6 +67,50 @@ test('bridge floor sampler matches downward rays and rail colliders block canal-
  for(const v of [-3,6.25]){const [x,z]=b.local(b.length*.43,v),y=b.height(x,z),solved=world.resolvePlayer(x,y+1.7,z);assert.ok(Math.hypot(solved.x-x,solved.z-z)>.28);}
 });
 
+test('both gutters drain at grade and the rail lacquer stays in a single vertex-colour draw',()=>{
+ const {result:r}=make(),b=keihanApproachLayout(features,surfaces).bridge;
+ const rail=r.group.getObjectByName('Keihan approach vermilion');
+ const {color,position}=rail.geometry.attributes;
+ assert.ok(rail.material.vertexColors&&color.normalized&&color.count===position.count);
+ let high=0,low=1,bronze=0;
+ for(let i=0;i<color.count;i++){
+  high=Math.max(high,color.getX(i));low=Math.min(low,color.getX(i));
+  if(color.getY(i)>.2){
+   const [u]=b.relative(position.getX(i),position.getZ(i));
+   const offset=Math.min(Math.abs(u),Math.abs(u-b.length));
+   assert.ok(Math.abs(offset-.1505)<.002,'bronze must not bleed down the long handrail');
+   bronze++;
+  }
+ }
+ assert.equal(bronze,4*12*3,'four bronze collars');
+ assert.ok(high-low>.28);
+ const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.08);
+ for(const v of [-2.723,5.974])for(const u of [b.length/9+.54,b.length*8/9-.56]){
+  for(const [offset,part] of [[0,'dark'],[.04,'metal']]){
+   const [x,z]=b.local(u+offset,v),floor=r.surfaceHeight(x,z);
+   assert.ok(Number.isFinite(floor));
+   ray.ray.origin.set(x,floor+.06,z);
+   const hit=ray.intersectObject(r.group,true)[0];
+   assert.equal(hit.object.name,'Keihan approach '+part);
+   assert.ok(hit.point.y>floor&&hit.point.y-floor<.012);
+  }
+ }
+});
+
+test('the rising verge keeps the bridge aggregate and stops square at the JR asphalt',()=>{
+ const {result:r}=make(),b=keihanApproachLayout(features,surfaces).bridge;
+ r.clipTerrain([-265,45,-520,-185,45,-520,-185,45,330,-265,45,-520,-185,45,330,-265,45,330]);
+ for(const [du,v,finish] of [[.4,3.18,'concrete'],[2.09,3.18,'concrete'],[2.18,3.18,'street'],[2.4,2.84,'street']]){
+  const [x,z]=b.local(b.length+du,v),y=r.surfaceHeight(x,z);
+  const hit=new THREE.Raycaster(new THREE.Vector3(x,y+.05,z),new THREE.Vector3(0,-1,0),0,.1).intersectObject(r.group,true)[0];
+  assert.equal(hit.object.name,'Keihan approach '+finish);
+  if(finish==='concrete'){
+   const {color}=hit.object.geometry.attributes;
+   for(const i of [hit.face.a,hit.face.b,hit.face.c])assert.ok(color.getX(i)>color.getY(i)*1.4);
+  }
+ }
+});
+
 test('offset pedestrian bridge has its full mapped span and joins on both ends',()=>{
  const {root,result:r,world}=make(),points=[...features.paths.find(p=>p.id==='way/777222941').points].reverse().concat([...features.paths.find(p=>p.id==='way/626177639').points].reverse(),[[-207.745,0,-85.761]]);
  for(let j=1;j<points.length;j++){const a=points[j-1],b=points[j],length=Math.hypot(b[0]-a[0],b[2]-a[2]),n=Math.ceil(length/.1),nx=-(b[2]-a[2])/length,nz=(b[0]-a[0])/length;for(const offset of [-.25,0,.25])for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n+nx*offset,z=a[2]+(b[2]-a[2])*i/n+nz*offset,y=r.surfaceHeight(x,z)??surfaces.sample(x,z)?.height;assert.ok(Number.isFinite(y),'pedestrian bridge gap '+[x,z]);const solved=world.resolvePlayer(x,y+1.7,z);assert.ok(Math.hypot(solved.x-x,solved.z-z)<1e-7);if(r.surfaceHeight(x,z)!==null){const hit=new THREE.Raycaster(new THREE.Vector3(x,y+.05,z),new THREE.Vector3(0,-1,0),0,.1).intersectObject(root,true)[0];assert.ok(hit,'sampler beyond actual top '+[x,y,z]);assert.ok(Math.abs(hit.point.y-y)<.015);}}}

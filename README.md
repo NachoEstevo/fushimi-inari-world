@@ -31,7 +31,14 @@ Beyond **Rōmon**, the path splits into two tunnels of gates at Senbon Torii. Fo
 
 <p align="center">
   <img src="docs/images/stone-foxes.webp" width="49%" alt="A pair of stone foxes guarding the forest entrance to Senbon Torii">
-  <img src="docs/images/shin-ike.webp" width="49%" alt="Trees reflected in Shin-ike pond below the mountain trail">
+  <img src="docs/images/senbon-fork.webp" width="49%" alt="Two tunnels of gates framed by inscribed granite pillars at Senbon Torii">
+</p>
+
+At **Shin-ike**, take the short stone path to the water and choose **Clap across the pond**. Listen for the echo and look down for the carp. On a clear spring night, watch for fireflies along the reeds.
+
+<p align="center">
+  <img src="docs/images/shin-ike.webp" width="49%" alt="Stepping stones leading to the edge of Shin-ike pond">
+  <img src="docs/images/shin-ike-carp.webp" width="49%" alt="Three carp diving beneath ripples on the surface of Shin-ike">
 </p>
 
 Face west at **Yotsutsuji** to see the sun drop behind Kyoto. Press **T** to stay for nightfall, then follow the lanterns back down.
@@ -41,11 +48,11 @@ Face west at **Yotsutsuji** to see the sun drop behind Kyoto. Press **T** to sta
   <img src="docs/images/romon-night.webp" width="49%" alt="The illuminated Rōmon gate at the foot of the mountain after dark">
 </p>
 
-*Captured in the viewer on 18 December 2026. To get this look, open **Menu → Scene**, set **Visual style** to **Anime** and choose **High quality**.*
+*Captured in the viewer in December 2026. To get this look, open **Menu → Scene**, set **Visual style** to **Anime** and choose **High quality**.*
 
 ## How to explore
 
-Select **Enter** to start the arrival with sound. Open **Routes** to choose a walk or plan your own. **Normal** is the default graphics setting. You can switch quality, visual style, season and time of day mid-walk.
+Select **Enter** to start the arrival with sound. Open **Routes** to choose a walk or plan your own. **Normal** is the default graphics setting. You can switch quality, visual style, season, weather and time of day mid-walk from **Menu → Scene**.
 
 | Control | Action |
 | --- | --- |

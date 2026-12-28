@@ -6,6 +6,7 @@ import {installZenJourneyUI,zenPostcardLines} from './zen-journey-ui.mjs';
 function node(tag='div'){
  const listeners=new Map(),classes=new Set();
  const value={tag,children:[],dataset:{},hidden:false,open:false,attributes:{},textContent:'',
+  dispatchEvent(event){this['on'+event.type]?.(event);this.dispatch(event.type,event);},
   classList:{contains:name=>classes.has(name),add:name=>classes.add(name),toggle(name,on){if(on)classes.add(name);else classes.delete(name);}},
   setAttribute(name,text){this.attributes[name]=text;},append(...items){for(const item of items){item.parent?.children.splice(item.parent.children.indexOf(item),1);item.parent=this;this.children.push(item);}},
   replaceChildren(...items){for(const child of this.children)child.parent=null;this.children=[];this.append(...items);},
@@ -22,6 +23,27 @@ function fixture(options={}){
  const find=text=>all.find(e=>e.textContent===text);
  return {ui,book,open,journey,calls,find,binding,top,seal,all,cleanup(){ui.dispose();journey.dispose();globalThis.document=previous;}};
 }
+
+test('weather from another tab signals the scene picker once without replaying the local change',()=>{
+ const previous=globalThis.window,updates=[],writes=[];
+ let onStorage;
+ const remote=createZenJourney({storage:{getItem:()=>null,setItem(key,newValue){onStorage({key,newValue});}}});
+ globalThis.window={addEventListener(name,fn){if(name==='storage')onStorage=fn;},removeEventListener(){}};
+ const f=fixture({onWeather:value=>writes.push(value)});
+ try{
+  const weather=f.all.find(node=>node.id==='journey-weather');
+  weather.addEventListener('input',()=>updates.push(weather.value));
+  assert.equal(remote.setWeather('drizzle'),true);
+  f.journey.setIntention('views');
+  assert.deepEqual(updates,['drizzle']);
+  assert.equal(remote.setWeather('clear'),true);
+  assert.deepEqual(updates,['drizzle','clear']);
+  assert.deepEqual(writes,[]);
+ }finally{
+  f.cleanup();remote.dispose();
+  if(previous===undefined)delete globalThis.window;else globalThis.window=previous;
+ }
+});
 
 test('one existing journal keeps its close header and switches accessible sections',()=>{
  const f=fixture();try{

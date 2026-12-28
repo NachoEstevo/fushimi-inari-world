@@ -40,6 +40,8 @@ export function atmosphereTile(value){
 }
 
 const paths={
+  clear:'<circle cx="9" cy="9" r="3.5"/><path d="M9 1v2m0 12v2M1 9h2m12 0h2M3.3 3.3l1.4 1.4m8.6 0 1.4-1.4M3.3 14.7l1.4-1.4M12 19h9m-7-4h8"/>',
+  drizzle:'<path d="M5 14a4 4 0 0 1 0-8 6.2 6.2 0 0 1 11.7 1A3.6 3.6 0 1 1 18 14ZM8 17l-1.5 3m6-3-2 5m6-5-1.5 3"/>',
   day:'<circle cx="12" cy="12" r="4.3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
   gold:'<path d="M2 16h20M5 20h14M7 16a5 5 0 1 1 10 0M12 4v3m7 2 2-2M3 7l2 2"/>',
   night:'<path d="M19 16a8.6 8.6 0 0 1-10-13 9.4 9.4 0 1 0 10 13ZM17 4v6m-3-3h6"/>',

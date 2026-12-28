@@ -2,7 +2,7 @@ import {moveVisitor} from './visitor-navigation.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {bindFace,animateFace,focusEyes,speechBeat,bindPersonPresence,personGazeTarget,updatePersonGaze,posePersonPresence,observePasserby} from './person-presence.mjs';
+import {bindFace,animateFace,focusEyes,followSpeech,speechBeat,bindPersonPresence,personGazeTarget,updatePersonGaze,posePersonPresence,observePasserby} from './person-presence.mjs';
 import {resetVisitorRig,captureVisitorPose} from './visitor-rig.mjs';
 
 function fixture(){
@@ -83,6 +83,29 @@ test('a visitor who is already facing the listener holds their gaze during a rep
  resetVisitorRig(rig);
  posePersonPresence(rig,time,1,0,0,0,{vendor:false},.5);
  assert.ok(Math.abs(head.rotation.y)<.001);
+});
+
+test('equal volume speech can round or spread the lips without disturbing jaw height or the next line',()=>{
+ const model=new THREE.Group();
+ for(const name of ['Blink','Brows','Smile','Speech']){
+  const bone=new THREE.Bone();bone.name=name;model.add(bone);
+ }
+ const face=bindFace(model),ctx={currentTime:0};
+ for(const sampleRate of [24000,48000]){
+  const speak=hz=>{
+   const data=Float32Array.from({length:sampleRate/4},(_,i)=>.32*Math.sin(2*Math.PI*i*hz/sampleRate));
+   const stop=followSpeech(model,ctx,{sampleRate,getChannelData:()=>data},0,.25);
+   ctx.currentTime+=.11;animateFace(face,1,1);
+   return {stop,width:face.mouth.scale.x,y:face.jaw.position.y};
+  };
+  const soft=speak(160),bright=speak(800);
+  assert.equal(soft.y,bright.y);
+  assert.ok(soft.y<-.02&&soft.width<bright.width-.15);
+  soft.stop();animateFace(face,1,1);assert.equal(face.mouth.scale.x,bright.width);
+  bright.stop();animateFace(face,1,1);
+  assert.equal(face.mouth.scale.x,1);
+  assert.equal(face.jaw.position.length(),0);
+ }
 });
 
 test('eyes and shoulders lead a turn, then disengage gradually from a stationary passerby',()=>{

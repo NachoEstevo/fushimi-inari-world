@@ -18,7 +18,7 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 test('all Japanese cues point to short local banks with matching hashes, unique captions and separated cuts',()=>{
  const names=[...Object.values(catalog.effects),...catalog.packs.map(p=>p.file)];
  assert.deepEqual(names.sort(),readdirSync(folder).filter(name=>name.endsWith('.mp3')).sort());
- assert.deepEqual(Object.keys(catalog.effects).sort(),['ladle','paper','porcelain','seal','stone','suzu','suzu-small','unfold']);
+ assert.deepEqual(Object.keys(catalog.effects).sort(),['clap','ladle','paper','porcelain','seal','stone','suzu','suzu-small','unfold']);
  for(const file of names){
   const bytes=readFileSync(new URL(file,folder));
   assert.ok(bytes.length<180000,file);

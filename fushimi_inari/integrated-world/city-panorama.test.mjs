@@ -21,7 +21,12 @@ test('panorama skips missing terrain and keeps fallback heights above the real f
   assert.equal(report.buildings,1);assert.equal(report.triangles,7);assert.ok(report.triangles<=CITY_PANORAMA_MAX_TRIANGLES);
   let maxY=-Infinity,roofVertices=0;
   scene.traverse(object=>{if(!object.isMesh)return;
-   const position=object.geometry.getAttribute('position');
+   const {position,color}=object.geometry.attributes;
+   assert.equal(color.count,position.count);
+   assert.ok(color.array.every(n=>Number.isFinite(n)&&n>=0&&n<=1));
+   assert.ok(color.getY(0)<color.getY(2),'the street end of a facade falls into shade');
+   assert.ok(color.getY(2)<color.getY(8),'different wall bearings get different amounts of sky light');
+   assert.ok(color.getY(color.count-1)<color.getY(2),'a dark tile cap is distinct from the facade');
    assert.ok(Array.from(position.array).every(Number.isFinite));
    for(let i=0;i<position.count;i++)maxY=Math.max(maxY,position.getY(i));
    for(let i=0;i<position.count;i+=3)if([0,1,2].every(j=>position.getY(i+j)===46))roofVertices+=3;

@@ -10,7 +10,7 @@ export function drawKnit({rings,stroke,finish,oval}){
  }
 }
 
-export function drawPrint({grid,rings,finish}){
+export function drawPrint({grid,rings,finish},torso){
  finish('Skin');
  // Printed flowers follow the same angular weighting as the cloth. Their
  // petals lie on the skirt, without requiring another texture or material.
@@ -22,10 +22,27 @@ export function drawPrint({grid,rings,finish}){
    return [[s*.362*w,h,Math.cos(a)*.29*w-.023],i?'#fff6de':'#f3b768',['Foot.R','Foot.L',(s+1)*.5]];
   });
  }
+ // Carry the hem pattern up one shoulder. Sample the robe's actual
+ // cross sections so the thread follows its curve in the serving pose.
+ const blossom=(x,y,size,petal)=>{
+  const petalEdge=[.24,.86,1,.89,1,.86];
+  grid(2,30,(i,j,t)=>{
+   const r=i*size*petalEdge[j%6],u=x+r*Math.sin(t),v=y+r*Math.cos(t);
+   const k=torso.findIndex(([h])=>h>v),[a,w,d,z]=torso[k-1],[b,W,D,Z]=torso[k];
+   const f=(v-a)/(b-a);
+   const depth=z+(Z-z)*f+(d+(D-d)*f)*Math.sqrt(1-(u/(w+(W-w)*f))**2);
+   return [[u,v,depth+.009],i?petal:'#eda451','Torso'];
+  });
+ };
+ blossom(.157,1.735,.057,cream);
+ blossom(.226,1.803,.035,'#f6b183');
+ blossom(.121,1.66,.028,'#ffb8a1');
+ blossom(-.196,1.82,.03,'#ffe1b8');
  for(const s of [-1,1]){
   const side=s>0?'L':'R';
-  const rows=[1.178,1.19,1.201];
-  grid(3,14,(i,j,t)=>[[s*rows[i],1.862-s*.137*Math.sin(t),-.021+.14*Math.cos(t)],i===1?cream:'#d29452','LowerArm.'+side]);
+  const rows=[1.152,1.163,1.19,1.201];
+  grid(rows.length,14,(i,j,t)=>[[s*rows[i],1.862-s*.137*Math.sin(t),-.021+.14*Math.cos(t)],
+   i===0?'#9d5748':i===2?cream:'#d29452','LowerArm.'+side]);
  }
  rings('Abdomen',cream,[[1.394,.303,.208,-.017],[1.403,.303,.208,-.017]],18);
 }

@@ -4,7 +4,7 @@ import {followSpeech} from './person-presence.mjs';
 // Small dialogue banks keep even the longest conversations out of startup.
 const base='../assets/audio/encounters/';
 const clean=line=>line.trim().replace(/^“|”$/g,'');
-const gains={pour:.36,seal:.68,ladle:.64,stone:.84,paper:.46,unfold:.53,porcelain:.53,suzu:.86,'suzu-small':.78};
+const gains={clap:.92,pour:.36,seal:.68,ladle:.64,stone:.84,paper:.46,unfold:.53,porcelain:.53,suzu:.86,'suzu-small':.78};
 
 export function createEncounterAudio(ctx,fetcher=globalThis.fetch){
  const output=ctx.createGain(),cache=new Map(),sounds=new Map();

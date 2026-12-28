@@ -8,6 +8,8 @@ const slope=(bx-ax)/(bz-az);
 export const wallX=z=>ax+(z-az)*slope;
 export const wallYaw=-Math.PI/2+Math.atan(slope);
 export const posterZ=[-179.4,-181.9,-184.4];
+// Repeat the walking directions at the exit, two bays before the gates.
+export const wallCases=[...posterZ.entries(),[2,-162.8]];
 export const gateHeader={x:-302.5,y:2.264,z:-152.455,width:3.62,height:.432};
 
 // Four pairs of facing bucket seats on P2, as photographed in 2019.
@@ -15,6 +17,9 @@ export const gateHeader={x:-302.5,y:2.264,z:-152.455,width:3.62,height:.432};
 // The first and last row anchors and the +.54 m seat plane are retained.
 export const platformRows=[[-184.9,1],[-186.86,-1],[-191.04,1],[-193,-1]];
 export const platformSeats=[-300.4,-301.1];
+// Leave the last seat's rolled back and right arm outside the end panel.
+// Keep the shells, the near print and the obstruction on the same centre.
+export const lockerZ=-195.52;
 
 export function platformChairs(parts,materials,floor,collider){
  const {metal,dark,wallBand}=materials;
@@ -70,7 +75,7 @@ export function platformChairs(parts,materials,floor,collider){
 }
 
 export function mountPlatformPrints(parts,floor,palette,posterMaterial){
- for(const [i,z]of posterZ.entries()){
+ for(const [i,z]of wallCases){
   const x=wallX(z);
   const backing=new THREE.BoxGeometry(.056,1.45,1.29).rotateY(Math.atan(slope));
   parts.put(backing.translate(x-.124,floor+1.739,z),palette.dark);

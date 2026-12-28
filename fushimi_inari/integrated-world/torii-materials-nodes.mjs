@@ -21,7 +21,7 @@ const gapLight=()=>normalGeometry.x.abs().mul(.62).add(.56);
 // sequence and keep replacement cohorts from starting on the same cut.
 const localGrain=(weathered=false)=>varying(float(instanceIndex).mul(vec2(.75487767,.56984029))
   .add(weathered?vec2(.41,.59):vec2(.07,.31)).fract());
-function tunnelPaint(color,grain,lintel){
+function tunnelPaint(color,grain,lintel,aged=false){
   const {blackBaseHeight,crossbarUnderside,pillarCenters}=routeSpec.senbon;
   const p=positionGeometry;
   if(lintel){
@@ -38,7 +38,14 @@ function tunnelPaint(color,grain,lintel){
   const foot=smoothstep(blackBaseHeight,blackBaseHeight+.23,p.y.add(lifted)).mul(.34).add(.66);
   const header=float(1).sub(smoothstep(crossbarUnderside-.29,crossbarUnderside,p.y).mul(.48));
   const ring=smoothstep(blackBaseHeight,blackBaseHeight+.034,p.y).mul(.3).add(.7);
-  return color.mul(gapLight()).mul(foot).mul(header).mul(ring);
+  // Repeated contact and water lift the paint directly above the black
+  // sleeve. Break up the edge with the same cedar sample used for the
+  // fibres, keeping the dedication clear above the worn band.
+  const scuff=p.y.sub(blackBaseHeight).add(grain.sub(.42).mul(.68));
+  const exposed=smoothstep(.005,aged?.205:.081,scuff).oneMinus().mul(aged?.91:.54);
+  const wood=mix(vec3(.071,.034,.016),vec3(.44,.292,.137),grain);
+  const paint=mix(color.mul(vec3(1.04,1.13,1.05)),wood,exposed);
+  return paint.mul(gapLight()).mul(foot).mul(header).mul(ring);
 }
 
 // The vertex stage places all four nuki profiles and both post charts.
@@ -189,7 +196,7 @@ export function toriiMaterials(legacy,{separateInk=false,smallGate=false,light=n
         material.colorNode=vec4(mountainPaint(pigmentColor,cedar.r),1);
         return;
       }
-      const finish=tunnelPaint(pigmentColor,cedar.r,lintel);
+      const finish=tunnelPaint(pigmentColor,cedar.r,lintel,old);
       material.colorNode=vec4(timberLight(material,finish,light,lintel),1);
       return;
     }

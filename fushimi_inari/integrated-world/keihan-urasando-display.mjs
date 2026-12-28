@@ -1,4 +1,6 @@
 import {daifuku,grilledBite,strawberry} from './counter-food.mjs';
+import {mochiStand,foldedCake} from './keihan-urasando-wagashi.mjs';
+import {giftRecess,teaService} from './keihan-urasando-vitrines.mjs';
 import {shopNoren} from './keihan-urasando-fabric.mjs';
 import {boxedStock,lacquerTray} from './keihan-merchant-display.mjs';
 
@@ -14,9 +16,9 @@ function textileStall(d,w,index){
   d.block(x,2.23-h,-.434,w*.16,.044,.04,cream,'linen','rail');
  }
  d.block(0,2.21,-.50,w-.14,.052,.14,dark,'board','rail');
- for(let i=-1;i<=1;i++)for(let j=0;j<4;j++){
-  const x=w*.27*i+.026*Math.sin(i*3+j),y=.84+j*.071;
-  d.block(x,y,-.29,w*.23,.068,.24,tones[(i+j+1)%5],'floral');
+ for(let i=-1;i<=1;i++)for(let j=0;j<3;j++){
+  const x=w*.27*i+.026*Math.sin(i*3+j),y=.85+j*.094;
+  d.block(x,y,-.29,w*.23,.093,.24,tones[(i+j+1)%5],'floral',j<2?'post':'both');
  }
 }
 
@@ -41,27 +43,16 @@ function foxCookie(d,x,y,z){
 
 function riceTrays(d,w,kind){
  for(let j=0;j<2;j++){
-  const z=-.22-j*.259,y=.863+j*.198,step=(w-.18)/6;
+  // Six individual fox faces across the front, four larger gift packs behind.
+  const z=-.22-j*.259,y=.863+j*.198,count=kind==='senbei'&&j?4:6,step=(w-.18)/count;
   d.block(0,y-.03-j*.099,z,w-.15,.06+j*.198,.22,j?wood:dark,'board','rail');
-  for(let i=0;i<6;i++){
-   const x=(i-2.5)*step;
+  for(let i=0;i<count;i++){
+   const x=(i-(count-1)/2)*step;
    if(kind==='sweets'){
-    const p=(u,v,t)=>[x+u*step*.43,y+v,z+t];
-    const a=p(-1,0,.08),b=p(1,0,.08),c=p(0,.099,-.049),back=p(0,.024,-.094);
-    const tone=(i+j)%2?cream:'#aac970';
-    d.triangle(a,b,c,tone,'flour');
-    d.triangle(b,back,c,'#c68645','flour');
-    d.triangle(back,a,c,'#dca95b','flour');
-    d.triangle(p(-.84,.005,.085),p(.81,.005,.085),p(0,.035,.046),'#6d2f24');
-    d.triangle(p(-.97,.01,.072),p(.95,.01,.072),p(0,.049,.02),tone,'flour');
+    foldedCake(d,x,y,z,step*.43,(i+j)%2?cream:'#aac970');
    }else if(j){
-    d.block(x,y+.093,z,step*.86,.186,.16,i%2?cream:'#fff6e2',kind==='mochi'?'gift':'foxPack');
-   }else if(kind==='senbei')foxCookie(d,x,y,z);
-   else{
-    const tone=['#ffefd8','#eb9b99','#b8d078','#fff7ed','#d28a9c','#aaac65'][i];
-    d.block(x,y+.004,z,step*.89,.008,.191,'#fff4da','linen','rail');
-    for(const side of [-1,1])daifuku(d,x+side*step*.207,y+.008,z-.011*side,Math.min(.067,step*.2),tone);
-   }
+    d.block(x,y+.093,z,step*.86,.186,.16,i%2?cream:'#fff6e2','foxPack');
+   }else foxCookie(d,x,y,z);
   }
   for(const x of [-.28,.28]){
    d.panel(x*w,y-.022,z+.119,.18,.061,kind==='senbei'?'foxPack':'cake','#fff0cb',.008);
@@ -78,15 +69,16 @@ function shrineGoods(d,w,kind){
   if(kind==='torii'||!i){
    for(const sign of [-1,1])d.block(x+sign*h*.38,y+h*.5,-.32,h*.11,h,.06,'#e3481d','paper','post');
    d.block(x,y+h*.73,-.32,h*1.04,h*.09,.073,'#bc381f');
-   d.block(x,y+h,-.32,h*1.33,h*.14,.084,'#cc4723');
+   // The coping covers the lintel top, and the lintel seats over the plaque.
+   d.block(x,y+h,-.32,h*1.33,h*.14,.084,'#cc4723','paper','post');
    d.block(x,y+h*1.095,-.32,h*1.4,h*.06,.092,dark);
-   d.block(x,y+h*.867,-.312,h*.13,h*.176,.074,'#f8c457');
+   d.block(x,y+h*.867,-.312,h*.13,h*.176,.074,'#f8c457','paper','post');
    for(const s of [-1,1]){
     d.block(x+s*h*.38,y+h*.124,-.32,h*.128,h*.148,.068,'#2f2724');
     d.panel(x+s*h*.38,y+h*.193,-.285,h*.129,h*.026,'paper','#eac16b');
    }
   }else{
-   d.block(x,y+.167,-.32,.36,.32,.205,'#d5a369','lattice');
+   d.block(x,y+.167,-.32,.36,.32,.205,'#d5a369','lattice','post');
    d.triangle([x-.24,y+.32,-.2],[x+.24,y+.32,-.2],[x,y+.47,-.2],wood,'flour');
    for(const sign of [-1,1]){
     const u=x+sign*.242;
@@ -108,9 +100,9 @@ function strawberryCase(d,w){
  for(let j=0;j<2;j++){
   const y=.852+j*.23,z=-.19-j*.237;
   d.block(0,y-.024-j*.116,z,w-.091,.05+j*.232,.22,j?'#548764':'#f9e5b4','board','rail');
-  for(let i=-3;i<3;i++){
-   const x=(i+.5)*(w-.1)/6;
-   const r=.052+.002*Math.cos(i*5+j);
+  for(let i=-2;i<2;i++){
+   const x=(i+.5)*(w-.1)/4;
+   const r=.08+.002*Math.cos(i*5+j);
    const tone=i%3===1?'#ffdbd8':i%3?'#fff6e8':'#d0de93';
    daifuku(d,x,y+.001,z,r,tone);
    strawberry(d,x,y+.001+r*1.25,z,r*.56,i%2?'#fff3d4':'#f7c2b6');
@@ -124,16 +116,16 @@ function edibleCase(d,w,kind){
   d.block(0,.901,-.525,w-.13,.089,.021,'#857970','shutter','rail');
   for(const s of [-1,1])d.block(s*(w/2-.09),.906,-.337,.033,.067,.423,'#b4a596');
   for(let j=0;j<5;j++)d.block(0,.891,-.169-j*.071,w-.198,.008,.018,'#887768','paper','rail');
-  for(let i=0;i<6;i++){
-   const x=(i-2.5)*(w-.32)/6;
+  for(let i=0;i<4;i++){
+   const x=(i-1.5)*(w-.32)/4;
    d.block(x,.913,-.287,.015,.013,.44,cream,'paper','rail');
-   for(let j=0;j<3;j++)grilledBite(d,x,.895,-.199-j*.118,.067,.056,j===1?'#ffc86e':'#de8153',i%2?'seared':'soyGlaze');
+   for(let j=0;j<2;j++)grilledBite(d,x,.895,-.231-j*.172,.091,.078,j===1?'#ffc86e':'#de8153',i%2?'seared':'soyGlaze');
   }
  }else if(kind==='bowls'){
   for(let i=0;i<3;i++){
    const z=-.23-i*.149,y=.803+i*.196;
    if(i)d.block(0,y-.10*i,z,w-.24,.20*i,.17,'#c59357','board');
-   lacquerTray(d,0,y,z,w-.25,5,[red,cream,dark][i],['#ecd89c','#84a354','#eba946'][i],['broth','teaFoam','riceBowl'][i]);
+   lacquerTray(d,0,y,z,w-.25,4,[red,cream,dark][i],['#ecd89c','#84a354','#eba946'][i],['broth','teaFoam','riceBowl'][i]);
   }
  }else{
   shopNoren(d,0,2.37,-.13,w-.16,.41,3,jade);
@@ -144,7 +136,7 @@ function edibleCase(d,w,kind){
 
 // A pair of straps holds each vertical placard clear of the folded noren.
 function hangingTablet(d,x,id){
- for(const s of [-1,1])d.block(x+s*.085,2.272,-.045,.014,.308,.056,'#382b22','paper','post');
+ for(const s of [-1,1])d.panel(x+s*.085,2.272,-.046,.014,.308,'linen','#382b22',.029);
  const width=id==='giftSide'?.316:id==='mochiSide'?.268:.252;
  d.block(x,1.701,-.036,width+.056,.88,.049,dark,'board');
  d.panel(x,1.701,-.008,width,.811,id);
@@ -160,8 +152,9 @@ export function merchandiseBay(d,w,kind,i){
  }
  const eating=['griddle','eatery','bowls'].includes(kind),textiles=['fabric','fabrics'].includes(kind);
  const souvenirs=['souvenirs','entry','parcels'].includes(kind),ice=kind==='ice';
- const screen=eating?kind==='eatery'?'lattice':'kitchen':textiles?'wall':ice?'screen':kind==='mochi'?'reed':souvenirs?'shelf':i%2?'wall':'slats';
- d.panel(0,1.33,-.776,w,2.58,screen,eating?'#d9b588':screen==='wall'?'#9d6744':'#e5cfab');
+ const screen=eating?kind==='eatery'?'lattice':'kitchen':textiles?'wall':ice?'screen':kind==='mochi'?'reed':i%2?'wall':'slats';
+ if(souvenirs)giftRecess(d,w,kind,i);
+ else d.panel(0,1.33,-.776,w,2.58,screen,eating?'#d9b588':screen==='wall'?'#9d6744':'#e5cfab');
  for(const s of [-1,1]){
   const x=s*(w/2-.071),a=-.415-.355*s,b=-.415+.355*s;
   d.panel(s*(w/2-.037),1.235,-.06,.068,2.47,'board',wood);
@@ -179,7 +172,7 @@ export function merchandiseBay(d,w,kind,i){
   d.panel(x,1.731,-.681,.377,.466,j?'foxPack':'senbei');
  }
  if(kind==='mochi')hangingTablet(d,w*.32,'mochiSide');
- const fabric=kind==='entry'?'#edb4c9':kind==='mochi'?'#efdfca':kind==='senbei'?red:kind==='sweets'?'#edb3c8':null;
+ const fabric=kind==='entry'?'#edb4c9':kind==='mochi'?(i?'#abb68c':'#ffd8cd'):kind==='senbei'?red:kind==='sweets'?'#edb3c8':null;
  if(fabric){
   const blossom=kind==='sweets'||(kind==='entry'&&i%2===1);
   shopNoren(d,0,2.395,-.127,w-.18,kind==='mochi'?.364:.295,4,fabric,blossom?'floral':'linen');
@@ -195,15 +188,17 @@ export function merchandiseBay(d,w,kind,i){
  d.block(0,.771,face,w-.142,.064,.59,eating?cream:wood,'board','rail');
  d.panel(0,.054,face+.28,w-.142,.108,'board',cloth===wood?dark:'#67362f');
  if(textiles)textileStall(d,table,i);
- else if(['mochi','sweets','senbei'].includes(kind))riceTrays(d,table,kind);
+ else if(kind==='mochi')mochiStand(d,table,i);
+ else if(['sweets','senbei'].includes(kind))riceTrays(d,table,kind);
  else if(eating)edibleCase(d,table,kind);
  else if(kind==='strawberries')strawberryCase(d,table);
  else if(souvenirs){
   for(let j=0;j<2;j++){
    const z=face+.134-j*.251;
    if(j)d.block(0,.90,z,table-.22,.201,.231,wood,'board','rail');
-   const print=j&&kind==='entry'?(i===1?'foxPack':'floral'):null;
-   boxedStock(d,0,.854+j*.198,z,table-.22,6,wraps.slice((j+i)%3),print,true);
+   const print=j&&kind==='entry'?(['teaWrap','foxPack','floral','teaWrap','floral'][i]):
+     !j&&kind==='parcels'?'foxPack':null;
+   boxedStock(d,0,.854+j*.198,z,table-.22,j?7:5,wraps.slice((j+i)%3),print,true);
   }
   if(kind==='entry'){
    if(i%2===0){
@@ -226,12 +221,13 @@ export function chayaRecess(d,w){
  for(const u of [-w*.345,-w*.16,.12,.33*w])d.panel(u,1.55,-1.496,1.08,1.44,'screen','#deba86');
  d.block(0,2.68,-.72,w,.142,1.58,dark,'wall','rail');
  shopNoren(d,-.49,2.589,-1.389,3.65,.471,5,'#f1ebda');
- d.panel(x-.204,1.97,-.117,.593,1.127,'reed','#e5af65',.04);
- d.block(x-.204,1.407,-.06,.612,.041,.067,wood);
+ d.panel(x-.204,2.075,-.117,.593,.92,'reed','#e5af65',.04);
+ d.block(x-.204,1.615,-.06,.612,.041,.067,wood);
  for(const [i,id]of ['amazake','cold','zenzai'].entries()){
   const u=x-1.29+i*.303;
-  d.block(u,1.706,-.14,.297,.98,.05,wood);
-  d.panel(u,1.706,-.11,.263,.92,id);
+  d.block(u,1.946,-.14,.297,.94,.05,wood);
+  d.panel(u,1.946,-.11,.263,.889,id);
+  d.block(u,2.518,-.14,.018,.226,.016,dark,'paper','post');
  }
  for(const u of [-w*.39,-w*.252,w*.334])d.lantern(u,2.112,-.506,'#ffdfa5',.129,2.69);
  d.block(-w*.5+.103,1.302,-.79,.151,2.55,1.451,wood,'board','post');
@@ -248,6 +244,7 @@ export function chayaRecess(d,w){
  for(const u of [-.128,.168])d.block(u,2.236,-.86,.014,.354,.015,cream,'paper','post');
  for(const sign of [-1,1])d.block(x+sign*.626,.922,-.213,.033,.394,.037,'#caa076','board','post');
  d.block(x,1.12,-.466,1.30,.042,.535,'#cd9e68','board');
+ teaService(d,x);
  lacquerTray(d,x,.74,-.48,1.12,4,'#a9472c','#b8c178','teaFoam');
  // The tea-room plant fits on the return of the case, leaving the bench
  // and the original public recess clear. Each folded leaf has a shaded half.

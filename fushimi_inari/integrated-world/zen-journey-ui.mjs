@@ -67,7 +67,7 @@ export function installZenJourneyUI({journey,album,onIntention=()=>{},onWeather=
   const label=element('label','zen-choice'),input=element('input');input.type='radio';input.name='zen-intention';input.value=item.id;input.onchange=()=>{journey.setIntention(item.id);onIntention(item.id);};
   label.append(input,element('span','',['Free walk','Views','Summit'][index]));intentionGroup.append(label);intentionInputs.push(input);
  }
- const weatherLabel=element('label','zen-weather','Weather '),weather=element('select');weather.setAttribute('aria-label','Weather');
+ const weatherLabel=element('label','zen-weather','Weather '),weather=element('select');weather.id='journey-weather';weather.setAttribute('aria-label','Weather');
  for(const [id,label]of [['clear','Clear'],['drizzle','Drizzle']]){const option=element('option','',label);option.value=id;weather.append(option);}
  weather.onchange=()=>{journey.setWeather(weather.value);onWeather(weather.value);};weatherLabel.append(weather);options.append(intentionGroup,weatherLabel);visit.append(options,...Object.values(panes),status);
  function selectPane(id){
@@ -106,7 +106,13 @@ export function installZenJourneyUI({journey,album,onIntention=()=>{},onWeather=
  const saveState=element('p','zen-fine zen-save-state');visit.append(saveState);
  function render(){
   if(disposed)return;const state=journey.snapshot();tabs.at(-1).tab.hidden=!state.visit.finishedAt;
-  for(const input of intentionInputs)input.checked=input.value===state.intention;weather.value=state.weather;
+  for(const input of intentionInputs)input.checked=input.value===state.intention;
+  // Reflect changes from another tab in the open scene picker. Only
+  // a user change should run the journal's persistence handler.
+  if(weather.value!==state.weather){
+   weather.value=state.weather;
+   weather.dispatchEvent(new Event('input'));
+  }
   const active=state.walks.find(walk=>walk.id===state.activeWalk);walkSummary.textContent=active?`Quiet walks · ${active.title}`:'Quiet walks';
   storyCopy.textContent=active?(active.next??active.finished):AKI[state.story.stage];noWalk.setAttribute('aria-pressed',String(!active));
   const isFieldWalk=active?.id===FIELD_WALK_ID,remaining=FIELD_OBSERVATIONS.filter(({id})=>!state.moments[id]);

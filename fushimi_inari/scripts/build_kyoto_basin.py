@@ -10,7 +10,10 @@ import math
 from pathlib import Path
 import random
 import subprocess
+import tempfile
 import urllib.request
+
+from kyoto_basin_city import paint_city
 
 W, H, SKY = 2048, 320, 55
 EYE = 167.0
@@ -70,11 +73,10 @@ def mix(a, b, t):
 
 
 def bake(layers, time):
-    day, gold, night = time == 0, time == 1, time == 2
+    gold, night = time == 1, time == 2
     far = [(167, 189, 207), (198, 137, 135), (42, 60, 87)][time]
     close = [(96, 124, 150), (114, 92, 123), (20, 32, 51)][time]
     veil = [(194, 205, 209), (235, 170, 139), (55, 59, 82)][time]
-    town = [(129, 141, 150), (118, 99, 118), (28, 38, 58)][time]
     forest = [(33, 62, 53), (50, 49, 61), (12, 22, 36)][time]
     pixels = bytearray(W * H * 4)
     rng = random.Random(26514)
@@ -108,54 +110,7 @@ def bake(layers, time):
                 tint = facet * (1 if night else 6) * (1-haze) + rand() * 2
                 put(x, y, mix(hill, veil, haze**1.6 * (.49 if night else .72)), tint)
 
-    # Perspective bands of roof ridges. These remain behind the separate
-    # OSM facade pass. Use one seed across all three lighting plates.
-    for j in range(51):
-        t = j / 50
-        depth = t**1.9
-        row = SKY + 8 + int(142 * depth)
-        size = 1.25 + depth * 12
-        x = -14
-        while x < W:
-            line = 2.1 * math.sin(x*.024) + 1.4 * math.sin(x*.052) + math.sin(x*.125)
-            y = round(row + line*(1-depth))
-            length = max(1, int(size * (.5 + 2.5 * rand())))
-            roof = y - int(size * (rand() + (1.2 if rand() < .08 else 0))) + int(rand() * 3)
-            wall = y + 4 + int(size * .65)
-            k = rand()
-            value = (rand() - .44) * (24 + 46*t)
-            warm = rand()
-            street = math.sin(x*.047 + t*4) * math.cos(x*.016 - 3*t)
-            district = .5 + .5*math.sin(x*.012 + 6*t)
-            base = mix(veil if not night else close, town, min(1, .22 + t))
-            base = mix(base, (217, 170, 133), .19 if (k < .12 and not night) else 0)
-            shade = (value + 15*street) * (.36 if night else .83 if gold else 1)
-            for u in range(length):
-                ridge = min(u, length-u) * .25 if warm > .3 else 0
-                hi = round(roof - ridge)
-                for v in range(hi, wall):
-                    roof_top = v - hi <= size * .26
-                    d = shade + (11 if roof_top else -7) + (4 if u == 0 else 0)
-                    if night:
-                        d = shade * .4 + (4 if roof_top else -2)
-                    put(x + u, v, base, d)
-            lamps = int(rand() * 2 + length / 3)
-            for _ in range(lamps):
-                u = x + int(rand() * length)
-                v = int(roof + rand() * max(1, y - roof + 2))
-                cool, energy = rand(), rand()
-                avenue = max(0, 1-abs(math.sin(.033*u + (v-SKY)*.45)) * 5)
-                frontage = .68 - .22*street - .15*district - .25*avenue
-                if night and energy > frontage or gold and energy > .85 + .14*frontage:
-                    tint = (227, 242, 255) if cool < .28 else (255, 182, 86)
-                    if cool > .96:
-                        tint = (255, 94, 48)
-                    strength = min(1, energy*(.43 + .57*min(t*3, 1)) + .16*avenue)
-                    put(u, v, mix(base, tint, strength))
-                    if strength > .91:
-                        put(u+1, v, mix(base, tint, .59))
-                        put(u, v+1, mix(base, tint, .26))
-            x += length
+    paint_city(pixels, W, SKY, EYE, time)
 
     # Forest at the foot of Inariyama, in front of the distant basin only.
     # Overscanned treetops soften the near edge behind the terrain fog.
@@ -190,4 +145,10 @@ if __name__ == '__main__':
     header = f'P7\nWIDTH {W}\nHEIGHT {3*H}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n'
     pam = options.cache / 'kyoto.pam'
     pam.write_bytes(header.encode() + b''.join(bake(topography,t) for t in range(3)))
-    subprocess.run(['cwebp', '-q', '91', '-m', '6', str(pam), '-o', str(OUTPUT)], check=True)
+    # Keep an interrupted encode from making the live texture empty.
+    with tempfile.TemporaryDirectory(dir=OUTPUT.parent, prefix='.basin-') as folder:
+        encoded = Path(folder) / OUTPUT.name
+        subprocess.run(['cwebp', '-q', '88', '-m', '6', str(pam), '-o', str(encoded)], check=True)
+        if not 0 < encoded.stat().st_size < 550000:
+            raise ValueError('Basin plate outside the viewer transfer budget')
+        encoded.replace(OUTPUT)

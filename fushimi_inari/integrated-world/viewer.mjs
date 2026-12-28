@@ -1,3 +1,4 @@
+import {installShinikeEcho} from './shinike-echo.mjs';
 import {createPondGlazingReflections} from './pond-glazing-reflections.mjs';
 import {createTrailGuide} from './trail-guide.mjs';
 import {telemetry} from './telemetry.mjs';
@@ -961,7 +962,7 @@ try {
   }
 
   document.getElementById('ambient-volume').addEventListener('input',event=>audio.setRecordedVolume(Number(event.target.value)/100));
-  document.getElementById('sound-settings').insertAdjacentHTML('beforeend',`<details class="sound-credits"><summary>Sound credits</summary><p>Characters speak Japanese with English subtitles. <a href="../assets/audio/encounters/CREDITS.md" target="_blank" rel="noopener">Character voices and interaction sounds</a> were created with ElevenLabs for this walk.</p><p>The railway soundscape adapts recordings from several lines. The arrival announcements were supplied in Japanese and English.</p><ul><li><a href="https://freesound.org/people/MrAuralization/sounds/162068/" target="_blank" rel="noopener">Crossing near Fushimi Inari — MrAuralization</a> · CC BY 4.0</li><li><a href="https://freesound.org/people/Hinoki.owo/sounds/796687/" target="_blank" rel="noopener">Suica gate in Tokyo — Hinoki.owo</a> · CC BY 4.0</li><li><a href="https://lpc.opengameart.org/content/fantozzis-footsteps-grasssand-stone" target="_blank" rel="noopener">Stone / sand footsteps — Fantozzi, edited by qubodup</a> · CC0</li><li><a href="../assets/audio/walking-score/CREDITS.md" target="_blank" rel="noopener">Quiet piano — Yoiyami; bamboo and stream — tomasloos</a> · CC0</li><li>Odakyu rail joints — Cassiopeia sweet · public domain</li><li>JR Nambu door alarm — Hitachi-Train · public domain</li></ul><p><a href="../assets/audio/recorded-rail/manifest.json" target="_blank" rel="noopener">Rail recording sources</a> · <a href="../assets/audio/recorded-station/CREDITS.md" target="_blank" rel="noopener">Station recording sources</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Recordings are volume-adjusted, looped or stopped to follow scene events.</p></details>`);
+  document.getElementById('sound-settings').insertAdjacentHTML('beforeend',`<details class="sound-credits"><summary>Sound credits</summary><p>Characters speak Japanese with English subtitles. <a href="../assets/audio/encounters/CREDITS.md" target="_blank" rel="noopener">Character voices and object sounds</a> were created with ElevenLabs. The handclap at Shin-ike was made with Sound.</p><p>The railway soundscape adapts recordings from several lines. The arrival announcements were supplied in Japanese and English.</p><ul><li><a href="https://freesound.org/people/MrAuralization/sounds/162068/" target="_blank" rel="noopener">Crossing near Fushimi Inari — MrAuralization</a> · CC BY 4.0</li><li><a href="https://freesound.org/people/Hinoki.owo/sounds/796687/" target="_blank" rel="noopener">Suica gate in Tokyo — Hinoki.owo</a> · CC BY 4.0</li><li><a href="https://lpc.opengameart.org/content/fantozzis-footsteps-grasssand-stone" target="_blank" rel="noopener">Stone / sand footsteps — Fantozzi, edited by qubodup</a> · CC0</li><li><a href="../assets/audio/walking-score/CREDITS.md" target="_blank" rel="noopener">Quiet piano — Yoiyami; bamboo and stream — tomasloos</a> · CC0</li><li>Odakyu rail joints — Cassiopeia sweet · public domain</li><li>JR Nambu door alarm — Hitachi-Train · public domain</li></ul><p><a href="../assets/audio/recorded-rail/manifest.json" target="_blank" rel="noopener">Rail recording sources</a> · <a href="../assets/audio/recorded-station/CREDITS.md" target="_blank" rel="noopener">Station recording sources</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Recordings are volume-adjusted, looped or stopped to follow scene events.</p></details>`);
   const flashlight=installFlashlight(scene,camera);
   const visitors=installVisitors(assembly);
   const compileZen=roots=>compileSelectedVisuals(quality,scene,roots,camera,{batchSize:2,reuseRenderScene:true,includeHiddenRoots:true,getLights:compilationLights.getLights});
@@ -1046,6 +1047,8 @@ try {
   appearance.prepareFoliage();
   appearance.setTimeOfDay($('light').value);
   const shinikeWater=assembly.root.getObjectByName('Shin-ike flat olive-gray water R97');
+  const pondEcho=installShinikeEcho({assembly,water:shinikeWater,audio,
+    fieldNote:zen.world.interactionRoots.find(o=>o.userData.fieldNote==='field-pond')?.userData.interactable});
   const pondGlazing=createPondGlazingReflections(assembly.root);
   pondReflections=installShinikeReflections({scene,renderer,sky,water:shinikeWater,onEnvironment:pondGlazing.setEnvironment,
     forestChunks:assembly.forestChunks,overlays:()=>[routeLine,marker,landmarkGroup,...pondGlazing.meshes]});
@@ -1058,7 +1061,7 @@ try {
     }
     return pondKeyState.key;
   }
-  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();trainPassengers?.dispose();jrPassengers?.dispose();jrGates?.dispose();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
+  addEventListener('pagehide',event=>{if(!event.persisted){audio.dispose?.();trainPassengers?.dispose();jrPassengers?.dispose();jrGates?.dispose();zen.dispose();visitors.dispose();streetLife.dispose();streetCommerce.dispose?.();journal.dispose();walkingPrewarm?.dispose();walkingPreparationYield.dispose();document.removeEventListener('visibilitychange',pauseWalkingPreparation);leafLight?.dispose();sunShafts.dispose();dissolve.dispose();rendererHealth?.dispose();appearance.dispose();sky.dispose();pondReflections.dispose();pondEcho?.dispose();pondGlazing.dispose();sunShadows.dispose();quality.dispose();textureBindings.dispose();}});
   telemetry.report('inventory',assembly.inventory);
   loadingStage('Preparing materials for the arrival…',6);
   await textureStreaming.prepare(scene,new THREE.Vector3().fromArray(assembly.keihanStation?.spec.arrival.interiorPose.position??[-355,32,-100]));
@@ -1072,7 +1075,8 @@ try {
     const prepared=await prepareShinikeForWalking({probe:pondReflections,water:shinikeWater,camera,scene,quality,detailChunks,canopy,textureStreaming,
       waitForTextures:false,restoreView:prepareNearby,settle:()=>settleRenderer(renderer),getLights:compilationLights.getLights,getAppearanceKey:pondAppearanceKey});
     if(!prepared.prepared)pondGlazing.dispose();
-    if(prepared.prepared&&pondGlazing.meshes.length)await compileSelectedVisuals(quality,scene,pondGlazing.meshes,camera,{batchSize:1,reuseRenderScene:true,includeHiddenRoots:true,getLights:compilationLights.getLights});
+    const pondDetails=pondEcho?[...pondGlazing.meshes,...pondEcho.meshes]:pondGlazing.meshes;
+    if(prepared.prepared&&pondDetails.length)await compileSelectedVisuals(quality,scene,pondDetails,camera,{batchSize:1,reuseRenderScene:true,includeHiddenRoots:true,getLights:compilationLights.getLights});
     telemetry.report('pondGlazing',pondGlazing.stats);
     telemetry.report('pondPreparation',prepared);
   }catch(error){pondGlazing.dispose();telemetry.report('pondPreparation',{prepared:false,error:String(error.message??error)});console.warn('Pond preparation unavailable',error);}
@@ -1252,6 +1256,7 @@ try {
     const gateSource=jrGates&&Math.abs(camera.position.x-jrGates.center[0])<16&&Math.abs(camera.position.z-jrGates.center[2])<16?jrGates:assembly.keihanStation?.spec.gate;
     peopleFrameState.light=$('light').value;
     peopleFrameState.blocked=document.hidden||menu.active||photo.active||journal.active||zen.vending.active||!!arrival?.active||renderPreparation.blocksRendering||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open');
+    pondEcho?.update(camera,dt,peopleFrameState.light,waterSpeed,peopleFrameState.blocked,zen.weather.stats.mode==='drizzle',document.body.dataset.season);
     sunShafts.setReducedMotion(reducedMotion);sunShafts.update(camera,time/1000);sky.update();flashlight.update();trainPassengers?.update(camera,dt);jrPassengers?.update(camera,dt);visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000,peopleFrameState.blocked,$('light').value);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
     cloudShade.update(time/1000,$('light').value);
     if(!showcase?.active&&!arrival?.active&&!renderPreparation.busy&&!(sectorPreparation.busy||qualityPending>0)&&!document.body.classList.contains('welcome-open'))assembly.deferredBuildings.update(camera.position);

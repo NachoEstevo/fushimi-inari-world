@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 import {applyMetricUVs} from './keihan-context-materials.mjs';
-import {merchantDisplay,boxedStock} from './keihan-merchant-display.mjs';
+import {sweetWindow} from './keihan-urasando-wagashi.mjs';
+import {merchantDisplay} from './keihan-merchant-display.mjs';
 import {applyMerchantPrint,merchantPrintTexture} from './keihan-merchant-print.mjs';
 import {urasandoMerchants,videoOpenBays,merchantUpper,hommachiReturn,urasandoReturn} from './keihan-urasando-merchant.mjs';
 import {awningTrim,benchCover,shopNoren,teaParasol} from './keihan-urasando-fabric.mjs';
@@ -107,7 +108,7 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
   block(w,.12,w/2,-recess,0,2.7,'urasando_display_back');
   shaped(exposedBox(w,h-2.7,.14,wallFace),w/2,(h+2.7)/2,-.07,kind==='entry-south'?'timber':'plaster');
   const bays=Math.max(2,Math.round(w/2.7)),bw=w/bays;
-  const postFace=(y,z)=>y===0&&(z<=0||tea),lampFace=(y,z)=>y<=0&&(z<=0||tea);
+  const postFace=(y,z)=>y===0&&(z<=0||tea),lampFace=(y,z)=>y<=0&&(y<0||z<0||tea);
   for(let i=0;i<=bays;i++){
    const u=i*bw,base=layout.streetHeight(...at(u,0))-floor;
    shaped(exposedBox(.13,2.8-base,.20,postFace),u,(2.8+base)/2,-.10,'timber');
@@ -167,7 +168,7 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
    fb(1.30,.65,.52,.88,.325,-.48,'timber');fb(1.32,.08,.54,.88,.70,-.48,'red');block(1.30,.56,.88,-.48,0,1.08,'urasando_tea_case');
    const umbrellaU=w*.52,[px,pz]=at(umbrellaU,-.88);
    beam([px,floor,pz],[px,floor+2.52,pz],.035,'dark');
-   const ribs=24;
+   const ribs=18;
    teaParasol(d,w*.5-umbrellaU,-.88,ribs);
    for(let j=0;j<ribs;j++){
     const angle=2*Math.PI*j/ribs;
@@ -181,11 +182,8 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
     if(kind==='shutter-row')block(bw-.17,.10,u,-.03,0,2.55,'urasando_closed_shutter');
     if(kind==='entry-north')block(bw-.35,.59,u,-.43,0,.82,'urasando_display_counter');
     if(kind==='entry-south'&&!openBays.includes(i)){
-     bay.panel(0,1.28,-.764,bw-.17,2.47,'lattice');
-     bay.block(0,.54,-.47,bw-.31,1.03,.46,'#a0694d','wall');
-     boxedStock(bay,0,1.11,-.42,bw-.37,7,['#eac087','#c3412f','#eee4ba']);
-     bay.block(0,2.499,-.12,bw,.09,.14,'#693c2b','board','rail');
-     shopNoren(bay,0,2.45,-.18,bw-.28,.53,4,'#f5dcb9');
+     sweetWindow(bay,bw,i);
+     shopNoren(bay,0,2.45,-.18,bw-.28,.53,4,i===2?'#b1c3a1':'#ffe4bf');
      if(i===3)bay.panel(0,2.23,-.13,1,.31,'yatsuhashi');
     }else merchandiseBay(bay,bw-.17,kind==='entry-north'?'entry':merchant.bays[i],i);
     if(kind!=='shutter-row'||openBays.includes(i)){

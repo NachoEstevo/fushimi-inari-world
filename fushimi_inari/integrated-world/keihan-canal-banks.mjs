@@ -67,7 +67,9 @@ function stoneLedge(d,side,start,end,y){
 export function canalFittings(parts,start,end,ground,waterY){
  const [u,v,s,t]=printBounds('brick'),course=[u,v+(t-v)*.32,s,v+(t-v)*.63];
  const d=merchantDisplay([0,0],[0,1],0,id=>id==='course'?course:printBounds(id));
- for(const [a,b]of [[-486,-341.75],[-336.78,-94.77],[-84.74,145.7],[150,283.82]]){
+ // At the west bank the oblique deck crosses the guard line at
+ // z=-93.89 and -84.06. Keep both end posts outside the red rails.
+ for(const [a,b]of [[-486,-341.75],[-336.78,-94.01],[-83.95,145.7],[150,283.82]]){
   const lo=Math.max(a,start),hi=Math.min(b,end);
   if(lo<hi)ironwork(d,lo,hi,ground,lo>a);
  }

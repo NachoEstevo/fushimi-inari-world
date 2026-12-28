@@ -68,6 +68,19 @@ test('bridge and station panels share a single atlas with disjoint text and patt
  }
 });
 
+test('the path on the opposite bank sees a solid fence post between the rails',()=>{
+ // Path 790920573, looking toward the second upright north of the bridge.
+ const eye=new THREE.Vector3(-230.98,surfaces.height(-230.98,-96.737)+1.7,-96.737);
+ const x=-211.6303,z=-96.9471,y=surfaces.terrainHeight(x,z)+.79;
+ const mesh=root.getObjectByName('Inari bridge · shopfronts and canal returns');
+ for(const dz of [-.014,0,.014]){
+  const direction=new THREE.Vector3(x,y,z+dz).sub(eye),distance=direction.length();
+  const ray=new THREE.Raycaster(eye,direction.normalize(),0,distance+.04);
+  const hit=ray.intersectObject(root,true)[0];
+  assert.ok(hit?.object===mesh&&Math.abs(hit.distance-distance)<.04);
+ }
+});
+
 test('the first visible sign hits read left to right from the street and remain clear of their frames',()=>{
  for(const [way,edge,x,y,text]of [
   [305213546,2,-2.174,5.858,'honkeWall'],[305213551,4,-1.61,3.17,'picoPoster'],

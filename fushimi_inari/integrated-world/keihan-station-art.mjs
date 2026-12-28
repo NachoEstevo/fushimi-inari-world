@@ -1,3 +1,4 @@
+import {paintPlatformCases} from './keihan-platform-cases.mjs';
 import {paintGateFront} from './keihan-fare-gate-front.mjs';
 import {paintBoardingMarks} from './keihan-boarding.mjs';
 
@@ -64,25 +65,7 @@ function canopyArt(c){
 }
 
 export function paintStationArt(c){
- // Locker image runs lengthwise down the atlas's right edge.
- c.save();c.translate(1152,576);c.rotate(-Math.PI/2);
- const shade=c.createLinearGradient(0,0,0,384);
- shade.addColorStop(0,'#323846');shade.addColorStop(.8,'#59596e');shade.addColorStop(1,'#35374a');
- rect(c,shade,0,0,576,384);
- for(const [x,y,size,sign]of [[24,35,1.29,1],[283,160,1.22,-1],[385,31,1.45,1],[369,235,1.1,-1]])curledFox(c,x,y,size,sign);
- for(let i=0;i<5;i++)for(let j=0;j<3;j++){
-  const x=i*115.2,y=j*128;
-  c.strokeStyle='#121622';c.lineWidth=2;c.strokeRect(x+1,y+1,114,127);
-  rect(c,'#9999ac',x+2,y+2,111,1);
-  rect(c,black,x+96,y+31,14,72);rect(c,'#bbbeb9',x+99,y+37,8,12);
-  rect(c,'#cccbbb',x+98,y+71,10,15);rect(c,'#981f15',x+100,y+86,5,17);
-  c.fillStyle='#eeeae1';c.font='11px sans-serif';c.fillText('¥'+(j===0?500:400),x+26,y+119,58);
-  if((i===1||i===3)&&j===0){
-   rect(c,'#cfd7db',x+12,y+14,62,71);rect(c,'#203b79',x+15,y+18,54,6);
-   for(let n=0;n<7;n++)rect(c,'#68747d',x+16,y+32+n*6,n%2?46:50,2);
-  }
- }
- c.restore();
+ paintPlatformCases(c,curledFox);
  c.save();c.translate(0,576);
  // Suspended transom, discrete fox motifs, rolled metal ceiling and wall.
  rect(c,green,0,0,816,192);

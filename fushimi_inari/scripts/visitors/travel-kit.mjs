@@ -62,14 +62,15 @@ function shopCloth({grid,stroke},male){
  const cap=male?'#fff4dc':'#993829',edge=male?'#416b77':'#f8cf90';
  const rows=male?[
   [2.472,.267,.301,cap],[2.496,.271,.303,cap],[2.501,.272,.304,edge],[2.514,.273,.305,edge],
-  [2.519,.274,.306,cap],[2.602,.278,.307,cap],[2.647,.265,.258,cap],[2.715,0,0,cap]
+  [2.519,.274,.306,cap],[2.602,.282,.307,cap],[2.668,.248,.258,cap],[2.706,0,0,cap]
  ]:[
   [2.464,.263,.29,edge],[2.483,.268,.296,cap],[2.534,.271,.301,cap],[2.555,.263,.29,edge]
  ];
  grid(rows.length,16,(i,j,t)=>{
   const [y,w,d,c]=rows[i],end=w===0,curve=Math.cos(t),side=Math.sin(t);
   const lift=end?0:male?.01*curve-.022*side:.034*curve+.019*side;
-  return [[side*w*1.064,y+lift,d*curve*1.079-.003],c,'Head'];
+  const fold=male&&i>=5&&!end?Math.sin(7*t+.86*i):0;
+  return [[side*(w+.012*fold)*1.064,y+lift+.009*fold,d*curve*1.079-.003],c,'Head'];
  });
  if(!male){
   for(const sign of [-1,1]){
@@ -96,7 +97,18 @@ export function drawExtras(pen,male){
   stroke('Torso',apron,[[s*.168,1.709,.188],[s*.204,1.865,.151],[s*.192,1.923,.128],[s*.193,1.977,.084],[s*.192,1.99,-.011],[s*.195,1.929,-.162],[s*.167,1.642,-.235],[s*.201,1.214,-.231]],.031,.017,6);
   oval('Torso',brass,[s*.181,1.729,.211],[.013,.013,.008],7,4);
  }
- if(male)stroke('Torso',metal,[[-.119,1.657,.225],[0,1.661,.244],[.119,1.657,.225]],.006,.006,6);
+ // A rising sun over a peaked roof, sewn through the bib rather than
+ // a floating badge. Both sides of the roof follow the chest curve.
+ if(male){
+  grid(2,12,(i,j,t)=>{
+   const x=.034+.03*i*Math.sin(t),y=1.66+.03*i*Math.cos(t);
+   return [[x,y,.244-1.33*x*x],i?'#ee9753':'#ffdd82','Torso'];
+  });
+  for(const s of [-1,1])grid(2,5,(i,j)=>{
+   const x=s*j*.029,y=1.664-.024*j+.003*j*j-.013*i;
+   return [[x,y,.25-1.33*x*x],i?'#e9bc80':'#fff6db','Torso'];
+  },false,s>0);
+ }
  else for(const s of [-1,1])stroke('Torso','#ffc587',[[.063*s,1.664,.235],[0,1.59,.241]],.011,.007,5);
  if(male){
   finish('Visor');

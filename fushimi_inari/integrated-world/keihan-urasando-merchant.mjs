@@ -63,14 +63,15 @@ export function merchantUpper(d,s,m,bays){
  // Keep the full relief of the visible noses without hidden back faces.
  const edge=w*.5+.08;
  d.quad([-edge,h-.04,.325],[edge,h-.04,.325],[edge,h+.06,-.08],[-edge,h+.06,-.08],'#454c4d');
- for(let u=.08;u<w;u+=.27){
-  const x=u-w*.5;
+ const ridges=Math.ceil(w/.39),pitch=w/ridges;
+ for(let j=0;j<ridges;j++){
+  const x=(j+.5)*pitch-w*.5;
   for(const sign of [-1,1]){
-   const a=x+Math.min(0,.068*sign),b=x+Math.max(0,.068*sign);
+   const a=x+Math.min(0,.091*sign),b=x+Math.max(0,.091*sign);
    const ya=h+(sign<0?-.04:.015),yb=h+(sign<0?.015:-.04);
    d.triangle([a,ya,.325],[b,yb,.325],[x,h+.06,-.08],'#707671');
   }
-  d.triangle([x-.068,h-.04,.325],[x+.068,h-.04,.325],[x,h+.015,.325],'#7a7774');
+  d.triangle([x-.091,h-.04,.325],[x+.091,h-.04,.325],[x,h+.015,.325],'#7a7774');
  }
  if(m.sign){
   const x=m.sign==='textiles'?-w*.235:0,y=inariya?3.77:chaya?3.27:3.51,z=chaya||m.upper==='balcony'?.37:.14;

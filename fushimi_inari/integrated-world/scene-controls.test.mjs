@@ -2,19 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {installSceneControls} from './scene-controls.mjs';
 
-// Exercise the bridge to the four owners without a WebGPU device.
+// Exercise the bridge to the scene settings without a WebGPU device.
 function mount(t,prepare,{missing}={}){
   const nodes=new Map();
   const get=id=>{
     if(missing===id)return null;
     if(!nodes.has(id))nodes.set(id,{
       id,attrs:{},classList:{add(){},toggle(){}},setAttribute(k,v){this.attrs[k]=v;},
-      addEventListener(name,fn){this.listener=fn;},
-      dispatchEvent(event){this.task=this.onchange?.(event);this.listener?.(event);}
+      listeners:{},
+      addEventListener(name,fn){this.listeners[name]=fn;},
+      dispatchEvent(event){this.task=this['on'+event.type]?.(event);this.listeners[event.type]?.(event);}
     });
     return nodes.get(id);
   };
-  const props={light:'day','creative-look':'natural',season:'autumn','render-quality':'balanced'};
+  const props={light:'day','creative-look':'natural',season:'autumn','journey-weather':'clear','render-quality':'balanced'};
   for(const [id,value] of Object.entries(props)){
     if(id!==missing)get(id).value=value;
   }
@@ -114,4 +115,20 @@ test('the walking clock cycles the same renderer control, follows the panel and 
   assert.deepEqual(events,[['gold',true],['night',true],['day',true],['gold',true]]);
   resolve();await get('render-quality').task;
   assert.equal(clock.disabled,false);
+});
+
+test('drizzle can be selected from the scene and the journal stays operable',t=>{
+  const {get}=mount(t),weather=get('journey-weather'),picker=get('journey-weather-field');
+  assert.deepEqual(picker.selected(),['clear']);
+  assert.equal(weather.attrs['aria-hidden'],undefined);
+  let changes=0;
+  weather.onchange=()=>changes++;
+  picker.choose('drizzle');picker.choose('drizzle');
+  assert.equal(weather.value,'drizzle');
+  assert.equal(changes,1);
+  weather.value='clear';weather.dispatchEvent(new Event('change'));
+  assert.deepEqual(picker.selected(),['clear']);
+  weather.value='drizzle';weather.dispatchEvent(new Event('input'));
+  assert.deepEqual(picker.selected(),['drizzle']);
+  assert.equal(changes,2,'a storage refresh must not save the weather again');
 });

@@ -6,6 +6,7 @@ const groups=[
   ['light','Time of day',{day:'Day',gold:'Sunset',night:'Night'}],
   ['creative-look','Visual style',{natural:'Natural',sakura:'Sakura','soft-light':'Soft light',aozora:'Anime'}],
   ['season','Season',{spring:'Spring',autumn:'Autumn'}],
+  ['journey-weather','Weather',{clear:'Clear',drizzle:'Drizzle'}],
   ['render-quality','Graphics quality',{balanced:'Normal',high:'High quality'}]
 ];
 const note={
@@ -32,7 +33,10 @@ export function installSceneControls(onRenderQuality){
   const overlay=$('graphics-status');
   const selects=groups.map(([id])=>$(id));
   if(selects.some(select=>!select))return null;
-  picker.innerHTML=groups.map(args=>sceneOptionsMarkup(...args)).join('');
+  const markup=groups.map(args=>sceneOptionsMarkup(...args));
+  // Keep both two-state choices in one row, with quality always in reach.
+  markup.splice(2,2,'<div class="season-weather">'+markup[2]+markup[3]+'</div>');
+  picker.innerHTML=markup.join('');
   const fields=[...picker.querySelectorAll('fieldset')];
   const inputs=fields.map(field=>[...field.querySelectorAll('input')]);
   const quality=$('render-quality'),qualityField=fields.at(-1);
@@ -66,11 +70,14 @@ export function installSceneControls(onRenderQuality){
     qualityField.setAttribute('aria-busy',String(pending));
   }
   for(const [i,select] of selects.entries()){
-    const label=document.querySelector('label[for="'+select.id+'"]');
-    // Enhance only the four known selectors. The flashlight is independent.
-    label.hidden=true;
-    select.classList.add('visually-hidden');
-    select.setAttribute('aria-hidden','true');select.tabIndex=-1;
+    // Weather also lives in the travel journal. Leave that control usable.
+    if(select.id==='journey-weather'){
+      select.addEventListener('input',sync);
+    }else{
+      document.querySelector('label[for="'+select.id+'"]').hidden=true;
+      select.classList.add('visually-hidden');
+      select.setAttribute('aria-hidden','true');select.tabIndex=-1;
+    }
     select.addEventListener('change',sync);
     fields[i].onchange=event=>{
       if(event.target.type!=='radio'||event.target.value===select.value)return;

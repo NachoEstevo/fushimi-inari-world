@@ -2,7 +2,8 @@
 
 The Japanese voice lines and sound effects are generated performances for
 this walk. They are fictional and do not represent recordings of the people
-or rituals at the shrine. Produced with ElevenLabs, December 2026.
+or rituals at the shrine. The voices and object cues were produced with
+ElevenLabs in December 2026.
 
 ## Dialogue
 
@@ -17,6 +18,12 @@ small mono MP3 files at 32 kHz and 80 kbps. The catalog stores each line as
 [English caption, Japanese script, start in ms, duration in ms]. Matching is
 by caption, ignoring outer smart quotes. A buffer contains one cast voice.
 The game reads a line's envelope for the face only while that voice plays.
+
+## Shin-ike
+
+The handclap is an original Sound effect. Filtered stereo reflections
+evoke a return from the opposite bank. The delays and water response
+are artistic interpretations of the [pond tradition](https://inari.jp/en/map/spot_09/).
 
 ## Objects
 

@@ -8,7 +8,7 @@ import {buildKeihanApproach,keihanApproachLayout} from './keihan-approach.mjs';
 import {canalBankX} from './keihan-canal.mjs';
 import {createInariStationArrivalSpec} from './inari-station-arrival-spec.mjs';
 import {createKeihanJrCrossingSpec} from './keihan-jr-crossing-detail.mjs';
-import {ledgeWidth,bankShrubs,canalTrees} from './keihan-canal-banks.mjs';
+import {ledgeWidth,bankShrubs,canalFittings,canalTrees} from './keihan-canal-banks.mjs';
 import {canalSkyline,skyline} from './keihan-canal-skyline.mjs';
 import {canalWaves,finishCanalWater} from './keihan-canal-current.mjs';
 import {canalMasonry} from './keihan-canal-masonry.mjs';
@@ -18,6 +18,23 @@ const features=read('features'),terrain=read('terrain');
 const floor=makePathSurfaces(features,(x,z)=>heightAt(terrain,x,z));
 const layout=keihanApproachLayout(features,floor);
 const fixture=()=>buildKeihanApproach(new THREE.Group(),features,floor);
+
+test('the west bank guard ends outside both railings of the oblique pedestrian deck',()=>{
+ const {bridge,canal}=layout,parts=[];
+ canalFittings(parts,-105,-70,floor.terrainHeight,canal.waterY);
+ const p=parts[0].attributes.position;
+ let north=-Infinity,south=Infinity;
+ for(let i=0;i<p.count;i++){
+  if(p.getY(i)<canal.waterY+1.7)continue;
+  const [,v]=bridge.relative(p.getX(i),p.getZ(i));
+  if(v<0)north=Math.max(v,north);
+  else south=Math.min(v,south);
+ }
+ // Neither a post projecting into the walk nor a gap at the corner.
+ assert.ok(north< -3.04&&north> -3.15,north);
+ assert.ok(south>6.29&&south<6.4,south);
+ parts[0].dispose();
+});
 
 test('reduced motion freezes the current and Zen resumes from the same phase',()=>{
  const {group,drawBatches}=fixture();

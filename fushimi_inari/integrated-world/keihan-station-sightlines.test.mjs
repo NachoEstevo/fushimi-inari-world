@@ -8,6 +8,7 @@ import {buildKeihanStationDetailPolish} from './keihan-station-detail-polish.mjs
 import {posterZ,wallX,wallYaw,platformRows,platformSeats} from './keihan-station-platform.mjs';
 import {postLines,postX} from './keihan-platform-canopy.mjs';
 import {postPlate} from './keihan-station-art.mjs';
+import {caseArt} from './keihan-platform-cases.mjs';
 
 const features=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url),'utf8'));
 const station=buildKeihanStation(new THREE.Group(),{},features,{height:()=>30.03});
@@ -137,4 +138,30 @@ test('both door leaves slide into opaque pockets on opening without appearing ac
   }
  }
  station.setDoorOpen(0);group.updateMatrixWorld(true);
+});
+
+test('all fifteen locker doors clear the last chair and the quarter-turned print reads upright',()=>{
+ const bank=station.colliders.find(c=>c.args.at(-1)==='keihan-platform-lockers').args;
+ const seat=station.colliders.filter(c=>c.args.at(-1)==='keihan-platform-seats').map(c=>c.args).sort((a,b)=>a[1]-b[1])[0];
+ assert.ok(seat[1]-seat[3]-(bank[1]+bank[3])>.5,'first door can be used without reaching over the seat');
+ const [u,v,w,h]=caseArt.lockers;
+ for(let row=0;row<3;row++)for(let col=0;col<5;col++){
+  const z=bank[1]+(col-2)*3.222/5,y=spec.platformFloor+.988+(1-row)*1.827/3;
+  const hit=seenFrom([-301.7,y,z],new THREE.Vector3(bank[0],y,z));
+  assert.equal(hit.object.material.name,'Keihan platform prints and ceiling');
+  assert.ok(Math.abs(hit.uv.x*1536-u-1.5-(Math.abs(w)-3)*(row+.5)/3)<.02);
+  assert.ok(Math.abs((1-hit.uv.y)*768-v-1.5-(h-3)*(4.5-col)/5)<.02);
+ }
+});
+
+test('the column switch and the panorama share the print sheet and face arriving passengers',()=>{
+ const eye=spec.platformFloor+1.7;
+ const stop=seenFrom(spec.arrival.platformPose.position,new THREE.Vector3(postX(-179.03),spec.platformFloor+1.376,-179.264));
+ const image=seenFrom([-306.13,eye,-181.95],new THREE.Vector3(wallX(-176)-.211,spec.platformFloor+1.742,-176));
+ for(const [hit,[u,v,w,h]]of [[stop,caseArt.stop],[image,caseArt.panorama]]){
+  assert.equal(hit.object.material.name,'Keihan platform prints and ceiling');
+  const x=hit.uv.x*1536,y=(1-hit.uv.y)*768;
+  assert.ok(x>u&&x<u+Math.abs(w)&&y>v&&y<v+h);
+ }
+ assert.ok(stop.uv.y>1-(caseArt.stop[1]+45)/768,'red label above the push switch');
 });

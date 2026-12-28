@@ -4,7 +4,7 @@ const tau=2*Math.PI;
 export function blossom({oval},bone,x,y,z,r){
  for(let i=0;i<5;i++){
   const t=tau*i/5;
-  oval(bone,i%2?'#ffc4be':'#fff3d6',[x+r*.68*Math.sin(t),y+r*.68*Math.cos(t),z],[r*.47,r*.47,r*.31],5,4);
+  oval(bone,i%2?'#ffc4be':'#fff3d6',[x+r*.68*Math.sin(t),y+r*.68*Math.cos(t),z],[r*.49,r*.47,r*.32],5,3);
  }
  oval(bone,'#d58f41',[x,y,z+r*.25],[r*.36,r*.36,r*.29],7,4);
 }
@@ -33,10 +33,10 @@ export function drawHair(pen,{male,robe,joint}){
  });
  // Front locks arc over the crown and taper to pointed tips. A lighter
  // streak and a darker edge along each section break up the large masses.
- const lock=(path,light=1,bone='Head')=>{
-  const sheen=(x,y)=>shade('#ffffff',light*(.64+.51*Math.exp(-(((y-2.536)/.068)**2))+.11*Math.sin(x*21)));
+ const lock=(path,light=1,bone='Head',sides=8)=>{
+  const sheen=(x,y)=>shade('#ffffff',light*(.63+.42*Math.exp(-(((y-2.536)/.068)**2))+.13*Math.sin(x*21)));
   const [x,y,z]=path[0];
-  stroke(bone,sheen,[[x*.79,y-.023,z-.036,.001,.001],...path],.046,.03,8);
+  stroke(bone,sheen,[[x*.79,y-.023,z-.036,.001,.001],...path],.046,.03,sides);
  };
  for(const s of [-1,1]){
   const orient=points=>points.map(([x,...p])=>[s*x,...p]);
@@ -44,7 +44,12 @@ export function drawHair(pen,{male,robe,joint}){
   lock(orient([[s*part,2.599,.056,.068,.063],[s*part+.025,2.59,.158,.073,.073],[.096+s*part*.48,2.545,.205,.074,.066],
    [.152,2.475,.176,.068,.057],[.181,2.408,.139,.042,.031],[.194,2.338,.09,.003,.003]]));
   const low=male?2.226:bob?2.108:2.25;
-  lock(orient([[.09,2.582,.06,.062,.072],[.181,2.512,.093,.067,.087],[.201,2.408,.084,.046,.076],[.216,2.329,.048,.035,.057],[.209,low,.026,.002,.002]]),.88,bob?'Locks':'Head');
+  lock(orient([[.09,2.582,.06,.062,.072],[.181,2.512,.093,.067,.087],[.201,2.408,.084,.046,.076],[.216,2.329,.048,.035,.057],[.209,low,.026,.002,.002]]),.88,bob?'Locks':'Head',7);
+  // A separate tapered strand curls in toward the cheek. Its root is
+  // tucked behind the part, and the tip keeps clear of the lashes.
+  lock(orient([[.165,2.50,.135,.022,.014],[.189,2.441,.162,.021,.016],
+   [.185,2.365,.14,.014,.009],[.177,2.319,.128,.008,.005],
+   [.186,2.289+s*.016,.117,.0005,.0005]]),1.31,'Head',5);
   if(bob){
    lock(orient([[.163,2.52,-.092,.063,.072],[.211,2.364,-.077,.052,.098],[.221,2.159,-.086,.045,.105],[.198,2.036,-.086,.044,.107],[.163,1.971,-.042,.006,.012]]),.92,'Locks');
    lock(orient([[.21,2.366,-.044,.05,.057],[.212,2.152,.014,.049,.06],[.198,2.05,.067,.045,.05],[.135,1.992,.123,.004,.003]]),1,'Locks');
@@ -57,11 +62,13 @@ export function drawHair(pen,{male,robe,joint}){
  }else if(bob){
   for(let i=0;i<4;i++){
    const x=.059-.047*i;
-   lock([[x+.024,2.58,.13,.059,.047],[x,2.512,.224,.058,.036],[x-.026,2.457,.234-Math.abs(x)*.23,.037,.033],[x-.045,2.427+.012*Math.cos(i*3.8),.218-Math.abs(x-.045)*.39,.016,.012]],1-i*.045,'Fringe');
+   lock([[x+.024,2.58,.13,.059,.047],[x,2.512,.224,.058,.036],[x-.026,2.457,.234-Math.abs(x)*.23,.037,.033],[x-.045,2.425+.021*Math.cos(i*3.8),.228-Math.abs(x-.045)*.39,.001,.001]],1-i*.045,'Fringe');
   }
+  lock([[.032,2.502,.235,.018,.023],[.034,2.452,.255,.014,.011],[.012,2.417,.24,.006,.008],[-.009,2.406,.226,.001,.001]],1.19,'Fringe',5);
  }else{
-  oval('Locks',shade('#ffffff',.76),[0,2.545,-.225],[.175,.158,.15],15,8);
+  oval('Locks',shade('#ffffff',.76),[0,2.545,-.225],[.175,.158,.15],13,7);
   lock([[.106,2.547,.162,.071,.05],[.017,2.527,.22,.076,.04],[-.076,2.497,.232,.05,.032],[-.178,2.463,.151,.03,.024],[-.193,2.416,.098,.001,.001]],1,'Fringe');
+  lock([[.065,2.538,.211,.031,.025],[.011,2.486,.249,.021,.014],[-.041,2.451,.239,.011,.008],[-.098,2.413,.206,.001,.001]],1.2,'Fringe',5);
  }
  finish('Skin');
  if(robe){
@@ -73,10 +80,14 @@ export function drawHair(pen,{male,robe,joint}){
  joint('Frames','Face',[0,2.324,0]);
  const frames='#543538';
  for(const s of [-1,1]){
+  // Tortoiseshell across the brow, tapering to a finer bronze wire
+  // under the eye. The end of each temple wraps around the ear.
   stroke('Frames',frames,Array.from({length:19},(_,i)=>{
-   const t=tau*i/18;return [(.098+.079*Math.cos(t))*s,2.326+.065*Math.sin(t),.243-.02*Math.cos(t)];
-  }),.006,.006,5);
-  stroke('Frames',frames,[[s*.17,2.343,.225],[s*.216,2.342,.168],[s*.222,2.339,.127],[s*.223,2.32,-.029]],.006,.006,4,[0,1,0]);
+   const t=tau*i/18,h=Math.sin(t),w=.005+.0017*h;
+   return [(.098+.079*Math.cos(t))*s,2.326+.064*h,.239-.024*Math.cos(t),
+    w,w,'Frames',h<-.1?'#ae7146':h>.7?'#744537':frames];
+  }),.006,.006,4);
+  stroke('Frames',frames,[[s*.17,2.343,.217],[s*.185,2.343,.206,.009,.009,'Frames','#ecb55d'],[s*.216,2.342,.168],[s*.222,2.339,.127],[s*.223,2.32,-.029]],.006,.006,4,[0,1,0]);
  }
  stroke('Frames',frames,[[-.022,2.337,.262],[0,2.344,.269],[.022,2.337,.262]],.006,.006,5);
 }

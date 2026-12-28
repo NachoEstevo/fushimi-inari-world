@@ -1,12 +1,12 @@
 import {fitShopKimono} from './visitor-senbei-cloth.mjs';
 import {fitTeaApron} from './visitor-tea-apron.mjs';
-import {Quaternion,Vector3} from 'three';
+import {Color,Quaternion,Vector3} from 'three';
 // Each site has a stable silhouette and palette, including after a route is
 // omitted. The three GLBs contain the alternate pieces already skinned.
 export const visitorFiles=['Casual_Male','Casual_Female','Kimono_Female'];
 // The server can serve yesterday's GLBs while revalidating assets.
 // Every loader must request the same revision, including the stamp desk.
-export const visitorAssetURL=file=>`../assets/models/visitors/${file}.glb?v=portrait-3`;
+export const visitorAssetURL=file=>`../assets/models/visitors/${file}.glb?v=portrait-4`;
 const male=0,female=1,kimono=2;
 const outfits={
  otani:{cut:kimono,top:0xb35568,bottom:0xdfad58,hair:0x8f8889,glasses:true,elder:true,lowBun:true,locks:.89},
@@ -89,6 +89,28 @@ function fitStrap(mesh,owned){
  mesh.geometry=geometry;owned.add(geometry);
 }
 
+// The skewer and soft-serve attendants share a rig. Give the older cook
+// a low indigo cap with a gold braid on his own copy of the uniform.
+function fitYataiCloth(mesh,owned){
+ const geometry=mesh.geometry.clone(),{position,color,skinIndex}=geometry.attributes;
+ const head=mesh.skeleton.bones.findIndex(b=>b.name==='Head');
+ const cloth=new Color('#384667'),thread=new Color('#ffc36b');
+ for(let i=0;i<position.count;i++){
+  const r=color.getX(i),g=color.getY(i),b=color.getZ(i);
+  if(skinIndex.getX(i)!==head){
+   if(b>r)color.setXYZ(i,r*.9,g*.58,b*.86);
+   continue;
+  }
+  const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+  const fold=Math.max(0,y-2.514);
+  position.setXYZ(i,x,y-.062*fold+.105*x,z*1.018);
+  const trim=b>r,c=trim?thread:cloth,f=trim?g*7.4:r;
+  color.setXYZ(i,Math.min(1,c.r*f),Math.min(1,c.g*f),Math.min(1,c.b*f));
+ }
+ geometry.computeVertexNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere();
+ mesh.geometry=geometry;owned.add(geometry);
+}
+
 export function dressVisitor(model,site,owned){
  const {top,bottom,hair,kit,glasses,elder,style='Shirt',locks=1,pin=true,lowBun=false,plain=false}=outfits[site]??{};
  const portrait=portraits[site]??{};
@@ -117,6 +139,7 @@ export function dressVisitor(model,site,owned){
   if((site==='senbei'||site==='otani')&&(name==='Hair'||name==='Clothes'))fitShopKimono(o,owned);
   if(site==='hommachi-neighbor'&&name==='Satchel')fitStrap(o,owned);
   if(site==='ina'&&name==='Apron')fitTeaApron(o,owned);
+  if(site==='yatai'&&name==='Apron')fitYataiCloth(o,owned);
   if(layers[name])o.visible=layers[name]===style&&!(plain&&name==='Thread');
   if(pieces.has(name))o.visible=name===kit;
   if(!colors[name])return;

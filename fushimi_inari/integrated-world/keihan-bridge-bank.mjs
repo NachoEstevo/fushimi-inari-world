@@ -33,8 +33,8 @@ function enclosure(parts,ground){
  parts.push(d.finish());
 }
 
-// OSM node 9661162315. This low, inclined diagram is scenery. It does not
-// define destinations or open a second path across the tracks.
+// OSM node 9661162315. A small eastbound schematic: canal, crossing,
+// long shopping street and the bend southeast towards the first torii.
 function mapBoard(parts,ground){
  const x=-211.54,z=-78.831;
  const d=merchantDisplay([x,z],[-.60,-.80],ground(x,z));
@@ -44,16 +44,24 @@ function mapBoard(parts,ground){
  }
  d.block(0,.953,.059,1.972,1.09,.142,'#554c44','board');
  d.panel(0,.956,.137,1.911,1.034,'paper','#e4e1c8');
- d.panel(-.678,.964,.144,.532,.911,'guide');
- for(let j=0;j<4;j++){
-  d.panel(.235,.737+.18*j,.143,1.229,.138,'paper',j%2?'#afc6ad':'#cbd3ad');
-  d.panel(.226,.737+.18*j,.148,.949,.015,'paper','#e8f0dc');
- }
- for(const i of [-1,0,1]){
-  d.panel(.128+i*.291,.961,.151,.021,.666,'paper',i?'#e9eddf':'#789eb4');
-  d.panel(.128+i*.291,.912+i*.187,.156,.104,.089,'paper','#b35b48');
- }
- d.panel(.24,.551,.144,1.227,.135,'wrappers');
+ d.panel(-.656,.964,.144,.546,.728,'guide');
+ const red='#bc3724',ivory='#fff7db',iron='#41444a';
+ const mark=(x,y,z,w,h,c)=>d.panel(x,y,z,w,h,'paper',c);
+ mark(.28,.961,.143,1.263,.82,'#b7cda4');
+ mark(.06,1.094,.147,.78,.5,'#efd6a1');
+ mark(.086,.844,.15,.052,.56,ivory);
+ mark(.291,1.016,.15,.028,.66,ivory);
+ mark(.12,.863,.152,.68,.035,ivory);
+ mark(-.275,.965,.154,.073,.811,'#508eae');
+ mark(-.093,.967,.156,.025,.813,iron);
+ mark(.045,1.127,.161,.78,.086,ivory);
+ mark(.045,1.127,.166,.78,.045,red);
+ d.quad([.41,1.105,.165],[.647,.846,.165],[.68,.879,.165],[.435,1.15,.165],red);
+ d.triangle([-.179,1.164,.17],[-.119,1.284,.17],[-.239,1.284,.17],iron);
+ for(const s of [-1,1])mark(.713+s*.078,.767,.169,.031,.211,red);
+ mark(.713,.812,.173,.243,.029,red);
+ mark(.713,.878,.173,.282,.037,iron);
+ mark(0,1.467,.151,1.941,.039,'#bd9656');
  d.quad([.99,.405,-.017],[-.99,.405,-.017],[-.99,1.50,-.017],[.99,1.50,-.017],'#777975','board');
  parts.push(d.finish());
 }
@@ -63,8 +71,14 @@ function vergeFence(parts,ground,[x,z],[u,v],count){
  const y=ground(x,z),grade=(ground(u,v)-y)/w;
  const d=merchantDisplay([(x+u)/2,(z+v)/2],normal,y);
  for(let j=0;j<=count;j++){
-  const t=w*j/count;
-  d.block(t-w*.5,.387+t*grade,0,.048,1.449,.058,'#777c79','paper','post');
+  // Fold the two side faces together at the back. The same six triangles
+  // now give a solid silhouette from the path across the canal as well.
+  const t=w*j/count,c=t-w*.5,low=t*grade-.3375,high=low+1.449;
+  const a=[c-.024,low,.029],b=[c+.024,low,.029],r=[c,low,-.029];
+  const A=[a[0],high,a[2]],B=[b[0],high,b[2]],R=[c,high,r[2]];
+  d.quad(a,b,B,A,'#777c79','paper',.43,1);
+  d.quad(b,r,R,B,'#777c79','paper',.48,.75);
+  d.quad(r,a,A,R,'#777c79','paper',.48,.75);
  }
  for(const k of [.214,.55,.912,1.064]){
   const a=[-w/2,k,0],b=[w/2,k+grade*w,0],c=[w/2,k+grade*w+.031,0],e=[-w/2,k+.031,0];

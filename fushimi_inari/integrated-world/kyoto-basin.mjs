@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // Upper contours come from GSI elevation tiles as seen at Yotsutsuji.
 // Subsequent roof, light and forest bands are impressionistic. All three
 // plates use identical projection and register against the same world axes.
-export const KYOTO_BASIN_URL=new URL('../assets/textures/kyoto-basin-v1.webp',import.meta.url).href;
+export const KYOTO_BASIN_URL=new URL('../assets/textures/kyoto-basin-v1.webp?v=streets-2',import.meta.url).href;
 export const BASIN_PLATE={width:2048,height:320,level:55,radius:4400,segments:80};
 const bands={day:2,gold:1,night:0};
 

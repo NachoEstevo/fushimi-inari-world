@@ -74,6 +74,12 @@ body:has(#exploration-menu[open]) :is(body>header,#navigation,#hud-actions,#trai
 #scene-settings.enhanced {position:relative;height:0}
 #scene-settings .visually-hidden {min-height:1px;padding:0;border:0}
 #scene-picker {display:grid;gap:var(--interval)}
+.season-weather {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;container-type:inline-size}
+.season-weather .scene-option {gap:4px;font-size:13px}
+.season-weather .scene-option svg {width:16px;height:16px}
+@container (max-width:347px) {
+  .season-weather .scene-option svg {display:none}
+}
 .scene-field {border:none;padding:0;margin:0;min-width:0}
 .scene-field legend,.scene-field label {margin:0;padding:0}
 .scene-field legend {width:100%;font-weight:650;letter-spacing:-.2px;margin-bottom:6px}

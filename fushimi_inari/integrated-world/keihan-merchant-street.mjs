@@ -186,7 +186,11 @@ export function streetShop(d,shop,w,h){
  const customUpper=kind==='screen'||marketUpper(d,shop,w,h);
  if(board==='suguki'){
   d.panel(0,(h+2.44)/2,.068,w-.019,h-2.458,'linen',wall);
-  d.block(.145,4.163,.118,1.971,1.208,.121,ink,'slats');
+  // The slat print already contains dark grooves. Reserve the deep
+  // walnut tint for the projecting frame around the upper shutters.
+  d.block(.145,4.163,.118,1.971,1.208,.121,'#e7cfae','slats');
+  for(const s of [-1,0,1])d.block(.145+s*.956,4.163,.197,.069,1.205,.051,'#91654d','board','post');
+  d.block(.145,4.748,.196,2.039,.083,.087,trim,'board','rail');
   d.block(.145,3.545,.135,2.039,.069,.245,trim,'board','rail');
  }else if(!espresso&&!uji&&!customUpper){
   const bays=Math.max(1,Math.round(w/3.7)),width=(w-.42)/bays;

@@ -16,9 +16,10 @@ function hairShadow({position,index}){
  for(let i=-3;i<=3;i++)for(let j=0;j<5;j++){
   sky.push(new Vector3(i*.21,1,.008+j*.206).normalize());
  }
- return (x,y,z)=>{
+ return (x,y,z,nx=0,ny=0,nz=0)=>{
   if(y<2.16||z<-.055)return 0;
-  ray.origin.set(x,y,z);
+  // Lift the sample clear of its triangle when baking between locks.
+  ray.origin.set(x+.003*nx,y+.003*ny,z+.003*nz);
   let shade=0;
   for(const direction of sky){
    ray.direction.copy(direction);
@@ -56,8 +57,9 @@ function skinTone(bone,x,y,z,ny,nz,shadow){
  // The hands are sculpted in the extended bind pose. Shade between
  // fingers and under the cuff. Keep a warm tip on the thumb and fingers.
  const tip=ramp(u,1.385,1.539);
- const light=.925+.14*ny+.12*nz-.12*soft((u-1.235)/.055)-.16*tip*(1-Math.abs(nz));
- return [light+.064*tip,light-.143*tip,light-.14*tip];
+ const crease=soft((u-1.449)/.018)*Math.abs(ny),knuckle=soft((u-1.407)/.031)*Math.abs(nz);
+ const light=.925+.14*ny+.12*nz-.23*soft((u-1.235)/.055)-.19*tip*(1-Math.abs(nz))-.12*crease;
+ return [light+.064*tip+.065*knuckle,light-.143*tip-.038*knuckle,light-.14*tip];
 }
 
 function fabric(name,bone,x,y,z,nx,ny,nz){
@@ -104,9 +106,11 @@ export function bakePigment(batches){
     if(!face&&!neck&&!/^(Foot|Fist|BookThumb|LowerArm|UpperArm)/.test(bone))continue;
     tone=skinTone(bone,x,y,z,ny,nz,shadow);
    }else if(name==='Hair'){
-    const gloss=soft((y-2.537+.023*Math.sin(x*32))/.041);
-    const light=.625+.176*ny+.115*nz-.121*nx-.16*(1-ramp(y,2.25,2.46));
-    tone=[light+.42*gloss,light+.492*gloss,light+.55*gloss];
+    const depth=shadow(x,y,z,nx,ny,nz);
+    const crest=y+.026*Math.sin(x*32)+.08*z;
+    const gloss=soft((crest-2.509)/.036)*(1-depth);
+    const light=.63+.18*ny+.14*nz-.13*nx-.12*(1-ramp(y,2.25,2.46))-.32*depth;
+    tone=[light+.42*gloss,light+.55*gloss,light+.75*gloss];
    }else tone=fabric(name,joints[k],x,y,z,nx,ny,nz);
    if(name==='Skin')tone=tone.map(v=>Math.round(32*v)/32);
    for(let j=0;j<3;j++)color[k+j]=clamp(Math.round(color[k+j]*tone[j]),0,255);

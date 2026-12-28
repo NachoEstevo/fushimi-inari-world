@@ -83,9 +83,12 @@ export function fitCounterPose(person,teaHeight=.91){
  if(kind==='otani'||kind==='senbei'||kind==='soft-serve')person.foldHands=update;
  else {
   if(pose)person.restHand=update;
-  const ready=bindContactHand(rig,'L',new Vector3(-.79,-.23,-.56),new Vector3(-.57,.04,.8),1.45);
+  // Keep the empty hand low and relaxed in front of the apron. The
+  // spatula (right) and the skewer (left) have independent grip poses.
+  const ready=bindContactHand(rig,'L',new Vector3(-.39,-.23,-.89),new Vector3(-.86,-.24,.41),.82);
+  const rest=kind==='ina'?.968:kind==='grill'?1.10:1.008;
   person.foldHands=distance=>{
-   if(distance<16)ready(person.root,1-smoothstep(distance,12,16),.285,kind==='ina'?1.043:1.10,.148);
+   if(distance<16)ready(person.root,1-smoothstep(distance,12,16),.169,rest,.165);
   };
  }
 }

@@ -1,3 +1,4 @@
+import {listeningGarden} from './shinike-irises.mjs';
 import * as THREE from 'three';
 import {shoreGranite} from './shinike-granite.mjs';
 
@@ -40,7 +41,7 @@ export function buildShinikeShore({ring,waterLevel:level},soil,clearLand,terrain
  function stone(x,y,z,r,near){
   const a=rand()*Math.PI,c=Math.cos(a),s=Math.sin(a),flatten=.41+rand()*.37;
   const tone=.09+rand()*.133,moss=rand();
-  const count=near?8:6,base=positions.length/3;
+  const count=near?8:5,base=positions.length/3;
   const width=.56+.38*moss;
   function point(i,radius,lift){
    const theta=i*Math.PI*2/count,fault=Math.sin(i*7.34+x*3.8+z);
@@ -112,6 +113,8 @@ export function buildShinikeShore({ring,waterLevel:level},soil,clearLand,terrain
    }
   }
  }
+ const blooms=listeningGarden({terrain,clearLand,level,vertex,
+  count:()=>positions.length/3,triangle:(a,b,c)=>indices.push(a,b,c)});
  if(!indices.length)return null;
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
@@ -123,6 +126,6 @@ export function buildShinikeShore({ring,waterLevel:level},soil,clearLand,terrain
  material.addEventListener('dispose',()=>map.dispose());
  const mesh=new THREE.Mesh(geometry,material);
  mesh.name='Shin-ike · sedges and mossy stones';
- mesh.receiveShadow=true;mesh.userData={tufts,stones,triangles:indices.length/3};
+ mesh.receiveShadow=true;mesh.userData={tufts,stones,blooms,triangles:indices.length/3};
  return mesh;
 }

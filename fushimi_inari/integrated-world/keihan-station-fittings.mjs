@@ -1,3 +1,4 @@
+import {platformCases} from './keihan-platform-cases.mjs';
 import {fareGateFaces} from './keihan-fare-gate-front.mjs';
 import {ceilingPanel,postPlate} from './keihan-station-art.mjs';
 import * as THREE from 'three';
@@ -5,7 +6,7 @@ import {directionArt,bars,platformGallery,rampSoffit} from './keihan-platform-ga
 import {platformEdgePaint} from './keihan-boarding.mjs';
 import {canopy,canopyX,columnFinish,postLines,postX} from './keihan-platform-canopy.mjs';
 import {stationSightlines} from './keihan-station-sightlines.mjs';
-import {wallX,wallYaw,posterZ,gateHeader} from './keihan-station-platform.mjs';
+import {wallX,wallYaw,posterZ,wallCases,gateHeader} from './keihan-station-platform.mjs';
 
 const steel='#6a747a',dark='#27333c',iron='#17252e',pale='#c1beb0',red='#ba331e',green='#195447';
 const paint=new THREE.Color();
@@ -74,26 +75,26 @@ export function addStationFittings(parts,map,station){
   g.translate(x,y+Y,z);parts.put(g,graphics,false);
  }
  const f={box,beam,sleeve,panel,parts,passengerPrint};
- stationWall(f);platformRoof(f);platformGallery(f);platformEdgePaint(panel,spec);stationSightlines(f,spec);fareGateFaces(f,spec);approach(f,spec);
+ stationWall(f);platformCases(f);platformRoof(f);platformGallery(f);platformEdgePaint(panel,spec);stationSightlines(f,spec);fareGateFaces(f,spec);approach(f,spec);
  return {enamel,graphics};
 }
 
 function stationWall({box,beam,panel}){
- const wall=(z,h,depth,w,t,d,tint)=>box(d,t,w,wallX(z)-depth,h,z,tint,wallYaw+Math.PI/2);
+ const wall=(z,h,depth,w,t,d,tint,open=false)=>box(d,t,w,wallX(z)-depth,h,z,tint,wallYaw+Math.PI/2,0,open);
  const grid=(center,w,height,h)=>{
   wall(center,height,.149,w,h,.043,iron);
   const count=Math.round(w/.105);
-  for(let i=1;i<count;i++)wall(center-w/2+w*i/count,height,.174,.049,h,.039,green);
+  for(let i=1;i<count;i++)wall(center-w/2+w*i/count,height,.174,.049,h,.039,green,true);
   for(const sign of [-1,1]){
    wall(center,height+sign*h*.5,.19,w+.042,.045,.054,red);
    wall(center+sign*w*.5,height,.19,.042,h,.054,red);
   }
  };
  // The cream posters are separated from the seat wall by lipped frames.
- for(const z of posterZ){
+ for(const [,z]of wallCases){
   for(const sign of [-1,1]){
-   wall(z,1.739+sign*.708,.159,1.25,.012,.012,steel);
-   wall(z+sign*.62,1.739,.161,.013,1.424,.009,steel);
+   wall(z,1.739+sign*.708,.157,1.272,.028,.043,steel);
+   wall(z+sign*.62,1.739,.157,.027,1.411,.043,steel,true);
   }
  }
  for(const z of [posterZ[0],posterZ[2]]){
@@ -112,21 +113,6 @@ function stationWall({box,beam,panel}){
  for(const [h,t,d,tint]of [[.087,.155,.021,'#817d74'],[1.05,.045,.057,dark],[2.425,.041,.053,iron],[3.019,.049,.069,steel]]){
   wall(-176.725,h,.102,49.12,t,d,tint);
  }
- // The locker bank and its doors have a single continuous curling fox print.
- panel([1152,0,-384,576],3.222,1.827,-300.184,.988,-194.7,-Math.PI/2);
- box(.712,.153,3.26,-299.82,.076,-194.7,dark);
- box(.751,.052,3.28,-299.82,1.931,-194.7,iron);
- for(const side of [-1,1]){
-  const z=-194.7+side*1.635;
-  box(.724,1.876,.034,-299.818,.99,z,'#343849');
-  for(const h of [.532,1.371])panel([1008,576,172,192],.642,.714,-299.82,h,z+side*.02,side<0?Math.PI:0);
- }
- for(let i=0;i<5;i++)for(let j=0;j<3;j++){
-  const z=-195.754+i*.643,h=.342+j*.609;
-  box(.021,.088,.028,-300.195,h,z,steel);
-  box(.015,.072,.014,-300.208,h-.046,z,red);
- }
-
 }
 
 function platformRoof({box,beam,sleeve,panel}){

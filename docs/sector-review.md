@@ -15,6 +15,8 @@ The [geographic manifest](../fushimi_inari/geography/manifest.json) retains exac
 
 Mapped paths do not certify current public access. The 10 m elevation model does not resolve individual stairs, retaining edges or small terraces. Local grading, unmeasured dimensions, unseen facades, tree placement, furnishings, lighting and shop inventories include authored estimates. A footprint establishes location, not the identity or completeness of an architectural reconstruction. Reference observations are dated and may describe different site states.
 
+The [official account of Kumatakasha](https://inari.jp/en/map/spot_09/) describes listening for an echo after clapping toward Shin-ike. The stepping stones, concentric waves, carp and fireflies are artistic additions. The ground under the walk remains inside the graded bank. The distant streets seen from Yotsutsuji and the blessings on the stone posts at Senbon are illustrative.
+
 ## Audio and character credits
 
 Keep attribution beside the assets, where filenames and runtime derivatives can be traced:
@@ -22,6 +24,7 @@ Keep attribution beside the assets, where filenames and runtime derivatives can 
 - [Recorded railway sources and hashes](../fushimi_inari/assets/audio/recorded-rail/manifest.json).
 - [Station audio credits](../fushimi_inari/assets/audio/recorded-station/CREDITS.md) and [arrival voice manifest](../fushimi_inari/assets/audio/recorded-station/arrival-voices.json).
 - [Footstep credits](../fushimi_inari/assets/audio/footsteps/CREDITS.md) and [ambient audio credits](../fushimi_inari/assets/audio/CREDITS.md).
+- [Dialogue, object sounds and the Shin-ike handclap](../fushimi_inari/assets/audio/encounters/CREDITS.md).
 - [Character model credits](../fushimi_inari/assets/models/visitors/CREDITS.md).
 
 The IC-gate recording is Hinoki.owo's [Card Beep in Japan Railways Ticket Gate](https://freesound.org/people/Hinoki.owo/sounds/796687/), CC BY 4.0, recorded at JR Tokyo rather than Keihan. LG's [Kyoto station hall recording](https://freesound.org/people/LG/sounds/462725/), CC BY 4.0, is a research candidate, not a validated Keihan platform recording. Other railway layers may be interpretive substitutes; the asset manifests distinguish their origins. The separate arrival voice files have their own manifest. No blanket asset license replaces the individual credits.

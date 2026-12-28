@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {routeSpec} from './route-spec.mjs';
 import {toriiVariation} from './torii-variation.mjs';
 import {headerTrim} from './senbon-join.mjs';
+import {senbonScree} from './senbon-scree.mjs';
 import {senbonLanterns} from './senbon-lanterns.mjs';
 import {senbonLayout} from './senbon-layout.mjs';
 import {toriiMaterials} from './torii-materials.mjs?v=29';
@@ -52,7 +53,7 @@ export function buildSenbon(root,legacy,spatial,surfaceHeight,colliders,emitters
   // Original column maps stay on columns; beam UVs use a separate wood finish.
   const mats=[],fresh=[],weathered=[],ink=[];
   let minimumClearWidth=Infinity;
-  const layouts=senbonLayout(spatial.twins,s.spacing);
+  const layouts=senbonLayout(spatial.twins,s.spacing),verges=[[],[]];
   spatial.twins.forEach((path,index)=>{
     const source=s.paths[index];
     const {stations,poses,exitYaw}=layouts[index];
@@ -76,6 +77,7 @@ export function buildSenbon(root,legacy,spatial,surfaceHeight,colliders,emitters
       const gate=mats.length;
       mats.push({m,trim});
       const thickness=(s.entrancePillarDiameters[i]??s.pillarDiameter)/s.pillarDiameter;
+      verges[index].push({m,thickness,groundLeft,groundRight,distance,shift:poses[i].shift});
       // The fork photo shows 奉 and 納 on the three heavier entrance
       // pairs. Keep the tall inscriptions on their backs and in the tunnel.
       ink.push({m,thickness,...initialToriiInscriptionProfile(mats.length-1),portal:i<s.entrancePillarDiameters.length});
@@ -121,6 +123,8 @@ export function buildSenbon(root,legacy,spatial,surfaceHeight,colliders,emitters
     });
     mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);
   }
+  const scree=senbonScree(verges,s.pillarCenters/2);
+  if(scree)root.add(scree);
   buildToriiInscriptions(root,ink,{halfSpan:s.pillarCenters/2,bottomRadius:s.pillarDiameter*.5,topRadius:s.pillarDiameter*.48,bottomY:0,topY:s.height-.16,small:true});
   return {lanterns:emitters.length,entrancePillarDiameters:s.entrancePillarDiameters,entranceSource:s.entranceSource,minimumClearWidth,gates:mats.length,fresh:fresh.length,weathered:weathered.length,spacing:s.spacing,pillarDiameter:s.pillarDiameter,clearWidth:s.pillarCenters-s.pillarDiameter,height:s.height,countSource:s.countSource,dimensionsStatus:s.otherDimensions};
 }

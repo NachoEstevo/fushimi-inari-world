@@ -51,6 +51,12 @@ function trackHut(d,w,i){
  d.block(0,-.093,.086,w,.289,.119,'#85867c','tile','rail');
  for(const x of [-1,1])d.block(x*(w/2-.032),1.19,.104,.048,2.46,.093,'#c8cccd','paper','post');
  if(i===1)ribbon(d,0,1.379,w-.228,.951,2,true);
+ if(i===3){
+  // The canal-facing return stays inside the cabinet footprint.
+  d.panel(0,1.83,.072,.802,.479,'paper','#484944');
+  d.panel(0,1.83,.078,.747,.427,'shutter','#8b948e');
+  d.panel(0,2.07,.082,.834,.041,'paper','#d5d5ca');
+ }
  if(i===0){
   d.block(0,1.107,.106,w-.201,2.17,.056,'#b7b9b7','linen','post');
   d.block(.306,1.089,.156,.051,.152,.053,'#5b6069');

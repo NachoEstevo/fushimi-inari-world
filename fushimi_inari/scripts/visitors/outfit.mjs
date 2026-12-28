@@ -12,14 +12,15 @@ export function drawOutfit(pen,{male,robe,joint}){
  const top=()=>finish(robe?'Clothes':'Shirt',male?'#317676':robe?'#a1496d':'#ce7055');
  const bottom=()=>finish(robe?'Band':'Pants',male?'#434967':robe?'#dba758':'#415673');
  top();
- rings('Torso',gray(1),[
+ const torso=[
   [.955,robe?.224:.278,.153,-.038,'Hips',gray(.58)],[.974,robe?.25:.336,robe?.186:.226,-.038,'Hips',gray(.81)],
   [1.024,robe?.264:.337,robe?.185:.227,-.032,'Hips'],[1.093,robe?.282:.321,robe?.19:.21,-.03,'Hips'],
   [1.129,robe?.284:.317,robe?.192:.214,-.028,'Hips',gray(.82)],[1.19,robe?.285:.31,robe?.184:.205,-.026,waist],
   [1.322,.281,.178,-.026,'Abdomen'],[1.525,.292,.192,-.015,chest],
   [1.69,.32,.203,-.008],[1.84,.351,.183,-.014],[1.943,.324,.158,-.009],
   [1.985,.232,.125,-.005],[2.004,.097,.093,0,'Torso',gray(.72)]
- ],18);
+ ];
+ rings('Torso',gray(1),torso,18);
  for(const sign of [-1,1])drawSleeve(pen,sign,robe?'Robe':'Shirt');
  if(robe)drawRobe(pen,bottom);
  else{
@@ -41,7 +42,7 @@ export function drawOutfit(pen,{male,robe,joint}){
  finish('Skin');
  if(!robe){finish('Camera');drawCamera(pen,joint);finish('Backpack');if(male)drawSketcher(pen,joint);else drawPack(pen,joint);drawExtras(pen,male);}
  else{
-  drawPrint(pen);
+  drawPrint(pen,torso);
   // Cord and small knot on the obi.
   for(const y of [1.303,1.321])rings('Abdomen','#73465a',[[y-.007,.312,.219,-.026],[y+.007,.312,.219,-.026]],18);
   stroke('Abdomen',gold,[[.039,1.307,.195],[0,1.291,.2],[-.045,1.324,.197],[.014,1.317,.201],[.051,1.292,.197]],.016,.01);
@@ -144,10 +145,10 @@ function drawShoe({rings,stroke},s,robe,male){
   [-.242,.097,.166,.03],[-.206,.089,.103,-.022],[-.181,.086,.093,-.033,foot,ivory],[-.095,.078,.086,-.033,foot,ivory],
   [robe?.21:-.031,.069,.067,-.036,foot,ivory]
  ];
- rings(foot,upper,rows.map(([y,w,d,z,b,c])=>[y,w,d,z,b,c,x]),14);
+ rings(foot,upper,rows.map(([y,w,d,z,b,c])=>[y,w,d,z,b,c,x]),12);
  for(let i=0;i<(male||robe?3:1);i++){
   const y=-.189-.014*i,z=.065+.035*i;
-  stroke(foot,robe?'#b04e45':male?ivory:'#c89158',[[x-.061,y-.027,z-.015],[x-.042,y-.01,z],[x,y,z+.006],[x+.042,y-.01,z],[x+.061,y-.027,z-.015]],.007,.008,5);
+  stroke(foot,robe?'#b04e45':male?ivory:'#c89158',[[x-.061,y-.027,z-.015],[x-.042,y-.01,z],[x,y,z+.006],[x+.042,y-.01,z],[x+.061,y-.027,z-.015]],.007,.008,4);
  }
 }
 

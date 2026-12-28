@@ -65,13 +65,48 @@ function platform(c){
  type(c,'京阪電車   KEIHAN',32,612,27,teal,600,241);rect(c,teal,289,595,191,7);
 }
 
+// Draw the station's travel poster at the full print resolution in High.
+// The nested gates converge on a bright opening. Late sunlight falls at
+// an angle across the path, with a pair of lamps on the nearest lintel.
+function paintedGate(c,i){
+ const k=.703**i;
+ c.save();c.translate(256,323);c.scale(k,k);
+ c.beginPath();c.moveTo(-159,151);c.lineTo(105,132);c.lineTo(112,139);c.lineTo(-125,152);
+ c.fillStyle='#b76037';c.fill();
+ for(const s of [-1,1]){
+  const x=s*171;
+  rect(c,'#862c1e',x-20,-217,40,365);rect(c,'#f25122',x-20,-217,30,365);
+  rect(c,'#ffb549',x-20,-217,6,365);
+  rect(c,'#95281f',x-20,-158,40,12);rect(c,ink,x-22,103,44,50);
+  rect(c,'#417071',x-21,104,7,47);
+  rect(c,'#f27a2d',x-31,-204,62,9);
+ }
+ rect(c,red,-225,-181,450,23);rect(c,'#ff8d36',-225,-181,450,7);
+ for(const [y,h,color]of [[-222,29,'#e7461c'],[-238,18,'#142e36'],[-238,4,'#49807c']]){
+  c.fillStyle=color;c.beginPath();c.moveTo(-246,y-19);c.quadraticCurveTo(0,y+19,246,y-19);
+  c.lineTo(242,y-19+h);c.quadraticCurveTo(0,y+19+h,-242,y-19+h);c.fill();
+ }
+ rect(c,'#c3341e',-21,-206,42,48);rect(c,'#ffb950',-14,-203,28,38);
+ rect(c,ink,-11,-201,22,34);
+ for(const y of [-194,-185,-176])rect(c,cream,-5,y,10,4);
+ if(i===0)for(const s of [-1,1]){
+  const x=s*209;
+  rect(c,ink,x-2,-161,4,37);disc(c,'#fcb446',x,-100,24);disc(c,'#fff0a9',x-4,-103,19);
+  for(const y of [-117,-110,-86])rect(c,'#e2722b',x-17,y,34,2);
+  for(const y of [-127,-79])rect(c,ink,x-13,y,26,7);
+ }
+ if(i)rect(c,'rgba(255,188,96,'+i*.016+')',-199,-240,398,389);
+ c.restore();
+}
+
 function shrine(c){
- const sky=c.createLinearGradient(0,0,0,462);
- sky.addColorStop(0,'#448486');sky.addColorStop(.75,'#ffd8a2');sky.addColorStop(1,cream);
- rect(c,sky,0,0,512,640);disc(c,cream,329,177,68);
+ const sky=c.createLinearGradient(0,0,0,300);
+ sky.addColorStop(0,'#3b7881');sky.addColorStop(.51,'#efab73');sky.addColorStop(1,cream);
+ rect(c,sky,0,0,512,640);disc(c,cream,324,86,66);
+ for(const [x,y,w]of [[66,46,104],[103,39,101],[277,54,138],[243,61,85]])rect(c,'#fff2c48f',x,y,w,5);
  mountain(c,225,35,'#638278');mountain(c,268,51,'#345d59');
  trees(c,362,155,'#25504e');mountain(c,312,31,'#173e3c');
- c.fillStyle='#eacd99';c.beginPath();c.moveTo(245,324);c.lineTo(267,324);c.lineTo(411,495);c.lineTo(101,495);c.fill();
+ c.fillStyle='#f8cd85';c.beginPath();c.moveTo(245,322);c.lineTo(267,322);c.lineTo(421,495);c.lineTo(91,495);c.fill();
  for(const s of [-1,1]){
   for(let j=0;j<8;j++){
    const x=s===1?479-j*4:26+j*4;
@@ -79,41 +114,38 @@ function shrine(c){
    for(let i=0;i<11;i++)disc(c,['#204841','#376047','#819154'][i%3],x+41*Math.sin(i*17+j),20+i*31,21+6*Math.cos(i+j));
   }
  }
- // Nested lintels, inked caps and a pool of late light on the path.
- for(let i=6;i>=0;i--){
-  const k=.697**i;
-  c.save();c.translate(256,326);c.scale(k,k);
-  for(const s of [-1,1]){
-   rect(c,'#982615',s*171-20,-217,40,365);rect(c,'#f25122',s*171-20,-217,30,365);
-   rect(c,'#ff8540',s*171-20,-217,6,365);rect(c,ink,s*171-22,107,44,42);
-  }
-  rect(c,red,-225,-181,450,23);rect(c,'#f67432',-225,-181,450,7);
-  rect(c,'#eb4b20',-239,-232,478,35);rect(c,ink,-250,-242,500,14);
-  rect(c,'#e14c23',-18,-204,36,39);rect(c,cream,-11,-200,22,34);
-  c.restore();
- }
+ disc(c,cream,256,313,18);
+ for(let i=6;i>=0;i--)paintedGate(c,i);
  rect(c,cream,0,473,512,167);rect(c,'#da4624',0,473,512,8);
  type(c,'伏見稲荷大社',25,535,50,red,700,310);
- type(c,'Fushimi Inari Taisha',25,578,35,ink,600,375);
- type(c,'東へ 徒歩約5分  /  5 minutes on foot · east',25,620,24);
+ type(c,'Fushimi Inari Taisha',25,578,35,'#10292e',700,375);
+ type(c,'東へ 徒歩約5分  /  5 minutes on foot · east',25,620,24,'#10292e',700);
  disc(c,red,448,542,35);type(c,'稲荷',425,550,22,cream,700);
 }
 
 export function visitorPosterMaterial(){
- const material=new THREE.MeshStandardMaterial({color:'#f3f2eb',roughness:.52,emissive:'#fff4da',emissiveIntensity:.07});
+ // The bright exit bay catches a nearly head-on reflection at walking
+ // height. Use matte stock and keep only the printed glass gradient so
+ // the dark ink stays dark in sunlight. The same map lights the case at night.
+ const material=new THREE.MeshLambertMaterial({color:'#e3e3df',emissive:'#fff4da',emissiveIntensity:.07});
  material.name='Keihan passenger information atlas';material.userData={label:'Interpretive passenger information',panels:KEIHAN_POSTER_CONTENT};
  if(!globalThis.document?.createElement)return material;
  const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=640;
  const c=canvas.getContext('2d');if(!c)return material;
-  const paintPanels=c=>{for(const [i,paint]of [lineGuide,platform,shrine].entries()){
+ const paintPanels=c=>{for(const [i,paint]of [lineGuide,platform,shrine].entries()){
   c.save();c.translate(i*512,0);c.beginPath();c.rect(0,0,512,640);c.clip();paint(c);
-  const highlight=c.createLinearGradient(0,0,0,120);
-  highlight.addColorStop(0,'#fffff445');highlight.addColorStop(1,'#fffff400');
-  rect(c,highlight,0,0,512,120);c.restore();
+  if(paint===shrine)rect(c,'rgba(14,22,25,.13)',0,0,512,640);
+  // Rolled case lip and a subdued strip of light on the protective glass.
+  const glass=c.createLinearGradient(0,0,0,640);
+  for(const [at,color]of [[0,'#17212677'],[.025,'#16282f12'],[.12,'#fffced14'],[.32,'#fffced00'],[.96,'#17212600'],[1,'#17212653']])glass.addColorStop(at,color);
+  rect(c,glass,0,0,512,640);
+  c.strokeStyle='#283c45';c.lineWidth=6;c.strokeRect(3,3,506,634);
+  c.strokeStyle='#e4e4d7';c.lineWidth=2;c.strokeRect(7,7,498,626);
+  c.restore();
  }};
  paintPanels(c);
  material.map=sharpPrint(new THREE.CanvasTexture(canvas),paintPanels);material.map.colorSpace=THREE.SRGBColorSpace;
- material.map.anisotropy=4;material.emissiveMap=material.map;material.color.set('#ffffff');
+ material.map.anisotropy=4;material.emissiveMap=material.map;
  return material;
 }
 
