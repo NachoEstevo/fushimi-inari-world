@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {installWelcomeScreen} from './welcome-screen.mjs';
+
+test('the welcome dialog shows the Exhibit B credit before and after loading',()=>{
+  const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
+  const exhibit=read('../../LICENSE').split('EXHIBIT B. Attribution Information').at(-1);
+  const phrase=exhibit.match(/^Attribution Phrase .*?: (.+)$/m)[1];
+  const url=exhibit.match(/^Attribution URL: (.+)$/m)[1];
+  const dialog=read('index.html').match(/<dialog id="welcome"[\s\S]*?<\/dialog>/)[0];
+  const credit=dialog.match(/<p class="welcome-credit">(.+?)<\/p>/)[1];
+  assert.equal(credit.replace(/<[^>]+>/g,''),phrase);
+  assert.ok(credit.includes('href="'+url+'"'));
+  assert.ok(dialog.indexOf('class="welcome-bottom"')<dialog.indexOf(credit));
+});
 
 function setup(t,skip=false,reducedMotion=true){
   const classes=()=>{const set=new Set();return {add:v=>set.add(v),remove:v=>set.delete(v),contains:v=>set.has(v)};};

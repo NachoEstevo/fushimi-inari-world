@@ -64,7 +64,8 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
   </div>
   ${tabs.map(({id},i)=>`<section role="tabpanel" id="pane-${id}" aria-labelledby="tab-${id}" ${i?'hidden':''}></section>`).join('')}
   <div class="menu-base">
-    <p class="menu-credit">Made by <a href="https://nachoestevo.com" target="_blank" rel="noopener noreferrer">Ignacio Estevo</a></p>
+    <p class="menu-credit">Made by <a href="https://nachoestevo.com" target="_blank" rel="noopener noreferrer">Ignacio Estevo</a><br>
+      <a href="https://github.com/NachoEstevo/fushimi-inari-world#license" target="_blank" rel="noopener noreferrer">Source code (CPAL 1.0)</a></p>
     <button id="menu-resume">Resume ${sceneGlyph('back')}</button>
   </div>`;
   document.body.append(menu);

@@ -86,4 +86,14 @@ The [geographic study area](fushimi_inari/geography/manifest.json) spans about *
 - **Voices and sound** · [Conversations and effects](fushimi_inari/assets/audio/encounters/CREDITS.md), [station](fushimi_inari/assets/audio/recorded-station/CREDITS.md), [rail](fushimi_inari/assets/audio/recorded-rail/manifest.json), [footsteps](fushimi_inari/assets/audio/footsteps/CREDITS.md), [birds](fushimi_inari/assets/audio/CREDITS.md), [music and pond recordings](fushimi_inari/assets/audio/walking-score/CREDITS.md).
 - **Models and materials** · [Visitors](fushimi_inari/assets/models/visitors/CREDITS.md), [station cat](fushimi_inari/assets/models/cat/CREDITS.md) and [street textures](fushimi_inari/assets/textures/streets/CREDITS.md).
 
-Third-party assets retain their individual licenses. No blanket redistribution license is granted.
+## License
+
+The original Fushimi Inari software is © 2026 Ignacio Estevo and is available under the [Common Public Attribution License 1.0](LICENSE) (CPAL-1.0). [Browse the source and build scripts](https://github.com/NachoEstevo/fushimi-inari-world) or read the [scope and notices](NOTICE).
+
+When a graphical session starts, prominently display the credit and link specified in Exhibit B, including in larger works.
+
+> Based on Fushimi Inari by [Ignacio Estevo](https://nachoestevo.com)
+
+If you share a modified version or host it for others, make the covered source available under CPAL and document your changes. See sections 3, 14 and 15 of the [license](LICENSE).
+
+Third-party software, geographic data, models, textures, illustrations, screenshots and audio retain their separate terms. The code license grants no additional rights to those materials.

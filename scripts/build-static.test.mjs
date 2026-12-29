@@ -62,6 +62,7 @@ const data=await fetch('../geography/terrain.json');if(location.search)import('.
     'geography/sources/osm.json':'{}','geography/sources/named-nodes.json':'{}',
     'geography/sources/entrance-barriers.json':'{}','geography/sources/entrance-surfaces-r54.json':'{}','geography/sources/entrance-context-r55.json':'{}',
     'assets/textures/stone.webp':'img','assets/textures/.cache/map.png':'img',
+    'assets/textures/streets/CREDITS.md':'Street texture sources',
     // Streamed textures ship as WebP tiers only; GLB-referenced precinct PNGs still ship.
     'assets/textures/nanobanana/wood.png':'png','assets/textures/balanced/nanobanana/wood.webp':'w','assets/textures/balanced/manifest.json':'[]',
     'assets/textures/Torii/column.png':'png','assets/textures/balanced/Torii/column.webp':'w','assets/textures/high/Torii/column.webp':'w','assets/textures/high/manifest.json':'[]',
@@ -84,12 +85,13 @@ const data=await fetch('../geography/terrain.json');if(location.search)import('.
     const shipped=manifest.files.map(f=>f.path);
     const assets=shipped.filter(p=>!/\/bundle-.*\.js$/.test(p)).sort();
     assert.deepEqual(assets,[
+      'LICENSE.txt','NOTICE.txt','THREE-LICENSE.txt',
       'assets/audio/credits.md','assets/audio/recorded-station/gate.ogg','assets/illustrations/senbon-sunset.webp',
       'assets/illustrations/sketches/canal.webp',
       'assets/models/cat/CREDITS.md','assets/models/cat/Mugi.glb.gz','assets/models/visitors/credits.md','assets/social-preview.png',
       'assets/textures/balanced/Torii/column.webp','assets/textures/balanced/kandakara-cedar-albedo-v1.webp','assets/textures/balanced/manifest.json','assets/textures/balanced/nanobanana/wood.webp',
       'assets/textures/high/Torii/column.webp','assets/textures/high/manifest.json',
-      `assets/textures/precinct-shared/${'a'.repeat(64)}.png`,'assets/textures/stone.webp',
+      `assets/textures/precinct-shared/${'a'.repeat(64)}.png`,'assets/textures/stone.webp','assets/textures/streets/CREDITS.md',
       'geography/features.json','geography/manifest.json',
       'geography/sources/entrance-barriers.json','geography/sources/entrance-context-r55.json','geography/sources/entrance-surfaces-r54.json',
       'geography/style.css','geography/terrain.json',
@@ -109,6 +111,10 @@ const data=await fetch('../geography/terrain.json');if(location.search)import('.
     assert.ok(entry.bytes>0&&entry.gzipBytes>0);
 
     const read=rel=>readFile(path.join(dist,rel),'utf8');
+    for(const [dest,source] of [['LICENSE.txt','LICENSE'],['NOTICE.txt','NOTICE'],['THREE-LICENSE.txt','node_modules/three-runtime/LICENSE']]){
+      assert.equal(await read(dest),await readFile(new URL('../'+source,import.meta.url),'utf8'));
+    }
+    assert.ok(html.includes('<link rel="license" href="../LICENSE.txt">'));
     const code=(await Promise.all(manifest.chunks.map(c=>read(c.path)))).join('\n');
     const entryCode=await read(entry.path);
     assert.match(code,/NODE_SKY/);assert.match(code,/NODE_WATER/);assert.match(code,/GEO/);

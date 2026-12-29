@@ -40,11 +40,15 @@ async function copy(dir,predicate){
     await copyOne(rel);
   }
 }
-async function copyOne(rel){
-  const target=path.join(output,rel);await mkdir(path.dirname(target),{recursive:true});await copyFile(path.join(source,rel),target);
+async function copyOne(rel,from=path.join(source,rel)){
+  const target=path.join(output,rel);await mkdir(path.dirname(target),{recursive:true});await copyFile(from,target);
   files.push({path:rel,bytes:(await stat(target)).size});
 }
 const topLevel=p=>!p.slice(p.indexOf('/')+1).includes('/');
+// Keep the full notices alongside the bundled program, outside the startup requests.
+await copyOne('LICENSE.txt',new URL('../LICENSE',import.meta.url));
+await copyOne('NOTICE.txt',new URL('../NOTICE',import.meta.url));
+await copyOne('THREE-LICENSE.txt',path.join(threeDir,'LICENSE'));
 await copy('integrated-world',p=>topLevel(p)&&/\.(css|json|gz|svg)$/.test(p));
 // The viewer fetches terrain, features and manifest; integration.mjs fetches the
 // three entrance-* source files. The raw OSM/DEM inputs and the standalone
@@ -54,7 +58,7 @@ for(const rel of ['geography/terrain.json','geography/features.json','geography/
 // Streamed textures ship as their generated balanced/ and high/ WebP tiers only;
 // texture-streaming.mjs never requests an original PNG. The content-addressed
 // precinct-shared PNGs are image URIs inside the shrine GLBs, so they still ship.
-await copy('assets/textures',p=>/\.(webp|json)$/.test(p)||/^assets\/textures\/precinct-shared\/[a-f0-9]{64}\.png$/.test(p));
+await copy('assets/textures',p=>/\.(webp|json)$/.test(p)||p==='assets/textures/streets/CREDITS.md'||/^assets\/textures\/precinct-shared\/[a-f0-9]{64}\.png$/.test(p));
 await copy('assets/audio',p=>/\.(mp3|ogg|json|md)$/.test(p)&&!p.endsWith('/kyoto-main-hall-lg.ogg')); // research candidate, never played
 await copy('assets/illustrations',p=>p==='assets/illustrations/senbon-sunset.webp'||
   p.startsWith('assets/illustrations/sketches/')&&p.endsWith('.webp'));
@@ -121,7 +125,7 @@ const viewerOut=[...entryFor.entries()].find(([f])=>path.basename(f)==='viewer.m
 // Preload the viewer and its static chunks so the browser fetches them in parallel.
 const preload=[viewerOut.file,...viewerOut.imports.filter(i=>i.kind==='import-statement').map(i=>path.resolve(root,i.path))]
   .map(f=>`<link rel="modulepreload" href="${dirRel(f)}">`).join('');
-page=page.replace('</head>',`  ${preload}\n</head>`);
+page=page.replace('</head>',`  <link rel="license" href="../LICENSE.txt">\n  ${preload}\n</head>`);
 if(/importmap|cdn\.jsdelivr\.net/.test(page))throw Error('Built page still references the import map or CDN');
 await writeFile(path.join(output,pageRel),page);
 files.push({path:pageRel,bytes:Buffer.byteLength(page)});
