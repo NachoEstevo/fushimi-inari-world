@@ -14,3 +14,18 @@ test('head look is bounded, smooth, paused, reset between seats and restores the
  const direction=camera.getWorldDirection(new (camera.position.constructor)());assert.ok(Math.abs(direction.x)<=Math.SQRT1_2+.001);assert.ok(Math.abs(direction.y)<=Math.sin(Math.PI/15)+.001);assert.deepEqual(camera.position.toArray(),fixed.toArray());
  seat.look(NaN,1);const clamped=camera.quaternion.clone();seat.update(1);assert.ok(camera.quaternion.angleTo(clamped)<1e-5);seat.stand();assert.ok(camera.quaternion.angleTo(original)<1e-7);seat.sit({position:[1,2,3],target:[1,2,0]});seat.update(2);assert.ok(camera.quaternion.angleTo(original)<1e-7);seat.dispose();
 });
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

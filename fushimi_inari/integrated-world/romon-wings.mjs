@@ -143,3 +143,18 @@ export function* refineRomonWingStages(scene,m){
  for(const [material,parts]of batches){yield 'romon-wings:merge';const geometry=mergeGeometries(parts);parts.forEach(p=>p.dispose());if(!geometry)throw Error('Romon wing batch merge failed');triangles+=(geometry.index?.count??geometry.attributes.position.count)/3;const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);yield 'romon-wings:merge';}
  scene.add(group);const stats={revision:'R71',reconstructed:true,removedTriangles,removedUnsupportedBarrels:18,removedUnsupportedCrests:18,wingRoofTriangles:roofTriangles,roofHipBeginsAtEndWall:true,outerGables:2,materialBatches:batches.size,triangles,outerWallLocalZ:D.wallZ,openArcadeLocalZ:D.courtColumnZ,screenBays:9,northEndWindow:true,dimensions:'Inherited13.2m wing plan retained; panel/bay dimensions photo-inferred, not surveyed',references:['IMG_6484_20210317','IMG_6485_20210317','IMG_6491_20210317'],limits:'Original roof footprint/height and base/central gate retained; wing roof end profile and fittings corrected from photos, not survey. The gallery is protected by the photographed barrier; original kairo_L/R solid collision envelopes remain. No new public walk route is claimed.'};scene.userData.romonWingDetail=stats;return stats;
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

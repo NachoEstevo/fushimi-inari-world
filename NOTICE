@@ -1,0 +1,42 @@
+Fushimi Inari
+Copyright (c) 2026 Ignacio Estevo
+https://nachoestevo.com
+
+The original software is available under the Common Public Attribution
+License 1.0 (CPAL-1.0). See LICENSE, including the attribution in Exhibit B.
+Source code, build scripts and dated revision history are available at
+https://github.com/NachoEstevo/fushimi-inari-world
+
+2026-12-28  Initial CPAL release of the software by Ignacio Estevo.
+            Published the source notices and in-game attribution.
+
+Scope
+-----
+
+The license covers the original program code, including its tests, tools
+and build scripts. The Exhibit A notice below also covers original code in
+structured files that cannot accept comments, generated modules and the
+byte-pinned source snapshot in fushimi_inari/interactive_viewer/index.html.
+
+Third-party software, geographic and survey data, models, textures, artwork,
+audio and other media retain their separate terms, including when embedded
+in a code file. Inclusion in the repository does not grant additional rights
+to these materials. See the map and credits section of the README and the
+credit files and manifests in fushimi_inari/assets. The web build includes
+the Three.js MIT license as THREE-LICENSE.txt.
+
+Exhibit A notice for the original software
+-----------------------------------------
+
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.

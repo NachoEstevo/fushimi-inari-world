@@ -37,3 +37,18 @@ test('wide authoritative rendered walking segments override narrow source widths
  test('basal buttress toes and midpoints follow rendered slope and are withheld for preowned trees',()=>{const f=fixture(),r=build(f);assert.ok(r.roots.length>=8);for(const root of r.roots)for(const p of [root.a,root.mid,root.b])assert.ok(Math.abs(p[1]-f.y(p[0],p[2]))<1e-6);const blocked=fixture();for(const [x,z]of upperAccessR96Pockets)blocked.colliders.push({type:'cylinder',args:[x,z,.5,0,100,'existing']});const b=build(blocked);assert.equal(b.trees.length,0);assert.equal(b.roots.length,0);assert.equal(b.newColliders,0);});
 
 test('all crown and low foliage vertices avoid prior torii/solid footprints',()=>{const f=fixture();const x=105.4,z=-25.4;f.colliders.push({type:'box',args:[x,z,.22,.30,0,40,65,'existing_torii_post']});build(f);const leaf=f.root.children[0].children.find(o=>o.geometry.attributes.color),p=leaf.geometry.attributes.position;for(let i=0;i<p.count;i++)assert.ok(Math.abs(p.getX(i)-x)>=.22+.06+.18-1e-5||Math.abs(p.getZ(i)-z)>=.30+.06+.18-1e-5);});
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

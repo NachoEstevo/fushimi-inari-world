@@ -149,3 +149,18 @@ function* shinikeWaterWork(root,features,materials,options,clipWork){
  group.userData={built:true,builtIds:[SHINIKE_ID],revision:'R97',waterLevel,legacyWaterLevel,minRetainedShore:min,minShoreWitness:minWitness,pondArea:plan.area,ring:plan.ring,materialBatches:3,bedLevel,backingDepth,dryBankArea,visibleWaterArea:plan.area-dryBankArea,bankToeLevel:bedLevel,backingTriangles:bedPositions.length/9,waterTriangles:waterPositions.length/9,bankTriangles:bankPositions.length/9,shorelineSegments:shoreline.length,terrainRange:[min,max],maximumExposedBank:max-waterLevel,maximumBankInset:4,bankBands,bankProfile:'cosine shoulder and submerged toe',bankSlope:'Eight nested inward contour bands toward centroid; inset min(4,max(.35,drop*1.25),distance*.3), clipped and nonoverlapping',legacyPlanesRemoved:1,removedLegacyLogs:0,collidersAdded:0,walkingChanged:false,clipTerrain,clipTerrainAsync:async(vertices,{yieldWork=yieldStartupTask}={})=>{if(!finiteTerrainTriangles(vertices))throw Error('Shin-ike terrain requires finite triangle positions');return clipMitsuTerrainAsync(vertices,plan.triangles,{yieldWork});},source:'https://fushimiinari-guide.com/wp-content/uploads/DSC_0009_20190202.jpg',limits:'Single fixed horizontal datum is no higher than legacy water and 40mm below lowest actual retained shoreline; absolute level inferred, not surveyed. Muted olive-gray appearance and lower water observed; exact DEM-cut sloped earth bank heights/inset and cosine shoulder profile inferred, not surveyed. No external terrain, route, shrine pier, reflection pass or GPU work.'};
  root.add(group);legacy.removeFromParent();const fallenLog=legacyFallenLog(root,plan);if(fallenLog){fallenLog.removeFromParent();group.userData.removedLegacyLogs=1;}return group.userData;
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

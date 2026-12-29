@@ -12,3 +12,18 @@ function fixture(){const root=new THREE.Group(),colliders=[],material=new THREE.
 test('only exact misplaced source groups/collider pairs are removed after all mapped owners exist',()=>{const f=fixture(),unrelated=new THREE.Group();unrelated.position.set(4,0,3);f.root.add(unrelated);f.colliders.push({type:'box',args:[4,3,2,2,0,0,9,'south_subshrine']});const r=clearMisplacedSanctuaryProxiesR95(f.root,f.colliders,f);assert.equal(r.removedGroups,3);assert.equal(r.removedColliders,3);assert.equal(f.colliders.length,1);assert.equal(f.colliders[0].args.at(-1),'south_subshrine');assert.equal(unrelated.parent,f.root);for(const o of f.owners)assert.equal(o.parent,f.root);for(const g of f.groups){assert.equal(g.parent,null);assert.equal(g.children[0].userData.legacyShrineConflictRemoved,true);}assert.equal(clearMisplacedSanctuaryProxiesR95(f.root,f.colliders,f),r);});
 test('missing owners, changed signatures and ambiguous pairs fail closed atomically',()=>{for(const mode of ['owner','signature','collider']){const f=fixture();if(mode==='owner')f.owners[0].removeFromParent();if(mode==='signature')f.groups[1].add(new THREE.Group());if(mode==='collider')f.colliders.push({...f.colliders[0],args:[...f.colliders[0].args]});const count=f.colliders.length,r=clearMisplacedSanctuaryProxiesR95(f.root,f.colliders,f);assert.equal(r.removedGroups,0);assert.equal(f.colliders.length,count);assert.ok(f.groups.every(g=>g.parent===f.root));}});
 test('mapped Choja keeps real footprint and physical body, with triangle seated base and inferred curved roof',()=>{const root=new THREE.Group(),colliders=[],m=new THREE.MeshStandardMaterial(),materials={stoneMat:m,vermilionMat:m,plasterMat:m,woodMat:m,roofMat:m},y=(x,z)=>48+x*.01-z*.015,p=(x,z)=>[x,y(x,z),z],options={terrainPositions:[...p(70,-48),...p(70,-38),...p(80,-48),...p(80,-48),...p(70,-38),...p(80,-38)]},before=JSON.stringify(features),r=buildMappedChojaR95(root,features,materials,colliders,options);assert.deepEqual(r.builtIds,['way/305214359']);assert.equal(colliders.length,2);assert.ok(r.bottom<Math.min(...r.support));assert.equal(JSON.stringify(features),before);for(const mesh of root.children[0].children){const a=mesh.geometry.attributes.position;for(let i=0;i<a.count;i++){assert.ok(Math.abs(a.getX(i))<=r.roofSize[0]/2+.001);assert.ok(Math.abs(a.getZ(i))<=r.roofSize[1]/2+.001);assert.ok(Number.isFinite(a.getY(i)));}}assert.equal(buildMappedChojaR95(root,features,materials,colliders,options),r);const empty=new THREE.Group();assert.deepEqual(buildMappedChojaR95(empty,features,materials,[],{}).builtIds,[]);assert.equal(empty.children.length,0);});
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

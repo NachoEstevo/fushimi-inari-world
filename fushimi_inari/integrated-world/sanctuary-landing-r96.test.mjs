@@ -20,3 +20,18 @@ test('real sanctuary approach builder gives both well rays one lower apron face 
  for(let i=0;i<p.count;i++){assert.ok(Math.abs(p.getY(i)-(surfaceY-.035))<2e-6);assert.ok(Math.abs(uv.getX(i)-p.getX(i)/2)<1e-5);assert.ok(Math.abs(uv.getY(i)-p.getZ(i)/2)<1e-5);}
  for(const [x,z]of [[61.42102153611313,11.617153693926607],[65.03313304434718,10.986306395605602]]){let count=0;for(let i=0;i<p.count;i+=3){const t=[0,1,2].map(j=>[p.getX(i+j),p.getZ(i+j)]),a=Math.abs(polygonArea(t)),parts=[0,1,2].reduce((s,j)=>s+Math.abs(polygonArea([t[j],t[(j+1)%3],[x,z]])),0);if(Math.abs(a-parts)<1e-7)count++;}assert.equal(count,1);}
 });
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

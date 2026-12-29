@@ -102,3 +102,18 @@ export function buildOmotesandoFrontageR96(root,features,surfaces,materials={},c
  group.userData={built:true,sourceId:feature.id,footprint:points,seats,floor,top,overallHeight,facades,hedgeCells,wallColliders:4,drawBatches:group.children.length,triangles:group.children.reduce((sum,mesh)=>sum+mesh.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Townphoto k01102smal.webp and k01111.jpg (2016) inspected: tan small tile, upper window band, recessed middle balcony/windows, ground behind hedge. OSM way305214938 tags three storeys. West shop and kimono displays from pzqrZKD0eR8 at 14:39 and the APIS shop directory.',limits:'Three storeys retained at existing estimated3m/storey; exact windows/bays, recess depth and materials photo-inferred. Existing mapped hedge/gate owners retained; photo-inferred missing frontage row has gaps for mapped open roof, torii and existing colliders; upper shop access, internal layout and souvenir contents remain unverified. The north service details are estimated.'};
  root.add(group);colliders.push(...pending);return {group,builtIds:[feature.id],...group.userData};
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

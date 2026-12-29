@@ -27,3 +27,18 @@ test('roof has matching two-face internal edges with no T-junction cracks or dup
 test('photographed glazing is confined to the two mapped pond-facing frontages in six batches',()=>{const f=setup(),r=buildPrecinctNorthContext(f.root,features,f.surfaces,{},f.colliders);assert.equal(r.materialBatches,6);assert.equal(r.gardenFacades.length,2);assert.deepEqual(r.gardenFacades.map(g=>g.pond),['way/626313848','way/626313851']);const mesh=f.root.getObjectByName('Office photographed garden glazing');assert.equal(mesh.material.transparent,false);const p=mesh.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);assert.ok(r.gardenFacades.some(f=>{const [a,b]=f.endpoints,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),u=((x-a[0])*dx+(z-a[1])*dz)/len,v=((x-a[0])*dz-(z-a[1])*dx)/len;return u>=-.001&&u<=len+.001&&v>.06&&v<.11;}),'Glazing fabricated outside attributed garden frontage');}assert.ok(f.root.getObjectByName('Office photographed shallow garden eaves'));});
 test('missing mapped pond attribution leaves original plaster context without invented glazing',()=>{const f=setup(),r=buildPrecinctNorthContext(f.root,{...features,water:[]},f.surfaces,{},f.colliders);assert.deepEqual(r.gardenFacades,[]);assert.equal(r.materialBatches,4);assert.equal(f.root.getObjectByName('Office photographed garden glazing'),undefined);});
 test('all bays and shallow eaves share one horizontal datum per garden frontage',()=>{const f=setup(),r=buildPrecinctNorthContext(f.root,features,f.surfaces,{},f.colliders),p=f.root.getObjectByName('Office photographed garden glazing').geometry.attributes.position,e=f.root.getObjectByName('Office photographed shallow garden eaves').geometry.attributes.position;for(const face of r.gardenFacades){const [a,b]=face.endpoints,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),belongs=(x,z)=>{const u=((x-a[0])*dx+(z-a[1])*dz)/len,v=((x-a[0])*dz-(z-a[1])*dx)/len;return u>=-.02&&u<=len+.02&&v>0&&v<.5;};let count=0;for(let i=0;i<p.count;i++)if(belongs(p.getX(i),p.getZ(i))){assert.ok(Math.min(Math.abs(p.getY(i)-(face.base+.675)),Math.abs(p.getY(i)-(face.base+2.625)))<1e-5);count++;}assert.ok(count>100);for(let i=0;i<e.count;i++)if(belongs(e.getX(i),e.getZ(i)))assert.ok(Math.abs(e.getY(i)-(face.base+2.92))<.065);}});
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

@@ -141,3 +141,18 @@ export function refineTemizuyaCanopy(group){
   details.userData={sourcePhoto:'https://fushimiinari-guide.com/wp-content/uploads/DSC_0677-2_20190331.jpg',earlierReference:'FmRyJ-RtBPg 00:35-00:50',provenance:'Observed copper roof, dark fascia, raised corners, pale soffit, red rafters with pale ends, purlins, vertical timber supports layered bearing joinery and polychrome carved panels. Dimensions estimated within inherited 6.2x4.6m canopy envelope. Basin, interaction roots, terrain, columns and collisions retained.',materialBatches:batches.size,sourcePieces:pieces,vertices:verticesCount,roofGrid:[widthSegments,depthSegments],soffitOffset:.085};
 
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

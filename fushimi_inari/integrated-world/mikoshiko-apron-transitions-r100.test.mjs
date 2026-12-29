@@ -15,3 +15,18 @@ test('only existing west court face under actual apron is removed; all unrelated
 test('curb hook clips real boundary fragments but preserves stairs, unregistered sources and other levels',()=>{const f=fixture(),r=prepareMikoshikoApronTransitionsR100(f.root),source={id:'way/751194635',stair:false},wedge=[71,43.8,5,71,44.165,5,71,44.165,15],out=r.partitionEdges(wedge,source);assert.ok(out.length>0);assert.ok(r.report.removedCurbArea>0);assert.ok(out.some((v,i)=>i%3===2&&v>=12));assert.equal(r.partitionEdges(wedge,{...source,stair:true}),wedge);assert.equal(r.partitionEdges(wedge,{id:'unrelated'}),wedge);const other=wedge.map((v,i)=>i%3===1?v+1:v);assert.deepEqual(r.partitionEdges(other,source),other);const outside=wedge.map((v,i)=>i%3===0?v+100:v);assert.deepEqual(r.partitionEdges(outside,source),outside);assert.throws(()=>r.partitionEdges([NaN],source),/finite/);});
 
 test('missing or changed apron level refuses before mutating source geometry',()=>{for(const kind of ['missing','level']){const f=fixture(),old=f.mesh.geometry;if(kind==='missing')f.apron.removeFromParent();else f.apron.position.y=1;assert.equal(prepareMikoshikoApronTransitionsR100(f.root).built,false);assert.equal(f.mesh.geometry,old);}});
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

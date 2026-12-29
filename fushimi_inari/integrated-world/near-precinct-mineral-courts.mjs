@@ -67,3 +67,18 @@ export function buildNearPrecinctMineralCourts(root,features,network,materials){
  if(!group.children.length)return null;
  group.userData={records,grid:.25,maxSlope:.35,heightOffset:.012,walkingUnchanged:true,provenance:'Gonden office-side photo IMG_6999_20210312 establishes gravel alongside paving; its limits are inferred from mapped roof edges. Video iqK2tg-TxbY 345s mineral Tamayama court, 325s stone staircase and wooded edges. Apron limits conservatively inferred between mapped access lanes and shrine roof bounds; public paths, buildings, water and existing forecourt/collars excluded.',limits:'Material overlay only; exact historical boundary and walking experience unverified. Steep graded skirts excluded by cell sampling and final triangle slope; no extension along wooded staircase slopes.'};root.add(group);return group.userData;
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

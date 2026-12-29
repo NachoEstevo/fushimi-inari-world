@@ -86,3 +86,18 @@ export function buildInariStationFrontage(root,features,surfaces,materials={},co
  group.userData={built:true,drinkMachine,merchantEmitters,setMode,builtIds:[inariStationFrontageId],surfaceHeight,sourceFeature:inariStationFrontageId,footprint:points,floor,height,publicEdge:6,publicLength:length,storefronts:[{name:'Daily Yamazaki 京都伏見稲荷大社前店',...daily},{name:'MIO Park ミオパーク',...mio}],equipment:['one observed white drinks cabinet','two observed stacked capsule cabinets'],collidersAdded:pending.length,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),provenance:'OSM way795552041 mio表参道, three levels. Townphoto2016 k01102/k01105/k01106 situate the building north of JR and directly west of the first torii. Inspected primary 2021 visitor photographs IMG_5720_20210418.jpg and IMG_5722_20210418.jpg establish Daily Yamazaki fascia/glazing, MIO opening and drinks/capsule cabinets.',inferred:'9m envelope retains existing 3m/storey estimate. Bay widths, gallery depth, glazing subdivisions, equipment dimensions and inset equipment placement are inferred. Hand-drawn typography, generic shelf and bakery artwork, equipment finishes and upper-level services interpret the photographed frontage.',limits:'Shop exterior reflects the dated 2021 photos, not verified 2026 conditions. Interior behind the glass, specific advertising, prices and hidden rear elevations are not reconstructed. Equipment is inset to preserve public clearance. Render review remains root-owned.'};
  root.add(group);colliders.push(...pending);return {group,...group.userData};
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

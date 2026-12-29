@@ -90,3 +90,18 @@ export function buildNosatsushoPavilion(root,features,surfaces,materials,collide
  const record={builtIds:[source.id],sourceFeature:source.id,sourceRing:ring.map(p=>[...p]),approachEndpoint:[...endpoint],datum,frame:{center:[cx,cz],yaw,width,depth,halfW,halfD},materialBatches:batches.size,triangles:totalTriangles,primitives:primitiveCount,colliders:pending.length,roofBoundary:'exact mapped five-vertex ring including approach endpoint E',inferred:{eave:2.58,ridge:3.94,wallInset:.4,palingHeight:1.25,rearEnclosedDepth:rearLength},sources:urls,limits:'Mapped footprint and terminal approach retained; cardinal registration and all heights/post counts/returns are photo-inferred. No public interior, walk surface, new torii, tree/sign location, offering contents or readable inscriptions. Teichoan and pond unchanged.'};
  group.userData=record;root.add(group);colliders.push(...pending);return record;
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

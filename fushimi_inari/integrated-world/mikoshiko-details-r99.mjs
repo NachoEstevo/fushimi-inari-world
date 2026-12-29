@@ -52,3 +52,18 @@ export function buildMikoshikoDetailsR99(root,features){
  const stats=parts.flush();group.userData={built:true,revision:'R99',sourceFeature:MIKOSHIKO_ID,shortEnd:-1,shutter,hood,gutter:{u:gu,y:gy,length:gl},downpipe:{u:pipeU,v:pipeV,bottom:.34,top:4.31},brackets,uprights,roofContacts,...stats,materialsReused:3,newMaterials:0,newColliders:0,footprintChanged:false,routesChanged:false,registration:'2021 short face front/west long face recedes right => north -V; northeast gate12822895657 and south Shinsenjo context corroborate accepted mapped transform',sources:['https://www.goriluckey.com/wp-content/uploads/IMG_5749_20210412.jpg','https://image.space.rakuten.co.jp/d/strg/ctrl/9/8510ca7752a74472051e7d4b360d3e1c586296e7.77.2.9.2.jpeg'],limits:'Detail sizes inferred. North end sign corroborated relative to existing west-door registration, not a surveyed camera. Shutters closed; no public entry/porch/elevator, new roof mass, fence, terrain, collider or route edit.'};
  owner.add(group);return group.userData;
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

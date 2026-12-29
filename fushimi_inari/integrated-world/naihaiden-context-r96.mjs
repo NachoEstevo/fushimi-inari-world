@@ -64,3 +64,18 @@ export function refineNaihaidenContextR96(scene,materials={},{offeringGrille=fal
  for(const [material,parts]of batches){const geometry=mergeGeometries(parts);parts.forEach(p=>p.dispose());const mesh=new THREE.Mesh(geometry,material);mesh.name=NAME+' material batch';mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);}
  group.userData={built:true,revision:'R96',hangingLanterns:2,transomMeshBays:5,rolledShadeHeaders:5,materialBatches:batches.size,primitives,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),collidersAdded:0,terrainChanged:false,source:'https://fushimiinari-guide.com/wp-content/uploads/DSC_0712_20190331.jpg',bounds:{x:[-4.68,4.68],y:[5.55,7.35],z:[-25.23,-22.72]},limits:'Lantern pair, gridded transoms and pale shade headers observed; dimensions, counts, materials and recess depth inferred. Roof and original geometry unchanged. No unseen sidewall, light or new public access.'};scene.add(group);return group.userData;
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

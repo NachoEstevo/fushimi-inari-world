@@ -1,6 +1,7 @@
 {
   "name": "inariyama-explorer",
   "private": true,
+  "license": "CPAL-1.0",
   "type": "module",
   "scripts": {
     "build": "node scripts/build-static.mjs",

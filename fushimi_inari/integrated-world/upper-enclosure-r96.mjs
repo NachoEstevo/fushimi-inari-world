@@ -87,3 +87,18 @@ function* upperEnclosureWork(root,features,network,materials,colliders,options){
  group.userData={built:sections.length>0,runs,sections,skipped,triangles,drawBatches:group.children.length,newColliders:pending.length,source:court?'Front and side views jinjafan.jp/2601658/spots/426/ and 04_byakkosha_shrine.jpg: granite across the east return, lacquered timber at the north.':'June 2012 front/side landing Street View: red slat wooded boundary behind and north of Byakkosha; 2021 IMG_6630_20210309 rear Okumiya photo rules out enclosing main shrine rear',limits:'Topology source-backed; mapped Byakkosha bounds anchor inferred offsets, endpoints, 1.425m height and slat spacing. Native source-camera registration pending. No south forecourt crossbar or main Okumiya perimeter.'};
  if(group.userData.built){root.add(group);colliders.push(...pending);}return group.userData;
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

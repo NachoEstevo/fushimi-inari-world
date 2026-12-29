@@ -68,3 +68,18 @@ export function refineHondenServiceEnvelopeR96(scene,materials={}){
  group.userData={built:true,revision:'R96',sideVerandaReturns:2,sidePosts:12,rearRafterEnds:49,gutterRuns:1,downpipes:1,netSupportTies:5,materialBatches:parts.size,solids,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),uv:'Box face UVs and cylinder radial UVs; existing materials reused, no new textures',terrainChanged:false,collidersAdded:0,walkingClearance:'All additions inside existing Honden outer tamagaki; side rails inside podium. Existing sacred-enclosure collider remains authoritative.',bounds:HONDEN_R96_ENVELOPE,source:'https://fushimiinari-guide.com/wp-content/uploads/P3600508_20190331.jpg',limits:'Photographed categories; dimensions, count and source-frame placement inferred. Side return symmetry inferred. No surveyed reconstruction or new public access.'};
  scene.add(group);return group.userData;
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

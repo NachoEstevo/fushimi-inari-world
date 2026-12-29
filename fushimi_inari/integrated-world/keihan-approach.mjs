@@ -243,3 +243,18 @@ export function buildKeihanApproach(root,features,surfaces,materials={},collider
  group.userData={built:true,builtIds:[],sourceIds:[...KEIHAN_APPROACH_IDS,...canal.bridges.map(b=>b.id)],surfaceHeight,clipTerrain,clipTerrainAsync,routePoints,topTriangles,portions:layout.portions.map(p=>({id:p.id,polygon:p.polygon})),canal,bridge:{west:bridge.west,east:bridge.east,length:bridge.length},checkpoints:[checkpoint('keihan_gate',[-301.277,-124.745],[-291.042,-114.169]),checkpoint('inari_bridge',bridge.local(3,0),[-199.024,-84.948]),checkpoint('urasando',[-151.505,-87.319],[-124.95,-84.325])],drawBatches:group.children.length,collidersAdded:pending.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),provenance:'OSM roads/bridges and canal310960824; user October2024 StreetView panoramas jdt_0bBLBQcMoedhCMDVJA, mVT8dPF3mdWEKySYwkIvHQ, vCTQFSUYZhnjIYqJrVIRZw. Keihan to Inari-shinmichi, Inari bridge, mapped JR crossing, Hommachi, Urasando; not the JR Omotesando route.',inferred:'Deck width/thickness, water level, railings, device dimensions and offsets are photo estimates. Where the three outer bridges are registered the channel extends from the turn above Yokonawa through Susuhaki to Fukakusa. Existing street heights remain canonical.',limits:'Outer bridge spans have no public floor. Water level and visible dimensions of the banks are inferred.'};
  root.add(group);colliders.push(...pending);return {group,...group.userData};
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

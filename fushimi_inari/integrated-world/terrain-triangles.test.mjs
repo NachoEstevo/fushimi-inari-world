@@ -106,3 +106,18 @@ test('optional registered court bounds refine cells without changing heights or 
  const triangleSet=v=>new Set(Array.from({length:v.length/9},(_,i)=>v.slice(i*9,i*9+9).join(','))),old=triangleSet(baseline),next=triangleSet(refined);for(const t of [...old].filter(t=>!next.has(t)).concat([...next].filter(t=>!old.has(t)))){const p=t.split(',').map(Number);for(const k of [0,3,6])assert.ok(p[k]>=60&&p[k]<=90&&p[k+2]>=0&&p[k+2]<=40);}
  assert.throws(()=>integratedTerrainTriangles(terrain,[],()=>null,height,{detailBounds:[[1,0,2,3]]}),/finite/);
 });
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

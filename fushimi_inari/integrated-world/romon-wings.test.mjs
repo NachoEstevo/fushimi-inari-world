@@ -88,3 +88,18 @@ test('outer hip bark cannot hide the north or south white gable from an end view
  const roof=scene.children.find(o=>o.material===materials.roofMat),detail=scene.getObjectByName('Romon Kairo facade refinement'),white=detail.children.find(o=>o.material===materials.plasterMat);
  for(const side of [-1,1]){const ray=new THREE.Raycaster(new THREE.Vector3(side*22,6.0,.4),new THREE.Vector3(-side,0,0)),hits=ray.intersectObjects([roof,white],false);assert.ok(hits.length);assert.equal(hits[0].object,white,'white gable must appear before any retained bark end surface');assert.ok(Math.abs(Math.abs(hits[0].point.x)-18.93)<.001);}
 });
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

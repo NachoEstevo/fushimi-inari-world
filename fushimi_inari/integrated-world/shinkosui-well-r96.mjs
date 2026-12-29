@@ -73,3 +73,18 @@ export function buildShinkosuiWellR96(root,features,surfaces,materials={},collid
  const stats=parts.flush();root.add(group);colliders.push({type:'box',args:[cx,cz,fw/2+.04,fd/2+.04,yaw,floor,floor+1.43,'shinkosui-well-fence']});
  group.userData={built:true,builtIds:[SHINKOSUI_ROOF_ID],revision:'R96',...plan,floor,renderedSupport:[Math.min(...levels),Math.max(...levels)],relief,pickets,posts:4,...stats,terrainChanged:false,collidersAdded:1,source:'https://api.openstreetmap.org/api/0.6/node/11941092061; https://plaza.rakuten.co.jp/asobikokoro2/diary/201610080000/',limits:'Named well node inside mapped roof; actual 2016 photo vocabulary. Timber/picket counts, heights, roof section and material values inferred. No pump, public entry, unseen well shaft or new court extension.'};return group.userData;
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

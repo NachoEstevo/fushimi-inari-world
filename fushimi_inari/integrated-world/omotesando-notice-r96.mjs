@@ -60,3 +60,18 @@ export function buildOmotesandoNoticeR96(root,features,surfaces,materials={},col
  for(const [mat,parts]of batches){const geometry=mergeGeometries(parts,false);if(!geometry)throw Error('R96 notice batch mismatch');parts.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geometry,mat);mesh.name='R96 notice '+(mat===timber?'timber support':mat===panel?'uninscribed pale panel':'pitched tile roof');mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}
  group.userData={built:true,sourceId:feature.id,footprint:ring,width,depth,base,eave,ridge,seats,supports,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Exact OSM roof footprint way1543133162; probable counterpart in Townphoto k01111.jpg behind left festival banner west of lantern. Visible dark pitched roof, brown timber and pale panel; source identity and hidden contents unresolved.',limits:'Roof2.48m above center ground and all timber/panel dimensions inferred, below existing3m source envelope. Removable placard and illustration are original interpretations. No permanent inscription, deity, shop identity, gate, enclosed room, temporary banner or four-post canopy claimed.'};root.add(group);colliders.push(...pending);return {group,builtIds:[feature.id],...group.userData};
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

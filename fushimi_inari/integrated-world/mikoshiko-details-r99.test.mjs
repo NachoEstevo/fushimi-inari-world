@@ -9,3 +9,18 @@ test('every actual low detail vertex clears protected public routes and shoulder
 test('missing/shifted owner or absent original palette fails closed without partial geometry',()=>{for(const kind of ['missing','moved','palette']){const f=fixture();if(kind==='missing')f.owner.removeFromParent();if(kind==='moved')f.owner.position.x+=.5;if(kind==='palette')f.owner.children.find(o=>o.material.color.getHexString()==='827b62').material=new THREE.MeshBasicMaterial({color:'red'});const count=f.owner.children.length,r=build(f);assert.equal(r.built,false);assert.equal(f.owner.children.length,count);assert.equal(f.colliders.length,2);}});
 
 test('each white projecting bracket physically engages existing R93 eave receiver',()=>{const f=fixture(),r=build(f),w=f.base.width,white=f.owner.children.at(-1).children.find(m=>m.material.color.getHexString()==='e4e0d3'),p=white.geometry.attributes.position;assert.equal(r.roofContacts.length,4);for(const c of r.roofContacts){assert.ok(c.top>c.receiverBottom);assert.ok(c.u-.04< -w/2-.475&&c.u+.04> -w/2-.625);let contacts=0;for(let i=0;i<p.count;i++)if(Math.abs(p.getZ(i)-c.v)<.061&&p.getX(i)>=-w/2-.626&&p.getX(i)<=-w/2-.474&&p.getY(i)>=4.475&&p.getY(i)<=4.50)contacts++;assert.ok(contacts>=6);}});
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/

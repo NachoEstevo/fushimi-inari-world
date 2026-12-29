@@ -214,3 +214,18 @@ export function buildKeihanUrasando(root,features,surfaces,materials={},collider
  const surfaceHeight=(x,z)=>{for(const f of floors){const dx=x-f.a[0],dz=z-f.a[2],u=dx*f.t[0]+dz*f.t[1],v=dx*f.n[0]+dz*f.n[1];if(u>.16&&u<f.width-.16&&v<=0&&v>=-f.depth)return f.height;if(v>0&&v<4.9&&f.ramp)return f.ramp(u,v);}return null;};
  group.userData={built:true,merchantEmitters,counterLights,videoFacades,builtIds:layout.frontages.map(s=>s.id),frontages:layout.frontages.map(({at,...s})=>s),torii,surfaceHeight,drawBatches:group.children.length,triangles:group.children.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0),collidersAdded:pending.length,provenance:'Mapped Urasando source footprints; user July2025 StreetView V9rdlksoCt1-9trEC5DgSw, zTzNxb0AchRWsNcF690i9g, JIF05XmG1RnmiJiO2GPEdA, q639HVk2kpcrXKO84h2khw; official sandow.jp merchant frontage, pzqrZKD0eR8 March 2026 and K0UC5GkHbaU display forms; OSM ceremonial gates952687112/1051331882, entry duplicate node12178150874 counted once.',inferred:'Facade dimensions, upper stories beyond photographs, product displays and torii heights are visual estimates. Selected shop names supported by mapped nodes or merchant references; see Keihan merchant study. Festival lantern strings and temporary barriers omitted for spring. No current-inventory or surveyed claim.'};root.add(group);colliders.push(...pending);return {group,...group.userData};
 }
+
+/* SPDX-License-Identifier: CPAL-1.0
+The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
+"License"); you may not use this file except in compliance with the License. You may obtain a copy
+of the License at https://github.com/NachoEstevo/fushimi-inari-world/blob/main/LICENSE. The License
+is based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution for the Original
+Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+KIND, either express or implied. See the License for the specific language governing rights and
+limitations under the License.
+The Original Code is the Fushimi Inari software. The Initial Developer of the Original Code is
+Ignacio Estevo. All portions of the code written by Ignacio Estevo are Copyright (c) 2026 Ignacio
+Estevo. All Rights Reserved.
+*/
