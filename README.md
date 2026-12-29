@@ -1,5 +1,3 @@
-<p align="center"><strong>Made with Astra</strong></p>
-
 <h1 align="center">Fushimi Inari</h1>
 
 <p align="center">
