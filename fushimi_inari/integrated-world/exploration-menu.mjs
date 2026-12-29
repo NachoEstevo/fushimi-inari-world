@@ -1,3 +1,4 @@
+import {installFastTravel} from './fast-travel.mjs';
 import {sceneGlyph} from './scene-illustrations.mjs';
 import {installSceneControls} from './scene-controls.mjs';
 import {placeNameJa,SHRINE_JA,MOUNTAIN_JA} from './place-names-ja.mjs';
@@ -21,7 +22,9 @@ function nearestAnchor({x,z},anchors){
   let place,distance=Infinity;
   for(const anchor of anchors){
     if(anchor.id?.startsWith('audit_'))continue;
-    const d=Math.hypot(x-anchor.target[0],z-anchor.target[2]);
+    const at=anchor.routePoint&&anchor.checkpoint;
+    const here=at?Math.hypot(x-at[0],z-at[2]):Infinity;
+    const d=here<10?here:Math.hypot(x-anchor.target[0],z-anchor.target[2]);
     if(d>=distance||d>(localRadii.get(anchor.id)??Infinity))continue;
     place=anchor;distance=d;
   }
@@ -43,8 +46,8 @@ export function walkingPlace(position,anchors){
   return distance<45?place.label:`Trail · ${place.label}`;
 }
 
-// One top-right bar (pace · sound · photo · menu) and a three-tab sheet.
-export function installExplorationMenu({walker,controls,camera,assembly,places,sound,onNavigate=()=>{},cameraOwned=()=>false,onRenderQuality=()=>{},onDetailDistance=()=>{},allowDebugCamera=false,allowFastTravel=false}){
+// One top-right bar (pace · sound · photo · menu) and the exploration sheet.
+export function installExplorationMenu({walker,controls,camera,assembly,places,travel,sound,onNavigate=()=>{},cameraOwned=()=>false,onRenderQuality=()=>{},onDetailDistance=()=>{},allowDebugCamera=false,allowFastTravel=false}){
   const $=id=>document.getElementById(id);
   const menu=document.createElement('dialog');menu.id='exploration-menu';menu.setAttribute('aria-labelledby','menu-title');
   // Keep the established pane IDs for the route planner, checkpoints
@@ -54,6 +57,7 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
     {id:1,title:'Routes',name:'Routes',glyph:'routes'},
     {id:0,title:'Controls',name:'Controls · Explore',glyph:'controls'}
   ];
+  if(travel)tabs.splice(1,0,{id:3,title:'Travel',name:'Fast travel',glyph:'travel'});
   menu.innerHTML=`<div class="menu-heading">
     <span class="menu-mark">${sceneGlyph('torii')}</span>
     <div><h2 id="menu-title">Fushimi Inari</h2><p id="menu-context"></p></div>
@@ -71,7 +75,7 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
   document.body.append(menu);
 
   $('pane-0').innerHTML=`<div class="movement-modes" id="camera-modes"><button id="mode-walk">Walk</button>${allowDebugCamera?'<button id="mode-fly">Fly</button><button id="mode-orbit">Orbit</button>':''}</div>
-    <details><summary>Keyboard, touch and gamepad</summary><ul class="menu-keys"><li><kbd>W A S D</kbd> move</li><li><kbd>T</kbd> cycle day, sunset and night</li><li><kbd>Click</kbd> enter mouse look · <kbd>Esc</kbd> release</li><li><kbd>Touch</kbd> drag the left circle to walk and swipe the view to look around</li><li><kbd>Shift</kbd> run</li><li><kbd>E</kbd> interact or confirm</li><li><kbd>1–9</kbd> choose a reply or item</li><li><kbd>↑ ↓</kbd> browse choices</li><li><kbd>J</kbd> journal</li><li><kbd>Esc</kbd> menu</li><li><kbd>M</kbd> mute</li><li><kbd>L</kbd> flashlight</li><li><kbd>Gamepad</kbd> left stick move · right stick look · <kbd>A</kbd> interact or choose · D-pad browse · <kbd>B</kbd> back · shoulder or trigger run · <kbd>Start</kbd> menu</li>${allowDebugCamera?'<li><kbd>R</kbd> / <kbd>F</kbd> fly up / down</li>':''}</ul></details>
+    <details><summary>Keyboard, touch and gamepad</summary><ul class="menu-keys"><li><kbd>W A S D</kbd> move</li><li><kbd>T</kbd> cycle day, sunset and night</li><li><kbd>Click</kbd> enter mouse look · <kbd>Esc</kbd> release</li><li><kbd>Touch</kbd> drag the left circle to walk and swipe the view to look around</li><li><kbd>Shift</kbd> run</li><li><kbd>E</kbd> interact or confirm</li><li><kbd>1–9</kbd> choose a reply or item</li><li><kbd>↑ ↓</kbd> browse choices</li><li><kbd>J</kbd> journal</li><li><kbd>G</kbd> fast travel</li><li><kbd>Esc</kbd> menu</li><li><kbd>M</kbd> mute</li><li><kbd>L</kbd> flashlight</li><li><kbd>Gamepad</kbd> left stick move · right stick look · <kbd>A</kbd> interact or choose · D-pad browse · <kbd>B</kbd> back · shoulder or trigger run · <kbd>Start</kbd> menu</li>${allowDebugCamera?'<li><kbd>R</kbd> / <kbd>F</kbd> fly up / down</li>':''}</ul></details>
     ${allowFastTravel?'<h3 class="menu-section">Go to a place</h3>':''}`;
   places.hidden=!allowFastTravel;$('pane-0').append(places);
   $('overview').hidden=!allowDebugCamera;$('overview').textContent='Aerial overview';$('overview').classList.add('menu-link');$('pane-0').append($('overview'));
@@ -153,11 +157,13 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
   syncSound();
 
   function activate(index){
+    if(travel)$('menu-title').textContent=tabs[index].id===3?'Fast travel':
+      camera.position.z< -1400?'Kyoto':'Fushimi Inari';
     tabs.forEach(({id},i)=>{
       const active=index===i,button=$(`tab-${id}`),pane=$(`pane-${id}`);
       button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
       pane.hidden=!active;
-      if(active)pane.scrollTop=0;
+      if(active){pane.scrollTop=0;if(id===3)showStops();}
     });
   }
   tabs.forEach(({id},i)=>{
@@ -177,6 +183,9 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,s
     menu.showModal();$('tab-2').focus();pollMenuGamepad();
   }
   function close(){if(menu.open)menu.close();}
+  const showStops=travel&&installFastTravel({panel:$('pane-3'),byId:assembly.spatial.byId,camera,walker,go:travel,close,
+    open(){open();activate(tabs.findIndex(t=>t.id===3));$('tab-3').focus();}
+  });
   // Gamepad Start opens the menu through the walker; while open, Start or B
   // closes it. Polling runs only while the menu is open and a pad is connected.
   walker.setMenuHandler?.(()=>{walker.releasePointerLock?.();open();});

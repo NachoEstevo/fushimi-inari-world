@@ -184,8 +184,8 @@ function sectorBuffers(size){
 // PLATEAU Building_usage codes. The finishes are inferred, not surveyed.
 const modern=new Set(['401','402','404','412','414','421','422','431','441','452']);
 const shops=new Set(['402','404','413','414']);
-export function buildSectorBuildings(records,{ground,paths=[],wallMaterial}){
- const accepted=filterSectorBuildings(records,paths);
+export function buildSectorBuildings(records,{ground,paths=[],clearancePaths=paths,wallMaterial}){
+ const accepted=filterSectorBuildings(records,clearancePaths);
  const buffers=sectorBuffers(accepted.length*240);
  const walls=kyotoWalls(paths,{roofMesh,frontage,buffers});
  let roofs=0;

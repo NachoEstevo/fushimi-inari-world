@@ -1,3 +1,4 @@
+import {centralPlaces,inCentral,nearCentral,installCentral} from './kyoto-central.mjs';
 import {heightAt} from '../geography/geo-core.mjs';
 
 export function kyotoHeight(height,levels,profile,sacred=false){
@@ -44,6 +45,7 @@ export function loadKyotoProfiles(){
 }
 
 export const northPlaces=[
+ ...centralPlaces,
  {id:'tofukuji',label:'Tōfukuji Station',target:[-241.626,33.02,-1572.043],routePoint:[-205.482,33.45,-1572.499],
   checkpoint:[-205.482,33.45,-1572.499],lookAt:[-222.7,35,-1572.21]},
  {id:'hommachi_north',label:'Hommachi North',target:[-216.019,35.17,-1923.189],
@@ -68,15 +70,26 @@ export function northRoute(approach,walk,floor){
  return points;
 }
 
-export function installKyotoExpansion({scene,assembly,features,wallMaterial,buildingGroup,pathGroup,report}){
+export function installKyotoExpansion({scene,assembly,features,wallMaterial,waterMaterial,buildingGroup,pathGroup,report}){
  const {walkHeight,isWalkable,ground}=assembly;
  let lamps=0,live=true,world,data,request,near=false,high,px,pz,retry=0,cellRetry=0;
- const inRange=(x,z)=>z< -815&&z> -2400&&x> -1010&&x<640&&(z< -1205||x> -475&&x<100);
+ const nearNorth=(x,z)=>z< -815&&z> -2400&&x> -1010&&x<640&&(z< -1205||x> -475&&x<100);
+ const inRange=(x,z)=>nearNorth(x,z)||nearCentral(x,z);
  const floor=(x,z)=>z< -1550&&data?heightAt(data.terrain,x,z):ground(x,z);
  const stats={active:0,buildings:0,released:0,failures:0};
+ const cityStats={active:0,buildings:0,triangles:0,released:0,failures:0};
+ function totals(){
+  const combined={central:cityStats.active};
+  for(const k in cityStats)combined[k]=(stats[k]??0)+cityStats[k];
+  report(combined);
+ }
+ const central=installCentral({assembly,scene,wallMaterial,waterMaterial,buildingGroup,pathGroup,read,report:({reset,...delta})=>{
+  if(reset)cityStats.released+=cityStats.active;
+  Object.assign(cityStats,delta);totals();
+ }});
  const publish=delta=>{
   if(delta.failures>stats.failures)cellRetry=Date.now()+10010;
-  Object.assign(stats,delta);report(stats);
+  Object.assign(stats,delta);totals();
  };
  function survey(){
   if(!request)request=read('north').then(source=>{
@@ -113,24 +126,57 @@ export function installKyotoExpansion({scene,assembly,features,wallMaterial,buil
   return streetTask;
  }
  let task;
- function prepare(){
-  if(world)return world.update(px,pz,high);
+ function prepare(force){
+  if(world)return world.update(px,pz,high,force);
   if(!task)task=Promise.all([survey(),import('./kyoto-north-world.mjs')]).then(async([source,module])=>{
    if(!live||!near)return;
    world=await module.buildNorthWorld({source,scene,assembly,wallMaterial,buildingGroup,pathGroup,ground:floor,load:read,report:publish});
    if(!live||!near){world.dispose();world=null;return;}
-   world.setLight(lamps);await world.update(px,pz,high);
+   world.setLight(lamps);await world.update(px,pz,high,force);
   }).catch(error=>{
    retry=Date.now()+10000;publish({failures:stats.failures+1});
    console.warn('Northern Kyoto unavailable',error);
   }).finally(()=>{task=null;});
   return task;
  }
+ let provisional=false;
  function update(x,z,quality,force=false){
   if(!live)return;
+  // Retain resident sectors while the destination is being checked. Commit
+  // or rollback on the first regular tick, including a cancelled journey.
+  const refresh=provisional&&!force;
+  provisional=force;
+  if(refresh){px=pz=undefined;}
+  const city=central.update(x,z,quality,force,refresh);
+  const north=updateNorth(x,z,quality,force);
+  if(force||city&&north)return Promise.all([city,north]);
+  return city??north;
+ }
+ // A user can cancel while the shared survey is still on the network.
+ // Return control immediately and reselect the origin's cells. The shared
+ // survey remains reusable by the route planner and a subsequent trip.
+ async function prepareTravel([x,,z],quality,signal,origin){
+  if(signal?.aborted)return;
+  const task=update(x,z,quality,true);
+  let rollback;
+  try{
+   if(signal){
+    const aborted=new Promise(done=>{
+     rollback=()=>{update(origin.x,origin.z,quality);done();};
+     signal.addEventListener('abort',rollback,{once:true});
+    });
+    await Promise.race([task,aborted]);
+   }else await task;
+   if(signal&&!signal.aborted&&z< -1550&&!assembly.isWalkable(x,z)){
+    throw Error('The arrival area is unavailable. Please try again.');
+   }
+  }finally{if(rollback)signal.removeEventListener('abort',rollback);}
+ }
+ function updateNorth(x,z,quality,force){
+  if(!live)return;
   if(streetZ!==undefined||z< -300)alongStreet(x,z,force);
-  if(!inRange(x,z)){
-   if(near){
+  if(!nearNorth(x,z)){
+   if(near&&!force){
     near=false;world?.dispose();world=null;
     publish({active:0,buildings:0,released:stats.released+stats.active,triangles:0});
    }
@@ -143,34 +189,39 @@ export function installKyotoExpansion({scene,assembly,features,wallMaterial,buil
   if(!force&&retry>Date.now())return;
   retry=0;
   if(cellRetry&&Date.now()>=cellRetry)cellRetry=0;
-  const pending=prepare();
+  const pending=prepare(force);
   if(force)return Promise.all([pending,streetTask]).then(()=>street?.update(z,data?.walk??oldRoad));
   return pending;
  }
  assembly.walkHeight=(x,z,previous)=>{
+  if(z< -1550&&inCentral(x,z))return central.height(x,z)??walkHeight(x,z,previous);
   if(z< -1550&&data)return floor(x,z)+.09;
   if(z< -1055&&world?.supports(x,z))return floor(x,z)+.09;
   return walkHeight(x,z,previous);
  };
  assembly.isWalkable=(x,z)=>{
   if(street&&z< -220&&street.blocked(x,z))return false;
-  if(z< -1550)return !!world?.supports(x,z);
+  if(z< -1550)return inCentral(x,z)?central.supports(x,z):!!world?.supports(x,z);
   return isWalkable(x,z)||(z< -1055&&!!world?.supports(x,z));
  };
- const routeHeight=(x,z,y)=>z<=-1056?floor(x,z)+.09:walkHeight(x,z,y);
+ const routeHeight=(x,z,y)=>z<=-1056?(inCentral(x,z)?central.routeGround(x,z):floor(x,z))+.09:walkHeight(x,z,y);
  return {
-  update,inRange,routeHeight,
+  update,prepareTravel,inRange,routeHeight,setRain:central.setRain,animate:central.animate,
   setMode(mode){
    lamps=mode==='night'?.96:mode==='gold'?.43:.12;
-   world?.setLight(lamps);street?.setLight(lamps);
+   world?.setLight(lamps);street?.setLight(lamps);central.setLight(lamps);
   },
-  async route(approach){
+  async route(approach,stop='kyoto_north'){
    const {walk}=await survey();
    // The planner can sample the bridge and approach before the viewer is
    // close enough to need any of the 3D assets.
-   return northRoute(approach,walk,routeHeight);
+   const first=northRoute(approach,walk,routeHeight);
+   if(stop==='kyoto_north')return first;
+   const city=await central.survey();
+   if(!Object.hasOwn(city.stops,stop))throw Error('Unknown Kyoto destination');
+   return northRoute(first,city.walk.slice(0,city.stops[stop]+1),routeHeight);
   },
-  dispose(){live=false;street?.dispose();world?.dispose();world=null;}
+  dispose(){live=false;central.dispose();street?.dispose();world?.dispose();world=null;}
  };
 }
 /* SPDX-License-Identifier: CPAL-1.0

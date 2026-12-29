@@ -57,6 +57,7 @@ Select **Enter** to start the arrival with sound. Open **Routes** to choose a wa
 | **W A S D** · mouse · **Shift** | Walk, look around and run |
 | **E** · **↑ ↓** · **1–9** | Interact, browse choices and pick a reply or item |
 | **J** | Open your travel journal |
+| **G** | Open fast travel |
 | **T** | Cycle through day, sunset and night |
 | **M** · **L** | Mute sound or switch the flashlight on and off |
 | **Esc** | Release the mouse or open the menu |
@@ -64,9 +65,22 @@ Select **Enter** to start the arrival with sound. Open **Routes** to choose a wa
 
 On a touch screen, drag the left circle to walk and swipe the view to look around.
 
-### Walk north to Tōfukuji
+### Walk north to Kyoto Station
 
 Open **Menu → Routes** and choose **Keihan → Tōfukuji · North Kyoto**. Turn left at the bank on Hommachi, pass the shops and cross the third bridge. At the pedestrian crossing, turn left to see the station entrance or keep going to Hommachi North. The full route from the platform is about 2.06 km.
+
+Choose **Keihan → Kyoto Station** for the full **3.87 km** walk. Follow the south sidewalk of Shichijō Bridge across the Kamo. Look for the Sujin festival float on the way to Kyoto Tower. From the plaza, follow the yellow paving into the station and turn west to climb the Grand Staircase. Press **T** to see the steps light up at night.
+
+<p align="center">
+  <img src="docs/images/shichijo.webp" width="49%" alt="Shichijō Bridge and the evening sky reflected in the Kamo">
+  <img src="docs/images/kyoto-station.webp" width="49%" alt="The tower reflected in the glass over Kyoto Station's main entrance">
+</p>
+
+### Jump to a stop
+
+Press **G**, select **Travel** on the map or open **Menu → Travel**. Pick **Kyoto City**, **Fushimi** or **Mt. Inari** to jump to one of 20 places. The distances here are straight lines. **Routes** measures the walk along the streets. You can cancel while the destination loads and stay where you were.
+
+Already planning a walk? Open **Preview route on map**, select a stop and press **Travel to** when available. Moving the map pin alone leaves you in place.
 
 ## Run locally
 
@@ -84,7 +98,7 @@ Run `npm test` for the viewer and packaging tests. Check visual changes in a bro
 
 ## Map and credits
 
-The [geographic study area](fushimi_inari/geography/manifest.json) spans about **2.55 × 2.45 km** around the shrine. A [northern extension](docs/kyoto-expansion.md) adds 1,024 × 512 m around Tōfukuji Station. Mapped trails and elevation data anchor the walk. Building details, shop displays, inscriptions, lighting and the distant skyline include artistic estimates.
+The [geographic study area](fushimi_inari/geography/manifest.json) spans about **2.55 × 2.45 km** around the shrine. The [northern districts](docs/kyoto-expansion.md) add **2.62 km²** around Tōfukuji, Shichijō and Kyoto Station. Mapped trails and elevation data anchor the walk. Building details, shop displays, inscriptions, lighting and the distant skyline include artistic estimates.
 
 - **Map** · © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), [GSI elevation tiles](https://maps.gsi.go.jp/development/demtile.html) and the [official shrine map](https://inari.jp/trip/map01/).
 - **3D buildings** · © Kyoto City, [MLIT Project PLATEAU FY2025](https://www.geospatial.jp/ckan/dataset/plateau-26100-kyoto-shi-2025), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We reprojected and simplified the CityGML geometry, matched buildings to OpenStreetMap and generated street-facing details. See the [data sources and modifications](fushimi_inari/geography/kyoto/source.json).

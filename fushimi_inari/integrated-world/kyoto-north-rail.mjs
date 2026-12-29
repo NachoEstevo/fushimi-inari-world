@@ -121,7 +121,7 @@ function pierClearance(paths,rail){
   !(nara&&s.jr)&&segmentDistance(x,z,s.a,s.b)<s.margin);
 }
 
-function track(p,{tags,points},ground,stats,clear){
+export function drawKyotoTrack(p,{tags,points},ground,stats,clear){
  const keihan=isKeihan(tags),bullet=tags.name==='東海道新幹線',nara=tags.name==='JR奈良線';
  const gauge=Number(tags.gauge||1067)/1000;
  let nextPier=13;
@@ -217,7 +217,7 @@ export function buildNorthRail(rail,ground,paths=[]){
   if(tags.railway==='platform'&&canopies[id])platform(station,way,ground,stats);
   if(tags.railway==='rail'&&tags.tunnel!=='yes'){
    const local=isKeihan(tags)||tags.name==='JR奈良線';
-   track(local?corridor:viaduct,way,ground,stats,clear);
+   drawKyotoTrack(local?corridor:viaduct,way,ground,stats,clear);
   }
  }
  if(stats.platforms===4){entrance(station,ground);overhead(station,rail,ground,stats);stats.signs++;}

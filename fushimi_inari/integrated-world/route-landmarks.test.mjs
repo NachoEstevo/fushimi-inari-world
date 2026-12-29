@@ -31,8 +31,9 @@ test('the arrows find their neighbours between stops and at each end after a rou
  try{
   const slider={},picker=installLandmarkPicker(slider);
   slider.oninput=()=>picker.sync(Number(slider.value));
-  picker.refresh([{value:0,label:'Station'},{value:30,label:'Bridge'},{value:81,label:'Temple'}]);
-  picker.sync(16);
+  picker.refresh([{value:0,label:'Station'},{value:30,label:'Bridge',id:'kamo'},{value:81,label:'Temple'}]);
+  assert.equal(picker.sync(30),'kamo');
+  assert.equal(picker.sync(16),undefined);
   assert.equal(select.value,'');
   assert.equal(select.options[0].textContent,'Next · Bridge');
   next.onclick();assert.equal(slider.value,30);

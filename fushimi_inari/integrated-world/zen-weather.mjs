@@ -53,6 +53,10 @@ export function zenShelters(assembly={},shop){
    [s.a[0]+s.t[0]*u+s.n[0]*v,0,s.a[2]+s.t[1]*u+s.n[1]*v]);
   candidates.push({id:'urasando-'+s.id,points,floor:s.floor,roofY:s.floor+2.80});
  }
+ return validShelters(candidates);
+}
+
+function validShelters(candidates){
  const result=[],ids=new Set();
  for(const c of candidates){
   const points=c.points??c.roofPoints,floor=c.floor??c.base,roofY=c.roofY??c.eave;
@@ -173,7 +177,8 @@ function umbrellaCloth(){
 
 export function createZenWeather({scene,camera,assembly={},shop,enabled=true,getQuality=()=> 'balanced'}={}){
  const group=new THREE.Group();group.name='Quiet weather';group.userData.environmentTransient=true;scene.add(group);
- const shelters=zenShelters(assembly,shop),movingShelters=shelters.filter(s=>s.moving),audio=createZenAmbientAudio();
+ const fixed=zenShelters(assembly,shop),movingShelters=fixed.filter(s=>s.moving),audio=createZenAmbientAudio();
+ let shelters=fixed,streamed;
  const stats={mode:'clear',umbrella:false,sheltered:false,shelter:null,particles:700,draws:0,elapsed:0,disposed:false,extraLights:0,renderTargets:0,shelterMaskSlots:MASK_SLOTS};
  const clock=uniform(0),wind=uniform(new THREE.Vector4(0,0,.62,.21)),strength=uniform(0);
  const umbrellaOn=uniform(false),umbrellaCenter=uniform(new THREE.Vector3());
@@ -244,6 +249,13 @@ export function createZenWeather({scene,camera,assembly={},shop,enabled=true,get
     }
     rain.position.copy(camera.position);
     maskTime+=seconds;
+    // Replace only the static masks owned by streamed geometry. The
+    // train's moving uniforms and the four GPU slots stay intact.
+    if(streamed!==assembly.streamedShelters){
+     streamed=assembly.streamedShelters;
+     shelters=streamed?.length?fixed.concat(validShelters(streamed)):fixed;
+     maskTime=.25;
+    }
     updateMovingShelters();
     const quality=getQuality(),count=quality==='high'||quality==='ultra'?MAX_RAIN:700;
     if(count!==stats.particles){stats.particles=count;geometry.setDrawRange(0,count*2);}

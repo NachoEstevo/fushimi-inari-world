@@ -127,8 +127,11 @@ export function kyotoWalls(paths,{frontage,roofMesh,buffers}={}){
   for(let i=0;i<ring.length;i++){
    const j=(i+1)%ring.length,a=ring[i],b=ring[j],width=Math.hypot(b[0]-a[0],b[2]-a[2]);
    const side=(seed+i*107)>>>0,front=edge===i;
-   const plain=blank||width<2.83;
    const tall=storeys>2;
+   // Curved PLATEAU walls are a run of short chords. Give each chord
+   // one window bay instead of repeating a black strip at the tile foot.
+   const halfBay=!blank&&tall&&profile?.roof&&width>=1.42&&width<2.83;
+   const plain=blank||width<2.83&&!halfBay;
    const panel=plain?11:tall?front?12:13:
     front?timber?side%2*2+1:width<8||profile?.shop?side%2*2:4+side%2:
     timber?9:6+[0,1,2,4,5][side%5];
@@ -139,15 +142,16 @@ export function kyotoWalls(paths,{frontage,roofMesh,buffers}={}){
    const rise=roof-Math.min(roof-1,(heights[i]+heights[j])*.5);
    // Apartments use repeating balcony tiles upstairs only. At street level
    // fit a separate doorway or timber storefront under the first lintel.
-   const split=frontage&&!plain&&storeys>1&&(tall||front&&(panel>=4||profile?.shop));
+   const split=frontage&&!plain&&!halfBay&&storeys>1&&(tall||front&&(panel>=4||profile?.shop));
    const entry=!split?panel:!front?[6,7,8,10][side%4]:
     profile.shop||timber?1:[0,2,2,1,2][side%5];
    const seam=split?roof-rise+rise/storeys:base;
    const bottom=Math.min(31,top+(rows-top)*(roof-seam)/rise);
    for(const k of order){
     const end=k===1||k===2;
-    const u=plain?(end?.297:.04):end?repeat:0;
-    vertex(end?b:a,k>=2?roof:seam,u,k>=2?top:bottom,k>=2||split?tint:contact,panel+lamps);
+    const u=plain?(end?.297:.04):end?(halfBay?.49:repeat):0;
+    const v=plain&&profile?.roof?(k>=2?.091:.78):k>=2?top:bottom;
+    vertex(end?b:a,k>=2?roof:seam,u,v,k>=2||split?tint:contact,panel+lamps);
    }
    if(split){
     const v=Math.min(31,.5+.5*(seam-base)*storeys/rise);

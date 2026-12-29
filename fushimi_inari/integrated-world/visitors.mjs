@@ -38,7 +38,7 @@ function precinctView(assembly,route){
  return lights.reduce((a,b)=>distance(a)<distance(b)?a:b);
 }
 
-export function installVisitors(assembly){
+export function installVisitors(assembly,district){
  // A quiet callback for a visitor returning through Rōmon after walking
  // to the pair at Naihaiden. No journal entry or automatic prompt.
  const hall=assembly.spatial.byId.naihaiden;
@@ -47,13 +47,13 @@ export function installVisitors(assembly){
  const visitedSteps=()=>passedSteps;
  const {okusha,summit}=assembly.spatial.byId;
  const near=(x,z,site)=>site&&Math.abs(site.target[0]-x)<25&&Math.abs(site.target[2]-z)<25;
- const clear=visitorClearance(assembly,(x,z)=>lowerPrecinct(x,z)||near(x,z,okusha)||near(x,z,summit));
- const routes=planVisitorRoutes(assembly,clear),people=routes.map((route,i)=>{
-  const root=new THREE.Group();root.name=`Visitor ${i+1} · ${route.zone}`;assembly.root.add(root);
+ const clear=!district&&visitorClearance(assembly,(x,z)=>lowerPrecinct(x,z)||near(x,z,okusha)||near(x,z,summit));
+ const routes=district?.routes??planVisitorRoutes(assembly,clear),people=routes.map((route,i)=>{
+  const root=new THREE.Group();root.name=`Visitor ${i+1} · ${route.zone}`;(district?.group??assembly.root).add(root);
   // Leave a clear sightline through the first torii when arriving there.
   const start=route.zone==='entrance'?Math.floor(route.points.length*.66):0;
-  const state=createVisitorState(route,i,start),landmark=precinctView(assembly,route);
-  const person={root,state,index:i,landmark,stop:planViewStop(route,landmark),paving:assembly.surfaces.height};
+  const state=createVisitorState(route,i,start),landmark=district?null:precinctView(assembly,route);
+  const person={root,state,index:i,landmark,stop:planViewStop(route,landmark),paving:district?.height??assembly.surfaces.height};
   if(route.zone==='reception')person.notebook=planNotebookJourney(person,assembly,clear);
   person.interaction=createPersonInteraction({seed:i,zone:route.zone,visitedSteps,notebook:person.notebook});
   root.position.set(state.x,state.y,state.z);
@@ -61,18 +61,18 @@ export function installVisitors(assembly){
   root.userData.interactable=person.interaction.data;assembly.legacy?.interactables?.push(root);
   return person;
  });
- document.body.dataset.visitors=JSON.stringify({count:people.length,zones:routes.map(r=>r.zone),mode:'validated paths; pause, stroll and yield to other visitors',radius:.48});
+ if(!district)document.body.dataset.visitors=JSON.stringify({count:people.length,zones:routes.map(r=>r.zone),mode:'validated paths; pause, stroll and yield to other visitors',radius:.48});
  const models=openVisitorModels(assembly.root),wardrobe=new Set();
  let disposed=false;
  const templates=visitorFiles.map(file=>models.load(file).catch(error=>({error})));
- const ready=Promise.all(people.map((p,i)=>templates[visitorTemplate(p.state.route.zone)].then(source=>{
+ const ready=Promise.all(people.map((p,i)=>templates[visitorTemplate(p.state.route.outfit??p.state.route.zone)].then(source=>{
   if(disposed||!source)return;
   if(source.error)throw source.error;
   const asset=models.fit(source);
   const model=clone(asset.scene),bounds=asset.bounds,height=bounds.max.y-bounds.min.y,scale=(i%2?1.64:1.76)/height;
   p.eyeHeight=height*scale*.874;model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;p.root.add(model);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
-  p.elder=dressVisitor(model,p.state.route.zone,wardrobe);
+  p.elder=dressVisitor(model,p.state.route.outfit??p.state.route.zone,wardrobe);
   setVisitorStride(p.state,model,p.elder);
   p.mixer=new THREE.AnimationMixer(model);
   const idle=asset.animations.find(a=>/idle/i.test(a.name))??asset.animations[0];
@@ -84,7 +84,7 @@ export function installVisitors(assembly){
   else p.restHands=bindIdleHands(p,model,height*scale);
  }).catch(error=>console.warn('Visitor asset unavailable',error))));
  for(const p of people)p.blockers=people.filter(q=>q!==p).map(q=>q.state);
- const contacts=installVisitorContacts(assembly.root);
+ const contacts=installVisitorContacts(district?.group??assembly.root);
  let lastTime=null,wasBlocked=false;
  return {update(camera,time,options){
   if(disposed)return;

@@ -87,10 +87,10 @@ function contours(ctx,{xmin,zmin,cols,rows,step,heights:H},px,pz,scale,ink,width
   ctx.strokeStyle=ink?'#97c5943b':'#50785744';ctx.lineWidth=.9;ctx.stroke();
 }
 
-function drawSurvey(ctx,{features,north,terrain,canal,stations,px,pz,scale,tone,ink},width,height){
-  const layersByKind=layers(features),extension=north?layers(north):null;
+function drawSurvey(ctx,{features,north,central,terrain,canal,stations,px,pz,scale,tone,ink},width,height){
+  const layersByKind=layers(features),extension=north?layers(north):null,city=central?layers(central):null;
   ctx.fillStyle=tone.ground;ctx.fillRect(0,0,width,height);
-  for(const grid of [terrain,north?.terrain]){
+  for(const grid of [terrain,central?.terrain??north?.terrain]){
     if(!grid)continue;
     const {xmin,zmin,cols,rows,step}=grid;
     ctx.drawImage(relief(grid,ink),px(xmin-step/2),pz(zmin-step/2),cols*scale*step,rows*scale*step);
@@ -107,6 +107,7 @@ function drawSurvey(ctx,{features,north,terrain,canal,stations,px,pz,scale,tone,
     ctx.beginPath();
     append(layersByKind[kind]);
     if(extension)append(extension[kind]);
+    if(city)append(city[kind]);
   }
   function append(layer){
     for(const b of layer){
@@ -167,6 +168,8 @@ export function createMapSurvey({features,terrain,assembly,tone,ink}){
   let sheet,lastScale,startX,startY;
   return (ctx,px,pz,scale,ratio,moving)=>{
     const north=pz(-1030)>-44?assembly.kyotoSurvey:undefined;
+    const central=north||pz(-1550)>-44?assembly.kyotoCentralSurvey:undefined;
+    if(source.central!==central){source.central=central;lastScale=null;}
     if(source.north!==north){source.north=north;lastScale=null;}
     if(!moving||!terrain){
       drawSurvey(ctx,{...source,px,pz,scale},400,240);

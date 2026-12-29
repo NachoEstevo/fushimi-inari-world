@@ -24,7 +24,7 @@ export function pointAlongRoute(points,stations,distance){
 
 // A closed route preview does no painting. Sliding along the route moves
 // only two HTML markers, leaving both canvases untouched.
-export function installRoutePreview({assembly,features,terrain,getRoute}){
+export function installRoutePreview({assembly,features,terrain,getRoute,onStop}){
   const el=id=>document.getElementById(id);
   const details=el('route-preview'),canvas=el('map'),slider=el('route-distance');
   const pin=el('route-pin'),label=el('route-height'),cursor=el('profile-position');
@@ -41,7 +41,8 @@ export function installRoutePreview({assembly,features,terrain,getRoute}){
     const width=el('profile').width;
     cursor.style.left=profileX(width,f)/width*100+'%';
     const position=distance>=1000?(distance/1000).toFixed(2)+' km':Math.round(distance)+' m';
-    picker.sync(Number(slider.value));
+    const id=picker.sync(Number(slider.value));
+    onStop?.(id);
     label.textContent=position+' · '+Math.round(y)+' m ASL';
     slider.setAttribute('aria-valuetext',position+' along the route, '+Math.round(y)+' metres above sea level');
   }

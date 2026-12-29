@@ -36,14 +36,15 @@ and simplified roofs, and matched building outlines to OpenStreetMap.
 
 Map data © OpenStreetMap contributors under the Open Database License
 https://www.openstreetmap.org/copyright
-The OSM-derived street network, matched profiles and planting database
+The OSM-derived street network, matched profiles, itineraries and street placements
 are provided under https://opendatacommons.org/licenses/odbl/1-0/.
 Elevation grid resampled from GSI Japan elevation tiles
 https://maps.gsi.go.jp/development/demtile.html
 国土地理院 標高タイルを加工して作成
 
 The web build contains the processed data and source manifests in
-geography/kyoto. The import scripts are distributed with the source.
+geography/kyoto, including geography/kyoto/central/source.json for
+Shichijō and Kyoto Station. The import scripts are distributed with the source.
 
 Exhibit A notice for the original software
 -----------------------------------------

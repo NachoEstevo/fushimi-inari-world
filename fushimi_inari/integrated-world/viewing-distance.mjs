@@ -43,7 +43,11 @@ export function createViewingDistance({scene,camera,debugCamera=false,quality='b
  return {setQuality,setTimeOfDay,setRain,update(position,dt){
   if(debugCamera)return;
   outlook=panoramaVisible(position,outlook);
-  const target=(outlook?OUTLOOK_DISTANCES:VIEW_DISTANCES)[quality],previous=currentFar??camera.far;
+  // Keep the spire visible from the plaza. Both distances stay inside
+  // the 215 / 265 m ring of streamed city blocks.
+  const plaza=position.x< -985&&position.x> -1470&&position.z< -2040&&position.z> -2450;
+  const target=plaza?(quality==='balanced'?203:248):(outlook?OUTLOOK_DISTANCES:VIEW_DISTANCES)[quality];
+  const previous=currentFar??camera.far;
   if(Math.abs(target-previous)<.5){if(previous!==target){currentFar=target;apply();}return;}
   // The same hysteresis as the city panorama prevents boundary flicker. Fog
   // and clipping move together rather than cutting the distant scene abruptly.

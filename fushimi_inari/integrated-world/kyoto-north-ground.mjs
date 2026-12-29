@@ -4,15 +4,44 @@ import {insideRing,segmentDistance} from './forest-floor.mjs';
 import {northGrid} from './kyoto-sector-stream.mjs';
 
 const {west,south,size,cols,rows}=northGrid,east=west+cols*size,north=south-rows*size;
-const key=(x,z)=>Math.floor(x/16)*65536+Math.floor(z/16);
-function index(cells,x0,z0,x1,z1,item){
+export const key=(x,z)=>Math.floor(x/16)*65536+Math.floor(z/16);
+export function index(cells,x0,z0,x1,z1,item,visited){
  for(let x=Math.floor(x0/16);x<=Math.floor(x1/16);x++){
   for(let z=Math.floor(z0/16);z<=Math.floor(z1/16);z++){
    const k=x*65536+z;
    if(!cells.has(k))cells.set(k,new Set());
-   cells.get(k).add(item);
+   cells.get(k).add(item);visited?.add(k);
   }
  }
+}
+
+// A sector owns only the polygons it contributed. On eviction revisit
+// the affected buckets, including those shared with neighboring sectors.
+export function addWalls(walls,records){
+ const owned=new Set(),keys=new Set();
+ for(const {p} of records){
+  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+  for(const [x,z] of p){
+   x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);
+  }
+  index(walls,x0-.3,z0-.3,x1+.3,z1+.3,p,keys);owned.add(p);
+ }
+ return ()=>{
+  for(const k of keys){
+   const list=walls.get(k);
+   if(!list)continue;
+   for(const p of list)if(owned.has(p))list.delete(p);
+   if(!list.size)walls.delete(k);
+  }
+ };
+}
+
+export function clearsWalls(solids,x,z,margin){
+ if(solids)for(const p of solids){
+  if(insideRing(x,z,p))return false;
+  for(let j=0;j<p.length;j++)if(segmentDistance(x,z,p[j],p[(j+1)%p.length])<margin)return false;
+ }
+ return true;
 }
 
 // Each road is projected onto the same two planes per 10 m square as
@@ -46,7 +75,7 @@ function tessellate(poly,emit,i=0){
  tessellate(poly,emit,i+1);
 }
 
-function paving(ground){
+export function paving(ground){
  const positions=[],uv=[],colors=[],indices=[],palette=new Map();
  function paint(poly,y,hex,cut=true){
   if(!palette.has(hex))palette.set(hex,new THREE.Color(hex));
@@ -133,40 +162,19 @@ export async function buildNorthGround({source,ground,aggregate,yieldFrame}){
  const terrain=soil.mesh(material,'Higashiyama · ground and riverbanks');
  await yieldFrame();
  const paths=street.mesh(material,'Hommachi · streets and shoulders');
- function addWalls(records){
-  const occupied=new Set();
-  for(const {p} of records){
-   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
-   for(const [x,z] of p){
-    x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);
-   }
-   index(walls,x0-.3,z0-.3,x1+.3,z1+.3,p);occupied.add(p);
-  }
-  return ()=>{
-   for(const [k,list] of walls){
-    for(const p of list)if(occupied.has(p))list.delete(p);
-    if(list.size===0)walls.delete(k);
-   }
-  };
- }
  function contains(x,z){
-  if(x<west+.4||x>east-.4||z<north+.4)return false;
+  if(x<west||x>east-.4||z<north)return false;
   const cell=key(x,z),near=roads.get(cell);
   if(!near)return false;
   let found=false;
   for(const {a,b,r} of near)if(segmentDistance(x,z,a,b)<=r){found=true;break;}
   if(!found)return false;
-  const solids=walls.get(cell);
-  if(solids)for(const p of solids){
-   if(insideRing(x,z,p))return false;
-   for(let j=0;j<p.length;j++)if(segmentDistance(x,z,p[j],p[(j+1)%p.length])<.28)return false;
-  }
-  return true;
+  return clearsWalls(walls.get(cell),x,z,.28);
  }
  function dispose(){
   material.dispose();paths.geometry.dispose();terrain.geometry.dispose();roads.clear();walls.clear();
  }
- return {terrain,paths,contains,addWalls,dispose};
+ return {terrain,paths,contains,addWalls:records=>addWalls(walls,records),dispose};
 }
 /* SPDX-License-Identifier: CPAL-1.0
 The contents of this file are subject to the Common Public Attribution License Version 1.0 (the

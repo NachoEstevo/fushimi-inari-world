@@ -6,7 +6,7 @@ import {createInariRidge} from './inari-ridge.mjs';
 import {kyotoSkyline} from './kyoto-skyline.mjs';
 import {createPaintedClouds} from './aozora-clouds.mjs';
 import {HORIZON_COLORS,HAZE_COLORS} from './viewing-distance.mjs';
-import {float,vec3,mix,sin,exp,smoothstep,uv,uniform,instancedBufferAttribute,varying,screenDPR} from 'three/tsl';
+import {float,vec3,vec4,modelViewProjection,mix,sin,exp,smoothstep,uv,uniform,instancedBufferAttribute,varying,screenDPR} from 'three/tsl';
 
 // Canvas textures repaint only on appearance changes; cloud motion stays on the GPU.
 export const SKY_SUN_DIRECTIONS=SUN_DIRECTIONS;
@@ -78,6 +78,12 @@ export function installSky(scene,camera,terrain){
   const spriteHaloStrength=uniform(1);
   const sunHalo=exp(sunRadius.mul(sunRadius).mul(-25)).mul(.17).mul(spriteHaloStrength);
   const sunMaterial=new THREE.SpriteNodeMaterial({transparent:true,depthWrite:false,toneMapped:false,fog:false});
+  // Transparent sky layers render after the opaque city. Keep their angular
+  // sizes, but depth-test at the far plane even in the corners of a wide
+  // view. A finite sphere otherwise lets clouds cover the skyline.
+  const farDepth=uniform(1).onRenderUpdate(({camera})=>camera.reversedDepth?0:1);
+  const clip=modelViewProjection;
+  cloudMaterial.vertexNode=sunMaterial.vertexNode=vec4(clip.xy,clip.w.mul(farDepth),clip.w);
   const sunTint=uniform(new THREE.Color('#fff4d0')),sunCenter=uniform(new THREE.Color('#fff9e6'));
   const gradientRange=uniform(new THREE.Vector2(.015,.115));
   const baseTint=new THREE.Color(),baseCenter=new THREE.Color();
@@ -114,6 +120,7 @@ export function installSky(scene,camera,terrain){
   starsMat.sizeNode=instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(sizes),1)).mul(screenDPR.min(1.7)).div(screenDPR);
   starsMat.colorNode=mix(vec3(.75,.86,1),vec3(1,.95,.84),sin(phase).mul(.5).add(.5));
   starsMat.opacityNode=alpha;
+  starsMat.depthNode=farDepth;
   const stars=new THREE.Sprite(starsMat);stars.count=phases.length;
   stars.frustumCulled=false;stars.renderOrder=-99;scene.add(stars);
   let mode='day',look='natural',disposed=false,rain=0;

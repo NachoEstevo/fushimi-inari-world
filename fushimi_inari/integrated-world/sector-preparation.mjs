@@ -12,10 +12,10 @@ export function createSectorPreparation({prepare,prepareSources,commit,run=actio
    const emit=()=>report({busy,history:history.map(r=>({...r,stages:[...r.stages]}))});
    const stage=async(name,action)=>{const start=now();record.stage=name;emit();try{return await action();}finally{record.stages.push({name,ms:Math.round((now()-start)*10)/10});emit();}};
    try{
-    const isCurrent=()=>token===generation;
+    const isCurrent=()=>token===generation&&!destination.signal?.aborted;
     // Deferred sources can finish with their own queued renderer preparation.
     // Await those outside renderer ownership to avoid a nested queue deadlock.
-    if(prepareSources)await prepareSources(destination,stage,isCurrent);
+    if(isCurrent()&&prepareSources)await prepareSources(destination,stage,isCurrent);
     if(!isCurrent()){record.status='superseded';return false;}
     return await run(async()=>{
      if(!isCurrent()){record.status='superseded';return false;}

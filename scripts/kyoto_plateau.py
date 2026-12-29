@@ -41,7 +41,7 @@ def polygons(node, key):
     return result
 
 
-def convert(node):
+def convert(node, bounds=None):
     edges = polygons(node, 'lod0RoofEdge')
     # An ambiguous outline or courtyard must not turn into a filled building.
     if len(edges) != 1 or len(edges[0]) != 1:
@@ -49,7 +49,8 @@ def convert(node):
     outline = [[x, z] for x, _, z in edges[0][0]]
     xs, zs = zip(*outline)
     x, z = (min(xs)+max(xs))/2, (min(zs)+max(zs))/2
-    if not (NORTH[0] <= x < 1860 and NORTH[1] <= z < 910):
+    left, top, right, bottom = bounds or (NORTH[0], NORTH[1], 1860, 910)
+    if not (left <= x < right and top <= z < bottom):
         return None
 
     # CityGML measuredHeight may be rounded, missing or code-derived. The
@@ -83,7 +84,7 @@ def convert(node):
     return data
 
 
-def records(xml):
+def records(xml, bounds=None):
     checked = False
     for _, node in ET.iterparse(BytesIO(xml), events=('end',)):
         if not checked and node.tag.endswith('}Envelope'):
@@ -93,7 +94,7 @@ def records(xml):
         if node.tag.endswith('}Building'):
             if not checked:
                 raise ValueError('CityGML missing coordinate reference system')
-            value = convert(node)
+            value = convert(node, bounds)
             if value:
                 yield value
             node.clear()

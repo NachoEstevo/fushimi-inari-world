@@ -1,3 +1,5 @@
+import {itineraries} from './kyoto-central.mjs';
+import {isTravelStop,showRouteDestination} from './fast-travel.mjs';
 import {installKyotoExpansion,loadKyotoProfiles,northPlaces,kyotoHeight,bridgeWater} from './kyoto-expansion.mjs';
 import {installShinikeEcho} from './shinike-echo.mjs';
 import {createPondGlazingReflections} from './pond-glazing-reflections.mjs';
@@ -410,7 +412,7 @@ try {
   const markers=new THREE.InstancedMesh(markerGeometry,markerMaterial,landmarks.length),dummy=new THREE.Object3D();
   landmarks.forEach((p,i)=>{dummy.position.set(p.point[0],ground(p.point[0],p.point[2])+12,p.point[2]);dummy.updateMatrix();markers.setMatrixAt(i,dummy.matrix);});
   landmarkGroup.add(markers);landmarkGroup.visible=false;
-  const kyoto=installKyotoExpansion({scene,assembly,features,wallMaterial:wallLight.material,buildingGroup,pathGroup,
+  const kyoto=installKyotoExpansion({scene,assembly,features,waterMaterial:lakeWater.material,wallMaterial:wallLight.material,buildingGroup,pathGroup,
     report:stats=>telemetry.report('kyotoExpansion',{matched,modeledHeights,inferredHeightCount,...stats})});
   telemetry.report('kyotoExpansion',{matched,modeledHeights,inferredHeightCount,active:0});
   addEventListener('pagehide',event=>{if(!event.persisted)kyoto.dispose();});
@@ -421,7 +423,9 @@ try {
   const graph=buildGraph(features.paths,terrain);
   await startupCheckpoint('buildStationApproachRoutes');
   const stationRoutes=buildStationApproachRoutes(assembly,features,terrain);
-  if(stationRoutes.keihan)$('itinerary').add(new Option('Keihan → Tōfukuji · North Kyoto','kyoto_north'),$('itinerary').querySelector('option[value="jr"]'));
+  if(stationRoutes.keihan)for(const [key,route]of Object.entries(itineraries)){
+    $('itinerary').add(new Option(route.label,key),$('itinerary').querySelector('option[value="jr"]'));
+  }
   if(stationRoutes.hommachi){
     const routes=$('itinerary');
     routes.add(new Option('Keihan → Hommachi shops','hommachi'),routes.querySelector('option[value="jr"]'));
@@ -458,22 +462,23 @@ try {
     $('custom-fields').hidden=$('itinerary').value!=='custom';
     const stationKey=$('itinerary').value;
     const completeKeihan=stationKey==='keihan_loop',viewsOnly=stationKey==='zen_views';
-    const stationSelected=stationKey==='kyoto_north'||Object.hasOwn(stationRoutes,stationKey);
+    const cityRoute=Object.hasOwn(itineraries,stationKey)&&itineraries[stationKey];
+    const stationSelected=!!cityRoute||Object.hasOwn(stationRoutes,stationKey);
     $('branch').hidden=stationSelected;document.querySelector('label[for="branch"]').hidden=stationSelected;
-    if(stationKey==='kyoto_north'){
+    if(cityRoute){
       const token=routeRequest;
       $('route-info').textContent='Loading the northern streets…';
       try{
-        const points=await kyoto.route(stationRoutes.keihan.points);
+        const points=await kyoto.route(stationRoutes.keihan.points,stationKey);
         if(token!==routeRequest)return;
         activeRoute=points;
       }catch(error){
         if(token!==routeRequest)return;
         $('route-info').textContent='Northern streets unavailable. Try planning again.';drawMap();return;
       }
-      $('route-info').textContent=(routeMetrics(activeRoute).length/1000).toFixed(2)+' km · North along Hommachi';
-      $('route-stops').textContent='Keihan Fushimi-Inari → Inari Bridge → Hommachi shops → Tōfukuji Station → Hommachi North';
-      $('route-gaps').textContent='Turn left at the bank and continue north. The route passes east of Tōfukuji Station.';
+      $('route-info').textContent=(routeMetrics(activeRoute).length/1000).toFixed(2)+' km · '+cityRoute.name;
+      $('route-stops').textContent='Keihan Fushimi-Inari → Inari Bridge → Hommachi shops → Tōfukuji Station → Hommachi North'+cityRoute.extra;
+      $('route-gaps').textContent=cityRoute.note;
       return showRoute(kyoto.routeHeight);
     }
     if(stationSelected){
@@ -564,7 +569,7 @@ try {
   $('paths').onchange=e=>{pathGroup.visible=e.target.checked;drawMap();};
   $('landmarks').onchange=e=>{landmarkGroup.visible=e.target.checked;drawMap();};
   for(const id of ['start','destination','via'])$(id).onchange=()=>{$('itinerary').value='custom';clearRoute();$('route-info').textContent='Selection changed. Plan the new route.';drawMap();};
-  const drawMap=installRoutePreview({assembly,features,terrain,getRoute:()=>activeRoute});
+  const drawMap=installRoutePreview({assembly,features,terrain,getRoute:()=>activeRoute,onStop:showRouteDestination});
   const raycaster=new THREE.Raycaster();
   renderer.domElement.addEventListener('dblclick',e=>{
     raycaster.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
@@ -658,18 +663,18 @@ try {
   }
   $('visit').onclick=()=>{if(allowFastTravel)visit();};$('place').value='romon';visit();
   await startupCheckpoint();
-  const hud=installExplorationHUD({camera,features,terrain,assembly,getRoute:()=>activeRoute,teleport:id=>{
-    if(!allowFastTravel)return;
+  const hud=installExplorationHUD({camera,features,terrain,assembly,getRoute:()=>activeRoute,teleport:(id,signal)=>{
+    if(!allowFastTravel&&!isTravelStop(id))return false;
     const anchor=assembly.spatial.byId[id],view=landmarkView(id,assembly.walkHeight);
-    if(northPlaces.includes(anchor)){requestCheckpoint({id,label:anchor.label,point:anchor.checkpoint,target:anchor.lookAt});return;}
-    if(view){requestCheckpoint({id,label:anchor.label,...view});return;}
+    if(northPlaces.includes(anchor))return requestCheckpoint({id,signal,label:anchor.label,point:anchor.checkpoint,target:anchor.lookAt,aimHeight:anchor.aimHeight});
+    if(view)return requestCheckpoint({id,signal,label:anchor.label,...view});
     const node=nearestNode(graph,anchor.target,80)?.node;
     if(!node)return;
     const main=['mitsurugi','gozendani'].includes(id)?assembly.spatial.returning:assembly.spatial.main;
     let closest=0;for(let i=1;i<main.length;i++)if(Math.hypot(main[i][0]-node.point[0],main[i][2]-node.point[2])<Math.hypot(main[closest][0]-node.point[0],main[closest][2]-node.point[2]))closest=i;
     const point=anchor.checkpoint??(id==='azumamaro_entry'?[16.91,assembly.surfaces.height(16.91,15.9),15.9]:id==='mitsurugi'?main[closest]:id==='yotsu'?[800.70,164.2,-217.96]:id==='chaya_s'?[799.4,164.11,-212.8]:id==='chaya_n'?[809.642,171.7,-245.871]:node.point);
     const target=anchor.lookAt??(['kojingamine','west_view'].includes(id)?[anchor.target[0]-1000,60,anchor.target[2]+650]:id==='yotsu'?[735.70,169.2,-194.96]:['summit','ninomine','chaya_n','chaya_s','temizuya','reception','azumamaro_entry'].includes(id)?anchor.target:main[Math.min(closest+6,main.length-1)]);
-    requestCheckpoint({id,label:anchor.label,point,target,aimHeight:anchor.aimHeight});
+    return requestCheckpoint({id,signal,label:anchor.label,point,target,aimHeight:anchor.aimHeight});
   }});
   const startGuided=$('walk').onclick;$('walk').onclick=()=>{if(!allowFastTravel||sectorPreparation?.busy)return;interruptArrival();walker.stop();startGuided();};
   const toggleWalking=$('freewalk').onclick;$('freewalk').onclick=()=>{
@@ -799,7 +804,7 @@ try {
   for(const group of assembly.keihanRail?.detailGroups??[])detailChunks.add(group);
   renderPreparation=createRenderPreparationQueue({onBusy:busy=>{if(busy)walkingPrewarm?.setBlocked(true);}});
   await startupCheckpoint('installExplorationMenu');
-  const menu=installExplorationMenu({walker,controls,camera,assembly,allowDebugCamera,allowFastTravel,places:hud.places,onNavigate:interruptArrival,
+  const menu=installExplorationMenu({walker,controls,camera,assembly,allowDebugCamera,allowFastTravel,places:hud.places,travel:hud.teleport,onNavigate:interruptArrival,
     sound:{get enabled(){return audio.enabled;},set:value=>audio.setEnabled(value)},cameraOwned:()=>!!zen?.active||!!arrival?.active||(!!sectorPreparation?.busy||qualityPending>0),
     onRenderQuality:async value=>{
       if(!qualityPending&&quality.mode===value)return;
@@ -861,7 +866,8 @@ try {
     return sectorPreparation.request(destination).catch(error=>{
       if(token!==checkpointRequest)return;
       $('position').textContent=`Could not prepare ${destination.label}: ${error.message}. Retry this checkpoint.`;
-      showCheckpointStatus(`Could not prepare ${destination.label}. Retry this checkpoint. ${error.message}`.slice(0,260),true);
+      showCheckpointStatus(destination.signal?`Could not load ${destination.label}. You can retry in Travel.`:
+        `Could not prepare ${destination.label}. Retry this checkpoint. ${error.message}`.slice(0,260),true);
       console.warn('Checkpoint preparation failed',error);return false;
     });
   }
@@ -883,16 +889,20 @@ try {
     report(value){
       telemetry.report('checkpointPreparation',value);
       const latest=value.history.at(-1);
+      if(document.getElementById('travel-progress')?.open&&value.busy){checkpointStatus.hidden=true;return;}
       if(value.busy&&latest?.stage){
         const label=latest.id==='route_start'?'route start':assembly.spatial.byId[latest.id]?.label??latest.id;
         const message=`Preparing ${label} · ${latest.stage}`;
         $('position').textContent=message;showCheckpointStatus(message);
-      }else if(!value.busy&&latest?.status==='ready'){clearTimeout(checkpointStatusTimer);checkpointStatus.hidden=true;}
+      }else if(!value.busy&&(latest?.status==='ready'||latest?.status==='superseded')){clearTimeout(checkpointStatusTimer);checkpointStatus.hidden=true;}
       else if(!value.busy&&latest?.status==='blocked')showCheckpointStatus('No clear access found. Try another checkpoint.',true);
     },
-    async prepareSources(destination,stage){
+    async prepareSources(destination,stage,isCurrent){
       const [x,,z]=destination.point;
-      if(kyoto.inRange(x,z))await stage('Kyoto streets',()=>kyoto.update(x,z,quality.mode==='high',true));
+      if(kyoto.inRange(x,z)){
+        await stage('Kyoto streets',()=>kyoto.prepareTravel(destination.point,quality.mode==='high',destination.signal,camera.position));
+        if(!isCurrent())return;
+      }
       const romon=assembly.spatial.byId.romon.target;
       if(Math.hypot(destination.point[0]-romon[0],destination.point[2]-romon[2])<210)await stage('shrine buildings',()=>assembly.deferredBuildings.ensure());
     },
@@ -1302,7 +1312,7 @@ try {
       sky.setRain(rain);appearance.setRain(rain);
       hemi.horizonStrength=light.horizon.strength*(1-rain);
       sun.shadow.radius=light.penumbra+rain*1.5;
-      viewingDistance.setRain(rain);quality.setRain(rain);cityHorizon.setRain(rain,litMode);
+      kyoto.setRain(rain);viewingDistance.setRain(rain);quality.setRain(rain);cityHorizon.setRain(rain,litMode);
       sunShafts.setRain(rain);leafLight.setRain(rain);senbonLight?.setRain(rain);
     }
     sunShadows.update(time,camera.position,sunOffset);
@@ -1320,6 +1330,7 @@ try {
     const gateSource=jrGates&&Math.abs(camera.position.x-jrGates.center[0])<16&&Math.abs(camera.position.z-jrGates.center[2])<16?jrGates:assembly.keihanStation?.spec.gate;
     peopleFrameState.light=$('light').value;
     peopleFrameState.blocked=document.hidden||menu.active||photo.active||journal.active||zen.vending.active||!!arrival?.active||renderPreparation.blocksRendering||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open');
+    kyoto.animate(camera,time/1000,peopleFrameState);
     pondEcho?.update(camera,dt,peopleFrameState.light,waterSpeed,peopleFrameState.blocked,zen.weather.stats.mode==='drizzle',document.body.dataset.season);
     sunShafts.setReducedMotion(reducedMotion);sunShafts.update(camera,time/1000);sky.update();flashlight.update();trainPassengers?.update(camera,dt);jrPassengers?.update(camera,dt);visitors.update(camera,time/1000,peopleFrameState);wildlife.update(camera,time/1000,peopleFrameState.blocked,$('light').value);streetLife.update(camera,time/1000,peopleFrameState);streetCommerce.update?.(camera,time/1000);assembly.keihanRail?.update(camera,time/1000);canopy.update(camera);assembly.precinctLife.update(camera);panorama.update(camera,$('buildings').checked);
     cloudShade.update(time/1000,$('light').value);

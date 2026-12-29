@@ -29,6 +29,9 @@ test('sun follows sunset horizon, clouds drift without repainting and night pres
     assert.ok(luminance(center)>2*luminance(original)&&center.r>center.g&&center.g>center.b*3,'the visible core is bright amber');
     assert.ok(limb.r>limb.g*12&&radialRange.y<.104,'the red limb reaches full colour before the alpha feather');
     assert.equal(sun.material.depthTest,true);assert.equal(sun.material.depthWrite,false);
+    assert.ok(clouds.material.vertexNode?.isNode);
+    assert.equal(clouds.material.vertexNode,sun.material.vertexNode);
+    assert.equal(clouds.material.depthWrite,false);
     const peak=center.clone();sky.setSpriteHaloStrength(.5);
     for(const channel of ['r','g','b'])assert.ok(Math.abs(center[channel]-(original[channel]+peak[channel])/2)<1e-6);
     assert.equal(canvases[0].context.paints,paintCountAtSunset);
@@ -58,6 +61,7 @@ test('sun follows sunset horizon, clouds drift without repainting and night pres
     sky.setRain(0);
     assert.equal(sky.naturalSunset,false);
     assert.ok(scene.children.find(object=>object.isSprite&&object!==sun).visible);
+    assert.equal(scene.children.find(object=>object.isSprite&&object!==sun).material.depthNode.value,1);
     sky.setLook('sakura');sky.setLook('dreamcore');sky.setMode('day');sky.update();assert.ok(sun.visible);
     sky.setLook('aozora');const textureCount=scene.children.filter(o=>o.material.map).length,cloudMap=clouds.material.map;
     sky.setMode('gold');assert.equal(sky.naturalSunset,false);sky.setMode('day');

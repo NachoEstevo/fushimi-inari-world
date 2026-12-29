@@ -10,7 +10,7 @@ const threshold=.52;
 const cm=n=>Math.round(n*100)/100;
 const xz=([x,,z])=>[x,z];
 const area=ring=>Math.abs(ShapeUtils.area(ring.map(([x,z])=>new Vector2(x,z))));
-function footprint(p){
+export function footprint(p){
  const xs=p.map(([x])=>x),zs=p.map(([,z])=>z);
  const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs);
  return {p,left,right,top,bottom,x:(left+right)/2,z:(top+bottom)/2,area:area(p)};
@@ -139,7 +139,7 @@ export function roofTriangles(roof){
  return result;
 }
 
-function northBuilding(v){
+export function northBuilding(v){
  const row={x:cm(v.x),z:cm(v.z),h:v.h,n:v.n,p:v.p.map(p=>p.map(cm))};
  if(v.u)row.u=v.u;
  if(!v.roof)return row;

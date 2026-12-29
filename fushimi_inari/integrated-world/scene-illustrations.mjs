@@ -50,6 +50,7 @@ const paths={
   balanced:'<path d="m3 9 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5"/>',
   high:'<path d="m3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5"/>',
   scene:'<circle cx="16.5" cy="7.5" r="2.5"/><path d="m2 19 7-12 5 9 3-4 5 7Z"/>',
+  travel:'<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M9 18l-3 3m9-3 3 3M9 14.5h.2m5.6 0h.2M9 6h6"/>',
   routes:'<path d="M7 4h9a4 4 0 0 1 0 8H8a4 4 0 0 0 0 8h9"/><circle cx="4" cy="4" r="2.4"/><circle cx="20" cy="20" r="2.4"/>',
   controls:'<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
   back:'<path d="M4 12h16m-7-7 7 7-7 7"/>',previous:'<path d="m15 6-6 6 6 6"/>',next:'<path d="m9 6 6 6-6 6"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',

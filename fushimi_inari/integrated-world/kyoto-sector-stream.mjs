@@ -1,25 +1,31 @@
 // 256 m in the same east/south metre grid as the Fushimi survey.
 // Each footprint belongs to one sector, even if its roof crosses a seam.
 export const northGrid={west:-700,south:-1550,size:256,cols:4,rows:2};
-export function sectorAt(x,z){
- const {west,south,size,cols,rows}=northGrid;
+export const centralGrid={west:-1724,south:-1550,size:256,cols:8,rows:5,prefix:'central/',
+ // The southeast corner is already served by the eight Tōfukuji cells.
+ skip:(i,j)=>i>=4&&j<2};
+export function sectorAt(x,z,grid=northGrid){
+ const {west,south,size,cols,rows}=grid;
  const i=Math.floor((x-west)/size),j=Math.ceil((south-z)/size)-1;
- return i>=0&&i<cols&&j>=0&&j<rows?i+cols*j:-1;
+ return i>=0&&i<cols&&j>=0&&j<rows&&!grid.skip?.(i,j)?i+cols*j:-1;
 }
-function distance(x,z,k){
- const {west,south,size,cols}=northGrid;
+export function sectorFile(k,{cols,rows,prefix='',skip}){
+ const i=k%cols,j=Math.floor(k/cols);
+ return k<0||j>=rows||skip?.(i,j)?null:prefix+'bldg-'+i+'-'+j;
+}
+function distance(x,z,k,{west,south,size,cols}){
  const dx=x-west-(k%cols+.5)*size,dz=south-z-(Math.floor(k/cols)+.5)*size;
  return Math.hypot(Math.max(0,Math.abs(dx)-size/2),Math.max(0,Math.abs(dz)-size/2));
 }
 
 // One construction at a time. Navigation can supersede a request between
 // download and mesh creation. Never attach an obsolete result to the scene.
-export function createSectorStream({load,construct,yieldFrame,report,now=Date.now}){
- const {cols,rows}=northGrid;
+export function createSectorStream({load,construct,yieldFrame,report,now=Date.now,grid=northGrid}){
+ const {cols,rows}=grid;
  const cells=Array.from({length:cols*rows},(_,k)=>({
-  k,name:'bldg-'+k%cols+'-'+Math.floor(k/cols),retry:0,dist:Infinity
+  k,name:sectorFile(k,grid),retry:0,dist:Infinity
  }));
- let live=true,job=null,controller=null,loading=null,failures=0,released=0;
+ let live=true,job=null,failures=0,released=0;
  function status(){
   let active=0,buildings=0,triangles=0;
   for(const c of cells)if(c.asset){
@@ -27,49 +33,71 @@ export function createSectorStream({load,construct,yieldFrame,report,now=Date.no
   }
   report({active,buildings,triangles,released,failures});
  }
+ // Overlap the new district's small HTTP requests. Always finish one
+ // geometry upload before starting the next, in distance order.
+ const limit=grid===centralGrid?3:1;
+ function start(c){
+  const controller=new AbortController();
+  const result=(async()=>{
+   try{return {records:await load(c.name,controller.signal)};}
+   catch(error){return {error};}
+  })();
+  c.request={controller,result};
+ }
+ function cancel(c){
+  c.request?.controller.abort();
+  c.request=null;
+ }
  async function fill(){
   while(live){
-   let c;
-   for(const candidate of cells){
-    if(!candidate.wanted||candidate.asset||candidate.retry>now())continue;
-    if(!c||candidate.dist<c.dist)c=candidate;
-   }
-   if(!c)return;
-   loading=c;controller=new AbortController();
+   const time=now(),pending=cells.filter(c=>c.wanted&&!c.asset&&c.retry<=time);
+   if(!pending.length)return;
+   pending.sort((a,b)=>a.dist-b.dist);
+   let capacity=limit-pending.filter(c=>c.request).length;
+   for(const c of pending)if(!c.request&&capacity>0){start(c);capacity--;}
+   const c=pending.find(c=>c.request),request=c.request;
+   const current=()=>live&&c.wanted&&request===c.request;
    try{
-    const records=await load(c.name,controller.signal);
-    if(!live||!c.wanted)continue;
+    const {records,error}=await request.result;
+    if(!current())continue;
+    if(error)throw error;
     await yieldFrame();
-    if(!live||!c.wanted)continue;
-    c.asset=construct(records,c.name);
+    if(!current())continue;
+    const asset=await construct(records,c.name,c.k);
+    if(!current()){asset.dispose();continue;}
+    c.asset=asset;
     status();
    }catch(error){
-    if(!controller.signal.aborted){
+    if(current()){
      c.retry=now()+10000;failures++;status();
      console.warn('Kyoto building sector unavailable',c.name,error);
     }
-   }finally{loading=controller=null;}
+   }finally{if(c.request===request)c.request=null;}
   }
  }
- function update(x,z,high){
+ function update(x,z,high,retain=false){
   const reach=high?265:215;
   let changed=false,missing=false;
   for(const c of cells){
-   c.dist=distance(x,z,c.k);
+   if(!c.name)continue;
+   c.dist=distance(x,z,c.k,grid);
    c.wanted=c.dist<reach+(c.asset?62:0);
-   if(!c.wanted&&c.asset){c.asset.dispose();c.asset=null;changed=true;released++;}
-   if(c.wanted&&!c.asset)missing=true;
+   if(!retain&&!c.wanted&&c.asset){c.asset.dispose();c.asset=null;changed=true;released++;}
+   if(!c.wanted)cancel(c);
+   else if(!c.asset){
+    if(retain)c.retry=0;
+    missing=true;
+   }
   }
-  if(loading&&!loading.wanted)controller.abort();
   if(changed)status();
   if(missing&&!job)job=fill().finally(()=>{job=null;});
   return job;
  }
  function dispose(){
-  live=false;controller?.abort();
-  for(const c of cells)if(c.asset){c.asset.dispose();c.asset=null;}
+  live=false;
+  for(const c of cells){cancel(c);c.asset?.dispose();c.asset=null;}
  }
- return {update,dispose,ready:(x,z)=>!!cells[sectorAt(x,z)]?.asset};
+ return {update,dispose,ready:(x,z)=>!!cells[sectorAt(x,z,grid)]?.asset};
 }
 /* SPDX-License-Identifier: CPAL-1.0
 The contents of this file are subject to the Common Public Attribution License Version 1.0 (the

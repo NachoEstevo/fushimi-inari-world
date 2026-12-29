@@ -60,6 +60,7 @@ export function installLandmarkPicker(slider){
   prev.disabled=value<=0;next.disabled=value>=stops.at(-1).value;
   if(!exact)between.textContent='Next · '+stops[i].label;
   select.value=exact?String(value):'';
+  return exact?stops[i].id:undefined;
  }
  prev.onclick=()=>{if(i>0)seek(stops[i-1].value);};
  next.onclick=()=>{if(!next.disabled)seek(stops[exact?i+1:i].value);};

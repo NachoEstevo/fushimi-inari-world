@@ -4,6 +4,8 @@
 // the name of the shrine; never add a transliteration made up for the label.
 const NAMES={
   // Stations and streets
+  kyoto_station:'京都駅',kyoto_steps:'大階段',kyoto_tower:'京都タワー',shichijo:'七条駅',kamo:'七条大橋',sujin:'崇仁船鉾',
+  tofukuji:'東福寺駅',hommachi_north:'本町通',
   keihan_platform:'伏見稲荷駅',  // way/952687116
   keihan_drinks:'伏見稲荷駅',keihan_gate:'伏見稲荷駅',
   inari_platform:'稲荷駅',       // way/952687107

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSectorStream,sectorAt} from './kyoto-sector-stream.mjs';
+import {createSectorStream,sectorAt,centralGrid,sectorFile} from './kyoto-sector-stream.mjs';
 
 function fake(options={}){
  const events=[],attached=new Set(),loads=[];
@@ -79,6 +79,47 @@ test('a missing cell does not prevent neighbors loading and waits before retry',
  ms++;await stream.update(-205,-1572,false);assert.ok(stream.ready(-205,-1572));
  stream.dispose();
 });
+
+test('the extension surrounds the earlier eight cells without a seam or duplicate file',()=>{
+ const grid=centralGrid;
+ const names=new Set(Array.from({length:40},(_,k)=>sectorFile(k,grid)).filter(Boolean));
+ assert.equal(names.size,32);
+ for(const name of names)assert.match(name,/^central\/bldg-[0-7]-[0-4]$/);
+ assert.equal(sectorAt(-700,-2062,grid),-1);
+ assert.equal(sectorAt(-700,-2062.001,grid),20);
+ assert.equal(sectorAt(-700.001,-2062,grid),11);
+ assert.equal(sectorAt(-1724,-2830,grid),32);
+ assert.equal(sectorAt(324,-2830,grid),-1);
+});
+
+test('central downloads overlap at most three at once, construction stays serial and disposal cancels the queue',async()=>{
+ let pending=0,peak=0,building=0;
+ const signals=[];
+ const {stream,attached}=fake({grid:centralGrid,
+  async load(name,signal){
+   signals.push(signal);
+   pending++;peak=Math.max(peak,pending);
+   await new Promise(done=>setImmediate(done));
+   pending--;return [name];
+  },
+  async yieldFrame(){
+   building++;
+   await new Promise(done=>setImmediate(done));
+   assert.equal(building,1);building--;
+  }
+ });
+ await stream.update(-1226,-2143,true);
+ assert.ok(attached.size>3);
+ assert.ok(stream.ready(-1226,-2143));
+ assert.equal(peak,3);
+ const task=stream.update(-447,-2457,true);
+ assert.equal(pending,3);
+ stream.dispose();
+ assert.ok(signals.slice(-3).every(signal=>signal.aborted));
+ await task;
+ assert.equal(attached.size,0);
+});
+
 /* SPDX-License-Identifier: CPAL-1.0
 The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
 "License"); you may not use this file except in compliance with the License. You may obtain a copy

@@ -60,7 +60,7 @@ def extract(name, raw, record):
     return xml
 
 
-def tiles(cache=CACHE, offline=False):
+def tiles(cache=CACHE, offline=False, members=TILES):
     """Read verified ranges in stable order. Keep compressed responses off Git."""
     cache.mkdir(parents=True, exist_ok=True)
     index = cache / 'central-directory.bin'
@@ -83,7 +83,7 @@ def tiles(cache=CACHE, offline=False):
 
     # Only compressed files are queued; parse one decompressed mesh at a time.
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for tile, name, record, file in pool.map(load, TILES):
+        for tile, name, record, file in pool.map(load, members):
             yield tile, extract(name, file.read_bytes(), record)
 
 # SPDX-License-Identifier: CPAL-1.0

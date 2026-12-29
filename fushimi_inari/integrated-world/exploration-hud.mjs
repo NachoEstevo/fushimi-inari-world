@@ -1,4 +1,5 @@
 import {createWalkingMap,mapHeading} from './walking-map.mjs';
+import {sceneGlyph} from './scene-illustrations.mjs';
 import {releaseFocus} from './release-focus.mjs';
 
 const bearings=['N','NE','E','SE','S','SW','W','NW'];
@@ -14,6 +15,7 @@ export function installExplorationHUD({camera,features,terrain,assembly,teleport
       Map <span id="nav-location"></span>
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
     </button>
+    <button id="map-travel" aria-label="Fast travel" aria-keyshortcuts="G" aria-haspopup="dialog" aria-controls="exploration-menu" title="Fast travel (G)">${sceneGlyph('travel')}Travel</button>
     <div id="nav-content">
       <button id="map-size" aria-label="Large map" aria-describedby="walk-map nav-location" aria-pressed="false" title="Enlarge map">
         <canvas id="walk-map" width="600" height="360" role="img" aria-label="Map around you, north up, with trails and your position"></canvas>
@@ -91,7 +93,7 @@ export function installExplorationHUD({camera,features,terrain,assembly,teleport
     places.querySelector('#checkpoint-buttons').append(group);
   }
   places.querySelector('#checkpoint-go').onclick=()=>teleport(select.value);
-  return {places,update(time){
+  return {places,teleport,update(time){
     if(time-last<150)return;
     last=time;
     if(content.hidden||document.hidden||document.body.classList.contains('welcome-open')||

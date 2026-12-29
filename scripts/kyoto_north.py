@@ -32,11 +32,11 @@ HOMMACHI = (('way/57832384', 717498947, 2323032732), (BRIDGE, 2323032732, 232303
             ('way/223403503', 2323032738, 303078573), ('way/28143347', 303078573, 10269525982))
 
 
-def source(path, offline):
+def source(path, offline, query=QUERY):
     if not path.exists():
         if offline:
             raise FileNotFoundError(path)
-        url = ENDPOINT + '?' + urllib.parse.urlencode({'data': QUERY})
+        url = ENDPOINT + '?' + urllib.parse.urlencode({'data': query})
         req = urllib.request.Request(url, headers={'User-Agent': 'FushimiGeographyStudy/2.0'})
         with urllib.request.urlopen(req, timeout=65) as response:
             payload = response.read()
