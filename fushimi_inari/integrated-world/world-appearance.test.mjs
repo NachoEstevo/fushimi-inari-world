@@ -37,6 +37,29 @@ async function fixture(mode='day') {
   return {scene,hemi,sun,day,lighting:createWorldLookLighting({scene,hemi,sun})};
 }
 
+test('weather blends from the last dry preset on every quality, look and time change',async()=>{
+ const {scene,hemi,sun,day,lighting}=await fixture();
+ const snapshot=()=>[hemi.color.toArray(),hemi.groundColor.toArray(),sun.color.toArray(),hemi.intensity,sun.intensity,scene.environmentIntensity];
+ for(const quality of ['balanced','high'])for(const look of ['natural','aozora','soft-light','sakura']){
+  lighting.setQuality(quality);lighting.setLook(look);
+  for(const mode of ['day','gold','night']){
+   lighting.updateBaseLighting(()=>day(mode));lighting.setRain(0,mode);
+   const dry=snapshot();
+   lighting.setRain(.5,mode);
+   const middle=snapshot();
+   lighting.setRain(1,mode);
+   const wet=snapshot();
+   assert.ok(sun.intensity<.15&&sun.intensity<dry[4]);
+   assert.ok(wet[5]<dry[5]);assert.ok(middle[4]<dry[4]&&middle[4]>wet[4]);
+   assert.deepEqual(lighting.dryGround.toArray(),dry[1]);
+   lighting.setQuality(quality);lighting.setLook(look);
+   assert.deepEqual(snapshot(),wet);
+   lighting.setRain(.5,mode);assert.deepEqual(snapshot(),middle);
+   lighting.setRain(0,mode);assert.deepEqual(snapshot(),dry);
+  }
+ }
+});
+
 test('High daylight contrast is reversible, noncompounding and preserves readable night',{skip:!['180','186','187'].includes(THREE.REVISION)},async()=>{
  const {scene,hemi,sun,day,lighting}=await fixture();
  const base=[hemi.intensity,sun.intensity,scene.environmentIntensity];
@@ -119,6 +142,17 @@ test('live quality, look and station transitions retain one environment without 
     assert.equal(lacquerMesh.material.metalness,0);assert.equal(lacquerMesh.material.roughness,.42);
     assert.equal(goldMesh.material,gold,'authored gold keeps its metallic response');
     assert.deepEqual(floorA.material.normalScale.toArray(),[.38,.38]);assert.equal(floorA.material.roughness,.94);
+    const paving=flagstone.clone();paving.userData.exposedPaving=true;
+    const path=new GPU.Mesh(redMesh.geometry,paving);
+    appearance.setRain(1);appearance.applyTo(path);
+    const film=path.material;
+    assert.ok(film.emissiveNode&&film.map===flagstone.map);
+    assert.ok(film.roughness<.5&&floorA.material.roughness<.5);
+    assert.equal(goldMesh.material,gold);
+    appearance.setRain(0);appearance.applyTo(path);
+    assert.equal(path.material,film);assert.ok(film.color.equals(paving.color));
+    assert.equal(film.roughness,.94);assert.equal(floorA.material.roughness,.94);
+    paving.dispose();
     assert.equal(floorA.material,floorB.material);assert.equal(floorA.material.map,flagstone.map);assert.equal(flagstone.normalScale.x,1.25);
     const mineralFinish=floorA.material;appearance.applyTo(shrine);assert.equal(floorA.material,mineralFinish);
     const redFinish=redMesh.material;appearance.applyTo(shrine);assert.equal(redMesh.material,redFinish);
@@ -184,7 +218,9 @@ test('High prepares only the bounded station surrogate once and keeps the global
   appearance=await installWorldAppearance({scene,renderer,assembly:{keihanStation:{group}},camera:new GPU.PerspectiveCamera(),hemi:new GPU.HemisphereLight(),sun,quality});
   const environment=scene.environment,finish=mesh.material;
   await appearance.prepare();assert.equal(captures.length,0);
+  appearance.setRain(1);assert.ok(sun.intensity<.5);
   quality.mode='high';await appearance.prepare();assert.equal(captures.length,1);
+  appearance.setRain(0);assert.equal(appearance.stats.localReflections,true);
   assert.notEqual(captures[0],scene);assert.equal(captures[0].name,'Station reflection surrogate');
   assert.ok(finish.envMap);assert.notEqual(finish.envMap,environment);assert.equal(scene.environment,environment);
   await appearance.prepare();appearance.update(1);assert.equal(captures.length,1);

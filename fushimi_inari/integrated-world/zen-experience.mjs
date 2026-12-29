@@ -101,7 +101,7 @@ export function installZenExperience({scene,camera,cameraElement,walker,controls
  document.addEventListener('keydown',onKey,true);
  const volume=document.getElementById('ambient-volume');
  const pollEncounter=createEncounterPad(document);
- const returnState={paused:false},seatState={paused:false},worldState={blocked:false,mode:walker.mode,weather:journeyState.weather},weatherState={blocked:false},drinkState={blocked:false};
+ const returnState={paused:false},seatState={paused:false},worldState={blocked:false,mode:walker.mode,weather:journeyState.weather},weatherState={blocked:false,animateWeather:false},drinkState={blocked:false};
  let capturedPrompt=null,lastDepartureHidden=true,lastDepartureDisabled=false;
  const runtime={journey,album,weather,world,returning,seat,get active(){return seat.active||world.active||returning.cameraOwned||food.active||vending.active;},get cameraOwned(){return seat.active||returning.cameraOwned;},
   get preparationRoots(){return [...world.interactionRoots,...world.interactionRoots.map(root=>root.userData.teaSurface).filter(Boolean),...(streetCommerce?.machines??[]).flatMap(machine=>machine.can.children.length?machine.can.children:[machine.can]),returning.interactionRoot,...drink.preparationRoots,...food.preparationRoots,visitors?.contactMesh,weather.group].filter(Boolean);},
@@ -130,7 +130,13 @@ export function installZenExperience({scene,camera,cameraElement,walker,controls
     if(audit)document.body.dataset.zenExperience=JSON.stringify({activity:{seated:seat.active,modal:world.active,returning:returning.active,trainSeated:returning.stats.seated},weather:weather.stats,returnTrain:returning.stats,world:world.stats,carriedDrink:drink.stats,streetFood:food.stats,vending:vending.stats,story:journeyState.story});
    }
    if(!notice.hidden&&time>noticeUntil)notice.hidden=true;
-  },afterCamera(dt,time,{blocked=false}={}){if(disposed)return;weatherState.blocked=blocked||document.hidden;drinkState.blocked=weatherState.blocked||world.active||seat.active||returning.cameraOwned||food.active||vending.active;weather.update(dt,time/1000,weatherState);drink.update(dt,drinkState);food.afterCamera(dt,drinkState);},dispose(){if(disposed)return;disposed=true;unsubscribe();vendingInput.dispose();heldInput.dispose();vending.dispose();food.dispose();seatedLook.dispose();seat.dispose();world.dispose();returning.dispose();weather.dispose();drink.dispose();ui.dispose();album.dispose();journey.dispose();
+  },afterCamera(dt,time,{blocked=false,animateWeather=false}={}){
+   if(disposed)return;
+   weatherState.blocked=blocked||document.hidden;
+   weatherState.animateWeather=animateWeather&&!document.hidden;
+   drinkState.blocked=weatherState.blocked||world.active||seat.active||returning.cameraOwned||food.active||vending.active;
+   weather.update(dt,time/1000,weatherState);drink.update(dt,drinkState);food.afterCamera(dt,drinkState);
+  },dispose(){if(disposed)return;disposed=true;unsubscribe();vendingInput.dispose();heldInput.dispose();vending.dispose();food.dispose();seatedLook.dispose();seat.dispose();world.dispose();returning.dispose();weather.dispose();drink.dispose();ui.dispose();album.dispose();journey.dispose();
    const i=roots.indexOf(returning.interactionRoot);if(i>=0)roots.splice(i,1);extras.remove();notice.remove();departure.remove();style.remove();document.removeEventListener('pointerdown',unlock);document.removeEventListener('keydown',unlock);document.removeEventListener('keydown',onKey,true);
    walker.setCancelInteraction?.(null);document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('pagehide',world.cancelFieldNote);
   }};

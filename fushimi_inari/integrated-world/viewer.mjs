@@ -523,7 +523,7 @@ try {
   $('paths').onchange=e=>{pathGroup.visible=e.target.checked;drawMap();};
   $('landmarks').onchange=e=>{landmarkGroup.visible=e.target.checked;drawMap();};
   for(const id of ['start','destination','via'])$(id).onchange=()=>{$('itinerary').value='custom';clearRoute();$('route-info').textContent='Selection changed. Plan the new route.';drawMap();};
-  const drawMap=installRoutePreview({assembly,features,getRoute:()=>activeRoute});
+  const drawMap=installRoutePreview({assembly,features,terrain,getRoute:()=>activeRoute});
   const raycaster=new THREE.Raycaster();
   renderer.domElement.addEventListener('dblclick',e=>{
     raycaster.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
@@ -617,7 +617,7 @@ try {
   }
   $('visit').onclick=()=>{if(allowFastTravel)visit();};$('place').value='romon';visit();
   await startupCheckpoint();
-  const hud=installExplorationHUD({camera,features,assembly,getRoute:()=>activeRoute,teleport:id=>{
+  const hud=installExplorationHUD({camera,features,terrain,assembly,getRoute:()=>activeRoute,teleport:id=>{
     if(!allowFastTravel)return;
     const anchor=assembly.spatial.byId[id],view=landmarkView(id,assembly.walkHeight);
     if(view){requestCheckpoint({id,label:anchor.label,...view});return;}
@@ -660,8 +660,11 @@ try {
   const lightLamps=()=>skyCover.setLamps($('light').value==='day'?staffedLamps:eveningLamps);
   telemetry.report('routeLighting',{...routeLighting.stats,field:skyCover.stats});
   const sunOffset=new THREE.Vector3();
+  let litMode,rainAmount=0,lightChanged=true;
+  const settledWeather=()=>rainAmount===0||rainAmount===1;
   $('light').onchange=()=>{
     const mode=$('light').value;
+    litMode=mode;lightChanged=true;
     const preset=LIGHT_PRESETS[mode]??LIGHT_PRESETS.day;
     sun.intensity=preset.sun;sun.color.set(preset.color);sunOffset.fromArray(preset.offset);
     hemi.intensity=preset.fill;hemi.color.set(preset.sky);hemi.groundColor.set(preset.ground);hemi.setHorizon(preset.horizon,preset.offset);hemi.setShelter(preset.shelter,preset.lamps);lightLamps();sun.shadow.radius=preset.penumbra;
@@ -880,7 +883,7 @@ try {
       interruptArrival();
       if(!walker.teleport(destination.point,destination.target,destination.aimHeight)){$('position').textContent='No clear access found at this checkpoint.';return false;}
       if(sectorPause)sectorPause.committed=true;
-      pondReflections?.arrive?.(camera.position,pondAppearanceKey(),prepareNearby);
+      if(settledWeather())pondReflections?.arrive?.(camera.position,pondAppearanceKey(),prepareNearby);
       walking=false;marker.visible=false;$('stop').disabled=true;$('place').value=destination.id;
       $('position').textContent=`${destination.label} · Ready to walk${destination.textureFailures?' · Some textures unavailable':''}`;
       document.body.dataset.checkpoint=destination.id;return true;
@@ -1054,10 +1057,10 @@ try {
     forestChunks:assembly.forestChunks,overlays:()=>[routeLine,marker,landmarkGroup,...pondGlazing.meshes]});
   const pondPosition=pondReflections.position,pondKeyState={};
   function pondAppearanceKey(){
-    const light=$('light').value,look=appearance.stats.look,season=document.body.dataset.season;
+    const light=litMode,look=appearance.stats.look,season=document.body.dataset.season,pondRain=rainAmount===1;
     const buildings=$('buildings').checked,aerial=$('aerial-canopy').checked,textures=pondPosition?textureStreaming.revisionAt(pondPosition):'';
-    if(light!==pondKeyState.light||look!==pondKeyState.look||season!==pondKeyState.season||buildings!==pondKeyState.buildings||aerial!==pondKeyState.aerial||textures!==pondKeyState.textures){
-      Object.assign(pondKeyState,{light,look,season,buildings,aerial,textures,key:[light,look,season,buildings,aerial,textures].join(':')});
+    if(pondRain!==pondKeyState.pondRain||light!==pondKeyState.light||look!==pondKeyState.look||season!==pondKeyState.season||buildings!==pondKeyState.buildings||aerial!==pondKeyState.aerial||textures!==pondKeyState.textures){
+      Object.assign(pondKeyState,{pondRain,light,look,season,buildings,aerial,textures,key:[light,look,season,buildings,aerial,textures,pondRain].join(':')});
     }
     return pondKeyState.key;
   }
@@ -1240,7 +1243,23 @@ try {
       const guard=protectOrbit(camera,controls,assembly.surfaces.terrainHeight);
       telemetry.report('orbitClearance',guard);
     }
-    zen.afterCamera(dt,time,{blocked:captureOwnsCamera||!!arrival?.active||photo.active||menu.active||journal.active||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open')});
+    zen.weather.setReducedMotion(!!arrivalUI?.reducedMotion);
+    zen.afterCamera(dt,time,{
+      blocked:captureOwnsCamera||!!arrival?.active||photo.active||menu.active||journal.active||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open'),
+      animateWeather:!!arrival?.active||menu.active||journal.active
+    });
+    // The dissolve commits a time of day after the selector has changed.
+    // Use the committed preset and let the weather clock drive every layer.
+    const rain=zen.weather.intensity;
+    if(rain!==rainAmount||lightChanged){
+      rainAmount=rain;lightChanged=false;
+      const light=LIGHT_PRESETS[litMode];
+      sky.setRain(rain);appearance.setRain(rain);
+      hemi.horizonStrength=light.horizon.strength*(1-rain);
+      sun.shadow.radius=light.penumbra+rain*1.5;
+      viewingDistance.setRain(rain);quality.setRain(rain);cityHorizon.setRain(rain,litMode);
+      sunShafts.setRain(rain);leafLight.setRain(rain);senbonLight?.setRain(rain);
+    }
     sunShadows.update(time,camera.position,sunOffset);
     viewingDistance.update(camera.position,dt);
     routeLighting.update(camera,dt);
@@ -1275,7 +1294,8 @@ try {
     // Keep the remaining mapped buildings visible near the walker too.
     // Capture only settled images; a probe made from placeholders must refresh.
     const textureState=textureStreaming.stats;
-    if(!arrival?.active&&!renderPreparation.busy&&!quality.compiling&&textureState.pending===0)pondReflections.update(camera.position,pondAppearanceKey());
+    // Do not bake transitional lighting into the pond's cached reflections.
+    if(settledWeather()&&!arrival?.active&&!renderPreparation.busy&&!quality.compiling&&textureState.pending===0)pondReflections.update(camera.position,pondAppearanceKey());
     appearance.update(time/1000);
     if(prewarmFrameBudget){
       const warmState=walkingPrewarm.stats;

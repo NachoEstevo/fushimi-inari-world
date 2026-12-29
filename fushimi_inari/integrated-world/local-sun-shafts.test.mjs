@@ -44,6 +44,8 @@ test('High uses a fixed instanced budget; Balanced and night have no draws',()=>
  geometry.addEventListener('dispose',()=>geometries++);material.addEventListener('dispose',()=>materials++);
  effect.setMode('night');effect.update(camera);assert.equal(effect.stats.active,0);assert.equal(effect.mesh.visible,false);
  effect.setMode('gold');effect.update(camera);assert.equal(effect.stats.active,6);
+ effect.setRain(1);effect.update(camera);assert.equal(effect.stats.draws,0);
+ effect.setRain(0);effect.update(camera);assert.equal(effect.stats.active,6);
  effect.setQuality('balanced');effect.update(camera);assert.equal(effect.stats.active,0);
  effect.setQuality('high');effect.update(camera);assert.equal(effect.mesh.geometry,geometry);assert.equal(effect.mesh.material,material);
  camera.position.set(1000,2,1000);effect.update(camera);assert.equal(effect.stats.active,0);

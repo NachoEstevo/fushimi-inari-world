@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {compileSelectedVisuals} from './scoped-compilation.mjs';
 import {restorePrecompileTarget} from './renderer-precompile-state.mjs';
 import {texture,uniform,vec4,mix,smoothstep} from 'three/tsl';
+import {rainLight} from './rain-light.mjs';
 
 export const CITY_HORIZON_FAR=6000;
 export const CITY_HORIZON_MAX_PIXELS=262144;
@@ -158,7 +159,11 @@ export function createCityHorizonPass({renderer,worldScene,root,camera,ridge,rel
   })().catch(error=>{stats.prepareStatus='failed';stats.prepareError=String(error.message??error);throw error;}).finally(()=>{preparing=null;});
   return preparing;
  }
- return {render,prepare,stats,texture:target.texture,compose(color,depth){
+ const transmission=uniform(1),airlight=uniform(new THREE.Color(0));
+ return {render,prepare,stats,texture:target.texture,setRain(value,mode){
+  const p=rainLight(mode),veil=p.veil*value;
+  transmission.value=1-veil;airlight.value.copy(p.horizon).multiplyScalar(veil);
+ },compose(color,depth){
   // Keep all still-visible foreground silhouettes. Fully fogged geometry has
   // finite depth, so testing only clear depth would leave an opaque white wall.
   const edge=depth.sub(depthCutoff).mul(depthDirection);
@@ -166,7 +171,9 @@ export function createCityHorizonPass({renderer,worldScene,root,camera,ridge,rel
   // Source-over blending into the cleared target already multiplied
   // canopy colour by coverage once, including on subpixel silhouettes.
   const weight=fade.mul(active).mul(sample.a);
-  return mix(color,vec4(sample.rgb.div(sample.a.max(.0001)),color.a),weight);
+  // Attenuate the panorama alone. The foreground and coverage stay intact.
+  const skyline=sample.rgb.mul(transmission).div(sample.a.max(.0001)).add(airlight);
+  return mix(color,vec4(skyline,color.a),weight);
  },dispose(){
   if(disposed)return;disposed=true;active.value=0;stats.active=false;
   for(const {object,original,material}of bindings)if(object.material===material)object.material=original;

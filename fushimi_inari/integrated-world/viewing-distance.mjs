@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GOLDEN_ATMOSPHERE} from './atmosphere-profile.mjs';
 import {panoramaVisible} from './panorama-policy.mjs';
 import {LIGHT_PRESETS} from './route-lighting-nodes.mjs';
+import {rainLight} from './rain-light.mjs';
 
 export const VIEW_DISTANCES=Object.freeze({balanced:150,high:200,ultra:200});
 export const OUTLOOK_DISTANCES=Object.freeze({balanced:150,high:200,ultra:200});
@@ -22,18 +23,24 @@ export const HAZE_COLORS=Object.freeze(Object.fromEntries(Object.keys(HORIZON_CO
 
 // Render distance is independent of world construction and walking support.
 export function createViewingDistance({scene,camera,debugCamera=false,quality='balanced',timeOfDay='day'}){
- let outlook=false,currentFar=null;
+ let outlook=false,currentFar=null,rain=0;
+ function setRain(value){
+  rain=value;
+  scene.fog.color.set(HAZE_COLORS[timeOfDay]).lerp(rainLight(timeOfDay).horizon,rain);
+  scene.fog.near=camera.far*(.65-.28*rain);
+ }
  function apply(){
   const far=currentFar??(debugCamera?12000:VIEW_DISTANCES[quality]);
   camera.far=far;camera.updateProjectionMatrix();
   if(!scene.fog?.isFog)scene.fog=new THREE.Fog(HAZE_COLORS[timeOfDay],far*.65,far*.95);
-  else {scene.fog.color.set(HAZE_COLORS[timeOfDay]);scene.fog.near=far*.65;scene.fog.far=far*.95;}
+  else scene.fog.far=far*.95;
+  setRain(rain);
  }
  function setQuality(value){quality=Object.hasOwn(VIEW_DISTANCES,value)?value:'balanced';currentFar=debugCamera?12000:(outlook?OUTLOOK_DISTANCES:VIEW_DISTANCES)[quality];apply();}
  function setTimeOfDay(value){timeOfDay=Object.hasOwn(HORIZON_COLORS,value)?value:'day';apply();}
  quality=Object.hasOwn(VIEW_DISTANCES,quality)?quality:'balanced';
  timeOfDay=Object.hasOwn(HORIZON_COLORS,timeOfDay)?timeOfDay:'day';apply();
- return {setQuality,setTimeOfDay,update(position,dt){
+ return {setQuality,setTimeOfDay,setRain,update(position,dt){
   if(debugCamera)return;
   outlook=panoramaVisible(position,outlook);
   const target=(outlook?OUTLOOK_DISTANCES:VIEW_DISTANCES)[quality],previous=currentFar??camera.far;

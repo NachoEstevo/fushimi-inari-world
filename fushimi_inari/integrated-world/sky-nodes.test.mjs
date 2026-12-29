@@ -48,7 +48,14 @@ test('sun follows sunset horizon, clouds drift without repainting and night pres
     assert.deepEqual(clouds.position.toArray(),camera.position.toArray());
     const rotation=clouds.rotation.y,version=clouds.material.map.version;
     sky.update();assert.ok(clouds.rotation.y>=rotation);assert.equal(clouds.material.map.version,version);
+    const dryPaint=canvases[0].context.paints;
+    for(const rain of [.15,.6,1]){sky.setRain(rain);sky.update();}
+    assert.equal(sun.visible,false);assert.equal(clouds.material.map.version,version);
+    assert.equal(canvases[0].context.paints,dryPaint,'a shower never repaints the sky canvas');
+    sky.setMode('gold');assert.equal(sun.visible,false);
     sky.setMode('night');assert.equal(sun.visible,false);
+    assert.equal(scene.children.some(object=>object.isSprite&&object.visible),false);
+    sky.setRain(0);
     assert.equal(sky.naturalSunset,false);
     assert.ok(scene.children.find(object=>object.isSprite&&object!==sun).visible);
     sky.setLook('sakura');sky.setLook('dreamcore');sky.setMode('day');sky.update();assert.ok(sun.visible);

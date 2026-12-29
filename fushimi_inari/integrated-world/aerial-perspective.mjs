@@ -1,6 +1,7 @@
 import {Color,Vector3} from 'three/webgpu';
 import {Fn,uniform,varying,reference,vec2,vec4,mix,smoothstep,uv} from 'three/tsl';
 import {SUN_DIRECTIONS} from './atmosphere-profile.mjs';
+import {rainLight} from './rain-light.mjs';
 
 // Air colour away from the sun, forward scatter, extinction per metre.
 // Linear light. At short range the direct lights and materials stand alone.
@@ -30,16 +31,23 @@ export function createAerialPerspective(camera,distance){
  const near=smoothstep(2,19,distance);
  const clear=smoothstep(far.mul(.65),far.mul(.95),distance).oneMinus();
  const amount=distance.min(150).mul(density).mul(near).mul(clear);
+ let current='day',rain=0;
  function setMode(mode){
   const key=Object.hasOwn(air,mode)?mode:'day',profile=air[key];
+  current=key;
   base.value.set(profile.sky);glow.value.set(profile.sun);
   sun.value.fromArray(SUN_DIRECTIONS[key]).normalize();
   density.value=profile.density;
+  if(rain){
+   const p=rainLight(key);
+   base.value.lerp(p.horizon,rain);glow.value.multiplyScalar(1-rain);
+   density.value+=(p.density-density.value)*rain;
+  }
  }
  setMode('day');
  // Evaluate view depth before the conditional AO branch inside color.
  // Otherwise r187 samples the same centre texel again when that branch ends.
- return {setMode,apply:color=>Fn(()=>{
+ return {setMode,setRain(amount){rain=amount;setMode(current);},apply:color=>Fn(()=>{
   const weight=amount.toVar();
   return mix(color,radiance,weight);
  })()};

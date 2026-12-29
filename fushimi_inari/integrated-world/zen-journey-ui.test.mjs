@@ -20,7 +20,7 @@ function fixture(options={}){
  globalThis.document={head,createElement(tag){const value=node(tag);all.push(value);return value;},getElementById(id){return id==='journey-journal'?book:id==='journal-open'?open:null;}};
  const journey=createZenJourney({locations:{station:[0,0,0],yotsu:[200,20,0],tea:[200,20,0],'field-pond':[530,75,0],'field-steps':[580,100,0]}}),calls=[];
  const ui=installZenJourneyUI({journey,album:{list:async()=>[]},getContext:()=>({position:[0,1.7,0],mode:'walk'}),onReturn:()=>calls.push('train'),onIntention:id=>calls.push(id),...options});
- const find=text=>all.find(e=>e.textContent===text);
+ const find=text=>all.find(e=>e.tag==='button'&&e.attributes['aria-label']===text)??all.find(e=>e.textContent===text);
  return {ui,book,open,journey,calls,find,binding,top,seal,all,cleanup(){ui.dispose();journey.dispose();globalThis.document=previous;}};
 }
 
@@ -43,6 +43,21 @@ test('weather from another tab signals the scene picker once without replaying t
   f.cleanup();remote.dispose();
   if(previous===undefined)delete globalThis.window;else globalThis.window=previous;
  }
+});
+
+test('the journal impression and weather summary follow the current visit without replacing the active page',()=>{
+ const f=fixture();
+ try{
+  const landscape=f.all.find(node=>node.className==='zen-landscape');
+  const summary=f.all.find(node=>node.className==='zen-settings-label');
+  const clear=landscape.innerHTML;
+  assert.equal(landscape.dataset.weather,'clear');assert.match(summary.textContent,/Clear/);
+  f.find('Photos').click();f.journey.setWeather('drizzle');
+  assert.notEqual(landscape.innerHTML,clear);assert.match(summary.textContent,/Drizzle/);
+  assert.equal(f.find('Photos').attributes['aria-selected'],'true');
+  f.journey.setWeather('clear');assert.equal(landscape.innerHTML,clear);
+  assert.equal(f.find('Photos').attributes['aria-selected'],'true');
+ }finally{f.cleanup();}
 });
 
 test('one existing journal keeps its close header and switches accessible sections',()=>{
@@ -68,7 +83,7 @@ test('the fourth walk keeps both observations on one folded sheet in the journal
   assert.equal(sheets().length,1);
   assert.ok(f.find('The steps disappeared beneath the trees.'));
   const sheet=sheets()[0];
-  f.find('No invitation').click();
+  f.find('Walk freely').click();
   f.journey.recordMoment('field-pond',{position:[530,76.7,0],mode:'walk',intent:'interact'});
   assert.deepEqual(sheets(),[sheet]);
   assert.ok(f.find('The ripples carried on after my steps stopped.'));
@@ -78,10 +93,10 @@ test('the fourth walk keeps both observations on one folded sheet in the journal
 test('quiet walk choices show one next step and can be dismissed without losing moments',()=>{
  const f=fixture();try{
   const summary=f.find('Quiet walks'),note=f.all.find(node=>node.className==='zen-story-copy');
-  const first=f.find('First pause'),gates=f.find('Torii rhythm'),mountain=f.find('Mountain day'),none=f.find('No invitation');
+  const first=f.find('First pause'),gates=f.find('Torii rhythm'),mountain=f.find('Mountain day'),none=f.find('Walk freely');
   assert.ok(summary&&first&&gates&&mountain&&none);assert.equal(none.attributes['aria-pressed'],'true');
   gates.click();assert.equal(f.journey.snapshot().activeWalk,'gates');assert.equal(gates.attributes['aria-pressed'],'true');assert.equal(first.attributes['aria-pressed'],'false');assert.match(note.textContent,/Photograph.*Senbon/);
-  first.click();assert.equal(f.journey.snapshot().activeWalk,'station');assert.match(summary.textContent,/First pause/);assert.equal(note.textContent,'Meet Aki at the station.');
+  first.click();assert.equal(f.journey.snapshot().activeWalk,'station');assert.equal(f.all.find(node=>node.className==='zen-note-title').textContent,'First pause');assert.equal(note.textContent,'Meet Aki at the station.');
   f.journey.recordMoment('aki',{position:[0,1.7,0],mode:'walk',intent:'interact'});assert.equal(note.textContent,'Pick up a drink for the walk.');
   none.click();assert.equal(f.journey.snapshot().activeWalk,'none');assert.ok(f.journey.snapshot().moments.aki);assert.equal(none.attributes['aria-pressed'],'true');assert.match(note.textContent,/Yotsutsuji/);
  }finally{f.cleanup();}
@@ -97,6 +112,8 @@ test('ending appears only after root completes the train and continuing releases
 test('postcard prose reflects earned moments and never invents a photo or tea stop',()=>{
  const empty={moments:{},sketches:{},photoPrompts:{},story:{complete:false}};
  assert.doesNotMatch(zenPostcardLines(empty).join(' '),/Tea at|Kyoto from Yotsutsuji/);
+ assert.deepEqual(zenPostcardLines({...empty,weather:'drizzle',moments:{return:1}}),
+  ['Light rain over the torii.','The train home from Fushimi-Inari.']);
  assert.match(zenPostcardLines({...empty,moments:{tea:1},photoPrompts:{'kyoto-view':2}}).join(' '),/Kyoto from Yotsutsuji.*Tea at Suehiro-ya/);
 });
 test('observation ink stays hidden until a real validated view is recorded, then includes accessible descriptions',()=>{
@@ -131,6 +148,35 @@ test('the postcard follows the latest available photo until the player makes a c
   f.journey.recordMoment('return',{position:[0,1.7,0],mode:'walk',intent:'interact'});f.journey.finishVisit();f.ui.showEnding();await settledPhotos();assert.equal(postcardPreview(f).src,'blob:new');
   assert.equal(photoGrid(f).children.find(node=>node.dataset.photoId==='new').attributes['aria-pressed'],'true');
  }finally{f.cleanup();}
+});
+
+test('a postcard without photos exports the weather-matched journal print entirely offline',async()=>{
+ const f=fixture(),oldImage=globalThis.Image,drawn=[],downloads=[];
+ try{
+  f.journey.setWeather('drizzle');
+  f.journey.recordMoment('return',{position:[0,1.7,0],mode:'walk',intent:'interact'});
+  f.journey.finishVisit();f.ui.showEnding();await settledPhotos();
+  const picture=f.all.find(node=>node.className==='zen-landscape').innerHTML;
+  assert.equal(postcardPreview(f).innerHTML,picture);
+  const context={drawImage:image=>drawn.push(image),measureText:()=>({width:100}),fillText(){},fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}};
+  const create=document.createElement;
+  document.createElement=tag=>{
+   if(tag==='canvas')return {getContext:()=>context,toBlob:fn=>fn(new Blob())};
+   if(tag==='a')return {click(){downloads.push(this.download);}};
+   return create(tag);
+  };
+  globalThis.Image=class {
+   set src(value){this.url=value;this.width=1600;this.height=736;this.onload();}
+  };
+  await f.find('Save postcard').onclick();
+  assert.deepEqual(downloads,['inariyama-postcard.png']);
+  assert.match(drawn[0].url,/^data:image\/svg\+xml/);
+  const decoded=decodeURIComponent(drawn[0].url.split(',')[1]);
+  assert.equal(decoded.slice(decoded.indexOf('viewBox')),picture.slice(picture.indexOf('viewBox')));
+ }finally{
+  if(oldImage===undefined)delete globalThis.Image;else globalThis.Image=oldImage;
+  f.cleanup();
+ }
 });
 
 test('an explicit drawing survives new photos and repeated album refreshes',async()=>{

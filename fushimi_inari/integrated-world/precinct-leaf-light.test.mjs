@@ -96,6 +96,10 @@ test('sunset rebuilds one fixed world atlas; camera updates and toggles do not r
   const material=new THREE.MeshStandardNodeMaterial();effect.attach(material);const node=material.colorNode,version=material.version;
   effect.update(new THREE.Vector3(100,20,300));effect.update(new THREE.Vector3(-40,10,90));
   assert.deepEqual(effect.texture.image.data,day);assert.equal(effect.stats.rebuilds,1);
+  effect.setRain(.5);assert.equal(effect.stats.strength,.18);
+  effect.setRain(1);assert.equal(effect.stats.strength,0);
+  effect.setRain(0);assert.equal(effect.stats.strength,.36);
+  assert.equal(effect.stats.rebuilds,1);
   effect.setMode('gold');assert.equal(effect.texture,texture);assert.notDeepEqual(effect.texture.image.data,day);assert.equal(effect.stats.strength,.36*.8);
   assert.equal(material.colorNode,node);assert.equal(material.version,version);
   effect.setMode('night');assert.equal(effect.stats.strength,0);effect.setEnabled(false);effect.setMode('day');assert.equal(effect.stats.strength,0);

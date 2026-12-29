@@ -1,6 +1,6 @@
 import {showInariGuide} from './inari-guide-ui.mjs';
 import {sceneGlyph} from './scene-illustrations.mjs';
-import {journeySeal} from './journey-seal-art.mjs';
+import {journeySeal,journalMark} from './journey-seal-art.mjs';
 import {JOURNAL_KEY,JOURNEY_STAMPS,JOURNEY_DISCOVERIES,createJourneyJournal,journalDiscoveryForInteraction,journalStampDistance,isJournalPanorama} from './journey-journal.mjs';
 
 const glyph='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5c-3-2-7-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-2-1-6-1-9 1Zm0 0v15M6 8h3m-3 4h3m6-4h3m-3 4h3"/></svg>';
@@ -10,11 +10,28 @@ export function installJourneyJournal({camera,assembly,walker,controls,isBlocked
   let storage=providedStorage;
   if(storage===undefined){try{storage=window.localStorage;}catch{storage=null;}}
   const progress=createJourneyJournal({storage});
-  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./journey-journal.css',import.meta.url).href;document.head.append(style);
+  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./journey-journal.css?v=fieldbook29',import.meta.url).href;document.head.append(style);
   const button=document.createElement('button');button.id='journal-open';button.className='icon-button';button.type='button';button.innerHTML=glyph;button.setAttribute('aria-label','Journey journal · J');button.title='Journey journal · J';
   document.getElementById('menu-open').before(button);
   const book=document.createElement('dialog');book.id='journey-journal';book.setAttribute('aria-labelledby','journal-title');
-  book.innerHTML=`<div class="journal-binding"><div class="journal-top"><div><span class="journal-eyebrow">INARIYAMA · A WALK TO REMEMBER</span><h2 id="journal-title">Your mountain journal</h2><p id="journal-overview" class="journal-small"></p></div><button type="button" id="journal-close" aria-label="Close journal">${sceneGlyph('close')}</button></div><div class="journal-spread"><section class="journal-writing"><span id="journal-number" class="journal-eyebrow"></span><h3 id="journal-place"></h3><p id="journal-note"></p><div id="journal-discoveries"></div></section><section class="journal-imprint"><div id="journal-seal"></div><h3 id="journal-stamp-title"></h3><p id="journal-state" role="status" aria-live="polite"></p><button type="button" id="journal-collect">Collect this seal</button><p class="journal-small">A virtual keepsake of this experience.</p></section></div><p id="journal-complete" hidden>Five marks, one mountain. Your journal is complete. Optional moments are yours to discover on the way down.</p><div class="journal-bottom"><button type="button" id="journal-prev" aria-label="Previous page">${sceneGlyph('previous')}</button><nav aria-label="Journal pages">${JOURNEY_STAMPS.map((s,i)=>`<button type="button" data-page="${i}" aria-label="${s.place}">${i+1}</button>`).join('')}</nav><button type="button" id="journal-next" aria-label="Next page">${sceneGlyph('next')}</button></div><p id="journal-save" class="journal-small"></p></div>`;
+  book.innerHTML=`<div class="journal-binding">
+    <div class="journal-top">
+      <span class="journal-hanko" lang="ja" aria-hidden="true">稲荷</span>
+      <div><span class="journal-eyebrow">Fushimi Inari · Kyoto</span><h2 id="journal-title">Travel journal</h2></div>
+      <button type="button" id="journal-map"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="none"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16M15 5v16"/></svg>Inari map</button>
+      <button type="button" id="journal-close" aria-label="Close journal">${sceneGlyph('close')}</button>
+    </div>
+    <p id="journal-overview" class="journal-small"></p>
+    <div class="journal-spread">
+      <section class="journal-writing"><span id="journal-number" class="journal-eyebrow"></span><h3 id="journal-place"></h3><p id="journal-note"></p><div id="journal-discoveries"></div></section>
+      <section class="journal-imprint"><div id="journal-seal"></div><h3 id="journal-stamp-title"></h3><p id="journal-state" role="status" aria-live="polite"></p><button type="button" id="journal-collect">Collect this seal</button><p class="journal-small">A virtual keepsake of this experience.</p></section>
+    </div>
+    <p id="journal-complete" hidden>Five marks, one mountain. Your journal is complete. Optional moments are yours to discover on the way down.</p>
+    <div class="journal-bottom"><button type="button" id="journal-prev" aria-label="Previous page">${sceneGlyph('previous')}</button>
+      <nav aria-label="Seal pages">${JOURNEY_STAMPS.map((s,i)=>`<button type="button" data-page="${i}" aria-label="${s.place}" title="${s.place}">${journalMark(['train','gates','sprout','city','mountain'][i])}<span>${i+1}</span></button>`).join('')}</nav>
+      <button type="button" id="journal-next" aria-label="Next page">${sceneGlyph('next')}</button>
+    </div><p id="journal-save" class="journal-small"></p>
+  </div>`;
   const toast=document.createElement('p');toast.id='journal-notice';toast.hidden=true;toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');document.body.append(book);(document.querySelector('#interaction-stack')??document.body).append(toast);
   const $=id=>book.querySelector(`#${id}`);
   const anchors=assembly.spatial.byId;
@@ -34,6 +51,10 @@ export function installJourneyJournal({camera,assembly,walker,controls,isBlocked
     const roundedDistance=distance===null?null:Math.round(distance/10)*10;
     const nextSignature=JSON.stringify([page,state,available,roundedDistance,book.open]);if(!force&&nextSignature===signature)return;signature=nextSignature;
     button.setAttribute('aria-label',`Journey journal · ${Object.keys(state.stamps).length} of 5 seals · J`);
+    if(book.dataset.sealReady!==readyState||force){
+      book.dataset.sealReady=readyState;
+      $('zen-tab-seals')?.setAttribute('aria-description',available.length?'A seal is available here.':'View your seal collection.');
+    }
     if(!book.open||guide)return;
     const stamp=JOURNEY_STAMPS[page],earned=!!state.stamps[stamp.id],ready=available.includes(stamp.id);
     $('journal-overview').textContent=`${Object.keys(state.stamps).length} of ${JOURNEY_STAMPS.length} seals · ${Object.keys(state.discoveries).length} of ${JOURNEY_DISCOVERIES.length} optional moments`;
@@ -41,6 +62,7 @@ export function installJourneyJournal({camera,assembly,walker,controls,isBlocked
     $('journal-place').textContent=stamp.place;$('journal-note').textContent=earned?stamp.note:stamp.hint;
     $('journal-stamp-title').textContent=stamp.title;$('journal-seal').innerHTML=journeySeal(page);$('journal-seal').classList.toggle('is-earned',earned);
     $('journal-state').textContent=earned?'Collected · a mark from your journey.':ready?'You are here. Leave a mark on this page.':!state.stamps.departure&&page!==0?'Begin at the station or on the main shrine approach.':distance===null?'This page is waiting along the trail.':`About ${Math.max(10,roundedDistance)} m away, straight-line distance. Follow the paths to reach it.`;
+    $('journal-seal').dataset.ready=String(ready);
     $('journal-collect').hidden=earned;$('journal-collect').disabled=!ready;
     $('journal-prev').disabled=page===0;$('journal-next').disabled=page===4;
     for(const tab of book.querySelectorAll('[data-page]')){const i=Number(tab.dataset.page);tab.setAttribute('aria-current',i===page?'page':'false');tab.classList.toggle('is-earned',!!state.stamps[JOURNEY_STAMPS[i].id]);}
@@ -53,7 +75,7 @@ export function installJourneyJournal({camera,assembly,walker,controls,isBlocked
       const text=document.createElement('span');text.textContent=found?discovery.note:discovery.hint;p.append(heading,text);notes.append(p);
     }
   }
-  let guide=null;
+  let guide=null,returnToBook=false;
   function open(){showBook(false);}
   function openGuide(){showBook(true);}
   function showBook(readMap){
@@ -66,18 +88,37 @@ export function installJourneyJournal({camera,assembly,walker,controls,isBlocked
     if(guide)guide.focus();
     else{render(true);$('journal-close').focus();}
   }
-  function close(){book.close();}
+  function close(){
+    if(returnToBook){
+      guide.dispose();guide=null;returnToBook=false;
+      render(true);$('journal-map').focus({preventScroll:true});
+    }else book.close();
+  }
+  $('journal-map').onclick=()=>{
+    if(!book.open||guide)return;
+    guide=showInariGuide(book,close);returnToBook=true;guide.focus();
+  };
   button.onclick=open;$('journal-close').onclick=close;
   book.addEventListener('cancel',event=>{event.preventDefault();close();});
   book.addEventListener('close',()=>{
-    guide?.dispose();guide=null;
+    guide?.dispose();guide=null;returnToBook=false;
     document.body.classList.remove('journal-open');walker.pause(isBlocked()||cameraOwned());
     controls.enabled=wasControlsEnabled&&!isBlocked()&&!cameraOwned();
     (document.querySelector('#world canvas')??button).focus({preventScroll:true});
   });
   book.addEventListener('click',event=>{if(event.target!==book)return;const r=book.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();});
-  $('journal-prev').onclick=()=>{page=Math.max(0,page-1);render(true);};$('journal-next').onclick=()=>{page=Math.min(4,page+1);render(true);};
-  for(const tab of book.querySelectorAll('[data-page]'))tab.onclick=()=>{page=Number(tab.dataset.page);render(true);};
+  function turnTo(index){
+    const active=document.activeElement;
+    page=Math.max(0,Math.min(JOURNEY_STAMPS.length-1,index));render(true);
+    if(active?.disabled||active?.dataset?.page!==undefined)book.querySelectorAll('[data-page]')[page].focus({preventScroll:true});
+  }
+  $('journal-prev').onclick=()=>turnTo(page-1);$('journal-next').onclick=()=>turnTo(page+1);
+  for(const tab of book.querySelectorAll('[data-page]'))tab.onclick=()=>turnTo(Number(tab.dataset.page));
+  book.addEventListener('keydown',event=>{
+    if(guide||event.altKey||event.ctrlKey||event.metaKey||!event.target.closest?.('.journal-bottom'))return;
+    const index={ArrowLeft:page-1,ArrowRight:page+1,Home:0,End:JOURNEY_STAMPS.length-1}[event.key];
+    if(Number.isInteger(index)){event.preventDefault();turnTo(index);}
+  });
   $('journal-collect').onclick=()=>{if(progress.collect(JOURNEY_STAMPS[page].id,context())){render(true);(page<4?$('journal-next'):$('journal-close')).focus();$('journal-seal').animate?.([{transform:'scale(1.12)',opacity:.4},{transform:'scale(1)',opacity:1}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:260});}};
   const onKey=event=>{if(event.code!=='KeyJ'||event.repeat||event.ctrlKey||event.metaKey||event.altKey||event.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;if(document.querySelector('dialog[open]')&&!book.open)return;event.preventDefault();if(book.open)close();else open();};
   const onStorage=event=>{if(event.key===JOURNAL_KEY){progress.sync(event.newValue);render();}};

@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {routeFrame,pointAlongRoute,installRoutePreview} from './route-preview.mjs';
 import {profileData} from './route-profile.mjs';
 import {createWalkingMap,mapBounds} from './walking-map.mjs';
+import {installExplorationHUD} from './exploration-hud.mjs';
 
 function fixture(){
  const records={labels:[],arcs:[],lines:[],rotations:[],paints:0,measured:0};
  const ctx={
   save(){},restore(){},setLineDash(){},beginPath(){},closePath(){},stroke(){},fill(){},
-  translate(){},moveTo(){},fillRect(){},strokeText(){},
+  translate(){},moveTo(x,y){records.lines.push([x,y]);},fillRect(){},strokeText(){},
   setTransform(...args){records.paints++;records.matrix=args;},
   measureText(name){records.measured++;return {width:name.length*9};},
   fillText(name){records.labels.push(name);},arc(x,y){records.arcs.push([x,y]);},
@@ -56,6 +57,22 @@ test('north stays up and a turn toward the east rotates the viewer clockwise',()
  assert.equal(r.labels.filter(t=>t==='N').length,2);
 });
 
+test('the street map aligns both railway symbols with the actual platform limits',()=>{
+ const {canvas,features,assembly,camera,records}=fixture();
+ const station=x=>({spec:{
+  platform1:{points:[[x-4,-25],[x-4,26],[x-6,26]]},
+  platform2:{points:[[x+1,-26],[x+1,25],[x+4,25]]},
+  track:{origin:[x,0],direction:[0,1],trackSpacing:3,local:(u,v)=>[x+u,v]}
+ }});
+ assembly.keihanStation=station(-20);assembly.inariStation=station(40);
+ const draw=createWalkingMap({canvas,features,assembly});
+ draw(camera,320,[]);
+ for(const x of [-20,40]){
+  const u=200+(x-1.5)*1.25;
+  assert.ok(records.lines.some(([a,b],i)=>a===u&&b===87.5&&records.lines[i+1]?.[1]===152.5));
+ }
+});
+
 test('idle map skips tiny movements and reuses metrics until the camera, scale or trail changes',()=>{
  const {draw,camera,records:r}=fixture(),route=[];
  draw(camera,320,route);
@@ -68,6 +85,73 @@ test('idle map skips tiny movements and reuses metrics until the camera, scale o
  draw(camera,320,route.slice());assert.equal(r.paints,3);
  draw(camera,1000,route);assert.equal(r.labels.at(-1),'100 m');
  draw(camera,2700,route);assert.equal(r.labels.at(-1),'500 m');
+});
+
+test('the HUD reuses relief across pans, zooms and turns while keeping the crop in bounds',t=>{
+ const {canvas,features,assembly,camera}=fixture(),old=globalThis.document;
+ const paints=[],crops=[],inks=[];
+ globalThis.document={createElement(tag){
+  assert.equal(tag,'canvas');
+  const c=fixture().canvas,ctx=c.getContext();
+  ctx.createImageData=(w,h)=>({data:new Uint8ClampedArray(w*h*4)});
+  ctx.putImageData=im=>inks.push(im.data);
+  ctx.drawImage=(...args)=>paints.push(args);
+  return c;
+ }};
+ t.after(()=>{if(old===undefined)delete globalThis.document;else globalThis.document=old;});
+ const terrain={xmin:-10,zmin:-10,cols:3,rows:3,step:10,heights:[30,30,35,52,70,68,96,100,120]};
+ const draw=createWalkingMap({canvas,features,assembly,terrain,theme:'ink'}),route=[];
+ canvas.getContext().drawImage=(...args)=>crops.push(args);
+ draw(camera,320,route);
+ camera.position.x=20;draw(camera,320,route);
+ camera.quaternion.y=.3;draw(camera,320,route);
+ assert.equal(paints.length,1);
+ assert.equal(crops.length,3);
+ assert.equal(crops[1][1]-crops[0][1],38);
+ camera.position.z=-37;draw(camera,320,route);
+ draw(camera,1000,route);
+ canvas.width=1000;canvas.height=600;draw(camera,1000,route);
+ assert.equal(paints.length,4);
+ assert.equal(inks.length,1);
+ assert.notDeepEqual(inks[0].slice(0,3),inks[0].slice(-4,-1));
+ assert.deepEqual(crops.at(-1).slice(1),[100,100,1000,600,0,0,400,240]);
+});
+
+test('the handheld map opens, changes scale in one tap and restores its size without painting under a modal',t=>{
+ const {canvas,assembly,camera,features,records}=fixture();
+ const old=globalThis.document,media=globalThis.matchMedia,items={},classes=new Set();
+ const scales=['320','1000','2700'].map(value=>({value,setAttribute(k,v){this[k]=v;},focus(){this.focused=true;}}));
+ const get=id=>items[id]??={setAttribute(k,v){this[k]=v;},append(){}};
+ canvas.dataset={};items.canvas=canvas;
+ let blocked=false;
+ const classList={contains:k=>classes.has(k),toggle(k){if(classes.delete(k))return false;classes.add(k);return true;}};
+ globalThis.document={body:{classList,append(){}},querySelector:()=>blocked,
+   createElement:()=>({querySelector:get,querySelectorAll:()=>scales,classList,setAttribute(){}})};
+ globalThis.matchMedia=()=>({matches:true,addEventListener(){}});
+ t.after(()=>{
+  if(old===undefined)delete globalThis.document;else globalThis.document=old;
+  if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+ });
+ assembly.spatial.byId={};camera.position.y=32.7;
+ const hud=installExplorationHUD({camera,features,assembly});
+ hud.update(200);assert.equal(records.paints,0);
+ get('#nav-collapse').onclick();hud.update(210);
+ assert.match(get('#nav-location').textContent,/N.*31 m/);
+ for(let i=0;i<3;i++){
+  scales[i].onclick();hud.update(220+i);
+  assert.equal(scales[i]['aria-pressed'],'true');
+  assert.equal(records.labels.at(-1),['50 m','100 m','500 m'][i]);
+ }
+ let handled=false;
+ scales[2].onkeydown({key:'ArrowRight',preventDefault(){},stopPropagation(){handled=true;}});
+ assert.ok(handled&&scales[0].focused);
+ assert.equal(scales[0]['aria-pressed'],'true');
+ get('#map-size').onclick();hud.update(230);assert.equal(canvas.width,1000);
+ const painted=records.paints;
+ blocked=true;get('#map-size').onclick();hud.update(240);
+ assert.equal(canvas.width,600);assert.equal(records.paints,painted);
+ blocked=false;hud.update(540);assert.equal(records.paints,painted+1);
+ get('#nav-collapse').onclick();hud.update(900);assert.equal(records.paints,painted+1);
 });
 
 test('names are painted after every stop so that no dot covers a letter',()=>{

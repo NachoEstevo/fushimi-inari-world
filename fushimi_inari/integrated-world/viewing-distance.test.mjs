@@ -2,6 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createViewingDistance,VIEW_DISTANCES,HORIZON_COLORS,HAZE_COLORS} from './viewing-distance.mjs';
+import {createArchitecturalGlass} from './architectural-glass.mjs';
+
+test('the rainy horizon matches the glass and restores fog without moving the clipping plane',()=>{
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),distance=createViewingDistance({scene,camera});
+ const glass=createArchitecturalGlass();
+ try{
+  distance.setRain(1);
+  for(const mode of ['gold','night','day'])for(const quality of ['high','balanced']){
+   distance.setTimeOfDay(mode);distance.setQuality(quality);glass.setAppearance({mode,look:'aozora',rain:1});
+   assert.equal(camera.far,VIEW_DISTANCES[quality]);assert.ok(scene.fog.near<.4*camera.far);
+   assert.ok(scene.fog.color.equals(glass.uniforms.horizon.value));
+   assert.equal(glass.uniforms.sunColor.value.getHex(),0);
+  }
+  distance.setRain(0);glass.setAppearance();
+  assert.equal(scene.fog.near,camera.far*.65);assert.ok(scene.fog.color.equals(new THREE.Color(HAZE_COLORS.day)));
+  assert.ok(glass.uniforms.sunColor.value.r>0);
+ }finally{glass.dispose();}
+});
 
 test('quality changes clip world distance and blend the horizon before the far plane',()=>{
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),distance=createViewingDistance({scene,camera});

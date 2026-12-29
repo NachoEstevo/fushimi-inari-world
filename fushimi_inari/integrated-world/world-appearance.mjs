@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import {blendRainLight,createPavingFilm} from './rain-light.mjs';
 import {createSkyEnvironment} from './sky-environment.mjs';
 import {createStationMaterialStudy} from './webgpu-station-materials.mjs';
 import {LIGHT_PRESETS} from './route-lighting.mjs';
@@ -51,7 +52,12 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
   const sourceFinishes=new Map([['MAT_Vermilion_ShuIro','paint'],['MAT_Black_Lacquer_Nemaki','lacquer'],['MAT_Blue_Hengaku_Plaque','plaque']]);
   // Only named, already-metallic plain finishes otherwise qualify outside the station.
   // Shared replacements retain sharing; unrelated mapped art keeps its finish.
-  const replacements=new Map(),bindings=[];
+  const replacements=new Map(),bindings=[],stone=[],film=createPavingFilm();
+  let rain=0;
+  function wetStone({material,color,roughness}){
+    material.color.copy(color).multiplyScalar(1-.34*rain);
+    material.roughness=roughness*(1-.59*rain);
+  }
   const foliage=createAozoraFoliage(assembly.legacy);
   // Windows share one analytic sky mirror. The merchant sheet prints its panes
   // beside signs and boards, so only those cells respond as glass.
@@ -64,8 +70,14 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
     if(replacements.has(original))return replacements.get(original);
     // Calibrate only the known paving texture trio. Cloned steps, curbs and
     // podiums keep the same source maps and share one finish per source material.
-    const mineral=createMineralSurfaceFinish(original,shrineMaterials.flagstoneMat);
-    if(mineral){replacements.set(original,mineral);return mineral;}
+    let mineral=createMineralSurfaceFinish(original,shrineMaterials.flagstoneMat);
+    if(original?.userData?.exposedPaving&&!original.isNodeMaterial){
+      mineral=film.finish(mineral??original);
+    }
+    if(mineral){
+      const dry={material:mineral,color:mineral.color.clone(),roughness:mineral.roughness};
+      stone.push(dry);wetStone(dry);replacements.set(original,mineral);return mineral;
+    }
     const shrineKind=shrineFinishes.get(original)??sourceFinishes.get(original?.name);
     if(original?.isMeshStandardMaterial&&shrineKind){
       if(!replacements.has(original)){
@@ -123,8 +135,8 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
   // look-tinted ground bounce. A failed refresh keeps the previous environment.
   function refreshEnvironment(){
     if(disposed)return;
-    glass.setAppearance({mode:timeOfDay,look});
-    try{sky.update({mode:timeOfDay,look,ground:hemi.groundColor});}
+    glass.setAppearance({mode:timeOfDay,look,rain});
+    try{sky.update({mode:timeOfDay,look,ground:lighting.dryGround});}
     catch(error){sky.stats.error=String(error?.message??error);return;}
     const next=sky.texture;
     if(next!==environment){if(scene.environment===environment)scene.environment=next;environment=next;}
@@ -145,7 +157,9 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
   }
   applyStationQuality();
   assembly.temizuyaWetStone?.setQuality(quality?.mode);
-  const stationProbe=createStationReflectionReadiness({renderer,scene,station,quality,sun});
+  // This probe captures a fixed, overcast station model. Eligibility follows
+  // time of day even when clouds temporarily take away the direct sun.
+  const stationProbe=createStationReflectionReadiness({renderer,scene,station,quality,sun:lighting.drySun});
   const updateBaseLighting=callback=>{if(!disposed){lighting.updateBaseLighting(callback);stationProbe.sync();stats.localReflections=stationProbe.stats.enabled;}};
   // Retain the global environment. High prepares a station-only surrogate once
   // and binds it only to the station's selected finishes, never on proximity.
@@ -164,11 +178,19 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
     if(disposed)return;
     const next=normalizeVisualLook(name);
     quality?.setLook(next);
-    look=next;stats.look=next;petals.visible=look==='sakura'&&!motion?.matches;motes.setEnabled(look==='soft-light');motes.setReducedMotion(motion?.matches);
+    look=next;stats.look=next;petals.visible=look==='sakura'&&!motion?.matches;motes.setEnabled(look==='soft-light'&&rain<.3);motes.setReducedMotion(motion?.matches);
     lighting.setLook(next);
     refreshEnvironment();
     foliage.setLook(next);
     stationProbe.sync();stats.localReflections=stationProbe.stats.enabled;
+  }
+  function setRain(value){
+    rain=value;
+    lighting.setRain(rain,timeOfDay);
+    film.setRain(rain,timeOfDay);
+    glass.setAppearance({mode:timeOfDay,look,rain});
+    stone.forEach(wetStone);
+    motes.setEnabled(look==='soft-light'&&rain<.3);
   }
   function update(time=0) {
     if(disposed)return;
@@ -195,9 +217,10 @@ export async function installWorldAppearance({scene,renderer,assembly,camera,hem
   }
   function setTimeOfDay(mode){
     foliage.setTimeOfDay(mode);
-    timeOfDay=['day','gold','night'].includes(mode)?mode:'day';refreshEnvironment();
+    timeOfDay=['day','gold','night'].includes(mode)?mode:'day';
+    film.setRain(rain,timeOfDay);refreshEnvironment();
   }
-  return {prepare,update,setLook,updateBaseLighting,applyTo,dispose,stats,setTimeOfDay,prepareFoliage(){
+  return {prepare,update,setLook,setRain,updateBaseLighting,applyTo,dispose,stats,setTimeOfDay,prepareFoliage(){
     if(disposed||foliageReady)return;foliageReady=true;foliage.applyTo(scene);
     const select=document.getElementById('season');
     const sync=()=>foliage.setSeason(select?.value??'spring');sync();select?.addEventListener('change',sync);
@@ -242,7 +265,11 @@ export function createWorldLookLighting({scene,hemi,sun,onChange=()=>{}}) {
     aozora:{hemi:'#83c7ff',floor:'#4d726c',sun:'#fff1c9',ambient:.92,intensity:1.08,environment:.3},
     'soft-light':{hemi:'#f0eadf',floor:'#68735f',sun:'#fff2cf',ambient:.98,intensity:1.04,environment:.34}
   };
-  let look='natural',high=false;
+  const lights={scene,hemi,sun},dryGround=baseline.floor.clone(),drySun={intensity:sun.intensity};
+  for(const values of Object.values(looks)){
+    for(const key of ['hemi','floor','sun'])values[key]=new THREE.Color(values[key]);
+  }
+  let look='natural',high=false,rain=0,mode='day';
   function restoreBaseLighting() {
     hemi.color.copy(baseline.hemi);hemi.groundColor.copy(baseline.floor);sun.color.copy(baseline.sun);
     hemi.intensity=baseline.ambient;sun.intensity=baseline.intensity;
@@ -251,8 +278,8 @@ export function createWorldLookLighting({scene,hemi,sun,onChange=()=>{}}) {
     restoreBaseLighting();
     const values=looks[look];
     if(values) {
-      hemi.color.lerp(new THREE.Color(values.hemi),.35);
-      hemi.groundColor.lerp(new THREE.Color(values.floor),.35);sun.color.lerp(new THREE.Color(values.sun),.35);
+      hemi.color.lerp(values.hemi,.35);
+      hemi.groundColor.lerp(values.floor,.35);sun.color.lerp(values.sun,.35);
       hemi.intensity*=values.ambient;sun.intensity*=values.intensity;
     }
     // Slightly less uniform skylight gives sunlit paving and timber separation
@@ -269,6 +296,8 @@ export function createWorldLookLighting({scene,hemi,sun,onChange=()=>{}}) {
     const daylight=LIGHT_PRESETS.day.sun+LIGHT_PRESETS.day.fill;
     const energy=THREE.MathUtils.clamp((baseline.intensity+baseline.ambient)/daylight,0,1);
     scene.environmentIntensity=(values?.environment??.3)*energy*(daylightLook ? .9 : 1);
+    dryGround.copy(hemi.groundColor);drySun.intensity=sun.intensity;
+    if(rain)blendRainLight(lights,mode,rain);
   }
   // Wrap the caller's synchronous day setter. Restoring before it runs also
   // supports setters that change only intensities, without saving tinted colors
@@ -284,7 +313,11 @@ export function createWorldLookLighting({scene,hemi,sun,onChange=()=>{}}) {
     } finally {applyLookLighting();}
   }
   applyLookLighting();
-  return {updateBaseLighting,setQuality(mode){high=mode==='high'||mode==='ultra';applyLookLighting();},setLook(name){look=normalizeVisualLook(name);applyLookLighting();}};
+  return {dryGround,drySun,updateBaseLighting,
+    setRain(value,time){rain=value;mode=time;applyLookLighting();},
+    setQuality(mode){high=mode==='high'||mode==='ultra';applyLookLighting();},
+    setLook(name){look=normalizeVisualLook(name);applyLookLighting();}
+  };
 }
 
 /* SPDX-License-Identifier: CPAL-1.0

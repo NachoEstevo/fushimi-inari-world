@@ -24,18 +24,20 @@ export function pointAlongRoute(points,stations,distance){
 
 // A closed route preview does no painting. Sliding along the route moves
 // only two HTML markers, leaving both canvases untouched.
-export function installRoutePreview({assembly,features,getRoute}){
+export function installRoutePreview({assembly,features,terrain,getRoute}){
   const el=id=>document.getElementById(id);
   const details=el('route-preview'),canvas=el('map'),slider=el('route-distance');
   const pin=el('route-pin'),label=el('route-height'),cursor=el('profile-position');
   const picker=installLandmarkPicker(slider);
   let painted,frame,data,draw;
+  canvas.title='Choose a point along the route';
 
   function sample(){
     const f=Number(slider.value)/Number(slider.max),distance=f*data.length;
     const [x,y,z]=pointAlongRoute(painted,data.stations,distance);
     pin.style.left=(50+(x-frame.x)*frame.scale/4)+'%';
     pin.style.top=(50+(z-frame.z)*frame.scale/2.4)+'%';
+    slider.style.setProperty?.('--travelled',f*100+'%');
     const width=el('profile').width;
     cursor.style.left=profileX(width,f)/width*100+'%';
     const position=distance>=1000?(distance/1000).toFixed(2)+' km':Math.round(distance)+' m';
@@ -51,11 +53,13 @@ export function installRoutePreview({assembly,features,getRoute}){
       slider.value=0;
     }
     if(details.hidden||!details.open||painted)return;
-    draw??=createWalkingMap({canvas,features,assembly});
+    draw??=createWalkingMap({canvas,features,terrain,assembly});
     data=profileData(points);
     frame=routeFrame(points);
     const stops=routeLandmarks(points,data.stations,assembly.spatial.anchors);
     frame.stopIds=new Set(stops.map(s=>s.id));
+    frame.startId=stops[0].id;
+    frame.endId=stops.at(-1).id;
     draw(null,null,points,frame);
     painted=points;
     slider.max=Math.max(1,Math.round(data.length));

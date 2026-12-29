@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {mix,texture,uniform,vec4} from 'three/tsl';
+import {Fn,If,mix,smoothstep,texture,uniform,uv,vec2,vec4} from 'three/tsl';
+import {rainLight} from './rain-light.mjs';
 
 // Red and blue store light reaching the cloud at noon and sunset. Green
 // stores coverage. The cloud volume is ray-marched once offline
@@ -19,8 +20,33 @@ export function cloudScattering(map){
   const tint=uniform(new THREE.Color()),weights=uniform(new THREE.Vector3());
   const energy=data.rgb.dot(weights).clamp(0,1);
   const color=mix(dim,bright,energy);
-  material.colorNode=vec4(mix(color,data.rgb.mul(tint),painted),mix(data.g,data.a,painted).mul(amount));
-  return {material,set(mode,isPainted,lit,shade){
+  const horizon=uniform(new THREE.Color()),ceiling=uniform(new THREE.Color()),underside=uniform(new THREE.Color());
+  const rain=uniform(0);
+  const clear=mix(color,data.rgb.mul(tint),painted),alpha=mix(data.g,data.a,painted).mul(amount);
+  // Reuse the dome's packed cloud field. Only rainy skies sample the lower,
+  // broader layer. The horizon is at row 512 in the 544-row cropped dome.
+  material.colorNode=Fn(()=>{
+    const result=vec4(clear,alpha).toVar();
+    If(rain.greaterThan(0),()=>{
+      const h=uv().y.sub(32/544).max(0);
+      // Compress the bank towards the horizon. As the view tilts overhead,
+      // give way to the full hemisphere so there is no seam at the zenith.
+      const bank=texture(map,vec2(uv().x.add(.37).fract(),h.mul(2.9).add(.148))).level(2);
+      const cover=mix(data.g,data.a,painted),lower=mix(bank.g,bank.a,painted);
+      const light=mix(energy,data.g,painted);
+      const diffuse=cover.mul(light.mul(-.25).add(.77));
+      const depth=mix(lower.mul(.56).add(diffuse.mul(.65)),diffuse,smoothstep(.12,.285,h));
+      const cloud=mix(ceiling,underside,depth);
+      const storm=mix(horizon,cloud,smoothstep(0,.31,h.add(depth.mul(h.min(.09)))));
+      // Interpolate in premultiplied space so transparent gaps never flash.
+      const a=mix(alpha,1,rain);
+      result.assign(vec4(mix(clear,storm,rain.div(a.max(.0001))),a));
+    });
+    return result;
+  })();
+  return {material,setRain(value){rain.value=value;},set(mode,isPainted,lit,shade){
+    const wet=rainLight(mode);
+    horizon.value.copy(wet.horizon);ceiling.value.copy(wet.ceiling);underside.value.copy(wet.underside);
     const night=mode==='night',gold=mode==='gold';
     painted.value=isPainted?1:0;
     tint.value.set(gold?'#ffc4ac':night?'#3f5688':'#ffffff');

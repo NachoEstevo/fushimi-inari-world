@@ -116,7 +116,11 @@ export function installSky(scene,camera,terrain){
   starsMat.opacityNode=alpha;
   const stars=new THREE.Sprite(starsMat);stars.count=phases.length;
   stars.frustumCulled=false;stars.renderOrder=-99;scene.add(stars);
-  let mode='day',look='natural',disposed=false;
+  let mode='day',look='natural',disposed=false,rain=0;
+  function setRain(value){
+    rain=value;scatter.setRain(value);
+    stars.visible=mode==='night'&&value<1;sunDisc.visible=mode!=='night'&&value<1;
+  }
   const paintedClouds=createPaintedClouds({onReady(){if(look==='aozora'&&!disposed)paint();}});
   function updateDiscColors(){
     const weight=mode==='gold'&&look==='natural'?1-spriteHaloStrength.value:0;
@@ -126,7 +130,7 @@ export function installSky(scene,camera,terrain){
   }
   function paint(){
     ridge?.set(mode,look);
-    stars.visible=mode==='night';sunDisc.visible=mode!=='night';
+    setRain(rain);
     baseTint.set(mode==='gold'?GOLDEN_ATMOSPHERE.disc:'#fff4d0');
     baseCenter.set(mode==='gold'?'#ffb16a':'#fff9e6');
     updateDiscColors();
@@ -190,7 +194,7 @@ export function installSky(scene,camera,terrain){
       object.position.copy(saved[i]);object.updateMatrixWorld(true);
     });
   }
-  return {setMode,setLook,sunDisc,ridge,centerForCapture,get naturalSunset(){return mode==='gold'&&look==='natural';},
+  return {setMode,setLook,setRain,sunDisc,ridge,centerForCapture,get rain(){return rain;},get naturalSunset(){return mode==='gold'&&look==='natural';},
     setSpriteHaloStrength(value){if(value!==spriteHaloStrength.value){spriteHaloStrength.value=value;updateDiscColors();}},
     get stats(){return {...paintedClouds.stats,look,mode,volumeStatus,canvasBytes:(domeRows+cloudRows)*2048*4};},dispose(){
     if(disposed)return;disposed=true;paintedClouds.dispose();volume?.close?.();volume=null;

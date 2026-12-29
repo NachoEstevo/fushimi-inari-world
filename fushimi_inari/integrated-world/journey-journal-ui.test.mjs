@@ -11,7 +11,7 @@ function node(tag='div'){
 function fixture(options={}){
  const previous={document:globalThis.document,window:globalThis.window},nodes=[],menu=node(),body=node(),head=node(),listeners=new Map();
  const document={body,head,hidden:false,createElement(tag){const element=node(tag);nodes.push(element);if(tag==='dialog'){
-  element.elements=Object.fromEntries(['journal-number','journal-place','journal-note','journal-discoveries','journal-seal','journal-stamp-title','journal-state','journal-collect','journal-prev','journal-next','journal-complete','journal-save','journal-close','journal-overview'].map(id=>[id,node()]));
+  element.elements=Object.fromEntries(['journal-number','journal-place','journal-note','journal-discoveries','journal-seal','journal-stamp-title','journal-state','journal-collect','journal-prev','journal-next','journal-complete','journal-save','journal-close','journal-map','journal-overview'].map(id=>[id,node()]));
   element.tabs=Array.from({length:5},(_,i)=>({...node('button'),dataset:{page:String(i)}}));}return element;},getElementById:()=>menu,querySelector:()=>null};
  globalThis.document=document;globalThis.window={addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:type=>listeners.delete(type)};
  const camera={position:{x:0,y:1.7,z:0}},controls={enabled:true},walker={pause(){},releasePointerLock(){}},anchors={entrance:{target:[0,0,0]},yotsu:{target:[100,20,40]}};
@@ -25,6 +25,21 @@ test('ready notice is once per session and the open book shows progress and dire
   f.ui.update(3000);assert.equal(f.notice.hidden,true);f.ui.update(3500);assert.equal(f.notice.hidden,true);
   f.button.onclick();assert.match(f.book.elements['journal-overview'].textContent,/0 of 5.*0 of 4/i);assert.match(f.book.elements['journal-state'].textContent,/here/i);
   f.book.elements['journal-collect'].onclick();f.book.tabs[3].onclick();assert.match(f.book.elements['journal-state'].textContent,/straight.line/i);
+ }finally{f.cleanup();}
+});
+
+test('seal page arrows stay inside the pager and the ready indicator clears on collecting',()=>{
+ const f=fixture();
+ try{
+  f.button.onclick();assert.equal(f.book.dataset.sealReady,'true');
+  f.book.elements['journal-collect'].onclick();assert.equal(f.book.dataset.sealReady,'false');
+  const key=(key,inside=true)=>f.book.listeners.get('keydown')({key,target:{closest:s=>inside&&s==='.journal-bottom'},preventDefault(){}});
+  const page=()=>f.book.tabs.findIndex(tab=>tab['aria-current']==='page');
+  key('ArrowRight',false);assert.equal(page(),0);
+  key('ArrowRight');assert.equal(page(),1);
+  key('End');key('ArrowRight');assert.equal(page(),4);
+  key('ArrowLeft');assert.equal(page(),3);
+  key('Home');assert.equal(page(),0);
  }finally{f.cleanup();}
 });
 
@@ -70,6 +85,10 @@ test('the illustrated guide keeps the journal and walking controls intact throug
   assert.equal(doc.activeElement,find('.guide-close'));
   assert.equal(find('.guide-prev').disabled,true);
   assert.equal(find('.guide-page').textContent,'1 / 5');
+  find('.stop-4').onclick();
+  assert.equal(find('.stop-4')['aria-current'],'step');
+  assert.equal(find('.pin-4').classList.contains('selected'),true);
+  find('.stop-0').onclick();assert.equal(find('.stop-4')['aria-current'],'false');
   assert.match(image.src,/textures\/inari-guide-v1\.webp$/);
   image.onerror();assert.match(image.src,/textures\/balanced\/inari-guide-v1\.webp$/);
   assert.equal(image.onerror,null);
@@ -99,6 +118,23 @@ test('the illustrated guide keeps the journal and walking controls intact throug
   find('.guide-close').onclick();assert.equal(f.book.open,false);
   f.button.onclick();assert.equal(f.book.open,true);
   assert.match(f.book.elements['journal-overview'].textContent,/0 of 5.*0 of 4/i);
+  // The foldout also opens from inside the book. Return to the selected
+  // page and keep walking paused until the entire dialog closes.
+  f.book.tabs[2].onclick();
+  const map=f.book.elements['journal-map'];
+  map.focus=()=>{doc.activeElement=map;};
+  for(const dismiss of [()=>find('.guide-close').onclick(),()=>f.book.listeners.get('cancel')({preventDefault(){}})]){
+   map.onclick();
+   assert.equal(f.book['aria-labelledby'],'guide-title');
+   dismiss();
+   assert.equal(f.book.open,true);
+   assert.equal(f.book['aria-labelledby'],'journal-title');
+   assert.equal(f.book.elements['journal-place'].textContent,'Okusha');
+   assert.equal(doc.activeElement,map);
+   assert.equal(f.controls.enabled,false);
+  }
+  f.book.elements['journal-close'].onclick();
+  assert.equal(f.controls.enabled,true);
  }finally{f.cleanup();}
 });
 

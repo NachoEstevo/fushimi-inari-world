@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {Fn,If,cameraPosition,exp,float,fract,materialColor,materialEmissive,materialOpacity,materialRoughness,max,min,mix,normalWorld,positionWorld,sin,smoothstep,step,uniform,uv,vec2,vec3,vec4,vertexColor} from 'three/tsl';
+import {rainLight} from './rain-light.mjs';
 import {LIGHT_PRESETS} from './route-lighting.mjs';
 import {SKY_SUN_DIRECTIONS,skyPalette} from './sky-nodes.mjs';
 
@@ -169,13 +170,18 @@ export function createArchitecturalGlass(){
    }
   });
  }
- function setAppearance({mode='day',look='natural'}={}){
+ function setAppearance({mode='day',look='natural',rain=0}={}){
   const sky=skyPalette(mode,look),key=sky.mode,preset=LIGHT_PRESETS[key],energy=GLASS_DAYLIGHT[key];
   zenith.value.set(sky.zenith);middle.value.set(sky.middle);horizon.value.set(sky.horizon);cloud.value.set(sky.lit);
+  if(rain){
+   const wet=rainLight(key);
+   zenith.value.lerp(wet.underside,rain);middle.value.lerp(wet.ceiling,rain);
+   horizon.value.lerp(wet.horizon,rain);cloud.value.lerp(wet.horizon,rain);
+  }
   // Opposite walls stand in open shade and carry the ground and sky tints.
   street.value.set('#a59d90').multiplyScalar(.17*energy+.008).lerp(horizon.value,.03);
   forest.value.set('#566b48').multiplyScalar(.75*energy+.012).lerp(horizon.value,.02);
-  sunColor.value.set(preset.color).multiplyScalar(key==='night'?0:key==='gold'?1.1:.55);
+  sunColor.value.set(preset.color).multiplyScalar((1-rain)*(key==='night'?0:key==='gold'?1.1:.55));
   sunDirection.value.fromArray(SKY_SUN_DIRECTIONS[key]).normalize();
   daylight.value=energy;cloudAmount.value=key==='night'?.35:.8;
  }

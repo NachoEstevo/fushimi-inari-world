@@ -1,60 +1,191 @@
-.zen-tabs{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);margin:6px 0 20px}
-#journey-journal .zen-tabs button{flex:0 0 auto;min-width:0;padding:11px 0 12px;border:0;border-bottom:2px solid transparent;border-radius:0;font-size:14px;font-weight:550;color:var(--muted)}
-#journey-journal .zen-tabs button:hover{background:none;color:var(--red)}
-#journey-journal .zen-tabs button:focus-visible{outline-offset:-2px;border-radius:var(--radius-s)}
-#journey-journal .zen-tabs [aria-selected=true]{border-color:currentColor;color:var(--red);font-weight:670}
-.zen-visit{padding-bottom:4px}
-.zen-visit [hidden]{display:none!important}
-.zen-options{margin:0 0 18px;color:var(--muted);font:13px/1.5 var(--font-ui)}
-.zen-options summary,.zen-photo-ideas summary{cursor:pointer;padding:7px 0}
-#journey-journal .zen-intentions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:0;border:0}
-#journey-journal .zen-intentions .zen-choice{display:flex;align-items:center;gap:7px;margin:0;padding:8px 11px;border:1px solid var(--line);border-radius:var(--radius-s);font:13px/1.4 var(--font-ui);cursor:pointer}
-#journey-journal .zen-intentions .zen-choice:has(input:checked){background:var(--frame);border-color:var(--edge)}
-#journey-journal .zen-intentions input{width:14px;height:14px;min-width:0;margin:0;padding:0;accent-color:var(--red)}
-.zen-weather{display:flex;align-items:center;gap:12px;font:13px/1.5 var(--font-ui)}
-.zen-weather select{font:inherit;padding:7px 10px;border:1px solid var(--edge);border-radius:var(--radius-s);color:var(--ink);background-color:var(--paper)}
-.zen-walks{margin:0 0 16px;color:var(--muted);font:13px/1.5 var(--font-ui)}
-.zen-walks summary{cursor:pointer;padding:7px 0}
-.zen-walk-choices{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 12px}
-#journey-journal .zen-walk-choices button{margin:0;padding:8px 10px;font-size:12px}
-#journey-journal .zen-walk-choices button[aria-pressed=true]{background:var(--frame);border-color:var(--edge)}
-.zen-story-copy{font:17px/1.6 var(--font-display);color:var(--ink);margin:0 0 22px;max-width:60ch}
-.zen-field-places{margin:-12px 0 18px}
-.zen-story-copy[hidden]+.zen-field-places{margin-top:0}
-.zen-field-sheet{position:relative;width:fit-content;max-width:100%;padding:14px 29px 14px 16px;margin:0 0 20px;background:#e7d9bb;border:1px solid var(--edge);color:var(--ink)}
-.zen-field-sheet::after{content:'';position:absolute;top:-1px;right:-1px;width:17px;height:17px;background:linear-gradient(45deg,#c9ba99 0 49%,var(--edge) 50% 54%,#eee5d1 55%)}
-.zen-field-sheet h3{margin:3px 0 10px;font:19px/1.4 var(--font-display)}
-.zen-field-sheet p,.zen-field-sheet dl{margin:0}
-.zen-field-sheet dt{font:13px/1.5 var(--font-ui);margin:10px 0 2px}
-.zen-field-sheet dd{font:16px/1.5 var(--font-display);margin:0}
-.zen-fine,.zen-status{font:13px/1.6 var(--font-ui);color:var(--muted)}
-.zen-status{margin:15px 0 0}
-#journey-journal .zen-primary{background:var(--red);color:#fff9ec;border-color:var(--red)}
-.zen-photo-ideas{margin-top:20px;font:13px/1.5 var(--font-ui);color:var(--muted)}
-.zen-prompt{display:grid;grid-template-columns:1fr 1.5fr auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
-.zen-prompt small{font:12px/1.5 var(--font-ui);color:var(--muted)}
-.zen-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:15px 0}
-#journey-journal .zen-photo-grid button{text-align:left;padding:7px;display:flex;flex-direction:column;gap:6px;justify-content:center}
-.zen-photo-grid button[aria-pressed=true]{outline:2px solid var(--red);outline-offset:2px}
-.zen-photo-grid img{display:block;width:100%;height:155px;object-fit:contain;background:var(--frame)}
-.zen-sketch{padding:15px 0;border-bottom:1px solid var(--line)}
-.zen-sketch:first-child{padding-top:0}
-.zen-sketch-name{display:block;font:17px/1.4 var(--font-display)}
-.zen-sketch p{margin:7px 0 12px}
-.zen-drawing{width:min(100%,560px);margin:14px 0 18px;color:#77644b}
-.zen-drawing svg{display:block;width:100%;height:auto;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.zen-drawing .zen-ink-soft{opacity:.55;stroke-width:1.1}
-.zen-ending-photo{background:var(--frame);padding:16px;border:1px solid var(--edge)}
-.zen-ending-photo img{display:block;width:100%;max-height:260px;object-fit:contain}
-.zen-postcard-drawing{max-width:220px;margin:auto}
-.zen-postcard-drawing svg{display:block;width:100%;height:170px;fill:none;stroke:#a65a45;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
-.zen-postcard-copy{padding:12px 0;font:16px/1.7 var(--font-display);color:var(--ink)}
-.zen-postcard-copy p{margin:4px 0}
-.zen-pane>button{margin:0 8px 8px 0!important}
-.zen-save-state{margin:16px 0 0}
-.zen-sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(max-width:540px){#journey-journal .zen-tabs{gap:18px}.zen-prompt{grid-template-columns:1fr auto;gap:5px 9px}.zen-prompt small{grid-column:1;grid-row:2}.zen-prompt button{grid-column:2;grid-row:1/3}.zen-photo-grid img{height:120px}.zen-story-copy{font-size:16px}}
-
+/* Chapter dividers are also the tab focus targets. The binding keeps
+   the same width for a single page, a spread and a full album. */
+.zen-tabs {
+  top:var(--head);
+  border-block:1px solid var(--line);
+  gap:clamp(16px,3vw,38px);
+}
+#journey-journal .zen-tabs button {
+  position:relative;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  padding:10px 3px;
+  border:0;
+  border-bottom:3px solid transparent;
+  border-radius:0;
+  font-size:15px;
+  line-height:1.4;
+  color:var(--muted);
+}
+.zen-icon {display:block;flex:none;order:-1}
+#journey-journal .zen-tabs button:hover {background:transparent;color:var(--red)}
+#journey-journal .zen-tabs button:focus-visible {outline-offset:-2px}
+#journey-journal .zen-tabs [aria-selected=true] {border-color:currentColor;color:var(--red)}
+.zen-seal-available {display:none}
+@media(min-width:880px) {
+  #journey-journal[data-seal-ready=true] #zen-tab-seals[aria-selected=false] ~ .zen-seal-available {
+    display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--red);
+    font-weight:550;margin-left:auto;white-space:nowrap;
+  }
+  .zen-seal-available::before {content:'';width:7px;height:7px;background:currentColor;border-radius:50%}
+}
+@media(max-width:879px) {
+  #journey-journal[data-seal-ready=true] #zen-tab-seals[aria-selected=false]::after {
+    content:'';width:7px;height:7px;background:var(--red);border-radius:50%;
+    position:absolute;right:-5px;top:7px;
+  }
+}
+.zen-visit {padding-top:24px}
+.zen-visit h3 {font:500 26px/1.23 var(--font-display);margin:0;letter-spacing:-.015em}
+.zen-visit h4 {font:500 21px/1.3 var(--font-display);margin:0}
+.zen-fine,.zen-status {font:14px/1.55 var(--font-ui);color:var(--muted)}
+.zen-status {position:sticky;bottom:0;background:var(--frame);color:var(--ink);padding:9px 14px;margin:12px 0 0;border-left:3px solid var(--red)}
+.zen-save-state {margin:14px 0 0}
+.zen-sr-only {position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#zen-story,#zen-photos,#zen-ending {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.zen-leaf {padding-right:var(--gutter);display:flex;flex-direction:column;align-items:start}
+.zen-landscape {width:100%;padding:5px;background:#fffdf5;border:1px solid #daceb3;box-shadow:0 3px 5px #7d5a2c1f;transform:rotate(-.85deg)}
+.zen-landscape svg {width:100%;display:block}
+.zen-leaf .journal-eyebrow {margin:24px 0 6px}
+.zen-visit .zen-note-title {font-size:28px}
+.zen-story-copy {font:17px/1.48 var(--font-display);margin:6px 0 15px;text-wrap:pretty}
+.zen-field-places {margin:-7px 0 15px}
+.zen-story-copy[hidden]+.zen-field-places {margin-top:5px}
+#journey-journal :is(.zen-return,.zen-primary) {display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#journey-journal .zen-return {margin-top:auto;color:var(--ink);border-color:#8a9581}
+.zen-itinerary {padding-left:var(--gutter)}
+.zen-walks {display:grid;grid-template-columns:1fr auto;align-items:center}
+.zen-walks h3 {font-size:24px}
+.zen-walk-choices {grid-column:1/-1;display:grid;margin:7px 0 0;gap:3px}
+#journey-journal .zen-walk-choices button {
+  display:grid;grid-template-columns:44px minmax(0,1fr) 16px;grid-template-rows:auto auto;
+  text-align:left;align-items:center;column-gap:10px;padding:7px 10px;
+  border:1px solid transparent;color:var(--ink);line-height:1.4;
+}
+#journey-journal .zen-walk-choices button[aria-pressed=true] {background:#f4e6d4;border-color:#bc7357}
+.zen-walk-choices .zen-icon {
+  grid-row:1/3;display:grid;place-items:center;
+  background:#e9e6cf;width:43px;height:43px;
+  border-radius:50%;color:#425e49;
+}
+.zen-walk-choices .zen-icon svg {width:24px;height:24px}
+.zen-walk-choices button:nth-child(2) .zen-icon {background:#f2dbca;color:#a3341e}
+.zen-walk-choices button:nth-child(4) .zen-icon {background:#e0e7db;color:#436158}
+.zen-walk-choices button::after {
+  content:'';grid-column:3;grid-row:1/3;width:14px;height:14px;
+  border-radius:50%;border:1px solid #9c957e;
+}
+.zen-walk-choices button[aria-pressed=true]::after {background:var(--red);box-shadow:inset 0 0 0 3px var(--paper);border-color:var(--red)}
+.zen-walk-stop {font-size:15px}
+.zen-walk-choices small {font:13px/1.45 var(--font-ui);color:var(--muted)}
+#journey-journal .zen-no-walk {
+  grid-row:1;grid-column:2;
+  padding:6px 3px;border:0;font:550 13px var(--font-ui);
+  color:var(--muted);text-decoration:underline;text-underline-offset:3px;
+}
+#journey-journal .zen-no-walk[aria-pressed=true] {color:var(--red);text-decoration:none}
+#journey-journal .zen-no-walk[aria-pressed=true]::before {content:'✓ ';font-size:14px}
+#journey-journal .zen-options {border:0;border-top:1px solid var(--line);margin-top:12px;padding:4px 0 0}
+.zen-options summary {font-size:14px}
+.zen-settings-label {margin-left:auto;color:var(--muted);font-size:13px;font-weight:450;text-align:right}
+#journey-journal .zen-intentions {display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px;padding:0;border:0;min-width:0}
+#journey-journal .zen-choice {
+  display:flex;align-items:center;gap:5px;min-height:42px;
+  margin:0;padding:6px 9px;border:1px solid var(--line);
+  border-radius:6px;font:14px/1.4 var(--font-ui);cursor:pointer;
+}
+#journey-journal .zen-choice:has(input:checked) {background:var(--frame);border-color:var(--edge)}
+#journey-journal .zen-intentions input {width:15px;height:15px;min-width:0;margin:0;padding:0;accent-color:var(--red)}
+#journey-journal .zen-weather {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font:14px/1.5 var(--font-ui)}
+.zen-weather select {font:inherit;padding:7px 10px;border:1px solid var(--edge);border-radius:6px;color:var(--ink);background-color:var(--paper);max-width:170px}
+#journey-journal .zen-visit-extras {gap:9px;margin:10px 0 0}
+#journey-journal .zen-visit-extras label {margin:0;display:flex;align-items:center;gap:6px;min-height:40px}
+.zen-field-sheet {position:relative;width:100%;padding:14px 24px 14px 16px;margin:12px 0 16px;background:#f4e8cd;border:1px solid var(--line);color:var(--ink)}
+.zen-field-sheet::after {content:'';position:absolute;top:-1px;right:-1px;width:17px;height:17px;background:linear-gradient(45deg,#c9ba99 0 49%,var(--edge) 50% 54%,var(--paper) 55%)}
+.zen-field-sheet h3 {margin:3px 0 10px;font:20px/1.4 var(--font-display)}
+.zen-field-sheet p,.zen-field-sheet dl {margin:0}
+.zen-field-sheet dt {font:600 13px/1.5 var(--font-ui);margin:10px 0 2px;color:var(--red)}
+.zen-field-sheet dd {font:16px/1.5 var(--font-display);margin:0}
+.zen-album {padding-right:var(--gutter)}
+.zen-album-lead,.zen-ending-actions {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.zen-empty-album {
+  display:grid;place-items:center;align-content:center;text-align:center;padding:22px;
+  min-height:245px;margin:20px 0 0;
+  background:#f2ecdc;border:1px dashed var(--edge);outline:4px solid #f2ecdc;
+}
+.zen-empty-album .zen-icon svg {width:46px;height:46px;color:#99634e;margin-bottom:12px}
+.zen-empty-album p {max-width:26ch;margin:9px auto 0}
+#journey-journal .zen-photo-ideas {padding-left:var(--gutter)}
+#journey-journal .zen-photo-ideas summary {font:500 24px/1.4 var(--font-display)}
+.zen-prompt {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:15px 0;border-bottom:1px solid var(--line)}
+.zen-prompt span {font:600 15px/1.45 var(--font-ui)}
+.zen-prompt small {font:14px/1.45 var(--font-ui);color:var(--muted)}
+.zen-prompt button {grid-column:2;grid-row:1/3}
+.zen-photo-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:15px 0}
+#journey-journal .zen-photo-grid button {text-align:left;padding:7px;display:flex;flex-direction:column;gap:6px;justify-content:center;align-items:center;background-color:#fffdf7;border-color:var(--line);box-shadow:0 3px 6px #372e1a10}
+.zen-photo-grid button[aria-pressed=true] {outline:2px solid var(--red);outline-offset:2px}
+#journey-journal .zen-photo-grid button:focus-visible {outline:3px double var(--ink);outline-offset:4px}
+.zen-photo-grid img {display:block;width:100%;height:110px;object-fit:contain;background:#eae4d5}
+.zen-photo-label {font-size:13px}
+#zen-sketches {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.zen-sketch {display:flex;flex-direction:column;align-items:start;text-align:left}
+.zen-sketch p {margin:11px 0 15px;max-width:24ch}
+#journey-journal .zen-sketch button {margin-top:auto;width:100%}
+.zen-sketch-blank,.zen-drawing {display:grid;place-items:center;width:100%;aspect-ratio:1.45;margin:15px 0 0;color:#77644b;background:#f4eddb;border:1px solid var(--line)}
+.zen-sketch-blank {border-style:dashed}
+.zen-sketch-blank svg {width:58px;height:58px;stroke-width:.8;opacity:.7}
+.zen-drawing svg {display:block;width:100%;height:auto;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.zen-drawing .zen-ink-soft {opacity:.55;stroke-width:1.1}
+.zen-ending-photo {background:#fdfbf4;padding:12px;border:1px solid var(--line);display:grid;place-items:center;min-height:225px;margin-right:var(--gutter);transform:rotate(-1deg);box-shadow:0 3px 7px #64513417}
+.zen-ending-photo img {display:block;width:100%;max-height:245px;object-fit:contain}
+.zen-postcard-drawing {width:100%;margin:auto}
+.zen-postcard-drawing svg {display:block;width:100%;height:auto}
+.zen-postcard-copy {padding:25px 0 25px var(--gutter);font:17px/1.6 var(--font-display);color:var(--ink)}
+.zen-postcard-copy p {margin:5px 0}
+.zen-postcard-copy h3 {margin:7px 0 16px}
+.zen-ending-actions {grid-column:1/-1;justify-content:start;border-top:1px solid var(--line);margin-top:28px;padding-top:20px}
+#journey-journal .zen-ending-actions button:last-child {margin-left:auto}
+@media(max-width:700px) {
+  .zen-tabs {justify-content:space-between;gap:2px}
+  #journey-journal .zen-tabs button {font-size:14px;padding:5px 3px;gap:4px}
+  .zen-tabs .zen-icon {display:none}
+  .zen-visit {padding-top:15px}
+  #zen-story,#zen-photos,#zen-ending {grid-template-columns:minmax(0,1fr)}
+  .zen-leaf,.zen-album {padding-right:0}
+  .zen-itinerary,#journey-journal .zen-photo-ideas {border-top:1px solid var(--line);padding:10px 0 0;margin-top:16px}
+  .zen-landscape {max-width:420px;align-self:center}
+  .zen-landscape svg {height:clamp(110px,18dvh,170px)}
+  .zen-leaf .journal-eyebrow {margin:16px 0 3px}
+  .zen-visit .zen-note-title {font-size:25px}
+  .zen-walks h3 {font-size:22px}
+  #journey-journal .zen-walk-choices button {padding:5px 7px}
+  .zen-empty-album {min-height:172px;padding:15px}
+  #zen-sketches {grid-template-columns:1fr;gap:18px}
+  .zen-sketch {display:grid;grid-template-columns:34% 1fr;gap:0 16px;border-bottom:1px solid var(--line);padding-bottom:15px}
+  .zen-sketch-blank,.zen-drawing {grid-column:1;grid-row:1/4;align-self:center;margin:0;aspect-ratio:1}
+  .zen-sketch p {margin:4px 0 10px}
+  .zen-ending-photo {margin:0;min-height:170px}
+  .zen-postcard-copy {padding:14px 0 0}
+  .zen-ending-actions {margin-top:14px;padding-top:14px}
+  #journey-journal .zen-ending-actions button:last-child {margin:0}
+}
+@media(max-width:430px) {
+  #journey-journal .zen-tabs:has(#zen-tab-ending:not([hidden])) button {font-size:12px;padding-inline:0}
+}
+@media(max-width:350px) {
+  #journey-journal .zen-tabs button {font-size:13px;padding-inline:0}
+  #journey-journal .zen-tabs:has(#zen-tab-ending:not([hidden])) button {font-size:11px}
+  .zen-walks h3 {font-size:20px}
+  .zen-visit .zen-album-lead h3 {font-size:22px}
+  #journey-journal #zen-photos .zen-album-lead .zen-primary {padding-inline:8px;font-size:13px;gap:4px}
+}
+@media(max-height:490px) {
+  .zen-tabs {top:0}
+  .zen-leaf .journal-eyebrow {margin-top:12px}
+}
 /* SPDX-License-Identifier: CPAL-1.0
 The contents of this file are subject to the Common Public Attribution License Version 1.0 (the
 "License"); you may not use this file except in compliance with the License. You may obtain a copy

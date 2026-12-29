@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {float,materialColor,mix,texture,uniform,uv,vec3,vec4} from 'three/tsl';
+import {float,materialColor,materialRoughness,mix,texture,uniform,uv,vec3,vec4} from 'three/tsl';
 
 // The atlas is data, not a colour photograph. A missing optional image keeps
 // the shared granite and gravel materials, including the pebble bump map.
@@ -29,12 +29,12 @@ export async function loadSenbonLight(){
   const glow=inside.mul(inside).mul(1.91).add(.51);
   washi.colorNode=vec4(materialColor.rgb.mul(inside.mul(.43).add(.64)),1);
   washi.emissiveNode=vec3(1,.476,.149).mul(lamps.mul(1.55).add(.067)).mul(glow);
-  return {paving,wood,timber,washi,lamps,day:uniform(1),gold:uniform(0)};
+  return {paving,wood,timber,washi,lamps,day:uniform(1),gold:uniform(0),rain:uniform(0)};
 }
 
 export function illuminateSenbon(pathGroup,light){
   if(!light)return null;
-  const {lamps,day,gold,paving:map}=light;
+  const {lamps,day,gold,paving:map,rain=uniform(0)}=light;
   const surfaces=new Map();
   function finish(original){
     const mat=new THREE.MeshStandardNodeMaterial();
@@ -46,7 +46,7 @@ export function illuminateSenbon(pathGroup,light){
     // The gravel beneath a sleeve sees little sky. The rest of the shade
     // picks up reflected vermilion, strongest with the low west light.
     const sky=field.r,shade=float(1).sub(sky);
-    const red=shade.mul(day.mul(.35).add(gold.mul(.48)));
+    const red=shade.mul(day.mul(.35).add(gold.mul(.48))).mul(rain.mul(.57).oneMinus());
     // The baked sky channel already follows individual stone courses
     // and the half-staggered edges. Recover those variations in shade
     // without another lookup or a separate per-fragment tile pattern.
@@ -55,8 +55,12 @@ export function illuminateSenbon(pathGroup,light){
     const streak=vec3(1.78,1.58,1.28).mul(field.g).mul(day)
       .add(vec3(1.12,.43,.138).mul(field.b).mul(gold));
     const pool=vec3(.61,.285,.11).mul(spill).mul(lamps);
-    mat.colorNode=vec4(materialColor.rgb.mul(base),materialColor.a);
-    mat.emissiveNode=materialColor.rgb.mul(streak.add(pool));
+    // Rain reaches the exposed stone most readily. Coarse gravel still
+    // scatters the lanterns, even after the direct sun has disappeared.
+    const wet=rain.mul(openness.mul(.7).add(.3)),slab=original.userData.senbonFloor==='senbon';
+    mat.roughnessNode=materialRoughness.mul(wet.mul(slab?.51:.18).oneMinus());
+    mat.colorNode=vec4(materialColor.rgb.mul(base).mul(wet.mul(.21).oneMinus()),materialColor.a);
+    mat.emissiveNode=materialColor.rgb.mul(streak.mul(rain.oneMinus()).add(pool));
     return mat;
   }
   if(map)pathGroup.traverse(mesh=>{
@@ -65,7 +69,7 @@ export function illuminateSenbon(pathGroup,light){
     if(!surfaces.has(original))surfaces.set(original,finish(original));
     mesh.material=surfaces.get(original);
   });
-  return {setMode(mode){
+  return {setRain(amount){rain.value=THREE.MathUtils.clamp(amount,0,1);},setMode(mode){
     day.value=mode==='day'?1:0;
     gold.value=mode==='gold'?1:0;
     lamps.value=mode==='night'?1:mode==='gold'?.36:0;

@@ -87,10 +87,15 @@ export function createLocalSunShafts({scene,sites=[],roofs=[],maxActive=8,audit=
  let pilot=null;
  const nearest=new Int16Array(cap),previousSites=new Int16Array(cap).fill(-1),slotVersions=new Int32Array(cap).fill(-1),distances=new Float64Array(cap);
  let mode='day',look='natural',quality='balanced',active=0,disposed=false,dirty=true,modeVersion=0,reducedMotion=false,lastSeconds=null,lastX,lastY,lastZ;
+ let rain=0;
+ function setRain(value){
+  if((rain===1)!==(value===1))dirty=true;
+  rain=value;shade();
+ }
  function shade(){
   const painted=look==='aozora';
   tint.value.set(mode==='gold'?'#ffc18e':painted?'#fff8df':'#fff1cf');
-  strength.value=(mode==='gold'?(painted?.1:.12):(painted?.12:.16))*(volume?.5:1);
+  strength.value=(mode==='gold'?(painted?.1:.12):(painted?.12:.16))*(volume?.5:1)*(1-rain);
  }
  function setMode(next){
   if(disposed)return;dirty=true;modeVersion++;mode=Object.hasOwn(SUN_DIRECTIONS,next)?next:'day';axis.fromArray(SUN_DIRECTIONS[mode]).normalize();
@@ -139,7 +144,7 @@ export function createLocalSunShafts({scene,sites=[],roofs=[],maxActive=8,audit=
   if(!dirty&&x===lastX&&y===lastY&&z===lastZ)return;
   lastX=x;lastY=y;lastZ=z;dirty=false;
   active=0;mesh.visible=false;mesh.count=0;
-  if(quality!=='high'||mode==='night'||(!Number.isFinite(camera.position.x)||!Number.isFinite(camera.position.y)||!Number.isFinite(camera.position.z)))return;
+  if(rain===1||quality!=='high'||mode==='night'||(!Number.isFinite(camera.position.x)||!Number.isFinite(camera.position.y)||!Number.isFinite(camera.position.z)))return;
   nearest.fill(-1);distances.fill(Infinity);
   for(let i=0;i<entries.length;i++){
    const entry=entries[i],d=entry.center.distanceToSquared(camera.position);if(entry.blocked||d>(48+entry.length/2+entry.width)**2)continue;
@@ -154,7 +159,7 @@ export function createLocalSunShafts({scene,sites=[],roofs=[],maxActive=8,audit=
   if(phaseChanged)phases.needsUpdate=true;
   mesh.count=active;mesh.visible=active>0;if(matrixChanged){mesh.instanceMatrix.needsUpdate=true;if(volume){centerRadius.needsUpdate=true;lengthPhase.needsUpdate=true;}}
  }
- return {mesh,setMode,setLook(value){if(disposed)return;look=value==='aozora'?'aozora':'natural';shade();},setReducedMotion(value){if(!disposed)reducedMotion=!!value;},setQuality(value){if(disposed)return;const next=value==='high'||value==='ultra'?'high':'balanced';if(next!==quality){quality=next;dirty=true;}},update,
+ return {mesh,setMode,setRain,setLook(value){if(disposed)return;look=value==='aozora'?'aozora':'natural';shade();},setReducedMotion(value){if(!disposed)reducedMotion=!!value;},setQuality(value){if(disposed)return;const next=value==='high'||value==='ultra'?'high':'balanced';if(next!==quality){quality=next;dirty=true;}},update,
   get stats(){return {quality,mode,look,strength:strength.value,sites:entries.length,blocked:entries.reduce((n,e)=>n+Number(e.blocked),0),...(audit?{animationSeconds:time.value,phaseBytes:phases.array.byteLength,matrixVersion:mesh.instanceMatrix.version,phaseVersion:phases.version,materialVersion:material.version,placement:entries.map(e=>({source:e.source.toArray(),end:e.end.toArray(),blocked:e.blocked,groundOpening:e.groundOpening}))}:{}),reducedMotion,gpuAnimated:mesh.visible&&!reducedMotion&&lastSeconds!==null,active,maxActive:cap,draws:mesh.visible?1:0,extraLights:0,textures:volume?1:0,renderTargets:volume?1:0,triangles:active*(volume?48:4),volumetric:!!volume,artistic:true};},
   dispose(){if(disposed)return;disposed=true;active=0;mesh.visible=false;scene.remove(mesh);geometry.dispose();material.dispose();mesh.dispose();}
  };

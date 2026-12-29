@@ -113,6 +113,7 @@ export function installPrecinctLeafLight({canopies=[],roofs=[],materials=[]}={},
   atlas.magFilter=THREE.LinearFilter;atlas.minFilter=THREE.LinearFilter;
   // Height and roof IDs must not bleed through downsampled mip levels.
   atlas.generateMipmaps=false;
+  let rain=0;
   const amount=uniform(0),sun=uniform(new THREE.Vector3());
   const plane=uniform(new THREE.Vector3());
   const extent=uniform(new THREE.Vector4()),height=uniform(new THREE.Vector2());
@@ -161,8 +162,11 @@ export function installPrecinctLeafLight({canopies=[],roofs=[],materials=[]}={},
       };
       patches.forEach(p=>raster(p,false));roofPatches.forEach(p=>raster(p,true));
     }else{bounds=null;extent.value.set(0,0,1,1);}
-    atlas.needsUpdate=true;amount.value=enabled&&mode!=='night'&&bounds?strength*(mode==='gold'?.8:1):0;
+    atlas.needsUpdate=true;syncStrength();
     rebuilds++;buildMs=performance.now()-start;
+  }
+  function syncStrength(){
+    amount.value=enabled&&mode!=='night'&&bounds?strength*(1-rain)*(mode==='gold'?.8:1):0;
   }
   const attenuation=Fn(()=>{
     const shade=float(0).toVar();
@@ -197,7 +201,8 @@ export function installPrecinctLeafLight({canopies=[],roofs=[],materials=[]}={},
       provenance:'Artistic leaf silhouettes restricted by rendered crown bounds; conservative projected roof boxes; not actual canopy shadows'};},
     update(){},
     setMode(next){if(disposed)return;if(!Object.hasOwn(SUN_DIRECTIONS,next))throw new RangeError('Unknown leaf light mode');if(mode===next)return;mode=next;rebuild();},
-    setEnabled(value){if(disposed)return;enabled=Boolean(value);amount.value=enabled&&mode!=='night'&&bounds?strength*(mode==='gold'?.8:1):0;},
+    setRain(value){if(disposed)return;rain=value;syncStrength();},
+    setEnabled(value){if(disposed)return;enabled=Boolean(value);syncStrength();},
     dispose(){if(disposed)return;disposed=true;for(const [material,{original,node}]of attached)if(material.colorNode===node){material.colorNode=original;material.needsUpdate=true;}attached.clear();atlas.dispose();}
   };
 }

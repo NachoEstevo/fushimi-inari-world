@@ -65,7 +65,7 @@ export function createYotsutsujiSunsetHalo({camera,sky,depth}){
     return radiance;
   })();
   function update(high){
-    const weight=high&&sky.naturalSunset?1-MathUtils.smoothstep(camera.position.distanceTo(lookout),20,48):0;
+    const weight=high&&sky.naturalSunset?(1-(sky.rain??0))*(1-MathUtils.smoothstep(camera.position.distanceTo(lookout),20,48)):0;
     sky.setSpriteHaloStrength(1-weight);
     gate.value.z=0;
     if(!weight)return;

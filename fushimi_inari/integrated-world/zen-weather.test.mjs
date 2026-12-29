@@ -8,6 +8,7 @@ import {buildOkushaMappedSheltersR102} from './okusha-mapped-shelters-r102.mjs';
 import {buildYotsutsujiContextR95} from './yotsutsuji-context-r95.mjs';
 import {createSuehiroyaSummit} from './suehiroya-summit.mjs';
 import {buildKeihanFrontages} from './keihan-frontages.mjs';
+import {buildKeihanUrasando} from './keihan-urasando.mjs';
 import {makePathSurfaces} from './path-surfaces.mjs';
 import {heightAt} from '../geography/geo-core.mjs';
 import {buildYotsutsuji} from './yotsutsuji.mjs';
@@ -62,6 +63,94 @@ test('paused weather discards elapsed time and disposal is idempotent',()=>{
  f.weather.update(1000,2000,{blocked:true});assert.equal(f.weather.stats.elapsed,.1);
  f.weather.update(NaN,NaN);assert.equal(f.weather.stats.elapsed,.1);
  f.weather.dispose();f.weather.dispose();assert.equal(f.scene.children.length,0);f.weather.update(.1,4);assert.equal(f.weather.stats.disposed,true);
+});
+
+test('a train or weather preview can animate muted rain without overriding reduced motion',t=>{
+ const previous=globalThis.AudioContext,gains=[];
+ const node=()=>({connect(){return this;},disconnect(){},start(){},stop(){}});
+ globalThis.AudioContext=class {
+  state='running';sampleRate=100;currentTime=0;
+  createBuffer(){return {getChannelData:()=>new Float32Array(400)};}
+  createBufferSource(){return node();}
+  createBiquadFilter(){return {...node(),frequency:{setTargetAtTime(){}},Q:{}};}
+  createGain(){const gain={setTargetAtTime(value){this.value=value;}};gains.push(gain);return {...node(),gain};}
+ };
+ t.after(()=>{if(previous)globalThis.AudioContext=previous;else delete globalThis.AudioContext;});
+ const {weather}=fixture(),preview={blocked:true,animateWeather:true};
+ t.after(()=>weather.dispose());
+ weather.setMode('drizzle');weather.setUmbrella(true);assert.equal(weather.setAudioEnabled(true),true);
+ weather.update(.1,1,preview);assert.equal(weather.stats.elapsed,.1);
+ assert.ok(gains.every(gain=>gain.value===0));
+ weather.update(.1,1.1,{blocked:true});assert.equal(weather.stats.elapsed,.1);
+ weather.setReducedMotion(true);weather.update(.1,1.2,preview);
+ assert.equal(weather.stats.elapsed,.1);assert.equal(weather.stats.draws,2);
+ weather.setReducedMotion(false);weather.update(.1,1.3,{animateWeather:false});
+ assert.equal(weather.stats.elapsed,.2);assert.ok(gains.every(gain=>gain.value>0));
+});
+
+test('the sky eases through a menu change and a reversal while motion is paused or reduced',()=>{
+ const {weather}=fixture(),rain=weather.group.getObjectByName('Quiet drizzle');
+ assert.equal(weather.intensity,0);
+ weather.setMode('drizzle');weather.update(.1,1,{blocked:true});
+ const first=weather.intensity;assert.ok(first>0&&first<.5);
+ weather.setMode('clear');weather.update(.1,1.1,{blocked:true});
+ assert.ok(weather.intensity>0&&weather.intensity<first);
+ weather.setMode('drizzle');weather.setReducedMotion(true);weather.setUmbrella(true);
+ for(let i=0;i<30;i++)weather.update(.1,1.2+i*.1,{blocked:i<10});
+ assert.equal(weather.intensity,1);assert.equal(weather.stats.elapsed,0);
+ assert.equal(rain.visible,false);assert.equal(weather.stats.draws,2,'the held canopy stays usable');
+ weather.setReducedMotion(false);weather.update(.1,5);
+ assert.equal(rain.visible,true);assert.equal(weather.stats.elapsed,.1);
+ weather.setMode('clear');
+ for(let i=0;i<30;i++)weather.update(.1,6+i*.1,{blocked:true});
+ assert.equal(weather.intensity,0);assert.equal(weather.stats.elapsed,.1);
+ assert.equal(weather.stats.draws,0);weather.dispose();
+});
+
+test('rain strokes have a shared world seed per pair and fade from a bright tip to a short trail',async()=>{
+ const {weather,scene,camera}=fixture(),rain=weather.group.getObjectByName('Quiet drizzle');
+ const {position:p,rainStroke:s}=rain.geometry.attributes;
+ const speeds=new Set();
+ for(let i=0;i<s.count;i+=2){
+  for(const field of ['getX','getY','getZ'])assert.equal(p[field](i),p[field](i+1));
+  assert.equal(s.getX(i),s.getX(i+1));assert.equal(s.getY(i),s.getY(i+1));
+  assert.equal(s.getZ(i),0);assert.ok(s.getZ(i+1)>0&&s.getZ(i+1)*s.getY(i)<.25);
+  assert.ok(s.getW(i)>s.getW(i+1));speeds.add(s.getY(i));
+ }
+ assert.ok(speeds.size>100);
+ // Exercise the actual TSL path without opening a GPU device.
+ const {WebGPURenderer}=await import('three/webgpu');
+ for(const forceWebGL of [false,true]){
+  const renderer=new WebGPURenderer({canvas:{width:1,height:1},forceWebGL});
+  renderer.hasFeature=()=>false;renderer.backend.renderer=renderer;
+  renderer._bindings={getSharedBindGroup:group=>group};
+  const builder=renderer.backend.createNodeBuilder(rain,renderer);
+  builder.scene=scene;builder.camera=camera;builder.build();
+  assert.match(builder.vertexShader,/fract\(/);assert.match(builder.vertexShader,/vRainOpacity/);
+  assert.doesNotMatch(builder.fragmentShader,/textureSample|textureLoad|texture\(|fract\(/);
+  assert.match(builder.fragmentShader,/v_positionWorld/);
+ }
+ weather.dispose();
+});
+
+test('umbrella cloth and its shaft meet above eye level without another draw',()=>{
+ const {weather,camera}=fixture();
+ weather.setMode('drizzle');weather.setUmbrella(true);weather.update(.1,1);
+ const umbrella=weather.group.getObjectByName('Held rain umbrella');umbrella.updateMatrixWorld(true);
+ assert.equal(umbrella.children.length,2);
+ const [cloth,shaft]=umbrella.children;
+ assert.equal(cloth.geometry.attributes.position.count,cloth.geometry.attributes.color.count);
+ assert.ok(cloth.geometry.attributes.position.count/3<=500);
+ for(const r of [.09,.39,.675]){
+  // Through the centre of a paper panel, clear of the strut below it.
+  const origin=camera.position.clone().add(new THREE.Vector3(.3+r*Math.sin(Math.PI/24),0,-.16-r*Math.cos(Math.PI/24)));
+  const ray=new THREE.Raycaster(origin,new THREE.Vector3(0,1,0));
+  const hit=ray.intersectObject(cloth)[0];
+  assert.ok(hit&&Math.abs(hit.distance-(.735-.23*r/.70))<.01);
+ }
+ shaft.geometry.computeBoundingBox();
+ assert.ok(shaft.position.y+shaft.geometry.boundingBox.max.y>=.735);
+ weather.dispose();
 });
 
 test('preparation compiles hidden weather once through the caller guard and restores visibility',async()=>{
@@ -121,6 +210,24 @@ test('street row shelter masks retain the actual gaps between the three emitted 
   }
   assert.equal(masks.filter(m=>m.id.startsWith('shop-awning-'+s.id+'-bay-')).length,3);
  }
+});
+
+test('the market stays dry under its actual eaves and tea room, with rain just outside',()=>{
+ const features=JSON.parse(readFileSync(new URL('../geography/features.json',import.meta.url))),terrain=JSON.parse(readFileSync(new URL('../geography/terrain.json',import.meta.url)));
+ const root=new THREE.Group(),surfaces=makePathSurfaces(features,(x,z)=>heightAt(terrain,x,z));
+ const lane=buildKeihanUrasando(root,features,surfaces);
+ const masks=zenShelters({keihanUrasando:lane});root.updateMatrixWorld(true);
+ assert.equal(masks.length,14);
+ for(const s of lane.frontages){
+  const point=v=>new THREE.Vector3(s.a[0]+s.t[0]*s.width*.42+s.n[0]*v,s.floor+1.7,s.a[2]+s.t[1]*s.width*.42+s.n[1]*v);
+  for(const v of s.kind==='sando-chaya'?[.53,-1.21]:[.53]){
+   const p=point(v),ray=new THREE.Raycaster(p,new THREE.Vector3(0,1,0),0,10);
+   assert.ok(ray.intersectObject(root,true).length>0,s.id+' needs a physical cover');
+   assert.equal(shelterAt(p,masks)?.id,'urasando-'+s.id);
+  }
+  assert.equal(shelterAt(point(.78),masks),null);
+ }
+ assert.deepEqual(zenShelters({keihanUrasando:{...lane,built:false}}),[]);
 });
 
 test('canonical Yotsutsuji public refuge has an actual overhead cover and current shelter metadata',()=>{

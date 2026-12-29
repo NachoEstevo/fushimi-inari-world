@@ -21,7 +21,7 @@ const legacy=()=>{
   return {torii:{fresh:mat(),weathered:mat()},materials:{vermilionMat:mat(),blackNemakiMat:mat(),lanternGlowMat:mat()}};
 };
 const light=()=>({paving:new THREE.Texture(),wood:new THREE.Texture(),timber:new THREE.Texture(TIMBER_ATLAS),
-  day:uniform(1),gold:uniform(0),lamps:uniform(0)});
+  day:uniform(1),gold:uniform(0),lamps:uniform(0),rain:uniform(0)});
 
 test('each metric strip shares its two long seams with its own aggregate after the drain',()=>{
   const fork=senbonFork(walk.segments),buckets={senbon:[],senbonGravel:[]};
@@ -117,6 +117,35 @@ test('sun, evening and lantern spill reuse materials and geometry including the 
     if(material!==mats.sleeve)assert.equal(material.map,field.wood);
   }
   assert.notEqual(source.materials.vermilionMat.map,field.wood);
+});
+
+test('clouds dim the same baked sun on wood and stone without changing the lantern circuit',()=>{
+  const field=light(),paths=new THREE.Group();
+  for(const kind of ['senbon','senbonGravel']){
+    const g=new THREE.PlaneGeometry();g.setAttribute('uv1',g.attributes.uv.clone());
+    const mat=new THREE.MeshStandardMaterial();mat.userData.senbonFloor=kind;
+    paths.add(new THREE.Mesh(g,mat));
+  }
+  // Timber is prepared before the paving by the real viewer.
+  const gates=toriiMaterials(legacy(),{smallGate:true,separateInk:true,light:field});
+  const system=illuminateSenbon(paths,field);
+  const materials=[gates.fresh,gates.weathered,gates.beam,...paths.children.map(m=>m.material)];
+  const uses=(node,uniform)=>{
+    let found=false;node.traverse(part=>{if(part===uniform)found=true;});return found;
+  };
+  for(const mat of materials){
+    assert.ok(uses(mat.emissiveNode,field.rain));
+    assert.ok(uses(mat.roughnessNode,field.rain));
+    assert.ok(uses(mat.emissiveNode,field.lamps));
+  }
+  const versions=materials.map(m=>m.version);
+  system.setRain(.67);system.setMode('gold');
+  assert.deepEqual([field.rain.value,field.gold.value,field.lamps.value],[.67,1,.36]);
+  system.setMode('night');system.setRain(1);
+  assert.deepEqual([field.rain.value,field.day.value,field.gold.value,field.lamps.value],[1,0,0,1]);
+  system.setRain(0);system.setMode('day');
+  assert.deepEqual([field.rain.value,field.day.value,field.lamps.value],[0,1,0]);
+  assert.deepEqual(materials.map(m=>m.version),versions);
 });
 
 /* SPDX-License-Identifier: CPAL-1.0

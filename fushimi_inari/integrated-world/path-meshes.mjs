@@ -320,6 +320,7 @@ function* pathMeshWork(network,legacy,sourceGround,streetFinish,deriveNormals=fa
     if(deriveNormals){material.flatShading=true;geo.deleteAttribute('normal');}
     if(key==='mountainTread')stainMountainSteps(geo);
     if(key==='street')finishRoadSurface(geo,material,streetFinish);
+    if(['street','omotesando','precinct','stone','mountainTread'].includes(key))material.userData.exposedPaving=true;
     if(fork&&(key==='senbon'||key==='senbonGravel')){
       const light=new Float32Array(uv.length);
       for(let i=0;i<uv.length;i+=2)light.set(senbonLightUV(uv[i],uv[i+1],key==='senbonGravel'),i);

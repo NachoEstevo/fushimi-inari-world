@@ -62,19 +62,19 @@ function timberField(light,lintel){
 
 function timberLight(mat,color,light,lintel=false){
   if(!light?.timber)return color;
-  const {day,gold,lamps}=light;
+  const {day,gold,lamps,rain=float(0)}=light;
   const field=timberField(light,lintel);
   const warm=field.a.mul(255/127).sub(128/127).max(0);
   const sky=field.r;
   const open=sky.mul(.97).add(lintel?.43:.35);
   const ambient=day.mul(.95).add(gold.mul(.62)).add(.29);
-  const rebound=vec3(1.07,.9,.84).mul(open).mul(ambient);
+  const rebound=vec3(1.07,.9,.84).mul(open).mul(ambient).mul(rain.mul(.12).oneMinus());
   // Keep the moving pool for visitors. A low indirect term continues
   // along the tunnel where the three dynamic lights have left the view.
   const sun=vec3(1.05,.935,.7).mul(field.g).mul(day)
     .add(vec3(.85,.49,.21).mul(field.b).mul(gold));
   const spill=vec3(.47,.23,.07).mul(warm).mul(lamps);
-  mat.emissiveNode=color.mul(sun.add(spill));
+  mat.emissiveNode=color.mul(sun.mul(rain.oneMinus()).add(spill));
   mat.aoNode=sky.mul(.54).add(.46);
   return color.mul(rebound.add(warm.mul(lamps).mul(.22)));
 }
@@ -196,6 +196,9 @@ export function toriiMaterials(legacy,{separateInk=false,smallGate=false,light=n
         material.colorNode=vec4(mountainPaint(pigmentColor,cedar.r),1);
         return;
       }
+      // Water beads more readily on intact lacquer. Reuse the cedar
+      // atlas so exposed fibres stay matte without a separate wet layer.
+      if(light.rain)material.roughnessNode=material.roughnessNode.sub(flake.oneMinus().mul(light.rain).mul(.17));
       const finish=tunnelPaint(pigmentColor,cedar.r,lintel,old);
       material.colorNode=vec4(timberLight(material,finish,light,lintel),1);
       return;

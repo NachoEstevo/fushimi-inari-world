@@ -51,6 +51,10 @@ test('horizon renders only its city root and restores renderer and ownership',{s
   const horizonNodes=[];blend.bNode.traverse(node=>horizonNodes.push(node));
   assert.ok(horizonNodes.some(node=>node.isSplitNode&&node.components==='xyz'&&node.node.value===pass.texture),'second operand uses the horizon RGB');
   assert.ok(horizonNodes.some(node=>node.isSplitNode&&node.components==='w'&&node.node===foreground),'second operand preserves foreground alpha');
+  const airlight=horizonNodes.find(node=>node.isUniformNode&&node.value?.isColor);
+  assert.equal(airlight.value.getHex(),0);
+  pass.setRain(1,'day');assert.ok(airlight.value.r>0&&airlight.value.b>airlight.value.r);
+  pass.setRain(0,'day');assert.equal(airlight.value.getHex(),0);
   root.visible=false;pass.render();assert.equal(renders,0);assert.equal(pass.stats.active,false);
   await pass.prepare(camera,{yieldWork:async()=>{},batchSize:1});
   root.visible=true;pass.render();assert.equal(renders,1);assert.equal(pass.stats.active,true);
