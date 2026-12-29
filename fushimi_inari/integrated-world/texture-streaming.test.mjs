@@ -9,6 +9,36 @@ const anyHigh={has:()=>true};
 const until=async predicate=>{const end=performance.now()+10000;while(!predicate()){assert.ok(performance.now()<end,'stream work timed out');await new Promise(resolve=>setTimeout(resolve,5));}};
 const settled=stream=>until(()=>stream.stats.pending===0);
 
+test('fast travel can stop waiting for textures and reuse pending transfers on retry',async()=>{
+ const controller=new AbortController(),scene=new THREE.Scene(),position=new THREE.Vector3();
+ let release,active=0,peak=0,requests=0;
+ const hold=new Promise(resolve=>release=resolve);
+ const stream=createTextureStreaming({loadImage:async()=>{
+  requests++;peak=Math.max(peak,++active);await hold;active--;return {width:64,height:64};
+ }});
+ const uploads=[];
+ stream.setFoliageUploader(()=>uploads.push(performance.now()));
+ for(let i=0;i<6;i++){
+  const map=stream.load('../assets/textures/nanobanana/foliage_trip_'+i+'.png');
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial({map})));
+ }
+ stream.index(scene);
+ const trip=stream.prepareAt(position,{signal:controller.signal});
+ try{
+  await until(()=>active===4);
+  controller.abort();
+  await assert.rejects(trip,error=>error===controller.signal.reason);
+  assert.equal(peak,4);
+  assert.equal(requests,4);
+  assert.deepEqual(uploads,[]);
+ }finally{release();}
+ const next=await stream.prepareAt(position,{signal:new AbortController().signal});
+ assert.deepEqual(next,{textures:6,failed:0});
+ assert.equal(requests,6);assert.equal(uploads.length,6);
+ for(let i=1;i<uploads.length;i++)assert.ok(uploads[i]-uploads[i-1]>=49);
+ assert.equal(stream.stats.pending,0);
+});
+
 test('destination preparation uses the existing index and finishes while unrelated downloads remain pending',async()=>{
  let finishFar;const requests=[],stream=createTextureStreaming({loadImage:url=>{requests.push(url);return url.includes('far')?new Promise(resolve=>finishFar=resolve):Promise.resolve({width:64,height:64});}}),scene=new THREE.Scene();
  const near=stream.load('../assets/textures/checkpoint-near.png'),far=stream.load('../assets/textures/checkpoint-far.png');

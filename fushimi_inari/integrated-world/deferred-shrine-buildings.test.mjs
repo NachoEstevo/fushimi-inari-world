@@ -13,6 +13,26 @@ test('station startup makes no GLB request; precinct proximity loads each origin
  assert.ok(Object.values(loader.stats().buildings).every(s=>s.status==='ready'));
 });
 
+test('a cancelled trip releases the player while shared shrine models finish once',async()=>{
+ const controller=new AbortController(),calls=[];
+ let resume,enter;
+ const began=new Promise(resolve=>enter=resolve);
+ const paused=new Promise(resolve=>resume=resolve);
+ const loader=createDeferredShrineBuildings({anchor:[0,0,0],load:async id=>{
+  calls.push(id);enter();await paused;return id;
+ }});
+ const trip=loader.ensureGrounds(controller.signal);
+ await began;
+ const walking=loader.ensure();
+ controller.abort();
+ await assert.rejects(trip,error=>error===controller.signal.reason);
+ assert.deepEqual(calls,['romon']);
+ resume();
+ assert.deepEqual(await walking,shrineBuildingIds);
+ assert.deepEqual(await loader.ensureGrounds(new AbortController().signal),shrineBuildingIds);
+ assert.deepEqual(calls,shrineBuildingIds);
+});
+
 test('failed downloads report failure and only explicit ensure retries',async()=>{
  let attempts=0;const loader=createDeferredShrineBuildings({anchor:[0,0,0],load:async()=>{if(++attempts===1)throw Error('offline');return 'scene';}});
  await assert.rejects(loader.ensure('romon'),/offline/);assert.equal(loader.stats().buildings.romon.status,'failed');

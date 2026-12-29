@@ -41,12 +41,12 @@ export function createTextureStreaming({loadImage=url=>new THREE.ImageLoader().l
   texture.clone=function(){return register(r,clone.call(this));};
   return texture;
  }
- function applyBatch(job){
-  const {r,image,url:loadedURL}=job;
+ function applyBatch(job,travel){
+  const {r,image}=job;
   let count=0;const started=performance.now();
   while(count<Math.max(1,maxSourceGroupsPerTick)&&performance.now()-started<2){
    const next=job.groups.next();
-   if(next.done){r.current=loadedURL;r.ready=false;r.appliedVersion++;revision++;return true;}
+   if(next.done)return true;
    const textures=next.value;count++;
    maxUploadGroupTextures=Math.max(maxUploadGroupTextures,textures.size);
    maxUploadGroupPixels=Math.max(maxUploadGroupPixels,(image.width??0)*(image.height??0));
@@ -62,23 +62,28 @@ export function createTextureStreaming({loadImage=url=>new THREE.ImageLoader().l
     try{uploadFoliage(textures.values().next().value);}
     catch(error){console.warn('Foliage upload deferred',error);}
    }
+   // During a trip a single-source map can finish on this tick. No need
+   // for an empty tick to exhaust the iterator. Uploads remain 50 ms apart.
+   if(travel&&r.groups.size===1)return true;
   }
   return false;
  }
  // Decoding can complete together; pace texture invalidation as well as network
  // refill so resuming after arrival never uploads an entire completed batch.
  function schedule(){if(timer===null&&(queue.length||ready.length))timer=setTimeout(()=>{timer=null;drain();},50);}
- function drain(){
+ function drain(travel=false){
   if(ready.length&&performance.now()-lastApply>=50){
    const job=ready[0],{r,url:loadedURL}=job;
    if(wanted(r)!==loadedURL){ready.shift();r.ready=false;request(r);}
    else {
     if(!job.groups){r.current=null;job.groups=r.groups.values();}
-    if(applyBatch(job))ready.shift();
+    if(applyBatch(job,travel)){
+     r.current=loadedURL;r.ready=false;r.appliedVersion++;revision++;ready.shift();
+    }
     lastApply=performance.now();
    }
   }
-  if(active<2&&queue.length){const r=queue.shift(),url=wanted(r);r.queued=false;
+  if(active<(travel?4:2)&&queue.length){const r=queue.shift(),url=wanted(r);r.queued=false;
    if(r.current!==url&&!r.pending){
     if(r.images.has(url)){r.ready=true;ready.push({r,image:r.images.get(url),url});}
     else {active++;r.pending=url;
@@ -141,13 +146,18 @@ export function createTextureStreaming({loadImage=url=>new THREE.ImageLoader().l
   const value=JSON.stringify(images);revisionCache={x,y,z,revision,indexGeneration,value};return value;
  }
  function prefetch(position){const nearby=nearbyRecords(position);for(const r of nearby)request(r);schedule();return nearby;}
- async function prepareAt(position,{timeoutMs=20000}={}){
+ async function prepareAt(position,{timeoutMs=20000,signal}={}){
+  signal?.throwIfAborted();
   const selected=prefetch(position),start=performance.now();
   while([...selected].some(r=>r.current!==wanted(r)&&!r.error)){
+   signal?.throwIfAborted();
    // A completed record may belong to the previous tier when quality changes
    // during preparation. It has no pending transfer to enqueue the new tier.
    // Re-request this destination only; never reindex or wait for global idle.
-   for(const r of selected)request(r);schedule();
+   for(const r of selected)request(r);
+   // Only the travel dialog supplies a signal. Let its paused scene
+   // overlap decoding with uploads. Walking retains its normal budget.
+   if(signal)drain(true);else schedule();
    if(performance.now()-start>timeoutMs)throw new Error('Destination textures are still preparing; retry the checkpoint.');
    await new Promise(resolve=>setTimeout(resolve,25));
   }

@@ -21,6 +21,23 @@ export const districts=[
 const labels=new Map(districts.flatMap(d=>d.stops));
 export const isTravelStop=id=>labels.has(id);
 
+const arrivalMessages={
+ 'Kyoto streets':'Loading streets…',
+ 'shrine buildings':'Preparing the shrine grounds…',
+ 'nearby textures':'Loading textures…',
+ 'nearby visual selection':'Setting up the view…',
+ 'nearby shaders':'Preparing the light and shadows…',
+ 'mapped city geometry':'Building the skyline…',
+ 'mapped city shaders':'Lighting the skyline…'
+};
+export function showTravelStage(stage){
+ const dialog=document.getElementById('travel-progress');
+ if(!dialog?.open)return false;
+ const message=arrivalMessages[stage],status=dialog.querySelector('p');
+ if(message&&!dialog.querySelector('button').disabled&&message!==status.textContent)status.textContent=message;
+ return true;
+}
+
 // A preview is free to move between stops. Jump only on a separate
 // button press, and only when the pin is exactly at a public stop.
 export function showRouteDestination(id){

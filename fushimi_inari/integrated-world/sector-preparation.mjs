@@ -23,7 +23,10 @@ export function createSectorPreparation({prepare,prepareSources,commit,run=actio
      if(!isCurrent()){record.status='superseded';return false;}
      const moved=await commit(destination);record.status=moved===false?'blocked':'ready';return moved!==false;
     });
-   }catch(error){record.status='failed';record.error=String(error);throw error;}
+   }catch(error){
+    if(destination.signal?.aborted&&error===destination.signal.reason){record.status='superseded';return false;}
+    record.status='failed';record.error=String(error);throw error;
+   }
    finally{record.ms=Math.round(now()-record.started);delete record.stage;if(token===generation){busy=false;onBusy(false);}emit();}
   });
   serial=work.catch(()=>{});return work;

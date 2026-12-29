@@ -10,6 +10,8 @@ In **Menu → Routes**, select **Keihan → Shichijō Station** to end on the ea
 
 **G**, the map's **Travel** button and **Menu → Travel** open the same 20 destinations. The distances use the horizontal distance to the arrival point. The walking planner measures the street route. The traveler stays at the original location until the destination is ready. Cancel with the button or **Esc**. On a network failure, open Travel again to retry. Public travel leaves the diagnostic camera list and automatic route controls disabled.
 
+The travel screen shows which part of the destination is loading. When visiting the shrine, the browser starts fetching nearby textures while it assembles the buildings. A paused trip can fetch up to four textures at once. Walking keeps the usual limit of two, and texture uploads remain at least 50 ms apart. Cancelling releases the traveler at the next safe point between batches. Shared downloads can finish and serve a later visit.
+
 ## What comes from the surveys
 
 - [Kyoto City, Project PLATEAU FY2025](https://www.geospatial.jp/ckan/dataset/plateau-26100-kyoto-shi-2025) provides building geometry. The importer converts EPSG:6697 coordinates into the viewer's local metre grid. It uses height above the model's ground surface where possible, otherwise the vertical extent of the LOD1 solid.

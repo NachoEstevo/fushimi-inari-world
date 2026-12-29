@@ -39,8 +39,22 @@ export function createDeferredShrineBuildings({anchor,load,prefetch,range=210,pr
   }).catch(error=>{state.status='failed';state.error=String(error);state.prefetchPromise=null;report(stats());throw error;});
   report(stats());return state.prefetchPromise;
  }
+ async function ensureGrounds(signal){
+  signal?.throwIfAborted();
+  const ready=Promise.all(shrineBuildingIds.map(id=>ensure(id)));
+  if(!signal)return ready;
+  // The same buildings may already be loading for a walk. Only release the
+  // traveler's wait. Keep the shared promises and their activation queue.
+  let cancel;
+  const stopped=new Promise((_,reject)=>{
+   cancel=()=>reject(signal.reason);
+   signal.addEventListener('abort',cancel,{once:true});
+  });
+  try{return await Promise.race([ready,stopped]);}
+  finally{signal.removeEventListener('abort',cancel);}
+ }
  function ensure(id){
-  if(id===undefined)return Promise.all(shrineBuildingIds.map(ensure));
+  if(id===undefined)return ensureGrounds();
   const state=states.get(id);if(!state)return Promise.reject(new Error(`Unknown shrine building: ${id}`));
   if(state.promise)return state.promise;
   state.error=null;
@@ -61,7 +75,7 @@ export function createDeferredShrineBuildings({anchor,load,prefetch,range=210,pr
   // A failed transfer waits for an explicit retry instead of retrying each frame.
   for(const [id,state]of states)if(state.status!=='failed'&&!state.promise)void ensure(id).catch(()=>{});
  }
- report(stats());return {ensure,update,stats,prefetch:(id)=>{
+ report(stats());return {ensure,ensureGrounds,update,stats,prefetch:(id)=>{
   if(!prefetch)return Promise.resolve();
   if(id===undefined)return Promise.all(shrineBuildingIds.map(stage));
   if(!states.has(id))return Promise.reject(new Error(`Unknown shrine building: ${id}`));

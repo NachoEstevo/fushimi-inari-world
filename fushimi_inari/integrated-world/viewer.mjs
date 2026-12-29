@@ -1,5 +1,5 @@
 import {itineraries} from './kyoto-central.mjs';
-import {isTravelStop,showRouteDestination} from './fast-travel.mjs';
+import {isTravelStop,showRouteDestination,showTravelStage} from './fast-travel.mjs';
 import {installKyotoExpansion,loadKyotoProfiles,northPlaces,kyotoHeight,bridgeWater} from './kyoto-expansion.mjs';
 import {installShinikeEcho} from './shinike-echo.mjs';
 import {createPondGlazingReflections} from './pond-glazing-reflections.mjs';
@@ -871,6 +871,7 @@ try {
       console.warn('Checkpoint preparation failed',error);return false;
     });
   }
+  const arrivalEye=([x,y,z])=>new THREE.Vector3(x,y+1.7,z);
   sectorPreparation=createSectorPreparation({
     run:renderPreparation.run,
     onBusy(value){
@@ -889,7 +890,7 @@ try {
     report(value){
       telemetry.report('checkpointPreparation',value);
       const latest=value.history.at(-1);
-      if(document.getElementById('travel-progress')?.open&&value.busy){checkpointStatus.hidden=true;return;}
+      if(value.busy&&showTravelStage(latest?.stage)){checkpointStatus.hidden=true;return;}
       if(value.busy&&latest?.stage){
         const label=latest.id==='route_start'?'route start':assembly.spatial.byId[latest.id]?.label??latest.id;
         const message=`Preparing ${label} · ${latest.stage}`;
@@ -904,24 +905,30 @@ try {
         if(!isCurrent())return;
       }
       const romon=assembly.spatial.byId.romon.target;
-      if(Math.hypot(destination.point[0]-romon[0],destination.point[2]-romon[2])<210)await stage('shrine buildings',()=>assembly.deferredBuildings.ensure());
+      if(Math.hypot(x-romon[0],z-romon[2])<210){
+        // Begin the indexed maps while the four shared shrine models load.
+        // prepareAt below also picks up any newly indexed materials.
+        if(destination.signal)textureStreaming.prefetch(arrivalEye(destination.point));
+        await stage('shrine buildings',()=>assembly.deferredBuildings.ensureGrounds(destination.signal));
+      }
     },
     async prepare(destination,stage,isCurrent){
       await walkingPrewarm?.awaitIdle();
-      const position=new THREE.Vector3(destination.point[0],destination.point[1]+1.7,destination.point[2]);
+      const position=arrivalEye(destination.point),{signal}=destination;
+      const yieldWork=signal?async()=>{await yieldPreparation();signal.throwIfAborted();}:yieldPreparation;
       const targetCamera=camera.clone();targetCamera.position.copy(position);targetCamera.lookAt(destination.target[0],destination.aimHeight?destination.target[1]:position.y,destination.target[2]);targetCamera.updateMatrixWorld(true);
       if(!isCurrent())return;
-      const textures=await stage('nearby textures',()=>textureStreaming.prepareAt(position));
+      const textures=await stage('nearby textures',()=>textureStreaming.prepareAt(position,{signal}));
       destination.textureFailures=textures.failed;telemetry.report('checkpointTextures',textures);
       if(!isCurrent())return;
       const visuals=await stage('nearby visual selection',async()=>{
-        const result=await collectCheckpointVisuals({scene,position,residencyRoots:preparationResidency,residencyBounds:preparationBounds,radius:Math.min(300,prewarmViewRadius(targetCamera)+24),yieldWork:yieldPreparation});
+        const result=await collectCheckpointVisuals({scene,position,residencyRoots:preparationResidency,residencyBounds:preparationBounds,radius:Math.min(300,prewarmViewRadius(targetCamera)+24),yieldWork});
         const {objects,...stats}=result;telemetry.report('checkpointVisuals',{objects:objects.length,...stats});return objects;
       });
       if(!isCurrent())return;
       await stage('nearby shaders',async()=>{
         const report=telemetry.enabled?value=>{telemetry.report('checkpointCompilation',value);}:undefined;
-        await compileSelectedVisuals(quality,scene,visuals,camera,{batchSize:4,yieldWork:yieldPreparation,report,reuseRenderScene:true,getLights:compilationLights.getLights,onCompiled:objects=>{renderBuildAudit?.noteCompiled(objects);if(query.get('pipelineAudit')!=='1'||query.get('prewarmPrepared')!=='0')for(const object of objects)walkingPrewarm?.markPrepared(object);}});
+        await compileSelectedVisuals(quality,scene,visuals,camera,{batchSize:4,yieldWork,report,reuseRenderScene:true,getLights:compilationLights.getLights,onCompiled:objects=>{renderBuildAudit?.noteCompiled(objects);if(query.get('pipelineAudit')!=='1'||query.get('prewarmPrepared')!=='0')for(const object of objects)walkingPrewarm?.markPrepared(object);}});
       });
       if(!isCurrent())return;
       const needsCity=$('buildings').checked&&(panoramaVisible(position,false)||destination.guidedRoute?.some(([x,y,z])=>panoramaVisible({x,y:y+1.7,z},false)));

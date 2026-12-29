@@ -29,6 +29,18 @@ test('distance and place label use the arrival pavement, including the view of t
  assert.equal(travelDistance({x:-24,z:2.69},{id:'romon',target:[2,45,0]}),'Here');
 });
 
+test('an abort between shader batches releases preparation without flagging a failed trip',async()=>{
+ const controller=new AbortController(),history=[];
+ const service=createSectorPreparation({
+  prepare:async({signal})=>{controller.abort();signal.throwIfAborted();},
+  commit:()=>assert.fail('cancelled'),report:state=>history.push(state.history.at(-1))
+ });
+ assert.equal(await service.request({id:'romon',signal:controller.signal}),false);
+ assert.equal(service.busy,false);
+ assert.equal(history.at(-1).status,'superseded');
+ assert.equal(history.at(-1).error,undefined);
+});
+
 for(const phase of ['source','upload'])test('cancelling during '+phase+' never commits a stale destination',async()=>{
  const controller=new AbortController(),commits=[],paused=[];
  let report;
