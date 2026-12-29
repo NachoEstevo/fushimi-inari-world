@@ -20,7 +20,8 @@ export function routeLandmarks(points,stations,anchors){
  const length=stations.at(-1),last=Math.max(1,Math.round(length));
  const stops=[{value:0,label:'Start'},{value:last,label:'Finish'}];
  if(!(length>0))return stops;
- for(const {id,label,target}of anchors){
+ for(const anchor of anchors){
+  const {id,label}=anchor,target=anchor.routePoint??anchor.target;
   if(!target||!label||id.startsWith('audit_'))continue;
   const {distance,error}=nearestRoutePoint(points,stations,target[0],target[2],target[1]);
   if(error>81)continue;

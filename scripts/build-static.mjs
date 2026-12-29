@@ -55,6 +55,7 @@ await copy('integrated-world',p=>topLevel(p)&&/\.(css|json|gz|svg)$/.test(p));
 // geography viewer (geography/index.html, viewer.mjs) are not part of the walk.
 for(const rel of ['geography/terrain.json','geography/features.json','geography/manifest.json','geography/style.css',
   'geography/sources/entrance-barriers.json','geography/sources/entrance-surfaces-r54.json','geography/sources/entrance-context-r55.json'])await copyOne(rel);
+await copy('geography/kyoto',p=>p.endsWith('.json'));
 // Streamed textures ship as their generated balanced/ and high/ WebP tiers only;
 // texture-streaming.mjs never requests an original PNG. The content-addressed
 // precinct-shared PNGs are image URIs inside the shrine GLBs, so they still ship.

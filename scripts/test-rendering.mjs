@@ -9,7 +9,7 @@ const files=['fushimi_inari/integrated-world','fushimi_inari/geography'].flatMap
 const runs=[
  ['WebGPU viewer · three@0.187.0',['--loader','./scripts/webgpu-test-loader.mjs','--test',...files.filter(file=>!legacyOnly.has(file.split('/').at(-1)))]],
  ['Historical WebGL compatibility',['--test',...files.filter(file=>legacyOnly.has(file.split('/').at(-1)))]],
- ['Static release packaging',['--test','scripts/build-static.test.mjs']]
+ ['Geographic data and static release packaging',['--test','scripts/kyoto-plateau.test.mjs','scripts/build-static.test.mjs']]
 ];
 for(const [label,args]of runs){
  console.log(label);

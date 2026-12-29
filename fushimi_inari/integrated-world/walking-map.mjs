@@ -2,6 +2,7 @@ import {createMapSurvey} from './map-survey.mjs';
 export {mapBounds} from './map-survey.mjs';
 
 const titles={
+  tofukuji:'Tōfukuji Sta.',hommachi_north:'Hommachi North',
   keihan_platform:'Keihan',keihan_gate:'East exit',keihan_food:'Stalls',inari_bridge:'Inari Bridge',
   jr_crossing:'Crossing',hommachi_turn:'Hommachi',futaba:'Futaba',otani:'Tea shop',haneikai:'Market end',tanka:'Tanka',inari_platform:'JR Inari',urasando:'Urasandō',
   omotesando_entry:'First torii',romon:'Rōmon',senbon:'Senbon Torii',yotsu:'Yotsutsuji',
@@ -93,9 +94,9 @@ export function createWalkingMap({canvas,features,terrain,assembly,theme='paper'
     const {x,z}=plan??camera.position,all=!plan&&range>2000;
     const heading=plan?0:mapHeading(camera.quaternion);
     const scale=plan?.scale??w/range;
-    if(previous&&range===previous.range&&previous.route===route&&previous.width===canvas.width&&Math.abs(heading-previous.heading)<.014
+    if(previous&&previous.survey===assembly.kyotoSurvey&&range===previous.range&&previous.route===route&&previous.width===canvas.width&&Math.abs(heading-previous.heading)<.014
        &&Math.abs(x-previous.x)*scale<.25&&Math.abs(z-previous.z)*scale<.25)return;
-    previous={x,z,heading,range,route,width:canvas.width};
+    previous={x,z,heading,range,route,width:canvas.width,survey:assembly.kyotoSurvey};
     // The whole-area view is centred on the survey. Keep the arrow in
     // frame if the walker strays to an outer edge of the survey.
     const cx=all?Math.max(x-1160,Math.min(580,x+1160)):x;
@@ -128,9 +129,10 @@ export function createWalkingMap({canvas,features,terrain,assembly,theme='paper'
     }
     for(const a of anchors){
       if(plan?.stopIds&&!plan.stopIds.has(a.id))continue;
-      if(scale<.3&&rank(a.id)>7||scale<.7&&rank(a.id)>20)continue;
+      if(!(plan&&a.routePoint)&&(scale<.3&&rank(a.id)>7||scale<.7&&rank(a.id)>20))continue;
       if(plan&&(a.id===plan.startId||a.id===plan.endId))continue;
-      add(px(a.target[0]),pz(a.target[2]),titles[a.id]??a.label,true);
+      const target=plan&&a.routePoint||a.target;
+      add(px(target[0]),pz(target[2]),titles[a.id]??a.label,true);
     }
     if(scale>.7)for(const p of secondary)add(px(p.point[0]),pz(p.point[2]),p.tags['name:en']??p.tags.name,false);
     const canPlace=(x,y,width,height)=>!occupied.some(r=>r[0]<x+width&&r[2]>x&&r[1]<y+height&&r[3]>y);

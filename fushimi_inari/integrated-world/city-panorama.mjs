@@ -1,3 +1,4 @@
+import {kyotoHeight} from './kyoto-expansion.mjs';
 import * as THREE from 'three';
 import {loadKyotoBasin} from './kyoto-basin.mjs';
 import {panoramaVisible,panoramaBuildingCandidates,outlooks} from './panorama-policy.mjs';
@@ -22,7 +23,7 @@ export function createPanoramaYield({now=()=>performance.now(),requestFrame=glob
 // OSM outlines stay authoritative. Window rhythm and facade colour are inferred.
 // Build once on first arrival; retain GPU buffers, but submit no draws outside
 // the outlook zones. One texture/material and spatial chunks, no extra shadows.
-export function installCityPanorama(scene,features,ground,excludes,{yieldWork,now=()=>performance.now()}={}){
+export function installCityPanorama(scene,features,ground,excludes,{profiles,yieldWork,now=()=>performance.now()}={}){
   yieldWork??=createPanoramaYield({now});
   const root=new THREE.Group();root.name='Lookout city facades';root.visible=false;scene.add(root);
   // Walking admission is spatially indexed by the three places from which this
@@ -86,7 +87,7 @@ export function installCityPanorama(scene,features,ground,excludes,{yieldWork,no
       const heights=ring.map(p=>ground(p[0],p[2])),base=Math.min(...heights);
       if(!heights.every(Number.isFinite)||base>100)continue;
       const h=parseFloat(tags.height),levels=parseFloat(tags['building:levels']);
-      const roof=Math.max(...heights)+(Number.isFinite(h)&&h>0?h:Number.isFinite(levels)&&levels>0?levels*3:6);
+      const roof=Math.max(...heights)+kyotoHeight(h,levels,profiles?.[b.id]);
       const roofFaces=THREE.ShapeUtils.triangulateShape(ring.map(p=>new THREE.Vector2(p[0],p[2])),[]);
       const wallEdges=ring.filter((a,i)=>{const c=ring[(i+1)%ring.length];return Math.hypot(c[0]-a[0],c[2]-a[2])>=.5;}).length;
       const buildingTriangles=wallEdges*2+roofFaces.length;

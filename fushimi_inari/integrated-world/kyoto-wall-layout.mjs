@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-// Inferred finishes for the remaining map extrusions only. One material,
-// one tile per face, original footprints and triangles. The verified shops,
+// Inferred finishes for the remaining map extrusions. One material,
+// one tile per face, original footprints. The verified shops,
 // shrines and other detailed owners are filtered out by the caller.
 const paint=[
  [255,246,227],[223,207,185],[248,249,244],[197,190,179],
@@ -62,25 +62,67 @@ const lightRoof=[238,232,221],blueRoof=[176,190,221];
 const order=[0,1,2,0,2,3];
 const plainWall=[178,157,133];
 
-export function kyotoWalls(paths){
+// In the existing map we know the roof rise but keep the authored footprint.
+// Only fit a ridge to a near-rectangular plan. The long edges are the eaves.
+function gableStart(ring,rise,h){
+ if(ring.length!==4||!Number.isFinite(rise)||rise<.16||h-rise<2.1)return -1;
+ const length=[];
+ for(let i=0;i<4;i++){
+  const a=ring[i],b=ring[(i+1)%4],c=ring[(i+2)%4];
+  const x=b[0]-a[0],z=b[2]-a[2],u=c[0]-b[0],v=c[2]-b[2];
+  const w=Math.hypot(x,z);
+  if(w<2||Math.abs(x*u+z*v)>.15*w*Math.hypot(u,v))return -1;
+  length.push(w);
+ }
+ if(rise>Math.min(...length)*.65)return -1;
+ return length[0]+length[2]>=length[1]+length[3]?0:1;
+}
+
+function gable(vertex,ring,start,eave,peak,tint,color,key,area){
+ const middle=(a,b)=>[(a[0]+b[0])*.5,0,(a[2]+b[2])*.5];
+ const span=(a,b)=>Math.hypot(b[0]-a[0],b[2]-a[2]);
+ for(let i=start;i<start+4;i+=2){
+  const a=ring[i],b=ring[(i+1)%4],c=ring[(i+2)%4],d=ring[(i+3)%4];
+  const l=middle(a,d),r=middle(b,c);
+  const u=Math.min(31,span(a,b)/6.4),v=Math.min(31,Math.hypot(span(b,r),peak-eave)/6.4);
+  const slope=[a,b,r,l];
+  for(const k of order){
+   const j=area>0?3-k:k;
+   vertex(slope[j],j<2?eave:peak,j===1||j===2?u:0,j<2?v:0,color,key);
+  }
+  vertex(b,eave,.04,.68,tint,11);
+  vertex(c,eave,.29,.68,tint,11);
+  vertex(r,peak,.16,.28,tint,11);
+ }
+}
+
+export function kyotoWalls(paths,{frontage,roofMesh,buffers}={}){
  const grid=streets(paths),positions=[],uv=[],finish=[];
  const stats={buildings:0,fronts:0,bare:0};
- function vertex(p,y,u,v,c,key){
+ const vertex=buffers?.vertex??function(p,y,u,v,c,key){
   positions.push(p[0],y,p[2]);uv.push(u/32,v/32);
   finish.push(c[0],c[1],c[2],key);
- }
- function append(id,ring,tags,heights,h,sacred){
+ };
+ function append(id,ring,tags,heights,h,sacred,profile){
   if(ring.length<3)return;
-  const base=Math.min(...heights),roof=Math.max(...heights)+h;
+  const base=Math.min(...heights)-(profile?.foundation??0),datum=Math.max(...heights);
   const contour=ring.map(([x,,z])=>new THREE.Vector2(x,z));
   const area=THREE.ShapeUtils.area(contour),seed=seedOf(id);
   const blank=sacred||tags.religion||tags.amenity==='place_of_worship'||
    exempt.has(tags.building)||Math.abs(area)<11||h<2.25;
+  const start=blank||!profile?.roofRise?-1:gableStart(ring,profile.roofRise,h);
+  const wallHeight=start>=0?h-profile.roofRise:h,roof=datum+wallHeight;
   const edge=blank?-1:streetEdge(ring,area,grid);
-  const storeys=Math.max(1,Math.min(48,Math.round(h/3)));
+  // A stepped building's lowest terrace can have fewer floors than its tower.
+  const n=profile?.levels,levelHeight=wallHeight/n;
+  const floors=Number.isInteger(n)&&levelHeight>=2.08&&levelHeight<=4.65?n:Math.round(wallHeight/3);
+  const storeys=Math.max(1,Math.min(48,floors));
   const rows=storeys>2?storeys/2:1;
-  const timber=seed%6===0||tags['building:material']==='wood';
+  const timber=tags['building:material']==='wood'||(!profile?.modern&&seed%6===0);
   const tint=blank?plainWall:paint[(seed>>>4)%paint.length];
+  // Darken the bottom of a street wall in vertex colour. Taller neighbours
+  // leave less sky at pavement level. No extra texture or transparent decal.
+  const contact=frontage?tint.map(c=>Math.round(c*(.68-Math.min(wallHeight,14)*.012))):tint;
   stats.buildings++;if(edge>=0)stats.fronts++;if(blank)stats.bare++;
   for(let i=0;i<ring.length;i++){
    const j=(i+1)%ring.length,a=ring[i],b=ring[j],width=Math.hypot(b[0]-a[0],b[2]-a[2]);
@@ -88,26 +130,45 @@ export function kyotoWalls(paths){
    const plain=blank||width<2.83;
    const tall=storeys>2;
    const panel=plain?11:tall?front?12:13:
-    front?timber?side%2*2+1:width<8?side%2*2:4+side%2:
+    front?timber?side%2*2+1:width<8||profile?.shop?side%2*2:4+side%2:
     timber?9:6+[0,1,2,4,5][side%5];
    const repeat=Math.min(31,Math.max(1,Math.round(width/(front?6.36:6.92))));
-   const key=panel+(!plain&&(seed>>>8)%5<2?16:0);
+   const lamps=!plain&&(seed>>>8)%5<2?16:0;
    // Read the lower half of a pair of floors on single-storey sheds.
    const top=storeys===1?.5:0;
    const rise=roof-Math.min(roof-1,(heights[i]+heights[j])*.5);
-   const bottom=Math.min(31,top+(rows-top)*(roof-base)/rise);
+   // Apartments use repeating balcony tiles upstairs only. At street level
+   // fit a separate doorway or timber storefront under the first lintel.
+   const split=frontage&&!plain&&storeys>1&&(tall||front&&(panel>=4||profile?.shop));
+   const entry=!split?panel:!front?[6,7,8,10][side%4]:
+    profile.shop||timber?1:[0,2,2,1,2][side%5];
+   const seam=split?roof-rise+rise/storeys:base;
+   const bottom=Math.min(31,top+(rows-top)*(roof-seam)/rise);
    for(const k of order){
     const end=k===1||k===2;
     const u=plain?(end?.297:.04):end?repeat:0;
-    vertex(end?b:a,k>=2?roof:base,u,k>=2?top:bottom,tint,key);
+    vertex(end?b:a,k>=2?roof:seam,u,k>=2?top:bottom,k>=2||split?tint:contact,panel+lamps);
    }
+   if(split){
+    const v=Math.min(31,.5+.5*(seam-base)*storeys/rise);
+    for(const k of order){
+     const end=k===1||k===2;
+     vertex(end?b:a,k>=2?seam:base,end?repeat:0,k>=2?.5:v,k>=2?tint:contact,entry+lamps);
+    }
+   }
+   if(front&&frontage)frontage({vertex,a,b,width,area,base,roof,rise,storeys,repeat,panel:entry,seed,shop:profile?.shop});
+  }
+  const tile=timber||sacred||(!profile?.modern&&seed%4===0);
+  const color=seed%3?lightRoof:blueRoof,key=tile?14:15;
+  if(start>=0)return gable(vertex,ring,start,roof,datum+h,tint,color,key,area);
+  if(profile?.roof&&roofMesh){
+   if(roofMesh({vertex,ring,area,datum,roof,tint,seed,key,profile}))return;
   }
   const faces=THREE.ShapeUtils.triangulateShape(contour,[]);
-  const tile=timber||sacred||seed%4===0;
   const x0=Math.min(...ring.map(p=>p[0])),z0=Math.min(...ring.map(p=>p[2]));
   for(const face of faces)for(const k of face){
    const p=ring[k],u=Math.min(31,(p[0]-x0)/6.4),v=Math.min(31,(p[2]-z0)/6.4);
-   vertex(p,roof,u,v,seed%3?lightRoof:blueRoof,tile?14:15);
+   vertex(p,roof,u,v,color,key);
   }
  }
  function geometry(){
@@ -118,7 +179,7 @@ export function kyotoWalls(paths){
   positions.length=uv.length=finish.length=0;
   return g;
  }
- return {append,geometry,stats};
+ return {append,geometry:buffers?.geometry??geometry,stats};
 }
 
 /* SPDX-License-Identifier: CPAL-1.0

@@ -15,7 +15,8 @@ export function mapBounds({points,tags}){
 
 function layers(features){
   if(plans.has(features))return plans.get(features);
-  const list={water:[],streams:[],building:[],shrine:[],road:[],path:[],steps:[],restricted:[],bridge:[]};
+  const list={rail:[],water:[],streams:[],building:[],shrine:[],road:[],path:[],steps:[],restricted:[],bridge:[]};
+  for(const item of features.rail??[])if(item.tags.railway==='rail')list.rail.push(mapBounds(item));
   for(const item of features.water)list[item.tags.natural==='water'?'water':'streams'].push(mapBounds(item));
   for(const item of features.buildings){
     const t=item.tags;
@@ -86,13 +87,14 @@ function contours(ctx,{xmin,zmin,cols,rows,step,heights:H},px,pz,scale,ink,width
   ctx.strokeStyle=ink?'#97c5943b':'#50785744';ctx.lineWidth=.9;ctx.stroke();
 }
 
-function drawSurvey(ctx,{features,terrain,canal,stations,px,pz,scale,tone,ink},width,height){
-  const layersByKind=layers(features);
+function drawSurvey(ctx,{features,north,terrain,canal,stations,px,pz,scale,tone,ink},width,height){
+  const layersByKind=layers(features),extension=north?layers(north):null;
   ctx.fillStyle=tone.ground;ctx.fillRect(0,0,width,height);
-  if(terrain){
-    const {xmin,zmin,cols,rows,step}=terrain;
-    ctx.drawImage(relief(terrain,ink),px(xmin-step/2),pz(zmin-step/2),cols*scale*step,rows*scale*step);
-    contours(ctx,terrain,px,pz,scale,ink,width,height);
+  for(const grid of [terrain,north?.terrain]){
+    if(!grid)continue;
+    const {xmin,zmin,cols,rows,step}=grid;
+    ctx.drawImage(relief(grid,ink),px(xmin-step/2),pz(zmin-step/2),cols*scale*step,rows*scale*step);
+    contours(ctx,grid,px,pz,scale,ink,width,height);
   }
   const near=scale>.7,wide=scale<.28;
   function path(points,k=2){
@@ -101,8 +103,12 @@ function drawSurvey(ctx,{features,terrain,canal,stations,px,pz,scale,tone,ink},w
     for(let i=1;i<points.length;i++)ctx.lineTo(px(points[i][0]),pz(points[i][k]));
   }
   // One stroke or fill per layer, including on the whole-mountain map.
-  function begin(layer){
+  function begin(kind){
     ctx.beginPath();
+    append(layersByKind[kind]);
+    if(extension)append(extension[kind]);
+  }
+  function append(layer){
     for(const b of layer){
       if(px(b.left)>width+3||px(b.right)<-3||pz(b.top)>height+3||pz(b.bottom)<-3)continue;
       path(b.points);
@@ -111,16 +117,19 @@ function drawSurvey(ctx,{features,terrain,canal,stations,px,pz,scale,tone,ink},w
   function line(color,width,dash=[]){
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();
   }
-  begin(layersByKind.water);
+  begin('water');
   if(canal)path(canal.ring,1);
   ctx.fillStyle=tone.water;ctx.fill();
-  begin(layersByKind.streams);line(tone.water,near?3.6:1.8);
+  begin('streams');line(tone.water,near?3.6:1.8);
   if(!wide){
-    begin(layersByKind.building);ctx.fillStyle=tone.building;ctx.fill();
+    begin('building');ctx.fillStyle=tone.building;ctx.fill();
   }
-  begin(layersByKind.shrine);ctx.fillStyle=tone.shrine;ctx.fill();
-  begin(layersByKind.road);line(tone.road,near?3.8:wide?.8:1.8);
+  begin('shrine');ctx.fillStyle=tone.shrine;ctx.fill();
+  begin('road');line(tone.road,near?3.8:wide?.8:1.8);
   if(!wide)line(tone.street,near?2.4:.8);
+  if(extension){
+    begin('rail');line(tone.path,near?2:1.3);line(tone.halo,near?1.2:.7,[5,4]);
+  }
   // Use the same platform outlines and rail axes as the arrival meshes.
   // Centre a single railway symbol between the two tracks at street scale.
   if(!wide)for(const {platform1,platform2,track} of stations){
@@ -141,12 +150,12 @@ function drawSurvey(ctx,{features,terrain,canal,stations,px,pz,scale,tone,ink},w
     line(tone.halo,near?2.2:1.4,[6,5]);
     ctx.lineCap='round';
   }
-  begin(layersByKind.path);line(tone.path,near?2.3:1.35);
-  begin(layersByKind.steps);line(tone.steps,near?3.2:1.7,near?[1,3]:[]);
+  begin('path');line(tone.path,near?2.3:1.35);
+  begin('steps');line(tone.steps,near?3.2:1.7,near?[1,3]:[]);
   if(!wide){
-    begin(layersByKind.restricted);line(tone.restricted,1.05,[2,3]);
+    begin('restricted');line(tone.restricted,1.05,[2,3]);
   }
-  begin(layersByKind.bridge);line(tone.street,near?4.4:2.5);line(tone.path,near?2.1:1.1);
+  begin('bridge');line(tone.street,near?4.4:2.5);line(tone.path,near?2.1:1.1);
 }
 
 // A 40 px bleed gives the walker 32 m of travel on the closest scale
@@ -157,6 +166,8 @@ export function createMapSurvey({features,terrain,assembly,tone,ink}){
   const source={features,terrain,stations,canal:assembly.keihanApproach?.canal,tone,ink};
   let sheet,lastScale,startX,startY;
   return (ctx,px,pz,scale,ratio,moving)=>{
+    const north=pz(-1030)>-44?assembly.kyotoSurvey:undefined;
+    if(source.north!==north){source.north=north;lastScale=null;}
     if(!moving||!terrain){
       drawSurvey(ctx,{...source,px,pz,scale},400,240);
       return;

@@ -25,6 +25,26 @@ to these materials. See the map and credits section of the README and the
 credit files and manifests in fushimi_inari/assets. The web build includes
 the Three.js MIT license as THREE-LICENSE.txt.
 
+Kyoto geographic data
+----------------------
+
+3D buildings adapted from © Kyoto City, MLIT Project PLATEAU FY2025,
+https://www.geospatial.jp/ckan/dataset/plateau-26100-kyoto-shi-2025
+https://creativecommons.org/licenses/by/4.0/
+We reprojected the CityGML polygons, extracted elevations, triangulated
+and simplified roofs, and matched building outlines to OpenStreetMap.
+
+Map data © OpenStreetMap contributors under the Open Database License
+https://www.openstreetmap.org/copyright
+The OSM-derived street network, matched profiles and planting database
+are provided under https://opendatacommons.org/licenses/odbl/1-0/.
+Elevation grid resampled from GSI Japan elevation tiles
+https://maps.gsi.go.jp/development/demtile.html
+国土地理院 標高タイルを加工して作成
+
+The web build contains the processed data and source manifests in
+geography/kyoto. The import scripts are distributed with the source.
+
 Exhibit A notice for the original software
 -----------------------------------------
 

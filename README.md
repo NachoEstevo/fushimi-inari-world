@@ -64,6 +64,10 @@ Select **Enter** to start the arrival with sound. Open **Routes** to choose a wa
 
 On a touch screen, drag the left circle to walk and swipe the view to look around.
 
+### Walk north to Tōfukuji
+
+Open **Menu → Routes** and choose **Keihan → Tōfukuji · North Kyoto**. Turn left at the bank on Hommachi, pass the shops and cross the third bridge. At the pedestrian crossing, turn left to see the station entrance or keep going to Hommachi North. The full route from the platform is about 2.06 km.
+
 ## Run locally
 
 Use Node.js, npm, Python 3 and a browser with WebGPU or WebGL 2. From the repository root, run
@@ -80,9 +84,10 @@ Run `npm test` for the viewer and packaging tests. Check visual changes in a bro
 
 ## Map and credits
 
-The [geographic study area](fushimi_inari/geography/manifest.json) spans about **2.55 × 2.45 km** around the shrine. Mapped trails and elevation data anchor the walk. Building details, shop displays, inscriptions, lighting and the distant skyline include artistic estimates.
+The [geographic study area](fushimi_inari/geography/manifest.json) spans about **2.55 × 2.45 km** around the shrine. A [northern extension](docs/kyoto-expansion.md) adds 1,024 × 512 m around Tōfukuji Station. Mapped trails and elevation data anchor the walk. Building details, shop displays, inscriptions, lighting and the distant skyline include artistic estimates.
 
 - **Map** · © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), [GSI elevation tiles](https://maps.gsi.go.jp/development/demtile.html) and the [official shrine map](https://inari.jp/trip/map01/).
+- **3D buildings** · © Kyoto City, [MLIT Project PLATEAU FY2025](https://www.geospatial.jp/ckan/dataset/plateau-26100-kyoto-shi-2025), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We reprojected and simplified the CityGML geometry, matched buildings to OpenStreetMap and generated street-facing details. See the [data sources and modifications](fushimi_inari/geography/kyoto/source.json).
 - **Voices and sound** · [Conversations and effects](fushimi_inari/assets/audio/encounters/CREDITS.md), [station](fushimi_inari/assets/audio/recorded-station/CREDITS.md), [rail](fushimi_inari/assets/audio/recorded-rail/manifest.json), [footsteps](fushimi_inari/assets/audio/footsteps/CREDITS.md), [birds](fushimi_inari/assets/audio/CREDITS.md), [music and pond recordings](fushimi_inari/assets/audio/walking-score/CREDITS.md).
 - **Models and materials** · [Visitors](fushimi_inari/assets/models/visitors/CREDITS.md), [station cat](fushimi_inari/assets/models/cat/CREDITS.md) and [street textures](fushimi_inari/assets/textures/streets/CREDITS.md).
 

@@ -25,7 +25,13 @@ test('debug route replan preserves orbit ownership',()=>{
   const {context,starts}=resetRoute({guided:true,debug:true});assert.equal(starts,0);assert.equal(context.controls.enabled,true);
 });
 
-const showRoute=source.slice(source.indexOf('  async function showRoute(){'),source.indexOf("  $('route').onclick=trace;"));
+const showRoute=source.slice(source.indexOf('  async function showRoute('),source.indexOf("  $('route').onclick=trace;"));
+test('the guide uses the northern survey height before the sector meshes are resident',async()=>{
+ const context={routeRequest:0,activeRoute:[],survey:()=>35,assembly:{walkHeight:()=>10},yieldStartupTask(){},
+  async createTrailGuide({walkHeight}){assert.equal(walkHeight,context.survey);context.routeRequest++;return null;}};
+ await vm.runInNewContext(`${showRoute}\nshowRoute(survey);`,context);
+ assert.equal(context.routeRequest,1);
+});
 test('a stale prepared guide releases resources without replacing the current route',async()=>{
  let resolve,disposed=0,added=0;const pending=new Promise(r=>resolve=r);
  const context={routeRequest:0,activeRoute:[[0,0,0],[1,0,0]],routeLine:null,assembly:{walkHeight(){}},yieldStartupTask(){},createTrailGuide:()=>pending,scene:{add(){added++;}}};

@@ -1,3 +1,4 @@
+import {installKyotoExpansion,loadKyotoProfiles,northPlaces,kyotoHeight,bridgeWater} from './kyoto-expansion.mjs';
 import {installShinikeEcho} from './shinike-echo.mjs';
 import {createPondGlazingReflections} from './pond-glazing-reflections.mjs';
 import {createTrailGuide} from './trail-guide.mjs';
@@ -118,6 +119,7 @@ function loadingStage(message,phase){
 }
 try {
   document.body.dataset.bootPhase='geography';
+  const profilesReady=loadKyotoProfiles();
   const [terrain,features,manifest]=await Promise.all(['terrain','features','manifest'].map(async name=>{
     const response=await fetch(`../geography/${name}.json`);if(!response.ok)throw new Error(`${name}: HTTP ${response.status}`);return response.json();
   }));
@@ -331,6 +333,8 @@ try {
   telemetry.report('mappedBuildingFinishes',contextFinishes.stats);
   addEventListener('pagehide',event=>{if(!event.persisted)contextFinishes.dispose();});
 
+  const profiles=await profilesReady;
+  let matched=0,modeledHeights=0;
   for(const b of features.buildings){
     if(summitShop.builtIds.has(b.id)||assembly.excludesBuilding(b)||omitUnverifiedPrecinctProxy(b))continue;
     if(!includeMappedProxies&&omitUnmodeledShrineProxy(b)){omittedShrineProxies++;continue;}
@@ -338,13 +342,24 @@ try {
     const ring=b.points.slice(0,-1);
     const sacred=b.tags.building==='shrine'||b.tags.religion==='shinto'||b.tags.amenity==='place_of_worship';
     const heightValue=Number.parseFloat(b.tags.height),levels=Number.parseFloat(b.tags['building:levels']);
-    const h=Number.isFinite(heightValue)?heightValue:Number.isFinite(levels)?levels*3:sacred?4:6;
-    if(!Number.isFinite(heightValue))inferredHeightCount++;
-    buildings.append(b.id,ring,b.tags,ring.map(p=>ground(p[0],p[2])),h,sacred);
+    const model=profiles[b.id];
+    const explicit=Number.isFinite(heightValue)&&heightValue>0;
+    if(model)matched++;
+    if(!explicit&&model)modeledHeights++;
+    if(!explicit&&!model)inferredHeightCount++;
+    const h=kyotoHeight(heightValue,levels,model,sacred);
+    const details=model?{levels:Number.isFinite(levels)?levels:model[1],roofRise:model[3]}:undefined;
+    buildings.append(b.id,ring,b.tags,ring.map(p=>ground(p[0],p[2])),h,sacred,details);
   }
   const wallLight=kyotoWallMaterial(await wallAtlas);
   const shells=buildings.geometry();
   const streetBlocks=await spatialMeshesAsync(shells,wallLight.material,256,null,{yieldWork:yieldStartupTask});
+  // Ordinary blocks do not enter the sun pass. Include just the ones along
+  // the newly walkable street, well north of the hand-lit shrine approach.
+  for(const mesh of streetBlocks.children){
+    const {x,z}=mesh.geometry.boundingSphere.center;
+    if(z< -310&&Math.abs(x+175)<180)mesh.castShadow=true;
+  }
   buildingGroup.add(streetBlocks);shells.dispose();
   telemetry.report('mappedBackground',buildings.stats);
   await startupCheckpoint('indexStaticCells');
@@ -356,7 +371,7 @@ try {
   const mappedBuildingEntries=[];buildingGroup.traverse(object=>{if(object.isMesh)mappedBuildingEntries.push({object,bounds:new THREE.Box3().setFromObject(object)});});
   telemetry.report('mappedProxyPolicy',{omittedShrineProxies,includeMappedProxies,provenance:'Unmodeled religious extrusions omitted; source footprints and POIs retained'});
   await startupCheckpoint('>assembly.excludesBuilding');
-  const panorama=installCityPanorama(scene,features,ground,building=>assembly.excludesBuilding(building)||omitContext(building));
+  const panorama=installCityPanorama(scene,features,ground,building=>assembly.excludesBuilding(building)||omitContext(building),{profiles});
   const canopy=distantCanopy(features,ground,assembly.pathDistance,terrain);scene.add(canopy.group);
   telemetry.report('aerialContext',{footprints:features.buildings.length,crowns:canopy.group.userData.count,canopyTriangles:canopy.group.userData.count*20,provenance:'OSM footprints; satellite-interpreted woodland; estimated heights'});
 
@@ -364,8 +379,10 @@ try {
   for(const w of features.water){
     if(w.tags.natural!=='water'||w.points.length<4||assembly.officePonds.builtIds.includes(w.id)||assembly.yashimaga.builtIds.includes(w.id)||assembly.shinikeWater.builtIds.includes(w.id))continue;
     const ring=w.points.slice(0,-1),contour=ring.map(p=>new THREE.Vector2(p[0],p[2]));
-    for(const triangle of THREE.ShapeUtils.triangulateShape(contour,[]))for(const j of triangle){
-      const p=ring[j];waterVertices.push(p[0],ground(p[0],p[2])+.3,p[2]);
+    for(const triangle of THREE.ShapeUtils.triangulateShape(contour,[])){
+      const points=triangle.map(j=>ring[j]);
+      if(w.id==='way/779014102')bridgeWater(points,ground,waterVertices);
+      else for(const [x,,z] of points)waterVertices.push(x,ground(x,z)+.3,z);
     }
   }
   const lakeWater=meshFrom(waterVertices,createWaterAppearance({kind:'lake'}));lakeWater.receiveShadow=true;scene.add(lakeWater);
@@ -393,10 +410,18 @@ try {
   const markers=new THREE.InstancedMesh(markerGeometry,markerMaterial,landmarks.length),dummy=new THREE.Object3D();
   landmarks.forEach((p,i)=>{dummy.position.set(p.point[0],ground(p.point[0],p.point[2])+12,p.point[2]);dummy.updateMatrix();markers.setMatrixAt(i,dummy.matrix);});
   landmarkGroup.add(markers);landmarkGroup.visible=false;
+  const kyoto=installKyotoExpansion({scene,assembly,features,wallMaterial:wallLight.material,buildingGroup,pathGroup,
+    report:stats=>telemetry.report('kyotoExpansion',{matched,modeledHeights,inferredHeightCount,...stats})});
+  telemetry.report('kyotoExpansion',{matched,modeledHeights,inferredHeightCount,active:0});
+  addEventListener('pagehide',event=>{if(!event.persisted)kyoto.dispose();});
+  for(const place of northPlaces){
+    assembly.spatial.anchors.push(place);assembly.spatial.byId[place.id]=place;
+  }
   await startupCheckpoint('buildGraph');
   const graph=buildGraph(features.paths,terrain);
   await startupCheckpoint('buildStationApproachRoutes');
   const stationRoutes=buildStationApproachRoutes(assembly,features,terrain);
+  if(stationRoutes.keihan)$('itinerary').add(new Option('Keihan → Tōfukuji · North Kyoto','kyoto_north'),$('itinerary').querySelector('option[value="jr"]'));
   if(stationRoutes.hommachi){
     const routes=$('itinerary');
     routes.add(new Option('Keihan → Hommachi shops','hommachi'),routes.querySelector('option[value="jr"]'));
@@ -433,8 +458,24 @@ try {
     $('custom-fields').hidden=$('itinerary').value!=='custom';
     const stationKey=$('itinerary').value;
     const completeKeihan=stationKey==='keihan_loop',viewsOnly=stationKey==='zen_views';
-    const stationSelected=Object.hasOwn(stationRoutes,stationKey);
+    const stationSelected=stationKey==='kyoto_north'||Object.hasOwn(stationRoutes,stationKey);
     $('branch').hidden=stationSelected;document.querySelector('label[for="branch"]').hidden=stationSelected;
+    if(stationKey==='kyoto_north'){
+      const token=routeRequest;
+      $('route-info').textContent='Loading the northern streets…';
+      try{
+        const points=await kyoto.route(stationRoutes.keihan.points);
+        if(token!==routeRequest)return;
+        activeRoute=points;
+      }catch(error){
+        if(token!==routeRequest)return;
+        $('route-info').textContent='Northern streets unavailable. Try planning again.';drawMap();return;
+      }
+      $('route-info').textContent=(routeMetrics(activeRoute).length/1000).toFixed(2)+' km · North along Hommachi';
+      $('route-stops').textContent='Keihan Fushimi-Inari → Inari Bridge → Hommachi shops → Tōfukuji Station → Hommachi North';
+      $('route-gaps').textContent='Turn left at the bank and continue north. The route passes east of Tōfukuji Station.';
+      return showRoute(kyoto.routeHeight);
+    }
     if(stationSelected){
       const route=stationRoutes[stationKey];
       if(!route){$('route-info').textContent='This station approach is unavailable.';drawMap();return;}
@@ -474,9 +515,9 @@ try {
     $('route-gaps').textContent=`Maximum landmark-to-path distance: ${Math.max(...gaps)} m. Routes reach mapped trail nodes, without invented links to buildings.`;
     return showRoute();
   }
-  async function showRoute(){
+  async function showRoute(walkHeight=assembly.walkHeight){
     const request=routeRequest;
-    const line=await createTrailGuide({points:activeRoute,walkHeight:assembly.walkHeight,yieldWork:yieldStartupTask,isCancelled:()=>request!==routeRequest});
+    const line=await createTrailGuide({points:activeRoute,walkHeight,yieldWork:yieldStartupTask,isCancelled:()=>request!==routeRequest});
     if(request!==routeRequest){line?.geometry.dispose();line?.material.dispose();return;}
     if(line){
       routeLine=line;routeLine.visible=$('trail-guide')?.checked??true;routeLine.renderOrder=20;scene.add(routeLine);
@@ -620,6 +661,7 @@ try {
   const hud=installExplorationHUD({camera,features,terrain,assembly,getRoute:()=>activeRoute,teleport:id=>{
     if(!allowFastTravel)return;
     const anchor=assembly.spatial.byId[id],view=landmarkView(id,assembly.walkHeight);
+    if(northPlaces.includes(anchor)){requestCheckpoint({id,label:anchor.label,point:anchor.checkpoint,target:anchor.lookAt});return;}
     if(view){requestCheckpoint({id,label:anchor.label,...view});return;}
     const node=nearestNode(graph,anchor.target,80)?.node;
     if(!node)return;
@@ -672,7 +714,7 @@ try {
     eveningStreet.setMode(mode);
     assembly.omotesandoBollards?.setMode(mode);
     senbonLight?.setMode(mode);
-    wallLight.setMode(mode);
+    wallLight.setMode(mode);kyoto.setMode(mode);
     assembly.inariStation?.setMode(mode);
     assembly.inariParking?.setMode(mode);
     assembly.inariStationFrontage?.setMode?.(mode);
@@ -849,6 +891,8 @@ try {
       else if(!value.busy&&latest?.status==='blocked')showCheckpointStatus('No clear access found. Try another checkpoint.',true);
     },
     async prepareSources(destination,stage){
+      const [x,,z]=destination.point;
+      if(kyoto.inRange(x,z))await stage('Kyoto streets',()=>kyoto.update(x,z,quality.mode==='high',true));
       const romon=assembly.spatial.byId.romon.target;
       if(Math.hypot(destination.point[0]-romon[0],destination.point[2]-romon[2])<210)await stage('shrine buildings',()=>assembly.deferredBuildings.ensure());
     },
@@ -1248,6 +1292,7 @@ try {
       blocked:captureOwnsCamera||!!arrival?.active||photo.active||menu.active||journal.active||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open'),
       animateWeather:!!arrival?.active||menu.active||journal.active
     });
+    if(!sectorPreparation.busy)kyoto.update(camera.position.x,camera.position.z,quality.mode==='high');
     // The dissolve commits a time of day after the selector has changed.
     // Use the committed preset and let the weather clock drive every layer.
     const rain=zen.weather.intensity;
