@@ -2,17 +2,22 @@
 // then the 171-step Grand Staircase. Flight splits and the connecting
 // stairs are an interpretation within the surveyed station envelope.
 const base=30.11,axis=-2096,entry=-1279;
+export const concourseY=37.5;
 const flights=[];
 let x=entry,h=base;
 for(let i=0;i<13;i++){
- const large=i>=4,n=large?19:18,run=large?.319:.304,step=large?35/171:.17;
- const landing=i===3?14:i===12?10:large?1.66:1.25;
+ // Two short flights to the public 2F passage, then two to the 4F square.
+ // Keep the square and Grand Staircase at the surveyed alignment.
+ const large=i>=4,n=large?19:i<2?20:14,run=large?.319:i<2?.274:.285;
+ const step=large?35/171:(i<2?concourseY-base:42.35-concourseY)/(2*n);
+ const landing=i===1?5.45:i===3?12.748:i===12?10:large?1.66:1.25;
  flights.push({x,h,n,run,step,landing,width:large?16:11.8,large});
  x-=n*run+landing;h+=n*step;
 }
 export const lastStep=x;
 export const squareX=flights[4].x;
 export const terraceHeight=flights[4].h;
+export const westLanding=flights[2].x+flights[1].landing*.5;
 
 // The public floor is swept by the horizontal movement controller. Follow
 // the line of the nosings continuously and use flat landings for each turn.
@@ -44,7 +49,7 @@ export function stationStairs(p,lights){
    p.quad([x,h-.9,z],[end,top-.9,z],[end,top+.24,z],[x,h+.24,z],granite);
    p.quad([x,h+.24,t],[end,top+.24,t],[end,top+.24,z],[x,h+.24,z],silver);
    p.beam([x,h+.96,z],[end,top+.96,z],.042,frame,6);
-   p.beam([end,top+.96,z],[end-landing,top+.96,z],.042,frame,6);
+   if(s<0||Math.abs(top-concourseY)>.01)p.beam([end,top+.96,z],[end-landing,top+.96,z],.042,frame,6);
    for(let j=0;j<=4;j++){
     const u=x-n*run*j/4,y=h+n*step*j/4;
     p.box(u,y+.54,z,.055,.89,.056,silver);

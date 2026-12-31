@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {isRestricted,isWalkable,pathWidth} from '../geography/geo-core.mjs';
 import {insideRing,segmentDistance} from './forest-floor.mjs';
+import {shrineGround} from './kyoto-imakumano-access.mjs';
+import {cutRailTile,railCrossing} from './kyoto-imakumano-cut.mjs';
 import {northGrid} from './kyoto-sector-stream.mjs';
 
 const {west,south,size,cols,rows}=northGrid,east=west+cols*size,north=south-rows*size;
@@ -77,13 +79,13 @@ function tessellate(poly,emit,i=0){
 
 export function paving(ground){
  const positions=[],uv=[],colors=[],indices=[],palette=new Map();
- function paint(poly,y,hex,cut=true){
+ function paint(poly,y,hex,cut=true,grade=ground){
   if(!palette.has(hex))palette.set(hex,new THREE.Color(hex));
   const c=palette.get(hex);
   function emit(ring){
    const base=positions.length/3;
    for(const [x,z] of ring){
-    positions.push(x,ground(x,z)+y,z);uv.push(x/4,z/4);colors.push(c.r,c.g,c.b);
+    positions.push(x,grade(x,z)+y,z);uv.push(x/4,z/4);colors.push(c.r,c.g,c.b);
    }
    const [x,z]=ring[0];
    for(let i=2;i<ring.length;i++){
@@ -116,6 +118,7 @@ export async function buildNorthGround({source,ground,aggregate,yieldFrame}){
   for(let x=west;x<east;x+=tr.step){
    const x1=Math.min(east,x+10),z0=Math.max(north,z);
    const color=plots[Math.abs((x/10*37)^z/10)%plots.length];
+   if(x>=-120&&z0< -2048&&cutRailTile(soil,ground,x,z0,x1,z+10,-.06,color))continue;
    const a=[x,z0],b=[x1,z0],c=[x,z+10],d=[x1,z+10];
    if(z0!==z||x1!==x+10)soil.paint([a,b,d,c],-.06,color);
    else{soil.paint([a,b,c],-.06,color,false);soil.paint([b,d,c],-.06,color,false);}
@@ -165,6 +168,8 @@ export async function buildNorthGround({source,ground,aggregate,yieldFrame}){
  function contains(x,z){
   if(x<west||x>east-.4||z<north)return false;
   const cell=key(x,z),near=roads.get(cell);
+  const crossing=railCrossing(x,z)??shrineGround(x,z);
+  if(crossing!==undefined)return crossing&&clearsWalls(walls.get(cell),x,z,.28);
   if(!near)return false;
   let found=false;
   for(const {a,b,r} of near)if(segmentDistance(x,z,a,b)<=r){found=true;break;}

@@ -17,6 +17,26 @@ test('public trips have a single label and Japanese name and never admit a debug
  for(const key of ['audit_kandakara','route_start','__proto__','unknown','overview',''])assert.equal(isTravelStop(key),false);
 });
 
+test('the label follows the station floor and a stall has a local reach',()=>{
+ const point={x:-1312,z:-2096};
+ assert.equal(walkingPlace({...point,y:39.2},northPlaces),'North–South Passage');
+ assert.equal(walkingPlace({...point,y:44.05},northPlaces),'Grand Staircase');
+ assert.equal(walkingPlace({x:-1349,z:-1903,y:31},northPlaces),'Hachijō Exit');
+ assert.equal(walkingPlace({x:-1293,z:-2590,y:32},northPlaces),'Higashi Hongan-ji');
+ assert.doesNotMatch(walkingPlace({x:-810,z:-2266,y:31},northPlaces),/Ramen|Uji tea/);
+});
+
+test('the street above a gallery and two overlapping concourses are different destinations',()=>{
+ const byId=Object.fromEntries(northPlaces.map(s=>[s.id,s]));
+ const [x,,z]=byId.underground.checkpoint;
+ const above={x,y:31.95,z},below={x,y:26.469,z};
+ assert.equal(walkingPlace(below,northPlaces),'Karasuma Gallery');
+ assert.notEqual(walkingPlace(above,northPlaces),'Karasuma Gallery');
+ assert.equal(travelDistance(above,byId.underground),'B1');
+ assert.equal(travelDistance(below,byId.underground),'Here');
+ assert.equal(travelDistance({x:-1306.37,z:-2095.52,y:39.2},byId.kyoto_steps),'4F');
+});
+
 test('distance and place label use the arrival pavement, including the view of the tower',()=>{
  for(const anchor of northPlaces){
   const [x,,z]=anchor.checkpoint,position={x,z};

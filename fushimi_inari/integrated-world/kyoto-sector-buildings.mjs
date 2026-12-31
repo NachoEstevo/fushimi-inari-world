@@ -89,7 +89,7 @@ function seat(p,ring){
 
 const fascia=[40,38,37];
 const finishes=[[167,184,204],[237,233,217],[124,133,148],[202,186,160],[163,176,178]];
-function roofMesh({vertex,ring,area,datum,roof,tint,seed,key,profile}){
+function roofMesh({vertex,ring,area,datum,roof,tint,seed,key,profile,upper}){
  const r=profile.roof,vertices=[],edges=new Set();
  const color=finishes[(seed>>>10)%finishes.length];
  // Most pitched detached houses read as charcoal kawara. Keep metal seams
@@ -135,7 +135,7 @@ function roofMesh({vertex,ring,area,datum,roof,tint,seed,key,profile}){
   if(width<.001)continue;
   coverage+=feet[i][0]*feet[j][2]-feet[i][2]*feet[j][0];
   const windows=low>2.15&&high-low<.45&&width>=3;
-  const panel=windows?13:11,c=high<.19?fascia:tint;
+  const panel=windows?(upper>=16?upper+32:upper):11,c=high<.19?fascia:tint;
   const u=windows?Math.min(31,Math.max(1,Math.round(width/6.9))):.295;
   const v=windows?Math.max(1,Math.round(high/3))*.5:.75;
   if(feet[i]!==feet[j]){
@@ -182,7 +182,7 @@ function sectorBuffers(size){
 }
 
 // PLATEAU Building_usage codes. The finishes are inferred, not surveyed.
-const modern=new Set(['401','402','404','412','414','421','422','431','441','452']);
+const modern=new Set(['401','402','403','404','412','414','421','422','431','441','452']);
 const shops=new Set(['402','404','413','414']);
 export function buildSectorBuildings(records,{ground,paths=[],clearancePaths=paths,wallMaterial}){
  const accepted=filterSectorBuildings(records,clearancePaths);
@@ -193,7 +193,7 @@ export function buildSectorBuildings(records,{ground,paths=[],clearancePaths=pat
   const ring=p.map(([a,b])=>[a,ground(a,b),b]);
   const roof=r?.length&&r.length%9===0&&r.every(Number.isFinite)?r:null;
   if(roof)roofs++;
-  const profile={x,z,levels:n,roof,foundation:.32,modern:modern.has(u),shop:shops.has(u),
+  const profile={x,z,levels:n,roof,foundation:.32,use:u,modern:modern.has(u),shop:shops.has(u),
    house:u==='411'||u==='413'||u==='415'};
   walls.append('plateau/'+x+'/'+z,ring,{},ring.map(pt=>pt[1]),h-(roof?.085:0),false,profile);
  }

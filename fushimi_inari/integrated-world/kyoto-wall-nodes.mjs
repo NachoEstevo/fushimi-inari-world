@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {attribute,dFdx,dFdy,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl';
+import {attribute,cameraPosition,dFdx,dFdy,positionWorld,smoothstep,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl';
 
 export async function loadKyotoWalls(){
  try{
@@ -15,26 +15,41 @@ export async function loadKyotoWalls(){
 export function kyotoWallMaterial(map){
  const material=new THREE.MeshLambertNodeMaterial({flatShading:true,side:THREE.DoubleSide});
  material.name='Kyoto · surrounding buildings';
- const lamps=uniform(0);
+ const lamps=uniform(0),sky=uniform(new THREE.Color(.095,.15,.19));
  const meta=attribute('wallFinish','vec4'),raw=meta.w.mul(255).round();
- const tile=raw.mod(16);
+ const tile=raw.mod(32);
  if(map){
   const local=uv().mul(32);
   // Differentiate before wrapping. The last texel on a window sill should
   // see the same mip as the next bay. Clamp below grade at visible corners.
-  const origin=vec2(tile.mod(4),tile.div(4).floor()).mul(.25);
+  const texel=vec2(1/1024,1/1280);
+  const origin=vec2(tile.mod(4),tile.div(4).floor()).mul(256).add(8.5).mul(texel);
   const coord=vec2(local.x.fract(),tile.greaterThanEqual(12).select(local.y.fract(),local.y.min(1)));
-  const scale=239/1024;
-  const sample=texture(map,origin.add(8.5/1024).add(coord.mul(scale)))
+  const scale=texel.mul(239);
+  const sample=texture(map,origin.add(coord.mul(scale)))
    .grad(dFdx(local).mul(scale),dFdy(local).mul(scale));
-  const warm=sample.a.oneMinus().mul(lamps).mul(raw.greaterThanEqual(16).select(1,0));
+  // Blue sky on panes seen from below, a dark reflection at eye level.
+  // Keep the same sample for glass and interior light. Vary the lit rooms
+  // across each elevation instead of repeating a checkerboard at night.
+  const glass=sample.a.oneMinus();
+  const ray=positionWorld.sub(cameraPosition).normalize();
+  const glint=smoothstep(-.12,.6,ray.y).mul(.9).add(.1);
+  const room=local.x.mul(2).floor().mul(.618).add(local.y.mul(2).floor().mul(.443)).add(tile.mul(.17)).fract();
+  const warm=glass.sub(.221).max(0).mul(1.74).mul(lamps).mul(raw.greaterThanEqual(32).select(1,0));
+  const level=smoothstep(.29,.53,room).mul(.91).add(.09);
+  const reflected=sky.mul(glint).mul(glass.mul(5.8).min(1)).mul(room.mul(.32).add(.68));
   material.colorNode=vec4(sample.rgb.mul(meta.xyz),1);
-  material.emissiveNode=vec3(1.15,.61,.283).mul(warm);
+  material.emissiveNode=vec3(1.15,.61,.283).mul(warm).mul(level).add(reflected);
  }else{
-  const roof=tile.greaterThanEqual(14).select(.165,.46);
+  const roof=tile.equal(14).or(tile.equal(15)).select(.165,.46);
   material.colorNode=vec4(meta.xyz.mul(roof),1);
  }
- return {material,setMode(mode){lamps.value=mode==='night'?1:mode==='gold'?.24:0;}};
+ return {material,setMode(mode){
+  lamps.value=mode==='night'?1:mode==='gold'?.24:0;
+  if(mode==='night')sky.value.setRGB(.006,.012,.024);
+  else if(mode==='gold')sky.value.setRGB(.174,.106,.064);
+  else sky.value.setRGB(.095,.15,.19);
+ }};
 }
 
 /* SPDX-License-Identifier: CPAL-1.0

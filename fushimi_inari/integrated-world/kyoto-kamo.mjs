@@ -4,6 +4,10 @@ import {buildNorthGardens} from './kyoto-north-gardens.mjs';
 import {railParts} from './keihan-rail-parts.mjs';
 import {kamoWater} from './kyoto-kamo-water.mjs';
 import {cityUV} from './kyoto-central-prints.mjs';
+import {drawEastBank} from './kyoto-river-walk.mjs';
+import {egret,riverFlock} from './kyoto-river-birds.mjs';
+import {toe as pathToe} from './kyoto-towpath.mjs';
+import {riverShore,riverTrees,westBank} from './kyoto-river-shore.mjs';
 
 // The 10 m terrain diagonal intersects the water a few metres inside
 // the registry polygon. Set stones on the wet edge, not on the parcel.
@@ -17,24 +21,18 @@ function shoreline(row,side,ground){
  return side<0?Math.max(l,wet):Math.min(r,wet);
 }
 
-export function drawKamo(group,{rows,ground},material,waterMaterial){
+export function drawKamo(group,{rows,ground,contains},material,waterMaterial){
  const bank=railParts(cityUV),gardens=[],vertices=[],indices=[],distances=[];
  let seed=7734;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- function rock(x,y,z,r){
-  const at=(i,t,h)=>[x+Math.sin(i*1.2566)*r*t,y+h*r,z+Math.cos(i*1.2566)*r*t*.64];
-  const shade=rand()<.48?'#887f68':'#726e61';
-  for(let j=0;j<5;j++){
-   bank.quad(at(j,1,-.37),at(j+1,1,-.37),at(j+1,.76,.17),at(j,.76,.17),shade);
-   bank.tri(at(j,.76,.17),at(j+1,.76,.17),at(.2,.34,.38),'#a19b85');
-  }
- }
- function grasses(x,y,z){
-  for(let i=0;i<8;i++){
-   const t=rand()*6.28,r=rand()*.61,u=x+r*Math.cos(t),v=z+r*Math.sin(t);
-   const h=.2+rand()*.61;
-   bank.tri([u-.1,y-.24,v-.08],[u+.1,y-.24,v+.08],[u+.24,y+h,v+.29],i%2?'#7e8f51':'#9a9e5c');
-  }
+ const reach=riverShore(bank,rand);
+ function plant(x,z,r,kind){
+  if(z< -2588&&Math.abs(x-pathToe(z))<r+1.51)return false;
+  const pad=kind==='tree'?r*.45:r*.69;
+  if(contains(x,z)||contains(x-pad,z)||contains(x+pad,z)||
+   contains(x,z-pad)||contains(x,z+pad))return false;
+  gardens.push({x,z,r,kind,s:seed});
+  return true;
  }
  let previous;
  for(const row of rows){
@@ -57,30 +55,34 @@ export function drawKamo(group,{rows,ground},material,waterMaterial){
    const gravel=near?.22:1.5+1.38*Math.sin((z+side*40)*.054)+rand()*.52;
    const toe=edge-side*(gravel+1.8),lip=edge-side*gravel;
    const ridge=y+.41+rand()*.15;
-   const x=edge+side*2.64,outer=edge+side*8.4;
+   const stairBank=side>0&&z>=-2590&&z<=-2340,arch=stairBank&&z<=-2450;
+   const x=edge+side*2.64,outer=stairBank?Math.min(arch?-465:-460,edge+8.4):edge+side*8.4;
    const line=[[toe,y-.27,z],[lip,y+.28,z],[edge,ridge,z],
-    [x,Math.max(ridge+.24,ground(x,z)+.18),z],[outer,ground(outer,z)-.18,z]];
-   const before=previous?.[side];
-   if(before&&fade===1&&previous.fade===1){
-    for(let k=0;k<4;k++){
-     bank.quad(before[k],line[k],line[k+1],before[k+1],['#8a8173','#b3a988','#a7a478','#79915b'][k]);
-    }
-    for(let i=0;i<6;i++){
-     const t=rand(),u=lip+(before[1][0]-lip)*t,v=z+(previous.z-z)*t;
-     const level=y+(previous.y-y)*t;
-     rock(u-side*(.14+rand()*1.21),level+.028,v,.21+rand()*.54);
-     if(!near&&i%2===1)grasses(u+side*.46,level+.32,v);
-    }
+    [x,arch?ridge+.24:Math.max(ridge+.24,ground(x,z)+.18),z],[outer,arch?y+.31:ground(outer,z)-.18,z]];
+   if(side>0&&z<=-2590){
+    const end=pathToe(z)-1.66;
+    line[3]=[Math.min(edge+1.22,end-.21),ridge+.12,z];
+    line[4]=[end,y+.19,z];
    }
+   const before=previous?.[side];
+   if(before&&fade===1&&previous.fade===1)reach(before,line,side,y);
    section[side]=line;
    if(!near&&fade===1&&z< -2180){
-    const x=(side<0?l:r)+side*(9.2+rand()*1.8);
-    if(z%30!==0&&Math.abs(bridgeZ(x)-z)>18)gardens.push({x,z,r:2.6+rand()*2,kind:'tree',s:seed});
-    if(z%20===0)gardens.push({x:outer-side*2,z,r:.78+rand()*.65,kind:'shrub',s:seed});
+    const x=stairBank?-461.4:(side<0?l:r)+side*(9.2+rand()*1.8);
+    if(stairBank&&z< -2410)continue;
+    if(z%30!==0&&Math.abs(bridgeZ(x)-z)>18){
+     const radius=2.6+rand()*2;
+     if(!plant(x,z,radius,'tree')&&!stairBank)plant(x-side*2.45,z,radius*.85,'tree');
+    }
+    if(z%20===0)plant(outer-side*2,z,.78+rand()*.65,'shrub');
    }
   }
   previous=section;
  }
+ for(const [x,z,r]of riverTrees)gardens.push({x,z,r,kind:'tree',s:Math.round((x+z)*113)});
+ westBank(bank,ground);
+ drawEastBank(bank,ground);
+ egret(bank);
  const water=new THREE.BufferGeometry();
  water.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
  water.setAttribute('uv',new THREE.Float32BufferAttribute(distances,2));
@@ -90,13 +92,15 @@ export function drawKamo(group,{rows,ground},material,waterMaterial){
  mesh.name='Kyoto · Kamo River';mesh.receiveShadow=true;group.add(mesh);
  const banks=bank.flush(group,material,'Kyoto · Kamo embankments');
  banks.castShadow=false;
- let grove;
+ let grove,drift;
  return {
   setLight:current.setLight,
+  animate(camera,time,options){drift?.(camera,time,options);},
   plant(){
    if(grove)return;
    grove=buildNorthGardens({gardens,ground});
    group.add(grove.group);
+   drift=riverFlock(group,material);
   },
   dispose(){grove?.dispose();current.dispose();}
  };

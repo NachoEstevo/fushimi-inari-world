@@ -12,7 +12,7 @@ export function presentServing(person,order,model,stock){
  const cold=person.state.kind==='soft-serve';
  const start=root.worldToLocal(new Vector3().fromArray(stock));
  const localToCase=model.parent.matrixWorld.clone().invert().multiply(root.matrixWorld);
- if(person.state.kind==='grill'||person.state.kind==='yatai'||person.state.kind==='ina'){
+ if(person.state.counterHeight||person.state.kind==='grill'||person.state.kind==='yatai'||person.state.kind==='ina'){
   return serveOverCounter(person,order,model,start,end,localToCase);
  }
  if(end.x<.53||end.x>.70||end.z<.39||end.z>.53)return null;
@@ -67,7 +67,8 @@ function serveOverCounter(person,order,model,start,end,toOwner){
  // Approach from the outer side of the sleeve. Keep the dango fingertips
  // farther forward to leave room for the low shoulder of the skewer.
  const snack=new Vector3(),tea=person.state.kind==='ina',grill=person.state.kind==='grill';
- const grip=grill?.073:tea?.09:.07,side=grill?.075:tea?.097:.088;
+ const dish=model.userData?.grip;
+ const grip=dish?.height??(grill?.073:tea?.09:.07),side=dish?.width??(grill?.075:tea?.097:.088);
  const deliver=grill
   ? bindContactHand(rig,'L',new Vector3(-.165,-.935,-.315),new Vector3(-.181,-.286,.941),5.29)
   : bindContactHand(rig,'L',new Vector3(-.246,-.87,-.428),new Vector3(-.508,-.26,.821),2.105);

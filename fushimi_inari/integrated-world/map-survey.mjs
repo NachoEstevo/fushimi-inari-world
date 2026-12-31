@@ -1,8 +1,12 @@
 // Both maps share the source survey and the same 10 m elevation grid. Build
 // these lazily. Panning the map never fetches terrain or samples walk physics.
+import {cityGrids,surveyKey,northGrid} from './kyoto-sector-stream.mjs';
+import {mapLinks} from './map-levels.mjs';
 import {isRestricted} from '../geography/geo-core.mjs';
 
 const plans=new WeakMap(),raster=new WeakMap();
+const areas=[['kyotoSurvey',northGrid],...Object.entries(cityGrids).map(([id,grid])=>[surveyKey(id),grid])];
+export const mapSources=areas.map(([key])=>key);
 
 export function mapBounds({points,tags}){
   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
@@ -18,12 +22,14 @@ function layers(features){
   const list={rail:[],water:[],streams:[],building:[],shrine:[],road:[],path:[],steps:[],restricted:[],bridge:[]};
   for(const item of features.rail??[])if(item.tags.railway==='rail')list.rail.push(mapBounds(item));
   for(const item of features.water)list[item.tags.natural==='water'?'water':'streams'].push(mapBounds(item));
+  for(const item of features.riverbeds??[])list.water.push(mapBounds(item));
   for(const item of features.buildings){
     const t=item.tags;
-    list[t.religion==='shinto'||t.building==='shrine'?'shrine':'building'].push(mapBounds(item));
+    list[t.religion==='shinto'||t.building==='shrine'||t.building==='temple'?'shrine':'building'].push(mapBounds(item));
   }
   for(const item of features.paths){
     const t=item.tags;
+    if(features.links&&Number(t.level)<0)continue;
     const kind=isRestricted(t)||t.tunnel==='yes'?'restricted':t.bridge==='yes'?'bridge':
       t.highway==='steps'?'steps':/^(footway|track|path|pedestrian|corridor|cycleway)$/.test(t.highway)?'path':'road';
     list[kind].push(mapBounds(item));
@@ -87,10 +93,11 @@ function contours(ctx,{xmin,zmin,cols,rows,step,heights:H},px,pz,scale,ink,width
   ctx.strokeStyle=ink?'#97c5943b':'#50785744';ctx.lineWidth=.9;ctx.stroke();
 }
 
-function drawSurvey(ctx,{features,north,central,terrain,canal,stations,px,pz,scale,tone,ink},width,height){
-  const layersByKind=layers(features),extension=north?layers(north):null,city=central?layers(central):null;
+function drawSurvey(ctx,{features,surveys,terrain,canal,stations,px,pz,scale,tone,ink,level},width,height){
+  const regions=Object.values(surveys).filter(Boolean);
+  const strokes=[layers(features),...regions.map(layers)];
   ctx.fillStyle=tone.ground;ctx.fillRect(0,0,width,height);
-  for(const grid of [terrain,central?.terrain??north?.terrain]){
+  for(const grid of [terrain,...regions.map(region=>region.terrain)]){
     if(!grid)continue;
     const {xmin,zmin,cols,rows,step}=grid;
     ctx.drawImage(relief(grid,ink),px(xmin-step/2),pz(zmin-step/2),cols*scale*step,rows*scale*step);
@@ -105,9 +112,7 @@ function drawSurvey(ctx,{features,north,central,terrain,canal,stations,px,pz,sca
   // One stroke or fill per layer, including on the whole-mountain map.
   function begin(kind){
     ctx.beginPath();
-    append(layersByKind[kind]);
-    if(extension)append(extension[kind]);
-    if(city)append(city[kind]);
+    for(const area of strokes)append(area[kind]);
   }
   function append(layer){
     for(const b of layer){
@@ -121,6 +126,11 @@ function drawSurvey(ctx,{features,north,central,terrain,canal,stations,px,pz,sca
   begin('water');
   if(canal)path(canal.ring,1);
   ctx.fillStyle=tone.water;ctx.fill();
+  const pond=surveys.kyotoCentralSurvey?.shosei?.pond;
+  if(pond){
+    ctx.beginPath();path(pond.outer,1);for(const island of pond.inner)path(island,1);
+    ctx.fill('evenodd');
+  }
   begin('streams');line(tone.water,near?3.6:1.8);
   if(!wide){
     begin('building');ctx.fillStyle=tone.building;ctx.fill();
@@ -128,7 +138,7 @@ function drawSurvey(ctx,{features,north,central,terrain,canal,stations,px,pz,sca
   begin('shrine');ctx.fillStyle=tone.shrine;ctx.fill();
   begin('road');line(tone.road,near?3.8:wide?.8:1.8);
   if(!wide)line(tone.street,near?2.4:.8);
-  if(extension){
+  if(regions.length){
     begin('rail');line(tone.path,near?2:1.3);line(tone.halo,near?1.2:.7,[5,4]);
   }
   // Use the same platform outlines and rail axes as the arrival meshes.
@@ -157,6 +167,7 @@ function drawSurvey(ctx,{features,north,central,terrain,canal,stations,px,pz,sca
     begin('restricted');line(tone.restricted,1.05,[2,3]);
   }
   begin('bridge');line(tone.street,near?4.4:2.5);line(tone.path,near?2.1:1.1);
+  for(const region of regions)mapLinks(ctx,region.links,level,px,pz,scale,tone);
 }
 
 // A 40 px bleed gives the walker 32 m of travel on the closest scale
@@ -164,13 +175,15 @@ function drawSurvey(ctx,{features,north,central,terrain,canal,stations,px,pz,sca
 // softening the strokes. The stationary planner needs no backing canvas.
 export function createMapSurvey({features,terrain,assembly,tone,ink}){
   const stations=[assembly.keihanStation?.spec,assembly.inariStation?.spec].filter(s=>s?.track?.local);
-  const source={features,terrain,stations,canal:assembly.keihanApproach?.canal,tone,ink};
+  const source={features,terrain,stations,surveys:{},canal:assembly.keihanApproach?.canal,tone,ink};
   let sheet,lastScale,startX,startY;
-  return (ctx,px,pz,scale,ratio,moving)=>{
-    const north=pz(-1030)>-44?assembly.kyotoSurvey:undefined;
-    const central=north||pz(-1550)>-44?assembly.kyotoCentralSurvey:undefined;
-    if(source.central!==central){source.central=central;lastScale=null;}
-    if(source.north!==north){source.north=north;lastScale=null;}
+  return (ctx,px,pz,scale,ratio,moving,level)=>{
+    if(source.level!==level){lastScale=null;source.level=level;}
+    for(const [key,{west,south,size,rows,cols}]of areas){
+      const visible=px(west)<444&&px(west+cols*size)>-44&&pz(south)>-44&&pz(south-size*rows)<284;
+      const data=visible?assembly[key]:undefined;
+      if(source.surveys[key]!==data){source.surveys[key]=data;lastScale=null;}
+    }
     if(!moving||!terrain){
       drawSurvey(ctx,{...source,px,pz,scale},400,240);
       return;

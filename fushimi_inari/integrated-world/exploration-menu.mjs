@@ -1,3 +1,4 @@
+import {withinPlace} from './map-levels.mjs';
 import {installFastTravel} from './fast-travel.mjs';
 import {sceneGlyph} from './scene-illustrations.mjs';
 import {installSceneControls} from './scene-controls.mjs';
@@ -17,11 +18,20 @@ const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const localRadii=new Map([
   ['keihan_drinks',4],['keihan_food',7],['reception',9],['temizuya',7],
   ['chaya_n',12],['chaya_s',12],['azumamaro_entry',9],
+  ['ekiben',9],['fan',12],['dashimaki',16],['uji_tea',15],['ramen',15],['sujin',42],['kyoto_passage',42],['kamo_walk',38],
+  ['okunoin',21],['otowa',20],['ninenzaka',90],['sannenzaka',86],['kamo_north',80],
 ]);
-function nearestAnchor({x,z},anchors){
+function nearestAnchor({x,y,z},anchors){
   let place,distance=Infinity;
   for(const anchor of anchors){
     if(anchor.id?.startsWith('audit_'))continue;
+    // The elevated passage runs directly beneath the Grand Staircase.
+    // A ground-plane nearest point cannot tell these two floors apart.
+    if(anchor.labelBounds){
+      const [,,,,low,high]=anchor.labelBounds;
+      if(withinPlace({x,y,z},anchor.labelBounds))return {place:anchor,distance:0};
+      if(anchor.level&&Number.isFinite(y)&&(y<low||y>high))continue;
+    }
     const at=anchor.routePoint&&anchor.checkpoint;
     const here=at?Math.hypot(x-at[0],z-at[2]):Infinity;
     const d=here<10?here:Math.hypot(x-anchor.target[0],z-anchor.target[2]);
@@ -43,11 +53,12 @@ export function walkingPlace(position,anchors){
   if(place.id==='keihan_gate'&&distance>12)return 'Keihan Fushimi-Inari';
   if(place.id==='keihan_platform'&&distance>25)return 'Keihan Fushimi-Inari';
   if(place.id==='inari_platform'&&distance>18)return 'JR Inari';
-  return distance<45?place.label:`Trail · ${place.label}`;
+  if(distance<45)return place.label;
+  return position.z< -1055?`Near ${place.label}`:`Trail · ${place.label}`;
 }
 
 // One top-right bar (pace · sound · photo · menu) and the exploration sheet.
-export function installExplorationMenu({walker,controls,camera,assembly,places,travel,sound,onNavigate=()=>{},cameraOwned=()=>false,onRenderQuality=()=>{},onDetailDistance=()=>{},allowDebugCamera=false,allowFastTravel=false}){
+export function installExplorationMenu({walker,controls,camera,assembly,places,travel,startWalk,sound,onNavigate=()=>{},cameraOwned=()=>false,onRenderQuality=()=>{},onDetailDistance=()=>{},allowDebugCamera=false,allowFastTravel=false}){
   const $=id=>document.getElementById(id);
   const menu=document.createElement('dialog');menu.id='exploration-menu';menu.setAttribute('aria-labelledby','menu-title');
   // Keep the established pane IDs for the route planner, checkpoints
@@ -183,7 +194,7 @@ export function installExplorationMenu({walker,controls,camera,assembly,places,t
     menu.showModal();$('tab-2').focus();pollMenuGamepad();
   }
   function close(){if(menu.open)menu.close();}
-  const showStops=travel&&installFastTravel({panel:$('pane-3'),byId:assembly.spatial.byId,camera,walker,go:travel,close,
+  const showStops=travel&&installFastTravel({panel:$('pane-3'),byId:assembly.spatial.byId,camera,walker,go:travel,close,startWalk,
     open(){open();activate(tabs.findIndex(t=>t.id===3));$('tab-3').focus();}
   });
   // Gamepad Start opens the menu through the walker; while open, Start or B

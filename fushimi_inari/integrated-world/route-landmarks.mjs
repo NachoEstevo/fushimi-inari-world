@@ -1,12 +1,12 @@
 // Project entrances onto the path in metres. Corner indices are not evenly
 // spaced, and a counter may sit a few metres back from the street centre.
-export function nearestRoutePoint(points,stations,x,z,y){
+export function nearestRoutePoint(points,stations,x,z,y,clearance=9){
  let error=Infinity,distance=0;
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i],u=b[0]-a[0],v=b[2]-a[2];
   const dx=x-a[0],dz=z-a[2],r=u*u+v*v;
   const t=r?Math.max(0,Math.min(1,(dx*u+dz*v)/r)):0;
-  if(y!=null&&Math.abs(y-a[1]-t*(b[1]-a[1]))>9)continue;
+  if(y!=null&&Math.abs(y-a[1]-t*(b[1]-a[1]))>clearance)continue;
   const ex=dx-u*t,ez=dz-v*t,square=ex*ex+ez*ez;
   if(square<error){
    error=square;
@@ -23,7 +23,7 @@ export function routeLandmarks(points,stations,anchors){
  for(const anchor of anchors){
   const {id,label}=anchor,target=anchor.routePoint??anchor.target;
   if(!target||!label||id.startsWith('audit_'))continue;
-  const {distance,error}=nearestRoutePoint(points,stations,target[0],target[2],target[1]);
+  const {distance,error}=nearestRoutePoint(points,stations,target[0],target[2],target[1],anchor.level?2.5:9);
   if(error>81)continue;
   const value=Math.round(last*distance/length);
   const near=stops.find(s=>Math.abs(s.value-value)<9);

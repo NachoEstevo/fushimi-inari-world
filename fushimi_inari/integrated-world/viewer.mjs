@@ -1,3 +1,4 @@
+import {addCityWalks,cityDeparture,walkSummary} from './kyoto-walk-menu.mjs';
 import {itineraries} from './kyoto-central.mjs';
 import {isTravelStop,showRouteDestination,showTravelStage} from './fast-travel.mjs';
 import {installKyotoExpansion,loadKyotoProfiles,northPlaces,kyotoHeight,bridgeWater} from './kyoto-expansion.mjs';
@@ -412,7 +413,7 @@ try {
   const markers=new THREE.InstancedMesh(markerGeometry,markerMaterial,landmarks.length),dummy=new THREE.Object3D();
   landmarks.forEach((p,i)=>{dummy.position.set(p.point[0],ground(p.point[0],p.point[2])+12,p.point[2]);dummy.updateMatrix();markers.setMatrixAt(i,dummy.matrix);});
   landmarkGroup.add(markers);landmarkGroup.visible=false;
-  const kyoto=installKyotoExpansion({scene,assembly,features,waterMaterial:lakeWater.material,wallMaterial:wallLight.material,buildingGroup,pathGroup,
+  const kyoto=installKyotoExpansion({scene,assembly,features,bell:audio.bell,waterMaterial:lakeWater.material,wallMaterial:wallLight.material,buildingGroup,pathGroup,
     report:stats=>telemetry.report('kyotoExpansion',{matched,modeledHeights,inferredHeightCount,...stats})});
   telemetry.report('kyotoExpansion',{matched,modeledHeights,inferredHeightCount,active:0});
   addEventListener('pagehide',event=>{if(!event.persisted)kyoto.dispose();});
@@ -423,13 +424,12 @@ try {
   const graph=buildGraph(features.paths,terrain);
   await startupCheckpoint('buildStationApproachRoutes');
   const stationRoutes=buildStationApproachRoutes(assembly,features,terrain);
-  if(stationRoutes.keihan)for(const [key,route]of Object.entries(itineraries)){
-    $('itinerary').add(new Option(route.label,key),$('itinerary').querySelector('option[value="jr"]'));
-  }
+  if(stationRoutes.keihan)addCityWalks($('itinerary'));
   if(stationRoutes.hommachi){
     const routes=$('itinerary');
     routes.add(new Option('Keihan → Hommachi shops','hommachi'),routes.querySelector('option[value="jr"]'));
   }
+  let cityStart;
   let activeRoute=[],routeLine=null,routeRequest=0,walking=false,routeProgress=0,travelled=0,lastTime=performance.now();
   let arrival=null,arrivalUI=null,zen=null,trainPassengers=null,jrPassengers=null;
   function interruptArrival(){
@@ -450,6 +450,7 @@ try {
   function profile(points){drawRouteProfile($('profile'),points);}
   function clearRoute(){
     routeRequest++;
+    $('route-start').hidden=true;$('route').hidden=false;
     const resumeWalking=walking&&!allowDebugCamera;
     walking=false;controls.enabled=allowDebugCamera;activeRoute=[];routeProgress=0;travelled=0;marker.visible=false;
     $('walk').disabled=true;$('stop').disabled=true;$('profile').style.display='none';$('route-preview').hidden=true;$('route-stops').textContent='';$('route-gaps').textContent='';
@@ -467,6 +468,7 @@ try {
     $('branch').hidden=stationSelected;document.querySelector('label[for="branch"]').hidden=stationSelected;
     if(cityRoute){
       const token=routeRequest;
+      $('route').hidden=true;
       $('route-info').textContent='Loading the northern streets…';
       try{
         const points=await kyoto.route(stationRoutes.keihan.points,stationKey);
@@ -474,12 +476,19 @@ try {
         activeRoute=points;
       }catch(error){
         if(token!==routeRequest)return;
-        $('route-info').textContent='Northern streets unavailable. Try planning again.';drawMap();return;
+        $('route').hidden=false;$('route-info').textContent='Northern streets unavailable. Try planning again.';drawMap();return;
       }
-      $('route-info').textContent=(routeMetrics(activeRoute).length/1000).toFixed(2)+' km · '+cityRoute.name;
-      $('route-stops').textContent='Keihan Fushimi-Inari → Inari Bridge → Hommachi shops → Tōfukuji Station → Hommachi North'+cityRoute.extra;
+      $('route-info').textContent=walkSummary(routeMetrics(activeRoute).length,cityRoute.name);
+      $('route-stops').textContent=cityRoute.stops??'Keihan Fushimi-Inari → Inari Bridge → Hommachi shops → Tōfukuji Station → Hommachi North'+cityRoute.extra;
       $('route-gaps').textContent=cityRoute.note;
-      return showRoute(kyoto.routeHeight);
+      await showRoute(kyoto.routeHeight);
+      if(token===routeRequest&&activeRoute.length>1){
+        cityStart={points:activeRoute,departure:cityDeparture(stationKey,activeRoute)};
+        const start=$('route-start');
+        start.textContent=cityRoute.stops?'Travel to the start':'Start at Keihan Fushimi-Inari';
+        start.hidden=false;
+      }
+      return;
     }
     if(stationSelected){
       const route=stationRoutes[stationKey];
@@ -731,6 +740,7 @@ try {
     for(const water of waterControllers)water.setMode(mode);
   };$('light').onchange();
   const cityHorizon=await panorama.createHorizonPass({renderer,camera,ridge:sky.ridge});
+  assembly.mountOverlook=cityHorizon.mountOverlook;
   if(sky.ridge)await cityHorizon.prepare(camera);
   await startupCheckpoint('createRenderQuality');
   const shaftVolumeScene=query.get('shaftVolumes')!=='0'&&renderer.backend.isWebGPUBackend?new THREE.Scene():null;
@@ -804,7 +814,13 @@ try {
   for(const group of assembly.keihanRail?.detailGroups??[])detailChunks.add(group);
   renderPreparation=createRenderPreparationQueue({onBusy:busy=>{if(busy)walkingPrewarm?.setBlocked(true);}});
   await startupCheckpoint('installExplorationMenu');
-  const menu=installExplorationMenu({walker,controls,camera,assembly,allowDebugCamera,allowFastTravel,places:hud.places,travel:hud.teleport,onNavigate:interruptArrival,
+  function startWalk(){
+    if($('route-start').hidden||cityStart?.points!==activeRoute)return;
+    const {departure}=cityStart;
+    if(!departure||departure.stop)return departure;
+    return {name:departure.label,go:signal=>requestCheckpoint({...departure,signal})};
+  }
+  const menu=installExplorationMenu({walker,controls,camera,assembly,startWalk,allowDebugCamera,allowFastTravel,places:hud.places,travel:hud.teleport,onNavigate:interruptArrival,
     sound:{get enabled(){return audio.enabled;},set:value=>audio.setEnabled(value)},cameraOwned:()=>!!zen?.active||!!arrival?.active||(!!sectorPreparation?.busy||qualityPending>0),
     onRenderQuality:async value=>{
       if(!qualityPending&&quality.mode===value)return;
@@ -937,6 +953,8 @@ try {
         if(!isCurrent()||!$('buildings').checked)return;
         await stage('mapped city shaders',()=>cityHorizon.prepare(targetCamera));
         walkingPrewarm?.markPrepared(panorama.group);
+      }else if(cityHorizon.hasOverlook&&position.x>710){
+        await stage('mapped city shaders',()=>cityHorizon.prepare(targetCamera));
       }
     },
     commit(destination){
@@ -1336,6 +1354,7 @@ try {
     gateAudio.sequence=(fareGates?.state.sequence??0)+(jrGates?.state.sequence??0);
     const gateSource=jrGates&&Math.abs(camera.position.x-jrGates.center[0])<16&&Math.abs(camera.position.z-jrGates.center[2])<16?jrGates:assembly.keihanStation?.spec.gate;
     peopleFrameState.light=$('light').value;
+    peopleFrameState.reducedMotion=reducedMotion;
     peopleFrameState.blocked=document.hidden||menu.active||photo.active||journal.active||zen.vending.active||!!arrival?.active||renderPreparation.blocksRendering||sectorPreparation.busy||qualityPending>0||document.body.classList.contains('welcome-open');
     kyoto.animate(camera,time/1000,peopleFrameState);
     pondEcho?.update(camera,dt,peopleFrameState.light,waterSpeed,peopleFrameState.blocked,zen.weather.stats.mode==='drizzle',document.body.dataset.season);

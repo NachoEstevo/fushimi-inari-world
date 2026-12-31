@@ -1,7 +1,26 @@
-import {createMapSurvey} from './map-survey.mjs';
+import {currentFloor} from './map-levels.mjs';
+import {createMapSurvey,mapSources} from './map-survey.mjs';
 export {mapBounds} from './map-survey.mjs';
 
 const titles={
+  pontocho:'Ponto-chō',kiyamachi:'Kiyamachi',
+  gion:'Hanamikoji',kenninji:'Kennin-ji',
+  maruyama:'Maruyama',maruyama_pond:'Pond',
+  shirakawa:'Shirakawa',
+  ipponbashi:'Ipponbashi',
+  minamiza:'Minamiza',
+  kodaiji:'Kōdai-ji',chionin:'Chion-in',mieido:'Mieidō',seishido:'Seishidō',
+  kyoto_museum:'Kyoto Museum',meitengai:'Meitengai',sanjo:'Sanjō Bridge',
+  chidori:'Nijō stones',kojin:'Kōjin stones',demachi:'Demachiyanagi',delta:'Delta',
+  castle:'Nijō Castle',keep:'Keep terrace',castle_garden:'Seiryū-en',nijo_station:'JR Nijō',omiya:'Ōmiya',
+  heian_torii:'Ōtorii',heian:'Heian Jingū',heian_court:'Daigokuden',keage:'Keage',nanzenji:'Nanzen-ji',suirokaku:'Suirokaku',
+  manga_museum:'Manga Museum',seiganji:'Seigan-ji',funairi:'Ichi-no-Funairi',
+  fan:'Kyoto fan',yasaka:'Yasaka Shrine',nishiki:'Nishiki',dashimaki:'Dashimaki',tenmangu:'Tenmangū',
+  kiyomizu:'Kiyomizu-dera',okunoin:'Okunoin',otowa:'Otowa Falls',sannenzaka:'Sannenzaka',
+  ninenzaka:'Ninenzaka',hokanji:'Yasaka Pagoda',seiryuen:'Seiryūen',shijo:'Shijō Bridge',kamo_north:'Kamo',gojo:'Gojō',
+  ekiben:'Ekiben · 2F',kyoto_passage:'Passage · 2F',hachijo:'Hachijō Exit',kamo_walk:'Kamo Riverside',
+  umekoji_station:'Umekōji Sta.',toji:'Tō-ji',nishi:'Nishi Hongan-ji',umekoji:'Umekōji',railway_museum:'Railway Museum',
+  toji_station:'Tōji Sta.',imakumano:'Imakumano',underground:'Gallery · B1',museum:'National Museum',shosei:'Shōsei-en',honganji:'Higashi Hongan-ji',sanjusangendo:'Sanjūsangen-dō',uji_tea:'Uji tea',ramen:'Ramen',
   kyoto_station:'Kyoto Sta.',kyoto_steps:'Grand Staircase',kyoto_tower:'Kyoto Tower',shichijo:'Shichijō Sta.',kamo:'Shichijō Bridge',sujin:'Sujin Float',
   tofukuji:'Tōfukuji Sta.',hommachi_north:'Hommachi North',
   keihan_platform:'Keihan',keihan_gate:'East exit',keihan_food:'Stalls',inari_bridge:'Inari Bridge',
@@ -95,18 +114,24 @@ export function createWalkingMap({canvas,features,terrain,assembly,theme='paper'
     const {x,z}=plan??camera.position,all=!plan&&range>2000;
     const heading=plan?0:mapHeading(camera.quaternion);
     const scale=plan?.scale??w/range;
-    if(previous&&previous.city===assembly.kyotoCentralSurvey&&previous.survey===assembly.kyotoSurvey&&range===previous.range&&previous.route===route&&previous.width===canvas.width&&Math.abs(heading-previous.heading)<.014
+    const level=plan?undefined:currentFloor(camera.position,anchors);
+    if(previous&&previous.level===level&&mapSources.every((key,i)=>previous.maps[i]===assembly[key])&&range===previous.range&&previous.route===route&&previous.width===canvas.width&&Math.abs(heading-previous.heading)<.014
        &&Math.abs(x-previous.x)*scale<.25&&Math.abs(z-previous.z)*scale<.25)return;
-    previous={x,z,heading,range,route,width:canvas.width,survey:assembly.kyotoSurvey,city:assembly.kyotoCentralSurvey};
+    previous={x,z,heading,range,route,level,width:canvas.width,maps:mapSources.map(key=>assembly[key])};
     // The whole-area view is centred on the survey. Keep the arrow in
     // frame if the walker strays to an outer edge of the survey.
-    const cx=all?Math.max(x-1160,Math.min(580,x+1160)):x;
-    const cz=all?Math.max(z-630,Math.min(-215,z+630)):z;
+    const north=z< -1550;
+    const west=x< -1600||x< -700&&z>=-1550;
+    const east=x>=324||z< -2830&&x>0,downtown=z< -2830;
+    const farNorth=z< -4622,focusX=farNorth?(x< -1724?-1920:x>=324?1110:-670):east?467:west?-1830:north?-620:580;
+    const focusZ=farNorth?z< -5902?-6630:-5290:downtown?-3800:west?-2060:north?-2130:-215;
+    const cx=all?Math.max(x-1160,Math.min(focusX,x+1160)):x;
+    const cz=all?Math.max(z-630,Math.min(focusZ,z+630)):z;
     const px=u=>w/2+(u-cx)*scale,pz=v=>h/2+(v-cz)*scale;
     const prX=px(x),prY=pz(z);
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
     ctx.lineJoin='round';ctx.lineCap='round';ctx.setLineDash([]);
-    survey(ctx,px,pz,scale,canvas.width/w,!plan);
+    survey(ctx,px,pz,scale,canvas.width/w,!plan,level);
     const trace=route.length?itinerary(ctx,route,px,pz,tone):[];
     const meters=plan?.meters??(all?500:range===1000?100:50);
     const occupied=[[0,0,50,50],[0,h-39,Math.max(78,meters*scale+27),h]];
@@ -128,9 +153,14 @@ export function createWalkingMap({canvas,features,terrain,assembly,theme='paper'
         add(px(p[0]),pz(p[2]),name,true,i?'end':'start');
       }
     }
+    if(!plan&&scale>=.4)for(const e of assembly.kyotoCentralSurvey?.links?.exits??[]){
+      add(px(e.x),pz(e.z),e.label,level==='B1');
+    }
     for(const a of anchors){
+      if(!plan&&scale>.7&&level==='B1'&&a.level!=='B1')continue;
+      if(!plan&&level&&a.level&&a.level!==level)continue;
       if(plan?.stopIds&&!plan.stopIds.has(a.id))continue;
-      if(!(plan&&a.routePoint)&&!['kyoto_station','kyoto_tower','shichijo','tofukuji'].includes(a.id)&&(scale<.3&&rank(a.id)>7||scale<.7&&rank(a.id)>20))continue;
+      if(!(plan&&a.routePoint)&&!['kyoto_station','kyoto_tower','shichijo','tofukuji','toji','umekoji','nishi','kiyomizu','hokanji','shijo','gojo'].includes(a.id)&&(scale<.3&&rank(a.id)>7||scale<.7&&rank(a.id)>20))continue;
       if(plan&&(a.id===plan.startId||a.id===plan.endId))continue;
       const target=plan&&a.routePoint||a.target;
       add(px(target[0]),pz(target[2]),titles[a.id]??a.label,true);

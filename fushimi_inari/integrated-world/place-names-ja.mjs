@@ -4,6 +4,24 @@
 // the name of the shrine; never add a transliteration made up for the label.
 const NAMES={
   // Stations and streets
+  kiyomizu:'清水寺',okunoin:'奥の院',otowa:'音羽の瀧',sannenzaka:'産寧坂',ninenzaka:'二寧坂',hokanji:'八坂の塔',seiryuen:'青龍苑',
+  pontocho:'先斗町',kiyamachi:'木屋町通',
+  gion:'祇園花見小路',kenninji:'建仁寺',
+  maruyama:'円山公園',maruyama_pond:'円山公園ひょうたん池',
+  shirakawa:'祇園白川',
+  ipponbashi:'一本橋',
+  minamiza:'南座',
+  kodaiji:'高台寺',chionin:'知恩院',mieido:'御影堂',seishido:'勢至堂',
+  kyoto_museum:'京都文化博物館',meitengai:'三条名店街',sanjo:'三条大橋',
+  chidori:'二条飛び石',kojin:'荒神飛び石',demachi:'出町柳',delta:'鴨川デルタ',
+  castle:'二条城',keep:'天守閣跡',castle_garden:'清流園',nijo_station:'二条駅',omiya:'四条大宮',
+  heian_torii:'平安神宮大鳥居',heian:'平安神宮',heian_court:'大極殿',keage:'蹴上インクライン',nanzenji:'南禅寺',suirokaku:'水路閣',
+  manga_museum:'京都国際マンガミュージアム',seiganji:'誓願寺',funairi:'高瀬川一之船入',
+  fan:'京扇子',yasaka:'八坂神社',nishiki:'錦市場',dashimaki:'だし巻',tenmangu:'錦天満宮',
+  shijo:'四条大橋',kamo_north:'鴨川',gojo:'五条大橋',
+  ekiben:'京のお弁当',kyoto_passage:'南北自由通路',hachijo:'京都駅八条口',kamo_walk:'鴨川',
+  umekoji_station:'梅小路京都西駅',toji:'東寺',nishi:'西本願寺',umekoji:'梅小路公園',railway_museum:'京都鉄道博物館',
+  toji_station:'東寺駅',imakumano:'新熊野神社',underground:'烏丸地下通路',museum:'京都国立博物館',shosei:'渉成園',honganji:'東本願寺',sanjusangendo:'三十三間堂',uji_tea:'宇治茶',ramen:'らーめん',
   kyoto_station:'京都駅',kyoto_steps:'大階段',kyoto_tower:'京都タワー',shichijo:'七条駅',kamo:'七条大橋',sujin:'崇仁船鉾',
   tofukuji:'東福寺駅',hommachi_north:'本町通',
   keihan_platform:'伏見稲荷駅',  // way/952687116

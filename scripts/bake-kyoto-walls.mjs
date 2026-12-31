@@ -7,14 +7,14 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const N=1024,size=240,pad=8;
-const pixels=Buffer.alloc(N*N*4);
+const N=1024,H=1280,size=240,pad=8;
+const pixels=Buffer.alloc(N*H*4);
 const clip=x=>Math.round(Math.min(255,Math.max(0,x)));
 const area=new Uint8ClampedArray(size*size*4);
 let seed=231121;
 const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
 const tint=(c,k)=>[c[0]*k,c[1]*k,c[2]*k,c[3]];
-// Alpha contains the inverse lamp strength in the upper half of its range.
+// Inverted alpha distinguishes matte walls, cool reflections and lit panes.
 // Keep the closed window reflections and lit curtains on separate panes.
 function box(x,y,w,h,c,b=c,alpha=1){
  const x1=Math.max(0,Math.round(x)),x2=Math.min(size,Math.round(x+w));
@@ -39,13 +39,13 @@ function sash(x,y,w,h,n=2,wood=ink,lit=0,blind=false){
  const pitch=(w-5)/n;
  for(let i=0;i<n;i++){
   const a=Math.round(x+3+i*pitch),b=Math.round(x+2+(i+1)*pitch),g=b-a;
-  const lamp=255-(lit&(1<<i)?112:0);
+  const on=lit&(1<<i),lamp=on?131:212;
   const v=1+noise()*.35;
   const sky=tint([71,89,100,lamp],v);
   const dark=tint([23,32,33,lamp+8],v);
   box(a,y+3,g,h-7,dark,sky);
   box(a,y+5,g-1,h*.37,ink,sky,.32);
-  if(blind||lamp!==255){
+  if(blind||on){
    const c=[132,122,103,lamp];
    box(a+1,y+5,g-2,h-11,c,tint(c,.47),.58);
    for(let p=y+6;p<y+h-8;p+=3)box(a+1,p,g-2,1,tint(c,1.18),c,.31);
@@ -179,7 +179,13 @@ function flank(id){
    box(0,y,240,120,[173,169,159],ivory);
    sash(15,y+20,96,79,2,ink,y===0?3:0);
    sash(132,y+20,90,79,2,ink,y===0?0:3,true);
-   if(id===12)rail(8,y+65,224,49,teak,7);else lip(0,y+108,240,9,tin);
+   if(id===12){
+    shade(0,y,240,25,.43);rail(0,y+68,240,43,[67,54,47],7);
+    box(0,y+106,240,13,[148,145,138],[108,105,98]);lip(0,y+105,240,4,ivory,3);
+    post(0,y,108,tin);pipe(231,y,107);
+   }else{
+    lip(0,y+108,240,9,tin);vent(112,y+73,17,13);
+   }
   }
  }else{
   const tile=id===14;
@@ -191,8 +197,71 @@ function flank(id){
   }
  }
 }
-for(let id=0;id<16;id++){
- wall(id);if(id<6)front(id);else flank(id);
+// One repeat represents two storeys. Both halves align with a single
+// room on a curved facade, and meet on the centre of a sealed joint.
+function urban(id){
+ const brass=[125,103,74],stone=[216,208,194],blue=[63,76,83],brick=[180,123,97];
+ for(const y of [0,120]){
+  if(id===16){
+   // Hotel. Recessed windows, one opening light, two layers of curtains.
+   box(0,y,240,120,[164,157,144],stone);
+   for(let v=0;v<120;v+=6)box(0,y+v,240,1,ink,ivory,.13);
+   for(const x of [0,120]){
+    box(x,y,1,120,tin);box(x+2,y,2,120,ivory);
+    const l=x+25;
+    shade(l-2,y+12,74,90,.53);
+    sash(l,y+16,68,79,1,blue,Number((x===0)!==(y===0)));
+    const open=3+Math.floor(16*(.5+noise()));
+    for(let k=0;k<open;k+=2)box(l+k+4,y+20,2,68,ivory,tin,.34+noise()*.17);
+    box(l+4,y+70,61,2,blue);box(l+4,y+72,61,1,tin);
+    lip(l-4,y+94,76,4,stone,6);
+   }
+   box(0,y+116,240,4,brass,ink,.56);
+  }else if(id===17){
+   // Continuous ribbon windows and projecting aluminium sun shades.
+   box(0,y,240,120,[114,117,114],stone);
+   for(let x=0;x<240;x+=60){
+    box(x,y,2,120,blue,tin,.68);
+    sash(x,y+11,61,70,1,blue,Number((x===60||x===120)===!!y),x===180&&!y);
+    box(x+3,y+30,56,2,blue);box(x+3,y+32,56,1,tin);
+    if(x===60||x===180)box(x+4,y+17,53,2,ivory,ivory,.63);
+   }
+   lip(0,y+5,240,6,stone,17);lip(0,y+79,240,8,blue,9);
+   box(0,y+109,240,1,blue,ink,.63);
+  }else if(id===18){
+   // Small brick tiles, stone spandrel and paired iron lintels.
+   box(0,y,240,120,tint(brick,.67),brick);
+   for(let v=0;v<120;v+=5)for(let u=v%2?-6:0;u<240;u+=12)
+    box(u,y+v,11,4,tint(brick,1+noise()*.19),tint(brick,.89));
+   for(const x of [18,138]){
+    lip(x-3,y+15,90,5,brass,8);
+    sash(x,y+21,84,63,3,ink,y===0?4:3);
+    box(x+3,y+35,78,2,ink);lip(x-3,y+85,90,4,stone,8);
+   }
+   lip(0,y+115,240,4,tint(brick,.68),1);
+  }else{
+   // Full height curtain wall. An opaque band hides the slab edge.
+   box(0,y,240,120,blue,[110,133,146]);
+   for(let x=0;x<240;x+=60){
+    const a=x===120&&y===0?131:211;
+    const k=.96+noise()*.44;
+    box(x+1,y+3,58,86,tint([44,73,88,a],k),tint([104,132,146,a],k));
+    if(x===180||y&&x===0){
+     const h=y?42:68;
+     box(x+2,y+4,57,h,stone,tin,.46);
+     for(let i=0;i<h-1;i+=3)box(x+2,y+i+5,57,1,ivory,stone,.23);
+    }
+    box(x,y,3,120,ink);box(x+1,y,1,120,tin);
+    box(x+3,y+5,1,84,tin,brass,.69);
+    box(x+3,y+8,56,2,ivory,blue,.34);
+   }
+   lip(0,y+89,240,4,blue,6);lip(0,y+1,240,3,tin,6);
+  }
+ }
+}
+for(let id=0;id<20;id++){
+ if(id<16){wall(id);if(id<6)front(id);else flank(id);}
+ else urban(id);
  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
   const a=(Math.min(239,Math.max(0,y-pad))*240+Math.min(239,Math.max(0,x-pad)))*4;
   const b=4*(N*((id>>2)*256+y)+(id%4)*256+x);
@@ -206,7 +275,7 @@ try{
  const target=fileURLToPath(new URL('../fushimi_inari/assets/textures/streets/',import.meta.url));
  const source=join(dir,'walls.pam');
  await mkdir(target,{recursive:true});
- const header='P7\nWIDTH '+N+'\nHEIGHT '+N+'\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n';
+ const header='P7\nWIDTH '+N+'\nHEIGHT '+H+'\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n';
  await writeFile(source,Buffer.concat([Buffer.from(header),pixels]));
  execFileSync('cwebp',['-quiet','-m','6','-q','86','-alpha_q','95',source,'-o',join(target,'facades-v1.webp')]);
 }finally{await rm(dir,{recursive:true,force:true});}

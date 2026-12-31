@@ -52,8 +52,9 @@ export function installVisitors(assembly,district){
   const root=new THREE.Group();root.name=`Visitor ${i+1} · ${route.zone}`;(district?.group??assembly.root).add(root);
   // Leave a clear sightline through the first torii when arriving there.
   const start=route.zone==='entrance'?Math.floor(route.points.length*.66):0;
-  const state=createVisitorState(route,i,start),landmark=district?null:precinctView(assembly,route);
+  const state=createVisitorState(route,i,start),landmark=district?route.lookAt:precinctView(assembly,route);
   const person={root,state,index:i,landmark,stop:planViewStop(route,landmark),paving:district?.height??assembly.surfaces.height};
+  if(route.rest!==undefined)person.rest=route.rest;
   if(route.zone==='reception')person.notebook=planNotebookJourney(person,assembly,clear);
   person.interaction=createPersonInteraction({seed:i,zone:route.zone,visitedSteps,notebook:person.notebook});
   root.position.set(state.x,state.y,state.z);
@@ -71,7 +72,17 @@ export function installVisitors(assembly,district){
   const asset=models.fit(source);
   const model=clone(asset.scene),bounds=asset.bounds,height=bounds.max.y-bounds.min.y,scale=(i%2?1.64:1.76)/height;
   p.eyeHeight=height*scale*.874;model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;p.root.add(model);
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+  // City streets can overlap in plan (notably the two station levels).
+  // Cull the whole outfit against a roomy rest-pose hull. Recomputing the
+  // bounds of a skinned body for every arm swing would defeat the saving.
+  const hull=district&&bounds.getBoundingSphere(new THREE.Sphere());
+  if(hull)hull.radius*=1.16;
+  model.traverse(o=>{
+   if(!o.isMesh)return;
+   o.castShadow=o.receiveShadow=true;
+   if(hull&&o.isSkinnedMesh)o.boundingSphere=hull;
+   o.frustumCulled=!!district;
+  });
   p.elder=dressVisitor(model,p.state.route.outfit??p.state.route.zone,wardrobe);
   setVisitorStride(p.state,model,p.elder);
   p.mixer=new THREE.AnimationMixer(model);

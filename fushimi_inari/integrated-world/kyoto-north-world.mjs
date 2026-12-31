@@ -1,3 +1,4 @@
+import {replacesImakumanoShell} from './kyoto-imakumano-access.mjs';
 import {gateBlocks} from './kyoto-station-access.mjs';
 import {buildNorthRail} from './kyoto-north-rail.mjs';
 import {buildSectorBuildings} from './kyoto-sector-buildings.mjs';
@@ -15,9 +16,14 @@ export async function buildNorthWorld({source,scene,assembly,wallMaterial,buildi
   assembly.kyotoSurvey={...source,buildings:Array.from(layers.values()).flat()};
  }
  function construct(records,name){
-  const cell=buildSectorBuildings(records,{ground,paths:source.paths,wallMaterial});
+  const kept=records.filter(b=>!replacesImakumanoShell(b.x,b.z));
+  const cell=buildSectorBuildings(kept,{ground,paths:source.paths,wallMaterial});
   const clear=surface.addWalls(cell.records);
-  layers.set(name,cell.records.map(({p})=>({tags:{},points:p.map(([x,z])=>[x,0,z])})));
+  const blocks=cell.records.map(({p})=>({tags:{},points:p.map(([x,z])=>[x,0,z])}));
+  if(kept.length<records.length)for(const {x,z,p} of records){
+   if(replacesImakumanoShell(x,z))blocks.push({tags:{building:'shrine'},points:p.map(([u,v])=>[u,0,v])});
+  }
+  layers.set(name,blocks);
   refresh();
   buildingGroup.add(cell.group);
   return {...cell,dispose(){

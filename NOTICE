@@ -43,8 +43,9 @@ https://maps.gsi.go.jp/development/demtile.html
 国土地理院 標高タイルを加工して作成
 
 The web build contains the processed data and source manifests in
-geography/kyoto, including geography/kyoto/central/source.json for
-Shichijō and Kyoto Station. The import scripts are distributed with the source.
+geography/kyoto. The central, west, gojo, higashiyama, sanjo, nijo, okazaki
+and gyoen directories each contain a source.json manifest. The import
+scripts and derived distant rooflines are distributed with the source.
 
 Exhibit A notice for the original software
 -----------------------------------------

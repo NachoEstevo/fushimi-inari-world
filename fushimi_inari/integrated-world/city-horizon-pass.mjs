@@ -36,10 +36,20 @@ export function createCityHorizonPass({renderer,worldScene,root,camera,ridge,rel
  const lastWorld=new THREE.Matrix4(),lastProjection=new THREE.Matrix4(),lastFog=new THREE.Color();
  const facadeLight=new THREE.Color(),eveningFill=new THREE.Color('#916d89');
  const active=uniform(0),depthCutoff=uniform(1),depthDirection=uniform(1),feather=uniform(0),sample=texture(target.texture),replacements=new Map(),bindings=[],boundMeshes=new WeakSet();
- let lastRidge=0;
+ let lastRidge=0,hill;
+ // The district owns its geometry, lights and lifetime. It reuses this
+ // depth-gated colour target and never extends the main scene frustum.
+ function mountOverlook(view){
+  hill?.removeFromParent();
+  hill=view;horizonScene.add(view);cached=false;
+  return ()=>{
+   view.removeFromParent();
+   if(hill===view){hill=null;cached=false;}
+  };
+ }
  let disposed=false,initialized=false,cached=false,structure=null,lastStructure=null,lastFar=null,lastFogPresent=false,preparing=null,preparedStructure=null;
  const stats={active:false,width:1,height:1,maxPixels:CITY_HORIZON_MAX_PIXELS,far:CITY_HORIZON_FAR,renders:0,cachedFrames:0,bindings:0};
- const structureKey=()=>root.children.map(child=>`${child.id}:${child.children.length}:${child.geometry?.id??''}`).join('|')+':'+(root.userData.panoramaGeometryVersion??0);
+ const structureKey=()=>root.children.map(child=>`${child.id}:${child.children.length}:${child.geometry?.id??''}`).join('|')+':'+(root.userData.panoramaGeometryVersion??0)+':'+(hill?.id??0);
  function bindMaterials(){
   stats.bindings++;
   root.traverse(object=>{
@@ -59,7 +69,7 @@ export function createCityHorizonPass({renderer,worldScene,root,camera,ridge,rel
   horizonCamera.copy(source,false);
   horizonCamera.matrixAutoUpdate=false;
   horizonCamera.matrix.copy(source.matrixWorld);
-  horizonCamera.near=ridge?.mesh.visible?1:Math.max(.1,source.far>=CITY_HORIZON_FAR?source.near:source.far);
+  horizonCamera.near=ridge?.mesh.visible?1:hill?.visible?Math.min(112,source.far*.62):Math.max(.1,source.far>=CITY_HORIZON_FAR?source.near:source.far);
   horizonCamera.far=CITY_HORIZON_FAR;
   stats.near=horizonCamera.near;
   horizonCamera.updateProjectionMatrix();
@@ -67,7 +77,7 @@ export function createCityHorizonPass({renderer,worldScene,root,camera,ridge,rel
  }
  function render(){
   active.value=0;stats.active=false;
-  const ridgeVersion=ridge?.mesh.visible?ridge.version:0;
+  const ridgeVersion=hill?.visible?-(hill.userData.version||1):ridge?.mesh.visible?ridge.version:0;
   const visible=root.visible||!!ridgeVersion;
   if(disposed||(!visible&&initialized))return;
   // This builder adds one spatial-chunk group once. Observe that shallow
@@ -96,7 +106,8 @@ export function createCityHorizonPass({renderer,worldScene,root,camera,ridge,rel
   positionView(camera);
   horizonScene.updateMatrixWorld(true);
   frustum.setFromProjectionMatrix(projectionView.multiplyMatrices(horizonCamera.projectionMatrix,horizonCamera.matrixWorldInverse),horizonCamera.coordinateSystem,horizonCamera.reversedDepth);
-  const inView=root.visible||!!(ridgeVersion&&frustum.intersectsBox(ridge.mesh.geometry.boundingBox));
+  const inView=root.visible||!!(ridge?.mesh.visible&&frustum.intersectsBox(ridge.mesh.geometry.boundingBox))||
+   !!(hill?.visible&&frustum.intersectsBox(hill.geometry.boundingBox));
   if(!inView&&initialized)return;
   stats.meshes=bindings.length;stats.visibleChunks=root.visible?bindings.filter(({object})=>object.visible&&frustum.intersectsObject(object)).length:0;
   stats.cameraPosition=new THREE.Vector3().setFromMatrixPosition(horizonCamera.matrixWorld).toArray();
@@ -150,7 +161,7 @@ export function createCityHorizonPass({renderer,worldScene,root,camera,ridge,rel
     // Scoped compilation borrows the real scene only during synchronous
     // submission. The dedicated scene has no lights. r187 prepares the map,
     // vertex buffers and render pipeline together for this scene/camera pair.
-    await compileSelectedVisuals(compiler,horizonScene,ridge?[root,ridge.mesh]:[root],horizonCamera,{
+    await compileSelectedVisuals(compiler,horizonScene,[root,ridge?.mesh,hill].filter(Boolean),horizonCamera,{
       reuseRenderScene:true,getLights:()=>[],includeHiddenRoots:true,batchSize,yieldWork,
       report(value){stats.preparation=value;}
     });
@@ -160,7 +171,7 @@ export function createCityHorizonPass({renderer,worldScene,root,camera,ridge,rel
   return preparing;
  }
  const transmission=uniform(1),airlight=uniform(new THREE.Color(0));
- return {render,prepare,stats,texture:target.texture,setRain(value,mode){
+ return {render,prepare,stats,mountOverlook,get hasOverlook(){return !!hill;},texture:target.texture,setRain(value,mode){
   const p=rainLight(mode),veil=p.veil*value;
   transmission.value=1-veil;airlight.value.copy(p.horizon).multiplyScalar(veil);
  },compose(color,depth){
@@ -177,6 +188,7 @@ export function createCityHorizonPass({renderer,worldScene,root,camera,ridge,rel
  },dispose(){
   if(disposed)return;disposed=true;active.value=0;stats.active=false;
   for(const {object,original,material}of bindings)if(object.material===material)object.material=original;
+  hill?.removeFromParent();hill=null;
   ridge?.mesh.removeFromParent();
   releaseBasin?.();
   for(const material of replacements.values())material.dispose();target.dispose();

@@ -5,11 +5,54 @@ import {sceneGlyph} from './scene-illustrations.mjs';
 // Public stops are a short, reviewed list. Diagnostic cameras and scripted
 // walks stay behind their existing switches, even if a select is modified.
 export const districts=[
- {label:'Kyoto City',stops:[
-  ['kyoto_station','Kyoto Station'],['kyoto_steps','Grand Staircase'],['kyoto_tower','Kyoto Tower'],
-  ['sujin','Sujin Festival Float'],['kamo','Shichijō Bridge'],['shichijo','Shichijō Station'],['hommachi_north','Hommachi North'],['tofukuji','Tōfukuji Station']
+ {label:'Kyoto',stops:[
+  ['kyoto_station','Kyoto Station'],['kyoto_steps','Grand Staircase'],['kyoto_passage','North–South Passage'],['ekiben','Kyoto ekiben'],
+  ['hachijo','Hachijō Exit'],['kyoto_tower','Kyoto Tower'],['underground','Karasuma Gallery'],
+  ['honganji','Higashi Hongan-ji'],['shosei','Shōsei-en Garden']
+ ]},
+ {label:'West',stops:[
+  ['toji_station','Tōji Station'],['toji','Tō-ji Temple'],['nishi','Nishi Hongan-ji'],
+  ['umekoji','Umekōji Park'],['umekoji_station','Umekōji-Kyōtonishi'],['railway_museum','Kyoto Railway Museum']
+ ]},
+ {label:'Shichijō',stops:[
+  ['sujin','Sujin Festival Float'],['uji_tea','Uji tea'],['ramen','Ramen'],
+  ['kamo','Shichijō Bridge'],['kamo_walk','Kamo Riverside'],['shichijo','Shichijō Station'],
+  ['sanjusangendo','Sanjūsangen-dō'],['museum','Kyoto National Museum'],
+  ['imakumano','Imakumano Shrine']
+ ]},
+ {label:'Higashi',stops:[
+  ['kodaiji','Kōdai-ji'],['chionin','Chion-in'],['mieido','Chion-in · Mieidō'],['seishido','Seishidō Viewpoint'],
+  ['kiyomizu','Kiyomizu-dera'],['okunoin','Okunoin Viewpoint'],['otowa','Otowa Waterfall'],
+  ['sannenzaka','Sannenzaka'],['ninenzaka','Ninenzaka'],['hokanji','Yasaka Pagoda'],['seiryuen','Seiryūen Garden']
+ ]},
+ {label:'Gion',stops:[
+  ['minamiza','Minamiza Theatre'],
+  ['ipponbashi','Ipponbashi'],
+  ['shirakawa','Gion Shirakawa'],
+  ['maruyama','Maruyama Park'],['maruyama_pond','Maruyama Pond'],
+  ['fan','Kyoto fan'],['gion','Gion · Hanamikoji'],['kenninji','Kennin-ji'],
+  ['yasaka','Yasaka Shrine']
+ ]},
+ {label:'Downtown',stops:[
+  ['pontocho','Ponto-chō'],['kiyamachi','Kiyamachi Canal'],
+  ['gojo','Gojō Riverside'],['kamo_north','Kamo at Ponto-chō'],['shijo','Shijō Bridge'],
+  ['nishiki','Nishiki Market'],['dashimaki','Dashimaki'],['tenmangu','Nishiki Tenmangū']
+ ]},
+ {label:'Okazaki',stops:[
+  ['heian_torii','Heian Ōtorii'],['heian','Heian Jingū'],['heian_court','Daigokuden'],['keage','Keage Incline'],['nanzenji','Nanzen-ji'],['suirokaku','Suirokaku aqueduct'],
+ ]},
+ {label:'Sanjō',stops:[
+  ['manga_museum','International Manga Museum'],['seiganji','Seigan-ji'],['funairi','Ichi-no-Funairi'],
+  ['kyoto_museum','Museum of Kyoto'],['meitengai','Sanjō Meitengai'],['sanjo','Sanjō Bridge'],
+ ]},
+ {label:'Kamo',stops:[
+  ['chidori','Nijō stepping stones'],['kojin','Kōjin stepping stones'],['demachi','Demachiyanagi'],['delta','Kamogawa Delta'],
+ ]},
+ {label:'Nijō',stops:[
+  ['castle','Nijō Castle'],['keep','Nijō Castle terrace'],['castle_garden','Seiryū-en · Nijō'],['nijo_station','JR Nijō Station'],['omiya','Shijō Ōmiya'],
  ]},
  {label:'Fushimi',stops:[
+  ['hommachi_north','Hommachi North'],['tofukuji','Tōfukuji Station'],
   ['keihan_platform','Keihan Fushimi-Inari'],['inari_bridge','Inari Bridge'],['otani','Hommachi tea shop'],
   ['inari_platform','JR Inari'],['romon','Rōmon Gate'],['senbon','Senbon Torii']
  ]},
@@ -48,14 +91,17 @@ export function showRouteDestination(id){
  action.textContent=stop?'Travel to '+labels.get(stop):'Browse travel stops';
 }
 
-export function travelDistance({x,z},anchor){
+export function travelDistance({x,y,z},anchor){
  const [u,,v]=landmarkView(anchor.id,()=>0)?.point??anchor.checkpoint??anchor.routePoint??anchor.target;
  const metres=Math.hypot(u-x,v-z);
- if(metres<5)return 'Here';
+ if(metres<5){
+  if(anchor.level&&Number.isFinite(y)&&Math.abs(y-anchor.checkpoint[1]-1.7)>2.8)return anchor.level;
+  return 'Here';
+ }
  return metres<995?Math.round(metres)+' m':(metres/1000).toFixed(1)+' km';
 }
 
-export function installFastTravel({panel,byId,camera,go,open,close,walker}){
+export function installFastTravel({panel,byId,camera,go,open,close,walker,startWalk}){
  const mapButton=document.getElementById('map-travel');
  const progress=document.createElement('dialog');
  progress.id='travel-progress';progress.setAttribute('aria-labelledby','travel-label');
@@ -71,16 +117,20 @@ export function installFastTravel({panel,byId,camera,go,open,close,walker}){
  }
  cancel.onclick=stop;
  progress.oncancel=e=>{e.preventDefault();stop();};
- async function travel(id){
-  if(trip||!isTravelStop(id)||!byId[id])return;
+ function travel(id){
+  if(!isTravelStop(id)||!byId[id])return;
+  return visit(labels.get(id),placeNameJa(id),signal=>go(id,signal));
+ }
+ async function visit(name,ja,arrive){
+  if(trip)return;
   trip=new AbortController();
-  progress.querySelector('span').textContent=placeNameJa(id);
-  progress.querySelector('h2').textContent=labels.get(id);
+  progress.querySelector('span').textContent=ja;
+  progress.querySelector('h2').textContent=name;
   progress.querySelector('p').textContent='Preparing your arrival…';
   cancel.disabled=false;
   close();progress.showModal();
   try{
-   const moved=await go(id,trip.signal);
+   const moved=await arrive(trip.signal);
    if(moved){
     cancel.disabled=true;
     progress.querySelector('p').textContent='Arrived';
@@ -108,7 +158,15 @@ export function installFastTravel({panel,byId,camera,go,open,close,walker}){
     <span class="travel-gap">${distance}</span>${sceneGlyph('back')}</button>`;
   }).join('');
  }
- choices.forEach((el,i)=>{el.onclick=()=>show(i);});
+ choices.forEach((el,i)=>{
+  el.onclick=()=>show(i);
+  el.onkeydown=e=>{
+   if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+   e.preventDefault();
+   const index=(i+(e.key==='ArrowRight'?1:-1)+choices.length)%choices.length;
+   choices[index].focus();show(index);
+  };
+ });
  list.onkeydown=e=>{
   if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
   const buttons=Array.from(list.querySelectorAll('button'));
@@ -128,6 +186,11 @@ export function installFastTravel({panel,byId,camera,go,open,close,walker}){
   walker.releasePointerLock?.();open();
  }
  mapButton.onclick=reveal;
+ if(startWalk)document.getElementById('route-start').onclick=()=>{
+  const walk=startWalk();
+  if(walk?.stop)return travel(walk.stop);
+  if(walk)return visit(walk.name,'出発地点',walk.go);
+ };
  const action=document.getElementById('route-travel');
  action.onclick=()=>action.value?travel(action.value):reveal();
  addEventListener('keydown',e=>{

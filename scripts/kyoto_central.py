@@ -6,6 +6,7 @@ from pathlib import Path
 from functools import lru_cache
 
 import kyoto_north as osm
+import kyoto_shosei
 from kyoto_central_walk import walk, LEGS, START
 from kyoto_plateau import records
 from kyoto_plateau_archive import PROJECT, ARCHIVE, tiles
@@ -35,11 +36,12 @@ def point(x, z):
     return [round(x, 3), osm.elevation(x, z), round(z, 3)]
 
 
-def terrain():
+def terrain(bounds=BOUNDS):
     # Align with the base grid: every diagonal and boundary height must agree.
-    x0 = WEST // 10 * 10
-    xs, zs = range(x0, EAST+10, 10), range(NORTH, SOUTH+1, 10)
-    return dict(xmin=x0, zmin=NORTH, step=10, cols=len(xs), rows=len(zs),
+    west, north, east, south = bounds
+    x0, z0 = west // 10 * 10, north // 10 * 10
+    xs, zs = range(x0, east+10, 10), range(z0, south+10, 10)
+    return dict(xmin=x0, zmin=z0, step=10, cols=len(xs), rows=len(zs),
                 heights=[osm.elevation(x, z) for z in zs for x in xs])
 
 
@@ -54,8 +56,8 @@ def layer(tags):
         return 'plots'
 
 
-def parts(coords, area):
-    for left, top, right, bottom in RECTANGLES:
+def parts(coords, area, rectangles=RECTANGLES):
+    for left, top, right, bottom in rectangles:
         bounds = ((0, 1, left), (0, -1, right), (1, 1, top), (1, -1, bottom))
         runs = osm.clip_area(coords, bounds) if area else osm.clip_line(coords, bounds, ())
         for run in runs:
@@ -70,9 +72,9 @@ def parts(coords, area):
                 yield line
 
 
-def build(elements):
+def street_survey(elements, bounds, rectangles, contains, keep=KEEP):
     nodes, ways = {}, {}
-    result = dict(terrain=terrain(), paths=[], rail=[], water=[], plots=[], pois=[])
+    result = dict(terrain=terrain(bounds), paths=[], rail=[], water=[], plots=[], pois=[])
     for item in elements:
         key = item['id']
         if item['type'] == 'way':
@@ -80,11 +82,11 @@ def build(elements):
         elif item['type'] == 'node':
             x, z = osm.xy(item['lat'], item['lon'])
             nodes[key] = (x, z, key)
-            tags = {k: v for k, v in sorted(item.get('tags', {}).items()) if k in KEEP}
-            if inside(x, z) and ('name' in tags or 'highway' in tags or 'railway' in tags):
+            tags = {k: v for k, v in sorted(item.get('tags', {}).items()) if k in keep}
+            if contains(x, z) and ('name' in tags or 'highway' in tags or 'railway' in tags):
                 result['pois'].append(dict(id=f'node/{key}', tags=tags, point=point(x, z)))
     for key, way in ways.items():
-        tags = {k: v for k, v in sorted(way['tags'].items()) if k in KEEP}
+        tags = {k: v for k, v in sorted(way.get('tags', {}).items()) if k in keep}
         group = layer(tags)
         if not group:
             continue
@@ -93,9 +95,14 @@ def build(elements):
                                       or group == 'plots' or tags.get('railway') == 'platform')
         if group == 'plots' and not area:
             continue
-        for number, line in enumerate(parts([nodes[i] for i in ids], area), 1):
+        for number, line in enumerate(parts([nodes[i] for i in ids], area, rectangles), 1):
             suffix = '' if number == 1 else f'#{number}'
             result[group].append(dict(id=f'way/{key}{suffix}', tags=tags, points=line))
+    return result, nodes, ways
+
+
+def build(elements):
+    result, nodes, ways = street_survey(elements, BOUNDS, RECTANGLES, inside)
     way_ids = [i for leg in LEGS.values() for i, _ in leg]
     line = walk(ways, {n: point(*nodes[n][:2]) for i in way_ids for n in ways[i]['nodes']})
     if line['walk'][0] != json.loads((osm.DEST / 'north.json').read_bytes())['walk'][-1]:
@@ -103,18 +110,23 @@ def build(elements):
     return {**result, **line}
 
 
-def metadata(elements, survey):
+def provenance(elements, survey, bounds, exclude, query, dem):
     digest = hashlib.sha256(json.dumps(elements, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-    return dict(bounds=BOUNDS, exclude=(osm.WEST, osm.NORTH, osm.EAST, osm.SOUTH),
+    return dict(bounds=bounds, exclude=exclude,
                 units='metres, x east / z south, same origin as manifest.json',
                 osm='© OpenStreetMap contributors · https://www.openstreetmap.org/copyright',
                 databaseLicense='https://opendatacommons.org/licenses/odbl/1-0/',
-                osmTimestamp=osm.AS_OF, endpoint=osm.ENDPOINT, query=QUERY, sortedOsmElements=digest,
+                osmTimestamp=osm.AS_OF, endpoint=osm.ENDPOINT, query=query, sortedOsmElements=digest,
                 gsi='国土地理院 標高タイルを加工して作成 · https://maps.gsi.go.jp/development/demtile.html',
-                gsiSHA256={p.name: osm.digest(p) for p in [osm.RAW / f'gsi-dem-{osm.ZOOM}-{x}-6490.txt'
-                                                           for x in (14370, 14371)]},
+                gsiSHA256={p.name: osm.digest(p) for p in dem},
                 archive=ARCHIVE, dataset=PROJECT,
-                counts={k: len(survey[k]) for k in ('paths', 'rail', 'plots', 'water', 'pois')},
+                counts={k: len(survey[k]) for k in ('paths', 'rail', 'plots', 'water', 'pois')})
+
+
+def metadata(elements, survey):
+    dem = [osm.RAW / f'gsi-dem-{osm.ZOOM}-{x}-6490.txt' for x in (14370, 14371)]
+    exclude = osm.WEST, osm.NORTH, osm.EAST, osm.SOUTH
+    return dict(**provenance(elements, survey, BOUNDS, exclude, QUERY, dem),
                 walk=dict(start=START, wayAndExitNode=LEGS, lengthM=survey['length']),
                 notes=['Ways clipped at both rectangles. Separate runs keep the way ID with a # suffix.',
                        'GSI elevations are terrain samples. Bridge decks and entrances are interpreted.'])
@@ -129,11 +141,16 @@ def main():
     elements = sorted(raw['elements'], key=lambda e: (e['type'], e['id']))
     survey = build(elements)
     info = metadata(elements, survey)
+    survey['shosei'], info['shosei'] = kyoto_shosei.read(args.offline)
+    write_district(survey, info, TILES, BOUNDS, args.offline)
+
+
+def write_district(survey, info, members, bounds, offline):
     print(json.dumps(survey, ensure_ascii=False, separators=(',', ':')))
     sources = {}
-    for tile, xml in tiles(offline=args.offline, members=TILES):
+    for tile, xml in tiles(offline=offline, members=members):
         sources[tile] = hashlib.sha256(xml).hexdigest()
-        for record in records(xml, BOUNDS):
+        for record in records(xml, bounds):
             print(json.dumps(record, separators=(',', ':')))
     print(json.dumps(dict(**info, cityGmlSHA256=sources), ensure_ascii=False))
 

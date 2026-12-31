@@ -64,6 +64,7 @@ export function fitCounterPose(person,teaHeight=.91){
  let pose;
  if(kind==='otani')pose=teaTins(person);
  if(kind==='ina'||kind==='grill')pose=continuousCounter(person,kind==='ina',teaHeight);
+ if(person.state.counterHeight)pose=continuousCounter(person,true,person.state.counterHeight);
  if(kind==='senbei'||kind==='soft-serve')pose=splitCounter(person,kind==='senbei');
  if(!pose&&kind!=='yatai')return;
  const arrive=kind==='otani' ? .35 : .42,leave=kind==='otani' ? .69 : .62;

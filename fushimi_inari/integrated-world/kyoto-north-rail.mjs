@@ -1,3 +1,4 @@
+import {railRise} from './kyoto-imakumano-cut.mjs';
 import {entrance,drawHall} from './kyoto-station-access.mjs';
 import * as THREE from 'three/webgpu';
 import {texture,uniform,uv} from 'three/tsl';
@@ -124,6 +125,8 @@ function pierClearance(paths,rail){
 export function drawKyotoTrack(p,{tags,points},ground,stats,clear){
  const keihan=isKeihan(tags),bullet=tags.name==='東海道新幹線',nara=tags.name==='JR奈良線';
  const gauge=Number(tags.gauge||1067)/1000;
+ const main=tags.name==='東海道本線';
+ const rise=(x,y)=>main&&x> -264?railRise(x,y):lift(x,keihan,bullet,nara);
  let nextPier=13;
  for(let i=1;i<points.length;i++){
   const [x,,z]=points[i-1],[u,,v]=points[i];
@@ -135,7 +138,7 @@ export function drawKyotoTrack(p,{tags,points},ground,stats,clear){
   let a;
   for(let j=0;j<=steps;j++){
    const cx=x+(u-x)*j/steps,cz=z+(v-z)*j/steps;
-   const height=lift(cx,keihan,bullet,nara),cy=ground(cx,cz)+.18+height;
+   const y=ground(cx,cz),height=rise(cx,y),cy=y+.18+height;
    const b=(w,h)=>[cx+w*dz,cy+h,cz-w*dx];
    if(a){
     const sweep=(w,r,q,t,ink)=>p.quad(a(w,r),b(w,r),b(q,t),a(q,t),ink);
@@ -163,7 +166,7 @@ export function drawKyotoTrack(p,{tags,points},ground,stats,clear){
   }
   // Skip the short bridge spans over roads. Large spans use sparse piers.
   for(;nextPier<length;nextPier+=32){
-   const cx=x+nextPier*dx,cz=z+nextPier*dz,h=lift(cx,keihan,bullet,nara);
+   const cx=x+nextPier*dx,cz=z+nextPier*dz,h=rise(cx,main?ground(cx,cz):0);
    if(h<2||tags.bridge==='yes'&&length<25||!clear(cx,cz,nara))continue;
    p.box(cx,ground(cx,cz)+h/2-.52,cz,1.18,h,1.41,'#85867f',Math.atan2(dx,dz));
    stats.piers++;

@@ -26,27 +26,27 @@ export function createPublicGravelSupport(romon,features){
   };
 }
 
-export function hasWalkingSurface(assembly,x,z){
+export function hasWalkingSurface(assembly,x,z,eye){
   if(!Number.isFinite(x)||!Number.isFinite(z))return false;
-  return !!(assembly.isWalkable?.(x,z)??assembly.surfaces?.sample(x,z))||!!assembly.isPublicWalkSupport?.(x,z);
+  return !!(assembly.isWalkable?.(x,z,eye)??assembly.surfaces?.sample(x,z))||!!assembly.isPublicWalkSupport?.(x,z);
 }
 
 // Admission follows assembled support owners, never terrain height or a route shortlist.
 // Colliders and dynamic railway gates remain independent of this horizontal domain.
 export function createPublicWalkDomain(assembly,{sampleSpacing=.1}={}){
   if(!(sampleSpacing>0&&Number.isFinite(sampleSpacing)))throw new RangeError('sampleSpacing must be finite and positive');
-  const contains=(x,z)=>hasWalkingSurface(assembly,x,z);
+  const contains=(x,z,eye)=>hasWalkingSurface(assembly,x,z,eye);
   function trace(from,to){
     const distance=Math.hypot(to[0]-from[0],to[2]-from[2]);
     const count=Math.max(1,Math.ceil(distance/sampleSpacing));
     let accepted=from;
     for(let i=1;i<=count;i++){
       const t=i/count,p=[from[0]+(to[0]-from[0])*t,to[1],from[2]+(to[2]-from[2])*t];
-      if(!contains(p[0],p[2])){
+      if(!contains(p[0],p[2],p[1])){
         let low=accepted,high=p;
         for(let j=0;j<12;j++){
           const mid=[(low[0]+high[0])/2,to[1],(low[2]+high[2])/2];
-          if(contains(mid[0],mid[2]))low=mid;else high=mid;
+          if(contains(mid[0],mid[2],mid[1]))low=mid;else high=mid;
         }
         return {point:low,complete:false};
       }
@@ -56,7 +56,7 @@ export function createPublicWalkDomain(assembly,{sampleSpacing=.1}={}){
   }
   function resolveMove(from,to){
     if(!from||!to||![from[0],from[1],from[2],to[0],to[1],to[2]].every(Number.isFinite))return null;
-    if(!contains(from[0],from[2]))return null;
+    if(!contains(from[0],from[2],from[1]))return null;
     const direct=trace(from,to);
     if(direct.complete)return direct.point;
     // Preserve tangent movement at a boundary. Every candidate is swept again,

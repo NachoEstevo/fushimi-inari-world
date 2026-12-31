@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {attribute,uniform,texture,uv} from 'three/tsl';
+import {riverGrain} from './kyoto-river-grain.mjs';
+import {stationDirectory} from './kyoto-station-directory.mjs';
 
 // Print size and panel dimensions use the same aspect ratio. Separate the
 // lit signs from the last, unlit strip so the entire block draws in one pass.
@@ -7,13 +9,15 @@ const prints={
  station:[0,0,704,152],entrance:[716,0,608,152],shichijo:[1336,0,592,152],
  tower:[0,164,760,152],bus:[772,164,468,152],kamo:[1252,164,436,152],
  clock:[1700,164,152,152],reader:[1864,164,86,152],
+ coach:[1964,0,51,152],itami:[1964,164,51,152],
  jr:[0,328,416,116],porta:[428,328,410,116],kh:[850,328,116,116],
  taxi:[978,328,236,116],lamp:[1226,328,32,32],ticket:[1270,328,352,116],
  transit:[1634,328,390,116],kyoto:[0,456,540,128],river:[552,456,460,128],
  tea:[1024,456,312,128],cafe:[1348,456,312,128],noodle:[1672,456,312,128],
  directory:[0,596,290,412],timetable:[302,596,270,412],stone:[584,596,466,144],
- name:[1062,596,446,144],departures:[1520,596,512,64],shutter:[1520,672,312,312],vent:[584,752,226,226],
+ name:[1062,596,446,144],departures:[1520,596,512,64],shutter:[1520,828,181,181],ichimatsu:[1713,905,104,104],vent:[584,752,226,226],
  window:[822,752,432,226],tactile:[1266,752,226,226],
+ masonry:[1844,898,90,94],grit:[1944,898,86,94],
  sujin:[1844,672,196,56],chochin:[1844,740,91,146],crest:[1944,740,93,93]
 };
 // Reserve a second white texel for the tower's floodlit cladding. It
@@ -69,6 +73,15 @@ function paint(){
   label('市バス',234,45,46,white,324);label('Kyoto City Bus',234,106,32,white,418);
   rect(0,139,468,13,gold);
  });
+ // Rotated into the narrow lit margin beside the ticket reader.
+ for(const [id,ja,en]of [['coach','高速バス','Highway Bus'],['itami','大阪空港','Itami Airport']]){
+  area(id,id==='coach'?'#124e44':'#224a67',(w,h)=>{
+   c.translate(w,0);c.rotate(Math.PI/2);
+   label(ja,h*.5,14,21,white,h-16);
+   label(en,h*.5,34,14,white,h-16);
+   rect(0,w-6,h,6,gold);
+  });
+ }
  area('kamo','#246598',()=>{
   label('七条大橋',218,47,52,white,383);label('Shichijo Bridge',218,107,32,white,404);
  });
@@ -107,13 +120,7 @@ function paint(){
    for(let j=0;j<6;j++)rect(19+j*39,y+6,24,7,j===0?teal:'#596261');
   }
  });
- area('directory','#f8eed8',(w,h)=>{
-  rect(0,0,w,64,dark);label('ご案内   Information',w/2,32,25,white,w-19);
-  for(let j=0;j<7;j++)for(let i=0;i<6;i++){
-   rect(10+i*46,85+j*45,37,35,['#ded0ab','#d1c19e','#a7bf9b','#d5c9b0'][(j*7+i*3)%4]);
-  }
-  rect(179,80,12,325,'#7ca4b1');rect(4,213,w-8,6,'#cd5730');
- });
+ stationDirectory(c,area,label);
  area('departures','#11202a',()=>{
   for(const [x,ink,line,dest] of [[0,'#1388b5','JR京都線','大阪  Osaka'],[172,'#b07e28','奈良線','奈良  Nara'],[342,'#865aa4','嵯峨野線','嵯峨嵐山  Saga-Arashiyama']]){
    rect(x+2,4,166,5,ink);rect(x+5,14,43,45,ink);
@@ -145,6 +152,7 @@ function paint(){
    c.fillStyle='#fbd057';c.beginPath();c.arc(x,y,12,0,7);c.fill();
   }
  });
+ riverGrain(c,area);
  const map=new THREE.CanvasTexture(canvas);
  map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
  return map;

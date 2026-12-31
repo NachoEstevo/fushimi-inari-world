@@ -9,6 +9,13 @@ export const visitorFiles=['Casual_Male','Casual_Female','Kimono_Female'];
 export const visitorAssetURL=file=>`../assets/models/visitors/${file}.glb?v=portrait-4`;
 const male=0,female=1,kimono=2;
 const outfits={
+ fan:{cut:kimono,top:0x723751,bottom:0xe8ba65,hair:0x292128,lowBun:true,locks:.81},
+ dashimaki:{cut:female,style:'Tee',top:0xf2dcc2,bottom:0x323444,hair:0x352524,kit:'Apron',pin:false,locks:.71},
+ 'gion-wisteria':{cut:kimono,top:0x9279ac,bottom:0xdb9957,hair:0x2a1b1d,lowBun:true,locks:.88},
+ 'gion-camellia':{cut:kimono,top:0xbf5461,bottom:0xe7be74,hair:0x281b1a,locks:1.21},
+ 'gion-willow':{cut:kimono,top:0x467c65,bottom:0xe8c885,hair:0x362625,lowBun:true,locks:.71,pin:false},
+ uji_tea:{cut:kimono,style:'Tee',top:0x386151,bottom:0xc8945b,hair:0x453738,kit:'Apron',lowBun:true,locks:.73,pin:false},
+ ramen:{cut:male,style:'Tee',top:0xf4e7d1,bottom:0x343d45,hair:0x2e2827,kit:'Apron',locks:.87},
  otani:{cut:kimono,top:0xb35568,bottom:0xdfad58,hair:0x8f8889,glasses:true,elder:true,lowBun:true,locks:.89},
  'hommachi-neighbor':{cut:male,style:'Cardigan',top:0x375e87,bottom:0x9b826d,hair:0x42313a,kit:'Satchel',locks:.95},
  ina:{cut:female,style:'Tee',top:0xf3e6c3,bottom:0x363744,hair:0x513749,kit:'Apron',locks:.626,pin:false},
@@ -50,6 +57,13 @@ export const visitorTemplate=site=>outfits[site]?.cut??male;
 // Keep a traveler's proportions and resting expression across appearances.
 // All adjustments are relative to the authored face, never to the last outfit.
 const portraits={
+ fan:{shape:[.978,1.038],open:.91,level:.014,brows:.91,sweep:-.19,curve:.85,otherPin:true},
+ dashimaki:{shape:[1.035,1.018],open:.975,brows:.89,sweep:.24,curve:1.06},
+ 'gion-wisteria':{shape:[1.026,.989],open:.96,brows:.85,sweep:.25,curve:.91},
+ 'gion-camellia':{shape:[.988,1.01],open:1.04,level:.006,sweep:-.28,otherPin:true},
+ 'gion-willow':{shape:[1.025,.976],open:.87,brows:.96,sweep:.145,curve:1.06},
+ uji_tea:{shape:[.996,1.047],open:.91,level:.007,brows:.93,sweep:.23,curve:1.15},
+ ramen:{shape:[1.053,.987],open:.91,level:-.004,brows:1.18,sweep:-.12},
  otani:{shape:[1.033,1.02],open:.79,level:.003,frames:.79,width:1.048,curve:1.15,brows:.84,sweep:.26},
  'hommachi-neighbor':{shape:[1.053,.973],open:.89,level:.004,width:1.03,brows:1.11,sweep:-.18},
  ina:{shape:[.976,1.032],open:.97,level:.005,brows:.89,sweep:.19,width:1.033,curve:1.091},
@@ -136,9 +150,9 @@ export function dressVisitor(model,site,owned){
    if(skeleton!==o.skeleton&&skeleton.bones.length===o.skeleton.bones.length&&skeleton.bones.every((b,i)=>b===o.skeleton.bones[i]))o.skeleton=skeleton;
   }
   const name=o.material.name;
-  if((site==='senbei'||site==='otani')&&(name==='Hair'||name==='Clothes'))fitShopKimono(o,owned);
+  if((site==='senbei'||site==='otani'||site==='uji_tea'||site==='fan')&&(name==='Hair'||name==='Clothes'))fitShopKimono(o,owned);
   if(site==='hommachi-neighbor'&&name==='Satchel')fitStrap(o,owned);
-  if(site==='ina'&&name==='Apron')fitTeaApron(o,owned);
+  if((site==='ina'||site==='dashimaki')&&name==='Apron')fitTeaApron(o,owned);
   if(site==='yatai'&&name==='Apron')fitYataiCloth(o,owned);
   if(layers[name])o.visible=layers[name]===style&&!(plain&&name==='Thread');
   if(pieces.has(name))o.visible=name===kit;

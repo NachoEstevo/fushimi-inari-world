@@ -1,4 +1,5 @@
 import {lastStep,squareX,stairHeight,terraceHeight} from './kyoto-station-stairs.mjs';
+import {stationLobby} from './kyoto-station-lobby.mjs';
 
 const metal='#788185',aluminum='#c2c5c1',graphite='#26313b',trim='#3b484d';
 const glazing=['#587583','#496270','#3a555f','#687d89'];
@@ -7,11 +8,12 @@ const glazing=['#587583','#496270','#3a555f','#687d89'];
 // the upper flights, light strips and shop fronts under the structural grid.
 function terraces(p,side){
  const z=side===1?-2085.3:-2106.7,angle=side===1?Math.PI:0;
- const pz=u=>z-side*u;
+ const pz=u=>z-side*u,ledges=new Map();
  for(let j=0;j<19;j++){
   const x=-1290.21-j*5.75;
   const floor=stairHeight(x,-2096)??terraceHeight;
-  const start=30.12+4.32*Math.max(0,Math.floor((floor-36)/4.32));
+  const opening=(j>=3&&j<=5)||(side===1&&j<=2);
+  const start=30.12+4.32*Math.max(opening?3:0,Math.floor((floor-36)/4.32));
   const top=side===1?86.16:81.84;
   p.box(x,start+(top-start)*.5,z,5.75,top-start,.55,graphite);
   for(let y=start;y<top-.5;y+=4.32){
@@ -20,10 +22,14 @@ function terraces(p,side){
    const light=(j*13+Math.floor(y))%7;
    if(light<2)p.panel(x,y+2.8,pz(.347),5.21,.143,'lamp','#f9deaf',angle);
    if(y<floor-1)continue;
-   p.box(x,y,pz(.73),5.78,.33,1.54,'#939598');
-   p.box(x,y-.21,pz(1.42),5.74,.08,.14,trim);
-   p.box(x,y+1.04,pz(1.35),5.77,.072,.083,aluminum);
-   p.box(x-2.83,y+.52,pz(1.35),.088,1.03,.087,metal);
+   // One continuous run for each level, split only at real openings.
+   // Adjacent five-metre bays had duplicate faces inside the balcony.
+   const courses=ledges.get(y.toFixed(2))??[];
+   if(!courses.length)ledges.set(y.toFixed(2),courses);
+   const last=courses.at(-1);
+   if(last&&last.left-x<2.88)last.left=x-2.875;
+   else courses.push({left:x-2.875,right:x+2.875,y});
+   p.beam([x-2.83,y+.15,pz(1.35)],[x-2.83,y+1.04,pz(1.35)],.062,metal);
    if(light===3)p.panel(x,y+2.51,pz(.37),3.11,1.25,side>0?'cafe':'tea','#fff',angle);
   }
   p.box(x-2.85,(start+top)*.5,pz(.38),.155,top-start,.34,metal);
@@ -34,6 +40,13 @@ function terraces(p,side){
    p.box(x,h+1.13,pz(2.4),4.56,.42,.31,'#55585b');
    p.panel(x,h+1.14,pz(2.57),4.41,.19,'lamp','#ffeece',angle);
   }
+ }
+ for(const courses of ledges.values())for(const {left,right,y}of courses){
+  const x=(left+right)*.5,w=right-left;
+  p.box(x,y,pz(.73),w,.33,1.54,'#939598');
+  p.box(x,y-.21,pz(1.42),w,.08,.14,trim);
+  p.box(x,y+1.04,pz(1.35),w,.072,.083,aluminum);
+  p.beam([right-.045,y+.15,pz(1.35)],[right-.045,y+1.04,pz(1.35)],.062,metal);
  }
 }
 
@@ -124,8 +137,9 @@ function rooftop(p){
  }
 }
 
-export function finishStation(p){
+export function finishStation(p,block){
  terraces(p,-1);terraces(p,1);arrivals(p);rooftop(p);eastCourt(p);
+ stationLobby(p,block);
  // Gallery and handrails looking back down the valley.
  const x=-1269.98;
  for(const side of [-1,1]){

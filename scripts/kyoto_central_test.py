@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import kyoto_central as city
+import kyoto_shosei
 from kyoto_central_walk import LEGS, START, walk
 from kyoto_north import DEST, digest, RAW
 
@@ -53,6 +54,20 @@ class ReleaseTest(unittest.TestCase):
         for name, expected in self.info['gsiSHA256'].items():
             self.assertEqual(digest(RAW / name), expected)
         self.assertEqual(city.terrain(), self.survey['terrain'])
+
+    def test_shosei_has_closed_banks_and_four_islands_without_duplicate_objects(self):
+        area = self.survey['shosei']
+        pond = area['pond']
+        self.assertEqual(self.info['shosei']['query'], kyoto_shosei.QUERY)
+        self.assertEqual(self.info['shosei']['pond'], 'relation/14745343')
+        self.assertEqual(len(pond['inner']), 4)
+        for edge in [area['garden'], pond['outer'], *pond['inner']]:
+            self.assertEqual(edge[0], edge[-1])
+            self.assertTrue(all(a != b for a, b in zip(edge, edge[1:])))
+        for island in pond['inner']:
+            self.assertTrue(kyoto_shosei.within(island[0], pond['outer']))
+        self.assertEqual(len({way['id'] for way in area['items']}), len(area['items']))
+        self.assertTrue(all(kyoto_shosei.within((t['x'], t['z']), area['garden']) for t in area['trees']))
 
     def test_itinerary_follows_published_way_ids_and_connects_hommachi(self):
         north = json.loads((DEST / 'north.json').read_bytes())

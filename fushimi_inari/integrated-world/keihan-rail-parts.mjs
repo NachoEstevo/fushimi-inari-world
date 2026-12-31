@@ -59,7 +59,7 @@ export function railParts(prints=railUV){
   group.add(mesh);
   return mesh;
  }
- return {quad,tri,panel,box,beam,lens,flush};
+ return {quad,tri,panel,box,beam,lens,flush,get vertexCount(){return pos.length/3;}};
 }
 
 // The rail crossing and the adjoining street displays supply their own

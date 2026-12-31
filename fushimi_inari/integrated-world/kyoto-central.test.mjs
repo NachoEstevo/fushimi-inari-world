@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {heightAt} from '../geography/geo-core.mjs';
 import {installKyotoExpansion} from './kyoto-expansion.mjs';
+import {eastItineraries} from './kyoto-east-places.mjs';
 import {centralPlaces,deckElevation} from './kyoto-central.mjs';
 import {centralSurface} from './kyoto-central-ground.mjs';
 import {cityWalkers} from './kyoto-central-visitors.mjs';
@@ -11,6 +12,8 @@ import {lastStep,squareX,stairHeight,stationStairs} from './kyoto-station-stairs
 import {railParts} from './keihan-rail-parts.mjs';
 import {cityUV} from './kyoto-central-prints.mjs';
 import {createZenWeather} from './zen-weather.mjs';
+import {createPublicWalkDomain} from './public-walk-domain.mjs';
+import {WALKING_EYE_HEIGHT} from './walking-motion.mjs';
 
 const load=name=>JSON.parse(readFileSync(new URL('../geography/kyoto/'+name+'.json',import.meta.url)));
 const north=load('north'),central=load('central/survey');
@@ -38,6 +41,30 @@ function viewer(t,intercept){
  });
  return {api,assembly,scene,events,requests};
 }
+
+test('arrival includes the temple precinct before the first camera frame',async t=>{
+ const {api,scene}=viewer(t);
+ await api.prepareTravel(destination('honganji'),false,new AbortController().signal,{x:-300,z:-182});
+ for(const name of ['Goei-dō-mon','Goei-dō','Amida-dō'])assert.ok(scene.getObjectByName('Kyoto · '+name),name);
+});
+
+test('a gallery visit warms B1 and leaves the street above on a different support',async t=>{
+ const {api,scene,assembly}=viewer(t);
+ const [x,y,z]=destination('underground');
+ await api.prepareTravel([x,y,z],false,new AbortController().signal,{x:-300,z:-182});
+ const gallery=scene.getObjectByName('Kyoto · Karasuma underground street gallery');
+ assert.ok(gallery?.visible);
+ assert.equal(assembly.walkHeight(x,z,y),y);
+ assert.ok(assembly.walkHeight(x,z)>y+4);
+ for(const {points} of cityWalkers('underground',assembly.walkHeight)){
+  for(const [u,h,v] of points){
+   assert.equal(h,y);
+   assert.ok(assembly.isWalkable(u,v,h+WALKING_EYE_HEIGHT),'column at '+[u,v]);
+  }
+ }
+ api.animate({position:{x,y:32,z}},0,{reducedMotion:true});
+ assert.ok(!gallery.parent||!gallery.visible);
+});
 
 test('planning only loads the two surveys and shares the exact Hommachi junction',async t=>{
  const {api,requests,scene,assembly}=viewer(t);
@@ -75,12 +102,12 @@ test('streamed streets, approaches, handrails and shop props never cut the publi
  const state=viewer(t),{scene,api,events,assembly}=state;
  assert.ok(await sweep(state,central.walk,false,.05)>18000);
  assert.ok(await sweep(state,[central.walk.at(-1),[-1255.555,0,-2096],[lastStep+.94,0,-2096]],true,.07)>1600);
- for(const {checkpoint:[x,,z]}of centralPlaces){
+ for(const {checkpoint:[x,y,z]}of centralPlaces){
   await api.update(x,z,true);
-  assert.ok(assembly.isWalkable(x,z));
+  assert.ok(assembly.isWalkable(x,z,y+WALKING_EYE_HEIGHT));
  }
  for(const mode of ['day','gold','night'])api.setMode(mode);
- for(const kind of ['station','avenue','river']){
+ for(const kind of ['station','avenue','river','passage','south','honganji','sanjusangendo','shosei','museum']){
   for(const {points}of cityWalkers(kind,assembly.walkHeight))await sweep(state,points,false,.06);
   scene.traverse(o=>{
    if(!o.geometry)return;
@@ -93,6 +120,57 @@ test('streamed streets, approaches, handrails and shop props never cut the publi
  assert.equal(events.at(-1).active,0);
  assert.equal(assembly.kyotoCentralSurvey.buildings.length,0);
  assert.equal(scene.children.length,0);
+});
+
+test('local routes share the public stair and river profiles before any 3D sectors load',async t=>{
+ const {api,requests,scene}=viewer(t);
+ const [south,back,river]=await Promise.all(['hachijo','karasuma','kamo_walk'].map(id=>api.route([],id)));
+ assert.deepEqual(requests,['central/survey']);
+ assert.equal(scene.children.length,0);
+ assert.deepEqual(south.at(-1),back[0]);
+ assert.deepEqual(south[0],back.at(-1));
+ assert.equal(Math.max(...south.map(p=>p[1])),37.5);
+ assert.equal(Math.max(...back.map(p=>p[1])),37.5);
+ assert.deepEqual(river[0],river.at(-1));
+ assert.ok(river[0][1]-Math.min(...river.map(p=>p[1]))>3);
+ for(const [x,y,z]of [...back,...south,...river]){
+  assert.ok(Math.abs(api.routeHeight(x,z,y)-y)<.001);
+ }
+ const long=await api.route([north.walk[0]],'kyoto_south');
+ assert.deepEqual(long.slice(-south.length),south);
+});
+
+test('walk both ways through every entrance, including the level under the Grand Staircase',async t=>{
+ const {api,assembly}=viewer(t),domain=createPublicWalkDomain(assembly);
+ const eye=WALKING_EYE_HEIGHT;
+ for(const id of ['hachijo','karasuma','kamo_walk','honganji','sanjusangendo','shosei','underground','museum','imakumano','toji_station','toji','toji_michi','toji_garden','nishi','umekoji','umekoji_station','railway_museum','museum_spur',...Object.keys(eastItineraries)]){
+  const points=await api.route([],id);
+  for(const high of [false,true]){
+   let from,previous;
+   if(high)points.reverse();
+   for(let i=0;i<points.length;i++){
+    const [x,y,z]=points[i];
+    if(i%95===0)await api.update(x,z,high);
+    for(let j=1;j<=5;j++){
+     const [a,,b]=points[i-1]??points[0],u=a+(x-a)*j/5,v=b+(z-b)*j/5;
+     const h=assembly.walkHeight(u,v,previous);
+     const to=[u,(previous??h)+eye,v];
+     const result=domain.resolveMove(from??to,to);
+     if(!result||Math.hypot(result[0]-u,result[2]-v)>.001)assert.fail(id+' blocked at '+[u,h,v]);
+     if(previous!==undefined&&Math.abs(h-previous)>.1)assert.fail(id+' jumps at '+[u,h,v]);
+     if(j===5&&Math.abs(h-y)>.045)assert.fail(id+' guide off the floor at '+[u,h,v,y]);
+     previous=h;from=[u,h+eye,v];
+    }
+   }
+  }
+ }
+ await api.update(-1312,-2096,false);
+ assert.equal(assembly.walkHeight(-1312,-2096,37.5),37.5);
+ assert.ok(Math.abs(assembly.walkHeight(-1312,-2096,42.35)-42.35)<.001);
+ const under=[-1312,37.5+eye,-2096],above=[-1312,42.35+eye,-2096];
+ assert.ok(domain.resolveMove(under,[-1305,under[1],-2096])[0]< -1306);
+ assert.ok(domain.resolveMove(above,[-1312,above[1],-2085])[2]< -2088);
+ assert.equal(assembly.isWalkable(-1321,-2020),false);
 });
 
 test('the grand staircase climbs 35 m from the square and lights 125 distinct risers',()=>{

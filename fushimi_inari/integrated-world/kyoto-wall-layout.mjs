@@ -58,6 +58,19 @@ function seedOf(id){
  for(let i=0;i<id.length;i++)s=Math.imul(s^id.charCodeAt(i),16777619);
  return (s^s>>>16)>>>0;
 }
+// A single finish continues around corners and up the stepped terraces.
+// Codes from PLATEAU suggest a use. The actual glazing is illustrative.
+function upperStorey(profile,seed,storeys){
+ if(!profile?.modern||storeys<3)return 13;
+ const choice=seed>>>10;
+ switch(profile.use){
+  case '403':return choice%4===0?18:16;
+  case '401':return [17,19,17,16,18][choice%5];
+  case '402':case '404':return [17,18,19][choice%3];
+  case '412':case '414':return [12,13,12,18,16][choice%5];
+  default:return [13,17,16,18][choice%4];
+ }
+}
 const lightRoof=[238,232,221],blueRoof=[176,190,221];
 const order=[0,1,2,0,2,3];
 const plainWall=[178,157,133];
@@ -118,6 +131,7 @@ export function kyotoWalls(paths,{frontage,roofMesh,buffers}={}){
   const floors=Number.isInteger(n)&&levelHeight>=2.08&&levelHeight<=4.65?n:Math.round(wallHeight/3);
   const storeys=Math.max(1,Math.min(48,floors));
   const rows=storeys>2?storeys/2:1;
+  const upper=upperStorey(profile,seed,storeys);
   const timber=tags['building:material']==='wood'||(!profile?.modern&&seed%6===0);
   const tint=blank?plainWall:paint[(seed>>>4)%paint.length];
   // Darken the bottom of a street wall in vertex colour. Taller neighbours
@@ -132,11 +146,11 @@ export function kyotoWalls(paths,{frontage,roofMesh,buffers}={}){
    // one window bay instead of repeating a black strip at the tile foot.
    const halfBay=!blank&&tall&&profile?.roof&&width>=1.42&&width<2.83;
    const plain=blank||width<2.83&&!halfBay;
-   const panel=plain?11:tall?front?12:13:
+   const panel=plain?11:tall?(upper===13&&front?12:upper):
     front?timber?side%2*2+1:width<8||profile?.shop?side%2*2:4+side%2:
     timber?9:6+[0,1,2,4,5][side%5];
    const repeat=Math.min(31,Math.max(1,Math.round(width/(front?6.36:6.92))));
-   const lamps=!plain&&(seed>>>8)%5<2?16:0;
+   const lamps=!plain&&(upper>=16||(seed>>>8)%5<2)?32:0;
    // Read the lower half of a pair of floors on single-storey sheds.
    const top=storeys===1?.5:0;
    const rise=roof-Math.min(roof-1,(heights[i]+heights[j])*.5);
@@ -166,7 +180,7 @@ export function kyotoWalls(paths,{frontage,roofMesh,buffers}={}){
   const color=seed%3?lightRoof:blueRoof,key=tile?14:15;
   if(start>=0)return gable(vertex,ring,start,roof,datum+h,tint,color,key,area);
   if(profile?.roof&&roofMesh){
-   if(roofMesh({vertex,ring,area,datum,roof,tint,seed,key,profile}))return;
+   if(roofMesh({vertex,ring,area,datum,roof,tint,seed,key,profile,upper}))return;
   }
   const faces=THREE.ShapeUtils.triangulateShape(contour,[]);
   const x0=Math.min(...ring.map(p=>p[0])),z0=Math.min(...ring.map(p=>p[2]));

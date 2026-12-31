@@ -5,7 +5,7 @@ The detailed [Hommachi](hommachi-north.md) and [Keihan](keihan-merchants.md) bui
 ## Surfaces
 
 - A search in 32 m cells selects a street-facing edge. Doors require a wall at least 3.24 m wide with a road in front of it. Tunnels and bridges do not qualify. The smallest sheds, religious buildings and open roofs have a plain finish.
-- Sixteen original tiles share a 1024 px sheet. Timber screens, shutters, light rendered walls and tiled roofs are estimates. The alpha channel records the windows that can glow. The homes that light up are stable across reloads. The materials use the same derivatives on both sides of a tile seam.
+- Twenty original tiles share a 1024 × 1280 px sheet. The last row adds urban facades for central Kyoto. Timber screens, shutters, light rendered walls and tiled roofs are estimates. The alpha channel records the windows that can glow. The homes that light up are stable across reloads. The materials use the same derivatives on both sides of a tile seam.
 - A 32-bit vertex attribute carries tint and sheet position. Flat faces use the geometric normal. Relative to an extrusion with separate colour, position, normal and texture buffers, the same set of 9,835 source rings uses 5.83 MB instead of 10.69 MB after indexing and vertex packing. This comparison includes all rings before dedicated models are filtered out.
 - One byte per square metre encodes paving and the shadow at the foot of a wall. The 1024 × 2460 strip falls off at the edge of the settlement. The core approaches retain their finer ground mask. The single-channel field does not change the floor the camera walks on.
 

@@ -10,7 +10,7 @@ const VENDING=['select','dispense','bottle-open','can-open','sip','paper','vendi
 const SHOP=['paper','crunch','bottle-open','can-open','sip','shop-grill'];
 const FOOD=['paper','crunch','sip'];
 const EVENT_CLIPS={'vending.select':'select','vending.dispense':'dispense','drink.collect':'paper',
- 'drink.sip':'sip','food.collect':'paper'};
+ 'drink.sip':'sip','food.collect':'paper','fan.open':'paper','fan.fold':'paper'};
 const EMPTY=[];
 
 export function createCommerceSoundscape(ctx,{fetcher=globalThis.fetch,
@@ -82,7 +82,8 @@ export function createCommerceSoundscape(ctx,{fetcher=globalThis.fetch,
    let levelScale=1,id=EVENT_CLIPS[event.type];
    if(event.type==='drink.open')id=event.kind==='can'?'can-open':'bottle-open';
    if(event.type==='food.bite'){
-    if(event.kind==='senbei')id='crunch';else if(event.kind==='soft-serve'){id='sip';levelScale=.4;}
+    if(event.kind==='senbei')id='crunch';
+    else if(event.kind==='soft-serve'||event.kind==='uji_tea'||event.itemId==='shoyu'){id='sip';levelScale=.4;}
    }
    if(!id)return false;const [x,y,z]=event.position;if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))return false;
    const distance=Math.hypot(x-listenerX,y-listenerY,z-listenerZ);if(distance>=20)return false;

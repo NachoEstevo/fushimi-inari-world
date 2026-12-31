@@ -1,4 +1,6 @@
+import {taxi} from './kyoto-cab.mjs';
 import {porta} from './kyoto-porta.mjs';
+export {taxi};
 
 // Karasuma forecourt. Station paving, taxi ranks, and bus shelters are
 // independent of the roof parcels above them. All sizes in metres.
@@ -27,11 +29,18 @@ export function cityBus(p,x,y,z,angle=0){
    const a=-4.51+i*1.277;
    box(a,2.09,1.228*s,1.15,.99,.04,i%3?'#34464e':'#41555d');
    box(a,2.33,1.254*s,1.13,.025,.022,'#1b2629');
+   if(s>0||i!==3&&i!==4&&i!==7){
+    const yaw=angle+(s<0?Math.PI:0);
+    p.panel(...pt(a,2.44,1.256*s),1.079,.153,'beacon','#958e6c',yaw);
+    p.panel(...pt(a,1.94,1.257*s),1.038,.68,'beacon',i%3?'#514f41':'#565c53',yaw);
+   }
   }
   box(s*5.22,1.98,0,.052,1.31,2.29,'#2b3f47');
   box(s*5.22,.68,0,.077,.36,2.34,green);
-  box(s*5.28,.78,.83,.048,.19,.37,'#fce7ba');
-  box(s*5.28,.78,-.83,.048,.19,.37,'#fce7ba');
+  for(const side of [-1,1]){
+   box(s*5.28,.78,.83*side,.048,.23,.41,'#33352f');
+   p.panel(...pt(s*5.309,.78,.83*side),.362,.183,'beacon',s>0?'#fff1ca':'#ff3622',angle+s*Math.PI/2);
+  }
   box(s*5.275,.71,0,.04,.194,.37,'#204939');
  }
  for(const u of [4.4,.1]){
@@ -45,30 +54,11 @@ export function cityBus(p,x,y,z,angle=0){
  p.panel(...pt(-4.34,.92,-1.262),1.09,.77,'vent','#fff',angle+Math.PI);
 }
 
-export function taxi(p,x,y,z,sign){
- const ink=sign>0?'#212929':'#e0dfd6';
- p.box(x,y+.51,z,4.57,.68,1.69,ink);
- p.box(x-.21,y+1.04,z,2.64,.51,1.54,'#354b56');
- p.box(x-.21,y+1.32,z,2.65,.12,1.56,ink);
- p.box(x-.21,y+1.486,z,.49,.23,.32,'#e5dcb1');
- for(const s of [-1,1]){
-  p.panel(x-.21,y+1.49,z+s*.169,.38,.189,'taxi','#fff',s===1?0:Math.PI);
-  for(const u of [-1.49,1.45]){
-   p.beam([x+u,y+.32,z+s*.68],[x+u,y+.32,z+s*.88],.314,'#282c2d',9,true);
-   p.beam([x+u,y+.32,z+s*.876],[x+u,y+.32,z+s*.895],.185,metal,8,true);
-  }
-  p.box(x-.31,y+1.08,z+s*.76,.12,.5,.061,ink);
-  p.box(x+.94,y+1.03,z+s*.79,.14,.55,.14,ink);
-  p.box(x+2.29,y+.57,z+s*.61,.061,.26,.41,'#e8dfc4');
-  p.box(x-2.29,y+.58,z+s*.6,.066,.23,.439,'#a4412e');
- }
-}
-
 // Open cantilevered canopy. The central zebra crossings and tactile strip
 // are kept free of posts, timetables, waiting vehicles and planters.
-function shelter(p,x,z,length,ground,block,cover,sign='bus'){
+export function shelter(p,x,z,length,ground,block,cover,sign='bus',district='karasuma',print=sign){
  const n=Math.floor(length/6.5),y=ground(x,z);
- cover.push({id:'karasuma-'+sign+'-'+Math.abs(x),floor:y,roofY:y+3.35,points:
+ cover.push({id:district+'-'+sign+'-'+Math.abs(x),floor:y,roofY:y+3.35,points:
   [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[x+a*length/2,0,z+b*2.14])});
  p.box(x,y+3.45,z,length,.19,4.28,ivory);
  p.box(x,y+3.58,z,length+.18,.11,4.35,'#657172');
@@ -82,10 +72,18 @@ function shelter(p,x,z,length,ground,block,cover,sign='bus'){
   for(const s of [-1,1])p.beam([u,y+2.27,z],[u,y+3.31,z+s*1.29],.061,green);
   if(j%3===0){
    p.box(u+.51,y+1.48,z,.89,1.34,.19,'#484e47');
-   p.panel(u+.51,y+1.48,z+.102,.82,1.241,'timetable');
-   p.panel(u+.51,y+1.48,z-.102,.82,1.241,'timetable','#fff',Math.PI);
-   p.box(u,y+2.88,z,2.27,.74,.322,green);
-   for(const s of [-1,1])p.panel(u,y+2.88,z+s*.17,sign==='bus'?2.19:1.38,.68,sign,'#fff',s===1?0:Math.PI);
+   const schedule=sign==='taxi'?'directory':'timetable';
+   // Hang Hachijō signs from the street fascia, out of the diagonal braces.
+   const at=district==='hachijo'?z+(z< -1880?1.97:-1.97):z;
+   p.box(u,y+2.88,at,2.27,.74,.322,green);
+   for(const s of [-1,1]){
+    const a=s>0?0:Math.PI;
+    p.panel(u+.51,y+1.48,z+s*.102,.82,sign==='taxi'?1.178:1.241,schedule,'#fff',a);
+    if(print==='coach'||print==='itami'){
+     const pt=(dx,h)=>[u+s*dx,y+2.88+h,at+s*.17];
+     p.quad(pt(1.065,-.34),pt(1.065,.34),pt(-1.065,.34),pt(-1.065,-.34),'#fff',print,1);
+    }else p.panel(u,y+2.88,at+s*.17,sign==='bus'?2.13:1.38,.68,print,'#fff',a);
+   }
    block(u+.51,z,.89,.22);
   }
  }

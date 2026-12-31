@@ -1,31 +1,110 @@
+import {westPrints,westLettering} from './kyoto-shop-west-prints.mjs';
 import * as THREE from 'three/webgpu';
-import {texture,uv,uniform} from 'three/tsl';
+import {attribute,texture,uv,uniform} from 'three/tsl';
+import {karasumaPrints,seasons} from './kyoto-shop-karasuma-prints.mjs';
+import {paintWares} from './kyoto-shop-prints.mjs';
 
 export const shopSigns=[
- ['tea','宇治茶','UJI TEA','#3f583d'],
- ['ramen','らーめん','R A M E N','#98382a'],
- ['store','くらしの店','DAILY MARKET','#237269'],
- ['fruit','青 果','FRUIT & VEGETABLES','#ac6031'],
- ['cafe','珈 琲 店','KISSA  ·  COFFEE','#60402c'],
- ['noodle','手打ちそば','S O B A','#252e47'],
- ['grill','炭火焼','YAKITORI','#692f26'],
- ['hotel','旅 館','RYOKAN','#473734']
+ ['tea','宇治茶','UJI TEA','#36523a'],
+ ['ramen','らーめん','RAMEN','#ac3621'],
+ ['store','くらしの店','DAILY MARKET','#186462'],
+ ['fruit','青 果','FRESH PRODUCE','#a75727'],
+ ['cafe','珈 琲 店','KISSA COFFEE','#503327'],
+ ['noodle','手打ちそば','SOBA','#22334b'],
+ ['grill','炭火焼','YAKITORI','#772c20'],
+ ['hotel','旅 館','RYOKAN','#473734'],
+ ['book','古 本','BOOKS','#313f4d'],
+ ['sake','地 酒','SAKE','#703134'],
+ ['bread','パン工房','BAKERY','#8d522a'],
+ ['wagashi','京菓子','WAGASHI','#6a3952']
 ];
-export const streetUV={paper:[.995,.007,.995,.007]};
-function tile(id,x,y,w,h){
+
+// Twelve fascias and all the finer prints use the original single 1K sheet.
+// Keep a white strip for vertex paint with three lighting levels.
+// Rows touch, but each print samples two pixels inside its clipped
+// rectangle. This leaves another band for Shiokōji without shrinking
+// any lettering or changing the 1K atlas and its lighting zones.
+const tiles={
+ ...westPrints,
+ yodobashi:[341,320,337,76],karasuma:[682,320,168,76],daiwa:[854,320,166,76],
+ camera:[640,396,188,76],directions:[832,396,104,76],shichijo:[940,396,80,76],
+ south:[0,472,232,96],ibis:[236,472,232,96],grande:[472,472,232,96],avanti:[708,472,232,96],
+ takase:[944,472,76,96],
+ banner:[0,600,74,309],banner2:[78,600,74,309],
+ miyako:[156,600,50,158],shizuya:[156,762,50,95],asty:[0,913,156,50],mk:[0,967,156,53],
+ g1:[156,861,50,48],g2:[160,913,46,50],g3:[160,967,46,53],
+ lattice:[210,600,132,208],glass:[346,600,132,208],wood:[210,812,132,144],window:[346,812,132,208],
+ guide:[210,960,132,18],foliage:[210,982,60,38],tactile:[274,982,32,38],cycle:[310,982,32,38],
+ rows:[482,600,198,102],bakes:[482,706,198,102],produce:[482,812,198,102],trays:[482,918,198,102],
+ teaMenu:[684,600,166,240],menu:[854,600,166,240],
+ cooler:[684,844,76,76],round:[764,844,76,76],books:[844,844,119,78],tin:[967,844,52,78],
+ broth:[684,926,94,94],map:[782,926,77,53],open:[863,926,39,94],wash:[905,926,36,35],
+ leaf:[981,926,39,71],paving:[782,984,77,36]
+};
+seasons.forEach((id,i)=>{tiles[id]=[i*160,396,156,76];});
+shopSigns.forEach(([id],i)=>{
+ tiles[id]=i<2?[i*512,0,508,96]:
+  i===11?[0,320,337,76]:[((i-2)%3)*284,96+Math.floor((i-2)/3)*64,280,64];
+});
+export const streetUV={paper:[.984,.012,.984,.012],lamp:[.928,.012,.928,.012],room:[.954,.012,.954,.012]};
+for(const [id,[x,y,w,h]]of Object.entries(tiles)){
  streetUV[id]=[(x+2)/1024,1-(y+h-2)/1024,(x+w-2)/1024,1-(y+2)/1024];
 }
-shopSigns.forEach(([id],i)=>tile(id,(i%2)*512,Math.floor(i/2)*100,508,96));
-tile('banner',0,400,116,474);
-tile('banner2',120,400,116,474);
-tile('rows',240,400,592,165);
-tile('lattice',240,572,264,436);
-tile('glass',512,572,318,436);
-tile('menu',840,400,176,268);
-tile('cooler',840,680,176,176);
-tile('lamp',844,866,80,80);
-tile('round',932,869,82,82);
-tile('map',0,881,231,132);
+export const signAspect=id=>(tiles[id][2]-4)/(tiles[id][3]-4);
+
+// Place names in our own typography. Use the location under each name,
+// as the two Keihan hotels on Hachijō face different station exits.
+function paintDistrict({area,text,rect,disk}){
+ for(const [key,bg,ja,title,sub,fg] of [
+  ['south','#302c28','ホテル京阪　京都駅南','HOTEL KEIHAN','KYOTO EKIMINAMI','#f6d6a0'],
+  ['ibis','#314240','イビススタイルズ京都ステーション','ibis Styles','KYOTO STATION','#f7f6e8'],
+  ['grande','#472524','ホテル京阪　京都グランデ','HOTEL KEIHAN','KYOTO GRANDE','#f7deab'],
+  ['avanti','#e8e6db','京都アバンティ','AVANTI','K Y O T O','#a22f27']
+ ]){
+  area(key,bg,w=>{
+   if(key==='ibis'){
+    rect(4,5,6,86,'#a1ca4b');rect(w-10,5,6,86,'#a1ca4b');
+   }else for(const y of [6,89])rect(8,y,w-16,1.5,fg);
+   const serif=key==='grande'||key==='south';
+   text(title,w/2,27,serif?25:31,fg,w-31,serif);
+   text(sub,w/2,52,16,fg,w-31);
+   text(ja,w/2,75,17,fg,w-28,true);
+  });
+ }
+ // The two sides of the station have different shopping arcades.
+ // Lettering is original, on the same sheet as the smaller banners.
+ area('asty','#623d35',(w,h)=>{
+  rect(6,6,w-12,1.2,'#d9ae89');
+  text('ASTY ROAD',w*.5,22,26,'#fff5d6',w-22,true);
+  text('ア ス テ ィ 京 都',w*.5,h-10,12,'#ffcf99',w-20);
+ });
+ area('mk','#fffef4',(w,h)=>{
+  rect(6,6,42,h-12,'#be2823');
+  text('MK',27,h*.51,24,'#fff8ef',38);
+  text('タクシーのりば',101,18,16,'#262c2d',98);
+  text('TAXI   STAND',101,38,14,'#ac2822',98);
+ });
+ for(const key of ['g1','g2','g3']){
+  area(key,'#1e584e',(w,h)=>{
+   rect(0,h-7,w,7,'#ebbc49');
+   text(key.toUpperCase(),w/2,h*.475,26,'#fef9ec',w-9);
+  });
+ }
+ for(const [key,label,ink]of [['miyako','みやこみち','#693432'],['shizuya','志津屋','#5a3b24']]){
+  area(key,ink,(w,h)=>{
+   const l=(h-13)/label.length;
+   [...label].forEach((s,i)=>text(s,w/2,7+(i+.52)*l,25,'#fff2d3',w-12,true));
+   for(const x of [5,w-6])rect(x,6,1,h-12,'#deb581');
+  });
+ }
+ area('takase','#9e9786',(w,h)=>{
+  rect(3,3,w-6,h-6,'#47433c');rect(4,4,w-8,h-8,'#bab5a5');
+  [...'史蹟'].forEach((s,i)=>text(s,53,19+i*17,14,'#43382c',18,true));
+  [...'高瀬川'].forEach((s,i)=>text(s,25,19+i*22,20,'#262726',23,true));
+  disk(53,63,6,'#844333');text('TAKASE',w/2,83,11,'#28251f',w-17);
+ });
+}
+
 
 function paintSigns(){
  const canvas=globalThis.document?.createElement('canvas');
@@ -33,78 +112,102 @@ function paintSigns(){
  canvas.width=canvas.height=1024;
  const c=canvas.getContext('2d');if(!c)return;
  const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
- const text=(s,x,y,h,color,w)=>{
-  c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;
-  c.font='650 '+h+'px "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", sans-serif';
-  if(c.measureText(s).width>w)c.font='650 '+Math.floor(h*w/c.measureText(s).width)+'px sans-serif';
-  c.fillText(s,x,y);
- };
  const disk=(x,y,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,6.284);c.fill();};
- const white='#fffae7',gold='#ffcc79';
+ const area=(name,bg,draw)=>{
+  const [x,y,w,h]=tiles[name];
+  c.save();c.translate(x,y);
+  c.beginPath();c.rect(0,0,w,h);c.clip();rect(0,0,w,h,bg);draw(w,h);c.restore();
+ };
+ const text=(s,x,y,size,color,max,serif=false)=>{
+  const family=serif?'"Hiragino Mincho ProN","Noto Serif CJK JP",serif':'"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif';
+  c.font='700 '+size+'px '+family;
+  const width=c.measureText(s).width;
+  if(width>max)c.font='700 '+Math.floor(size*max/width)+'px '+family;
+  c.fillStyle=color;c.fillText(s,x,y);
+ };
+ const white='#fff6d9',gold='#f5ca86';
  rect(0,0,1024,1024,'white');
- shopSigns.forEach(([,ja,en,color],i)=>{
-  const x=(i%2)*512,y=Math.floor(i/2)*100;
-  rect(x,y,508,96,color);
-  for(const v of [6,87])rect(x+9,y+v,490,2,'#f2d0aa');
-  disk(x+54,y+48,30,white);disk(x+54,y+48,27,color);
-  text(ja[0],x+54,y+48,34,gold,44);
-  text(ja,x+194,y+48,46,white,201);
-  text(en,x+399,y+49,21,white,176);
- });
- for(const [x,ink,title]of [[0,'#8c3624','京の味'],[120,'#186055','お茶']]){
-  rect(x,400,116,474,ink);rect(x+9,409,98,454,'#fff6dc');rect(x+13,413,90,446,ink);
-  title.split('').forEach((s,i)=>text(s,x+58,549+i*76,65,white,76));
-  disk(x+58,469,29,gold);disk(x+58,469,24,ink);text('京',x+58,467,30,white,43);
+ c.textAlign='center';c.textBaseline='middle';
+ for(const [id,ja,en,ink] of shopSigns){
+  const light=['fruit','bread','book','wagashi'].includes(id);
+  const serif=['tea','noodle','hotel','cafe','wagashi','book'].includes(id);
+  const paper=light?'#fff0ca':ink,color=light?ink:white;
+  area(id,paper,(w,h)=>{
+   if(w===280){c.scale(w/337,h/76);w=337;h=76;}
+   if(id==='store'||id==='fruit'){
+    for(const y of [4,h-13]){
+     rect(0,y,w,7,id==='store'?'#e4a856':'#518042');
+     rect(0,y+8,w,2,color);
+    }
+   }else if(id==='ramen'){
+    for(let j=0;j<32;j++)for(const y of [3,83])rect(16*j,y+5*(j%2),16,5,white);
+   }else if(id!=='tea'&&id!=='cafe'&&id!=='grill'){
+    for(const y of [5,h-7])rect(10,y,w-20,2,light?ink:gold);
+   }
+   c.translate(0,h*.5-48);
+   if(id==='cafe'||id==='bread'){
+    disk(55,48,33,color);disk(55,48,30,paper);
+    if(id==='cafe'){
+     disk(70,50,8,color);disk(70,50,5,paper);rect(39,42,28,19,color);
+     rect(35,64,39,3,color);for(const x of [45,52,59])rect(x,28,3,9,gold);
+    }else for(let j=-1;j<=1;j++){disk(55+j*9,42,10,ink);rect(46+j*9,43,18,20,ink);}
+   }else if(id==='tea'){
+    disk(56,48,32,gold);disk(56,48,29,paper);
+    for(const sign of [-1,1]){
+     c.save();c.translate(56+sign*10,48);c.rotate(sign*.68);
+     c.beginPath();c.ellipse(0,0,7,17,0,0,6.284);c.fillStyle=white;c.fill();c.restore();
+    }
+    rect(55,49,2,19,white);
+   }else{
+    disk(55,48,31,color);disk(55,48,28,paper);
+    text(ja[0],55,48,35,light?ink:gold,42,true);
+   }
+   if(w<400){
+    text(ja,172,48,41,color,145,serif);
+    const lines=en.split(' ');
+    lines.forEach((line,i)=>text(line,287,49+(i-(lines.length-1)/2)*18,16,color,78,serif));
+    return;
+   }
+   text(ja,206,48,id==='tea'?58:51,color,219,serif);
+   if(serif)rect(322,25,1.5,45,light?ink:gold);
+   text(en,408,49,22,color,156,serif);
+  });
  }
- // Recessed slats over shoji and dark reflected windows. The shopkeeper's
- // warm counter and jars sit just behind the plane of the aluminium frame.
- rect(240,572,264,436,'#201816');rect(251,582,240,416,'#e6c695');
- for(let i=0;i<18;i++)rect(248+14*i,576,8,424,'#52372b');
- for(let i=0;i<6;i++)rect(246,580+82*i,251,14,'#58382b');
- const tint=c.createLinearGradient(0,572,0,1008);
- tint.addColorStop(0,'#29606d');tint.addColorStop(.46,'#45626b');tint.addColorStop(1,'#242e2e');
- rect(512,572,318,436,tint);
- for(let i=0;i<11;i++){
-  const x=512+i*29;
-  rect(x,720-i%4*12,28,152+i%4*12,'#172d3369');
-  for(let j=0;j<3;j++)rect(x+5,745+27*j,17,12,'#23313578');
+ for(const [key,ink,title]of [['banner','#8c3624','京の味'],['banner2','#24564a','宇治茶']]){
+  area(key,ink,(w,h)=>{
+   c.scale(w/101,h/420);
+   rect(8,9,85,402,white);rect(11,12,79,396,ink);
+   [...title].forEach((s,i)=>text(s,51,143+i*74,59,white,71,true));
+   disk(51,62,27,gold);disk(51,62,24,ink);text('京',51,62,30,white,39);
+   for(let j=0;j<9;j++){
+    disk(j*25-51,383,22,gold);disk(j*25-51,383,20,ink);
+   }
+  });
  }
- for(const x of [535,564,723,781])rect(x,574,3,432,'#fff4d118');
- rect(517,588,308,7,'#fef1cc');rect(515,873,313,14,'#be9162');rect(516,887,313,8,'#1a2827');
- rect(240,400,592,165,'#443326');
- const colors=['#dd9950','#eed39a','#ab592f','#dcd3b2','#638764','#f1ca56'];
- for(let j=0;j<2;j++)for(let i=0;i<19;i++){
-  const x=249+30*i,y=404+j*80,col=colors[(j*3+(i>>1))%6];
-  const d=(i*3+j*4)%11;
-  rect(x+6,y+5+d,12,11,col);rect(x+2,y+13+d,21,51-d,col);
-  rect(x+3,y+24+d,19,19,'#ffe8b1');text(i%2?'酒':'茶',x+13,y+32+d,13,'#792e22',16);
-  rect(x+4,y+13+d,3,49-d,'#ffffff48');rect(x,y+63,30,9,'#d1976c');
- }
- rect(840,400,176,268,'#faf0cf');text('本日の献立',928,426,25,'#473c2b',152);
- for(let i=0;i<4;i++){
-  const y=470+i*54;
-  disk(877,y,24,'#353736');disk(877,y,19,'#c47d4f');disk(878,y,12,'#f5d995');disk(882,y-3,6,'#63835c');
-  rect(916,y-13,88,4,'#6b5442');text('¥'+[850,700,950,1200][i],955,y+7,17,'#8d3323',79);
- }
- rect(840,680,176,176,'#a5a5a0');disk(928,768,80,'#4d504c');
- for(let i=0;i<16;i++)rect(848+i*10,686,4,165,'#aeb1a7');
- for(let i=0;i<12;i++)rect(846,690+i*14,164,4,'#cbc8b9');
- rect(844,866,80,80,'#ffe5ae');
- rect(932,869,82,82,'#bf3526');text('味',973,910,57,white,70);
- rect(0,881,231,132,'#273f42');text('京 都',115,921,39,white,183);text('KYOTO',115,973,26,white,184);
- const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+ westLettering({rect,text,area,disk});
+ paintWares({c,rect,disk,area,text});
+ paintDistrict({area,text,rect,disk});
+ karasumaPrints({c,area,disk,rect,text});
+ const map=new THREE.CanvasTexture(canvas);
+ map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
  return map;
 }
 
 export function avenuePaint(){
- const map=paintSigns(),brightness=uniform(.22);
+ const map=paintSigns(),lit=uniform(.16),bounce=uniform(.14);
  const material=new THREE.MeshLambertNodeMaterial({map,vertexColors:true,side:THREE.DoubleSide});
  if(map){
-  const lit=uv().y.greaterThan(.61).or(uv().x.greaterThan(.824).and(uv().y.greaterThan(.06)).and(uv().y.lessThan(.155)));
-  const shop=uv().x.greaterThan(.235).and(uv().x.lessThan(.811)).and(uv().y.lessThan(.61));
-  material.emissiveNode=texture(map).rgb.mul(lit.select(brightness,shop.select(brightness.mul(.32),0)));
+  const swatch=uv().x.greaterThan(.914).and(uv().y.lessThan(.024));
+  const lamp=swatch.and(uv().x.lessThan(.94));
+  const pavement=uv().x.greaterThan(.76).and(uv().x.lessThan(.84));
+  const verge=uv().x.greaterThan(.2).and(uv().x.lessThan(.336));
+  const stone=pavement.and(uv().y.lessThan(.04)).or(verge.and(uv().y.lessThan(.063)));
+  const outside=swatch.and(uv().x.greaterThan(.971)).or(stone);
+  const light=lamp.or(uv().y.greaterThan(.416)).select(lit,outside.select(0,bounce));
+  material.emissiveNode=texture(map).rgb.mul(attribute('color','vec3')).mul(light);
  }
- return {material,setLight(value){brightness.value=.14+value*.92;},dispose(){map?.dispose();material.dispose();}};
+ return {material,setLight(value){lit.value=.14+value*.88;bounce.value=.14+value*.29;},
+  dispose(){map?.dispose();material.dispose();}};
 }
 
 /* SPDX-License-Identifier: CPAL-1.0

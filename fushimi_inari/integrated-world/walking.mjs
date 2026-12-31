@@ -97,7 +97,11 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
     cancelInteraction?.();
     document.activeElement?.blur();settle();
     onStart();active=true;flying=flight&&allowDebugCamera;keys.clear();controls.enabled=false;crosshair.hidden=false;
-    if(!flying){supportY=assembly.walkHeight(camera.position.x,camera.position.z);camera.position.y=supportY+WALKING_EYE_HEIGHT;}
+    if(!flying){
+      const {x,y,z}=camera.position;
+      supportY=assembly.walkHeight(x,z,y-WALKING_EYE_HEIGHT);
+      camera.position.y=supportY+WALKING_EYE_HEIGHT;
+    }
     padInput?.setVisible(!flying&&!paused);
     document.body.classList.add('walking');button.textContent=allowDebugCamera?'Orbit view':'Walk · WASD';
   }
@@ -152,8 +156,10 @@ export function installWalking({camera,renderer,controls,ground,assembly,audio,o
     for(let r=0;r<=2;r+=.25)for(let i=0;i<(r===0?1:8);i++){
       const angle=i*Math.PI/4;
       const x=point[0]+Math.cos(angle)*r,z=point[2]+Math.sin(angle)*r;
-      if(!hasWalkingSurface(assembly,x,z))continue;
-      const y=assembly.walkHeight(x,z)+WALKING_EYE_HEIGHT,resolved=obstacles.resolvePlayer(x,y,z);
+      // An entrance and the street above it may have identical XZ.
+      const y=assembly.walkHeight(x,z,point[1])+WALKING_EYE_HEIGHT;
+      if(!hasWalkingSurface(assembly,x,z,y))continue;
+      const resolved=obstacles.resolvePlayer(x,y,z);
       if(Math.hypot(resolved.x-x,resolved.z-z)>=.05)continue;
       const candidate=[x,y,z];
       if(resolveMove&&!resolveMove(candidate,candidate,.28))continue;

@@ -23,13 +23,18 @@ function facade(p,g){
  wall(-1192,-1114,-2140,32,24);
  wall(-1207,-1191.8,-2126.87,34,24);
  wall(-1207,-1071,-2113.67,58.4,24);
- wall(-1366,-1300,-2137.4,23.38,23.9);
+ wall(-1366,-1318.62,-2137.4,23.38,23.9);
+ wall(-1318.62,-1305.8,-2137.4,23.38,23.9,12.1);
+ wall(-1305.8,-1300,-2137.4,23.38,23.9);
  wall(-1366,-1300,-2124.82,59.5,11.6,23.38);
  wall(-1521,-1399,-2103,46.9,15);
  wall(-1399,-1366,-2111,57.5,5.8);
  wall(-1300,-1207,towerNorth,27.59,7.34,8.38);
  wall(-1300,-1207,-2111.4,46.7,3.46,27.65);
- box(-1299,27,-2066.2,475,54,24,'#35434b');
+ // Leave an opening below the west wing for the public passage.
+ box(-1427.75,27,-2071.6,217.5,54,13.2,'#35434b');
+ box(-1182.25,27,-2071.6,241.5,54,13.2,'#35434b');
+ box(-1311,33.15,-2071.6,16,41.7,13.2,'#35434b');
  // Exposed bands, rooftop screen and western shoulder.
  for(const y of [6.1,15,24,32,43,51]){
   box(-1127,y,-2114.1,102,.68,.7,steel);
@@ -97,7 +102,8 @@ export function stationRoof(p,cover){
   }
   if(j%4===0){
    for(const z of [-2110.44,-2078.91]){
-    p.box(x,datum+19.12,z,.55,20.01,.53,steel);
+    const shortening=x> -1319&&x< -1290?2.73:0;
+    p.box(x,datum+19.12+shortening*.5,z,.55,20.01-shortening,.53,steel);
     p.box(x,datum+27.93,z,2.38,.48,1.59,steel);
    }
   }
@@ -122,9 +128,9 @@ export function stationRoof(p,cover){
 function hall(p,block){
  const box=(x,y,z,w,h,d,c)=>p.box(x,datum+y,z,w,h,d,c);
  box(-1253,-.29,-2097.9,93,.54,39.8,'#a49d8c');
- box(-1253,9.01,-2080.8,94,4.89,9.9,'#364448');
- box(-1253,7.19,-2086.1,92,1.17,1.53,dark);
- box(-1253,4.07,-2080.17,92,8.14,2.27,'#182727');
+ box(-1248.25,9.01,-2080.8,84.5,4.89,9.9,'#364448');
+ box(-1248.75,7.19,-2086.1,83.5,1.17,1.53,dark);
+ box(-1248.75,4.07,-2080.17,83.5,8.14,2.27,'#182727');
  for(let j=0;j<6;j++){
   const x=-1276.5+j*9.1;
   front(p,x,5.02,-2086.97,7.19,1.8,j%2?'entrance':'transit');
@@ -157,8 +163,13 @@ function hall(p,block){
   box(x,5.5,-2087,1.1,11,1.2,steel);
  }
  // Narrow stone joints converge along the central walking axis.
- for(let x=-1291;x< -1211;x+=2.88)box(x,.014,-2099.05,.017,.008,27.87,'#6e726b');
- for(let z=-2113;z< -2086;z+=2.88)box(-1251,.014,z,80,.008,.017,'#6e726b');
+ const a=datum+.018,b=datum+.019;
+ for(let x=-1291;x< -1211;x+=2.88){
+  p.quad([x,a,-2085.115],[x+.017,a,-2085.115],[x+.017,a,-2112.985],[x,a,-2112.985],'#6e726b');
+ }
+ for(let z=-2113;z< -2086;z+=2.88){
+  p.quad([-1291,b,z],[-1211,b,z],[-1211,b,z-.017],[-1291,b,z-.017],'#6e726b');
+ }
 }
 
 export function stationFront(p,g,block,cover){
@@ -169,7 +180,7 @@ export function stationFront(p,g,block,cover){
 }
 
 export function stationHall(inside,block,lights){
- hall(inside,block);finishStation(inside);
+ hall(inside,block);finishStation(inside,block);
  stationStairs(inside,lights);
 }
 

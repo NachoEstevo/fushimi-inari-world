@@ -1,5 +1,5 @@
 /* A fourth tab shares the existing sheet. The map keeps the same height. */
-.menu-tabs:has(#tab-3) {grid-template-columns:repeat(4,minmax(0,1fr))}
+.menu-tabs:has(#tab-3) {grid-template-columns:.85fr .77fr 1.1fr 1.08fr 1.14fr}
 #exploration-menu .menu-tabs:has(#tab-3) button {gap:5px;font-size:13px}
 #navigation:has(#map-travel) {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px}
 #navigation #nav-content {grid-column:1/-1}
@@ -11,13 +11,17 @@
 }
 #map-travel:hover {color:var(--ivory)}
 #map-travel svg {width:16px;height:16px}
+#exploration-menu #route-start:not([hidden]),
 #exploration-menu #route-travel {
  display:flex;align-items:center;justify-content:center;gap:9px;
  width:100%;min-height:44px;padding:7px 12px;margin-top:3px;
  color:var(--ivory);background:var(--cedar);font-weight:620;font-size:14px
 }
+#exploration-menu #route-start:not([hidden]) {margin-top:12px}
+#exploration-menu #route-start::after,
 #exploration-menu #route-travel::after {content:'→';flex:none;font-size:17px}
 #exploration-menu #route-travel[value=""] {background:#e2e9e5;color:#17493f}
+#exploration-menu #route-start:hover,
 #exploration-menu #route-travel:hover {filter:brightness(.93)}
 @media(min-width:550px) and (max-height:540px) and (orientation:landscape) {
  .route-sampler .route-chart {grid-row:1/5}
@@ -35,16 +39,21 @@
 }
 .travel-districts {
  position:sticky;top:0;z-index:1;box-shadow:0 -10px 0 3px var(--paper),0 4px 0 var(--paper);
- display:grid;grid-template-columns:repeat(3,1fr);gap:3px;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;
  background:var(--frame);padding:3px;border-radius:9px
 }
 .travel-districts button {
- color:var(--ink);font-size:13px;font-weight:580;min-height:34px;
+ color:var(--ink);font-size:13px;font-weight:580;min-height:39px;
  background:none;padding:3px 0;border:0;border-radius:7px
 }
 .travel-districts button[aria-pressed=true] {color:#fffdf4;background:var(--cedar)}
 .travel-districts button:hover:not([aria-pressed=true]) {background:#fff9}
 .travel-stops {margin:6px -5px 0}
+.travel-stops button {scroll-margin-top:142px}
+@media(max-height:540px) {
+ .travel-districts {position:relative}
+ .travel-stops button {scroll-margin-top:4px}
+}
 .travel-stops button {
  position:relative;text-align:left;background:none;
  width:100%;padding:4px 9px 4px 36px;border:0;border-radius:7px;display:grid;
@@ -93,6 +102,7 @@
 }
 @media(max-width:409px) {
  #exploration-menu .menu-tabs:has(#tab-3) svg {display:none}
+ #exploration-menu .travel-districts button {font-size:clamp(11px,3.47vw,13px);letter-spacing:-.015em}
  .travel-stops button {font-size:13px;gap:5px;padding-left:30px;padding-right:4px}
 }
 @media(pointer:coarse) {

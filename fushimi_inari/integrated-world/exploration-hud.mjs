@@ -1,3 +1,4 @@
+import {currentFloor} from './map-levels.mjs';
 import {createWalkingMap,mapHeading} from './walking-map.mjs';
 import {sceneGlyph} from './scene-illustrations.mjs';
 import {releaseFocus} from './release-focus.mjs';
@@ -99,7 +100,8 @@ export function installExplorationHUD({camera,features,terrain,assembly,teleport
     if(content.hidden||document.hidden||document.body.classList.contains('welcome-open')||
        document.body.classList.contains('photo-mode')||document.querySelector('dialog[open]'))return;
     const facing=bearings[(8+Math.round(mapHeading(camera.quaternion)*4/Math.PI))%8];
-    const status=facing+'  ·  '+Math.round(camera.position.y-1.7)+' m ASL';
+    const level=currentFloor(camera.position,assembly.spatial.anchors);
+    const status=facing+'  ·  '+(level??Math.round(camera.position.y-1.7)+' m ASL');
     if(location.textContent!==status)location.textContent=status;
     const position=camera.position.x.toFixed(2)+','+camera.position.z.toFixed(2);
     if(canvas.dataset.position!==position)canvas.dataset.position=position;

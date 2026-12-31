@@ -76,9 +76,15 @@ Choose **Keihan → Kyoto Station** for the full **3.87 km** walk. Follow the so
   <img src="docs/images/kyoto-station.webp" width="49%" alt="The tower reflected in the glass over Kyoto Station's main entrance">
 </p>
 
+### Cross the station and explore Kyoto
+
+Choose **Kyoto Station → Hachijō Exit** in **Routes**. Go up to 2F on the west side of the hall. Turn left under the Grand Staircase, follow the yellow signs through the North–South Passage and take the east stairs down to Hachijō Street. The ekiben counter on 2F serves three boxed lunches.
+
+From the south side, head west to Tō-ji and the railway museum in Umekōji. Other walks lead through Gion, up to Kiyomizu-dera, across the stepping stones of the Kamo or through the gates of Nijō Castle. The [district guide](docs/kyoto-expansion.md) lists the coverage and its limits.
+
 ### Jump to a stop
 
-Press **G**, select **Travel** on the map or open **Menu → Travel**. Pick **Kyoto City**, **Fushimi** or **Mt. Inari** to jump to one of 20 places. The distances here are straight lines. **Routes** measures the walk along the streets. You can cancel while the destination loads and stay where you were.
+Press **G**, select **Travel** on the map or open **Menu → Travel**. Pick an area and choose one of **87 stops**. For a local walk, choose **Travel to the start** in **Routes**. The distances here are straight lines. **Routes** measures the walk along the streets. You can cancel while the destination loads and stay where you were.
 
 Already planning a walk? Open **Preview route on map**, select a stop and press **Travel to** when available. Moving the map pin alone leaves you in place.
 
@@ -98,7 +104,7 @@ Run `npm test` for the viewer and packaging tests. Check visual changes in a bro
 
 ## Map and credits
 
-The [geographic study area](fushimi_inari/geography/manifest.json) spans about **2.55 × 2.45 km** around the shrine. The [northern districts](docs/kyoto-expansion.md) add **2.62 km²** around Tōfukuji, Shichijō and Kyoto Station. Mapped trails and elevation data anchor the walk. Building details, shop displays, inscriptions, lighting and the distant skyline include artistic estimates.
+The [geographic study area](fushimi_inari/geography/manifest.json) spans about **2.55 × 2.45 km** around the shrine. The [Kyoto survey](docs/kyoto-expansion.md) covers **24.71 km²** in 377 streamed cells from Tōfukuji to the Kamo Delta. Public walks follow selected streets and paths within those cells. Mapped trails and elevation data anchor the walk. Building details, shop displays, inscriptions, lighting and the distant skyline include artistic estimates.
 
 - **Map** · © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), [GSI elevation tiles](https://maps.gsi.go.jp/development/demtile.html) and the [official shrine map](https://inari.jp/trip/map01/).
 - **3D buildings** · © Kyoto City, [MLIT Project PLATEAU FY2025](https://www.geospatial.jp/ckan/dataset/plateau-26100-kyoto-shi-2025), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We reprojected and simplified the CityGML geometry, matched buildings to OpenStreetMap and generated street-facing details. See the [data sources and modifications](fushimi_inari/geography/kyoto/source.json).

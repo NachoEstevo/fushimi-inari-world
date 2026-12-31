@@ -1,9 +1,23 @@
 // 256 m in the same east/south metre grid as the Fushimi survey.
 // Each footprint belongs to one sector, even if its roof crosses a seam.
 export const northGrid={west:-700,south:-1550,size:256,cols:4,rows:2};
+export const gojoGrid={west:-1724,south:-2830,size:256,cols:8,rows:7,prefix:'gojo/'};
+export const higashiyamaGrid={west:324,south:-2062,size:256,cols:5,rows:10,prefix:'higashiyama/'};
+export const sanjoGrid={west:-1724,south:-4622,size:256,cols:8,rows:5,prefix:'sanjo/'};
+export const okazakiGrid={west:324,south:-4622,size:256,cols:8,rows:5,prefix:'okazaki/'};
+export const nijoGrid={west:-3004,south:-3086,size:256,cols:5,rows:11,prefix:'nijo/'};
+export const gyoenGrid={west:-1724,south:-5902,size:256,cols:8,rows:6,prefix:'gyoen/'};
 export const centralGrid={west:-1724,south:-1550,size:256,cols:8,rows:5,prefix:'central/',
  // The southeast corner is already served by the eight Tōfukuji cells.
  skip:(i,j)=>i>=4&&j<2};
+export const westGrid={west:-3004,south:-1038,size:256,cols:9,rows:8,prefix:'west/',
+ // The station and Karasuma are in the central district.
+ skip:(i,j)=>i>=5&&j>=2};
+export const cityGrids={central:centralGrid,west:westGrid,gojo:gojoGrid,higashiyama:higashiyamaGrid,
+ sanjo:sanjoGrid,okazaki:okazakiGrid,nijo:nijoGrid,gyoen:gyoenGrid};
+export function surveyKey(name){
+ return 'kyoto'+name[0].toUpperCase()+name.slice(1)+'Survey';
+}
 export function sectorAt(x,z,grid=northGrid){
  const {west,south,size,cols,rows}=grid;
  const i=Math.floor((x-west)/size),j=Math.ceil((south-z)/size)-1;
@@ -18,7 +32,7 @@ function distance(x,z,k,{west,south,size,cols}){
  return Math.hypot(Math.max(0,Math.abs(dx)-size/2),Math.max(0,Math.abs(dz)-size/2));
 }
 
-// One construction at a time. Navigation can supersede a request between
+// One construction per district at a time. Navigation can supersede a request between
 // download and mesh creation. Never attach an obsolete result to the scene.
 export function createSectorStream({load,construct,yieldFrame,report,now=Date.now,grid=northGrid}){
  const {cols,rows}=grid;
@@ -35,7 +49,7 @@ export function createSectorStream({load,construct,yieldFrame,report,now=Date.no
  }
  // Overlap the new district's small HTTP requests. Always finish one
  // geometry upload before starting the next, in distance order.
- const limit=grid===centralGrid?3:1;
+ const limit=grid.prefix?3:1;
  function start(c){
   const controller=new AbortController();
   const result=(async()=>{

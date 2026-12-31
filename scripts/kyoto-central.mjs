@@ -5,30 +5,46 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {dressAvenues} from './kyoto-avenues.mjs';
 import {footprint,northBuilding} from './kyoto-plateau.mjs';
-import {centralGrid,sectorAt,sectorFile} from '../fushimi_inari/integrated-world/kyoto-sector-stream.mjs';
+import {centralGrid,westGrid,gojoGrid,higashiyamaGrid,sanjoGrid,okazakiGrid,nijoGrid,gyoenGrid,
+ sectorAt,sectorFile} from '../fushimi_inari/integrated-world/kyoto-sector-stream.mjs';
 
-export function partition(records){
+export function partition(records,grid=centralGrid){
  const cells={};
- for(let k=0;k<centralGrid.cols*centralGrid.rows;k++){
-  const name=sectorFile(k,centralGrid);
+ for(let k=0;k<grid.cols*grid.rows;k++){
+  const name=sectorFile(k,grid);
   if(name)cells[name]=[];
  }
  for(const v of records){
   const plot=footprint(v.p);
   if(plot.area<3)continue;
-  const key=sectorAt(plot.x,plot.z,centralGrid);
+  const key=sectorAt(plot.x,plot.z,grid);
   if(key===-1)continue;
-  cells[sectorFile(key,centralGrid)].push(northBuilding({...v,...plot}));
+  cells[sectorFile(key,grid)].push(northBuilding({...v,...plot}));
  }
  return cells;
 }
 
+const districts={
+ central:[centralGrid,'Shichijō, Kyoto Station and the Kamo','kyoto_central.py'],
+ west:[westGrid,'Tō-ji, Umekōji and western Kyoto Station','kyoto_west.py'],
+ gojo:[gojoGrid,'Gojō, Shijō and the Kamo'],
+ higashiyama:[higashiyamaGrid,'Higashiyama and Kiyomizu'],
+ sanjo:[sanjoGrid,'Sanjō and the riverside'],
+ okazaki:[okazakiGrid,'Okazaki and the Lake Biwa Canal'],
+ nijo:[nijoGrid,'Nijō and Ōmiya'],
+ gyoen:[gyoenGrid,'Kyoto Gyoen and the Kamo Delta']
+};
 function release(args){
- const python=fileURLToPath(new URL('./kyoto_central.py',import.meta.url));
- const source=execFileSync('python3',[python,...args.filter(a=>a!=='--check')],{encoding:'utf8',maxBuffer:32*1024*1024});
+ const chosen=Object.keys(districts).filter(key=>args.includes('--'+key));
+ if(chosen.length>1)throw Error('Choose a single district');
+ const key=chosen[0]??'central';
+ const [grid,title,file,...flags]=districts[key];
+ if(!file)flags.push(key);
+ const python=fileURLToPath(new URL(file??'kyoto_district.py',import.meta.url));
+ const source=execFileSync('python3',[python,...flags,...args.filter(a=>a!=='--check'&&a!=='--'+key)],{encoding:'utf8',maxBuffer:96*1024*1024});
  const rows=source.trim().split('\n').map(JSON.parse);
  const survey=rows.shift(),info=rows.pop();
- const cells=partition(rows),buildings=Object.values(cells).flat();
+ const cells=partition(rows,grid),buildings=Object.values(cells).flat();
  const out=new URL('../fushimi_inari/geography/kyoto/',import.meta.url);
  function save(name,data){
   const url=new URL(name+'.json',out),payload=JSON.stringify(data)+'\n';
@@ -36,24 +52,26 @@ function release(args){
    if(readFileSync(url,'utf8')!==payload)throw Error('Unexpected changes in '+name);
   }else writeFileSync(url,payload);
  }
- if(!args.includes('--check'))mkdirSync(new URL('central/',out),{recursive:true});
+ if(!args.includes('--check'))mkdirSync(new URL(grid.prefix,out),{recursive:true});
  for(const [name,data]of Object.entries(cells))save(name,data);
- // Street-facing skyline for the station glass. Keep the opposite block
- // even when the most distant building sectors have not streamed in.
- survey.skyline=buildings.filter(({x,z,h})=>Math.abs(x+1217)<275&&z< -2245&&z> -2400&&h>4)
-  .sort((a,b)=>a.z-b.z).map(({p,h})=>{
-   const xs=p.map(v=>v[0]);
-   return [Math.min(...xs),Math.max(...xs),h];
-  });
- survey.avenues=dressAvenues(survey,buildings);
- save('central/survey',survey);
+ if(key==='central'){
+  // Street-facing skyline for the station glass. Keep the opposite block
+  // even when the most distant building sectors have not streamed in.
+  survey.skyline=buildings.filter(({x,z,h})=>Math.abs(x+1217)<275&&z< -2245&&z> -2400&&h>4)
+   .sort((a,b)=>a.z-b.z).map(({p,h})=>{
+    const xs=p.map(v=>v[0]);
+    return [Math.min(...xs),Math.max(...xs),h];
+   });
+  survey.avenues=dressAvenues(survey,buildings);
+ }
+ save(grid.prefix+'survey',survey);
  const counts={...info.counts,cells:Object.keys(cells).length,buildings:buildings.length,roofs:buildings.filter(b=>b.r).length};
- save('central/source',{
-  title:'Shichijō, Kyoto Station and the Kamo · Kyoto City, Project PLATEAU FY2025, CityGML v5',
+ save(grid.prefix+'source',{
+  title:title+' · Kyoto City, Project PLATEAU FY2025, CityGML v5',
   attribution:'© Kyoto City, MLIT Project PLATEAU FY2025. Reprojected and simplified for this viewer.',
   policy:'https://www.mlit.go.jp/plateau/site-policy/',plateauLicense:'https://creativecommons.org/licenses/by/4.0/',
   ...info,counts,heights:'LOD2 roof above median GroundSurface, otherwise LOD1 solid vertical extent. All metres.',
-  processing:'node scripts/kyoto-central.mjs'
+  processing:'node scripts/kyoto-central.mjs'+(key==='central'?'':' --'+key)
  });
  console.log(counts);
 }

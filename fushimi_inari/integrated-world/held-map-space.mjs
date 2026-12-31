@@ -14,7 +14,7 @@ export function heldMapSpace(doc,drink){
  const resize=()=>{dirty=true;};
  view.addEventListener('resize',resize);
  // v is the camera-space offset. Scale is the height of one screen at 1 m.
- function place(v,scale,lift,dt){
+ function place(v,scale,lift,dt,dish=0){
   const expanded=!map.hidden;
   if(dirty||expanded!==open){
    const unfolding=ready&&expanded&&!open&&!reduced?.matches;
@@ -42,8 +42,9 @@ export function heldMapSpace(doc,drink){
    if(ready){from.copy(last);progress=0;}
   }
   if(rect?.width&&height){
-   const radius=(drink?.045:.069)+.014*lift;
-   const heel=drink?.076:.016;
+   // A tilted bowl's near lip projects beyond the radius at its centre.
+   const radius=(dish?dish*1.33:drink?.045:.069)+.014*lift;
+   const heel=drink?.076:dish?dish*.27:.016;
    if(open&&rect.top<height*.27&&rect.bottom<height*.69){
     // The phone map opens at the top. Keep the whole cone below it.
     const lane=.786-(rect.bottom+10)/height;

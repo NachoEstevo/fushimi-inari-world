@@ -4,7 +4,7 @@ import {createActivity} from './activity-state.mjs';
 const color=hex=>new THREE.Color(hex).toArray();
 // Local to each original interaction object, including its sound target.
 const naihaiden={half:4,spacing:1.10,upper:3.91,rear:-.52,sides:8};
-const okumiya={half:1,spacing:1.8,upper:3.345-1.95,rear:2.846,sides:16};
+const okumiya={round:true,half:1,spacing:1.8,upper:3.345-1.95,rear:2.846,sides:16};
 
 // One strip across the grain for the cords, another for chased metal.
 // The weft repeats in V. Different sectors along each strand run in
@@ -68,7 +68,7 @@ function bellCords(bank){
     }
     // The smaller lantern hangs behind these round bells. The coloured
     // cords are present in the walking view in sk18fushimiinari / 1482.
-    if(bank===okumiya){
+    if(bank.round){
       ring(0,.011,dark);ring(.372,.011,dark);ring(.389,.036,edge);
       ring(.42,.044,gold);ring(.439,.036,bronze);ring(.462,.072,edge);
       ring(.486,.098,ochre);ring(.53,.121,edge);ring(.56,.126,ochre);
@@ -101,7 +101,7 @@ function bellCords(bank){
   g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));g.computeVertexNormals();
   g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
   g.computeBoundingSphere();g.boundingSphere.radius+=.28;
-  const cord=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:bellTexture(),vertexColors:true,roughness:bank===okumiya?.46:.75}));
+  const cord=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:bellTexture(),vertexColors:true,roughness:bank.round?.46:.75}));
   cord.name=bank===okumiya?'Okumiya · three suzu and woven cords':'Naihaiden · nine braided bell cords';
   cord.receiveShadow=cord.castShadow=true;
   return cord;
@@ -116,6 +116,14 @@ export function installOkumiyaBells(group,now=()=>performance.now()){
   const wall=group.children.find(o=>o.userData.interactable&&o.geometry?.parameters?.width===5.6);
   if(!wall||wall.getObjectByName('Okumiya · three suzu and woven cords'))return null;
   return attach(wall,okumiya,now);
+}
+
+// A single altar on a streamed street. The parent sits at the roof
+// bracket, so each site can fit the same braid to its own eave height.
+export function installSuzu(group,now=()=>performance.now()){
+  const activity=attach(group,{round:true,half:0,spacing:1,upper:0,rear:0,sides:12},now);
+  group.children.at(-1).name='Kyoto · suzu';
+  return activity;
 }
 
 function attach(box,bank,now){
